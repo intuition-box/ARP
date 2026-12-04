@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-04 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-141 entries, one per completed task. Written by `task-verifier` on a pass.
+142 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -147,3 +147,4 @@
 | [135](135-an-engagement-loop.md) | `docs/tasks/147-an-engagement-loop.md` | PASS | An engagement loop: the question earlier, the index at install, the page after a send |
 | [136](136-found-by-agents.md) | `docs/tasks/148-found-by-agents.md` | PASS | Found by agents |
 | [137](137-the-funnel-is-counted.md) | `docs/tasks/149-the-funnel-is-counted.md` | PASS | The funnel is counted |
+| [140](140-lines-from-outside.md) | `docs/tasks/152-lines-from-outside.md` | PASS | Lines from outside, measured |
