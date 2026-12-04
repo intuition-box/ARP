@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-04 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-193 decisions. Newest last. `choices/README.md` says when to write one.
+194 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -242,3 +242,4 @@ Read these before relying on them.
 | [0201](0201-the-search-package-is-bundled-and-runs-beside-the-key.md) | 2026-11-12 | Accepted | The search package is bundled in the release, and runs beside an agent key |
 | [0202](0202-the-backlog-leaves-the-public-repository.md) | 2026-11-12 | Accepted | The backlog leaves the public repository |
 | [0203](0203-ask-to-share-at-the-first-install.md) | 2026-12-04 | Accepted | Ask whether to share at the first install or skill load, and tell the person where a line is public |
+| [0204](0204-what-the-hosted-services-count.md) | 2026-12-04 | Accepted | What the hosted services count, and what they never count |

@@ -7,7 +7,7 @@
 ## Context
 
 On 2026-12-04 ARP could see only the end of its funnel: the result lines on chain, of which no third
-party had written one (`scripts/measure/line-writers.ts`, 14 of 14 ARP's own on testnet 13579,
+party had written one (`scripts/measure/funnel.ts`, reading them through `scripts/helpers/line-writers.ts`: 14 of 14 ARP's own on testnet 13579,
 `data/measurements/funnel-2026-12-04T0505.json`). Whether nobody arrives, or people arrive and stop
 at the search, at the content fetch or at the identity, nothing said. The hosted services saw each
 step and kept nothing about it.

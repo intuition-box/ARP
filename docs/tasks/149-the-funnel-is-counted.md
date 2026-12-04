@@ -1,6 +1,6 @@
 # Task 149 — the funnel is counted
 
-**Status:** in progress on `worktree-agent-a572e69798eaa6c87`, from `dev` `009a587e`. Task 149, ADR `0204`, post-mortem `137`, allocated by the orchestrator.
+**Status:** complete 2026-12-04 on `worktree-agent-a572e69798eaa6c87`, from `dev` `009a587e`, code in `c768a718`. `task-verifier` PASS on round 1; post-mortem `.claude/learning/137-the-funnel-is-counted.md`. Task 149, ADR `0204`, post-mortem `137`, allocated by the orchestrator.
 **Rules:** `security.md`, `code.md`, `claims.md`, `workflow.md`; ADRs `0155`, `0161`.
 **Required skills:** `arp-contributing`.
 
