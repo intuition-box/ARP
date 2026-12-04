@@ -26,7 +26,8 @@ export type ActivitySource = "session" | "receipt" | "sent";
 /**
  * What the hook classified a call's result as (ADR `0090`, `apps/hook/src/classify.ts`). Lines before
  * 2026-10-30 carry none. `payment` is only on lines before 2026-11-11, when it held x402's challenge,
- * a refusal and a failure after paying; the three are apart since (task 125).
+ * a refusal and a failure after paying; the three are apart since (task 125). `paid_proof_only` is a settlement
+ * with nothing else back, which was `paid_no_delivery` until task 150 (ADR `0205`).
  */
 export type InvocationOutcome =
     | "ok"
@@ -36,6 +37,7 @@ export type InvocationOutcome =
     | "unreachable"
     | "payment_required"
     | "payment_refused"
+    | "paid_proof_only"
     | "paid_no_delivery"
     | "payment";
 
@@ -94,6 +96,7 @@ const OUTCOMES: readonly InvocationOutcome[] = [
     "unreachable",
     "payment_required",
     "payment_refused",
+    "paid_proof_only",
     "paid_no_delivery",
     "payment",
 ];

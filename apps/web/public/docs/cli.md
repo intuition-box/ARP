@@ -120,7 +120,7 @@ arp line --tool https://api.example.com/x402/weather --outcome failed --reason n
 | `--domain <category>` | no | A category that already exists, or a new one with `--parent` and `--why` |
 | `--parent <category>` | only for a new `--domain` | The existing category it goes under |
 | `--why <text>` | with `--parent` | Why no existing category fits. Kept with the category |
-| `--reason` | no, only with `--outcome failed` | `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool`, `no-delivery` (only with `--payment-tx`) |
+| `--reason` | no, only with `--outcome failed` | `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool`, `no-delivery` and `proof-only` (only with `--payment-tx`), `timed-out` (with or without it) |
 | `--payment-tx <hash>` | with `--network` | The transaction that settled an x402 payment. Read on its network before anything is signed; nothing is signed there |
 | `--network <caip2>` | with `--payment-tx` | `eip155:8453` (Base) |
 | `--pay-to <address>` | with `--payment-tx` | The `payTo` of the endpoint's `402` you paid against |

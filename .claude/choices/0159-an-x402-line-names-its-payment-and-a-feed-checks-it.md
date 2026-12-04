@@ -1,6 +1,6 @@
 # 0159 — An x402 line names its payment in one more level, and a feed keeps it only when the payment checks
 
-**Status:** Accepted
+**Status:** Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`.
 **Date:** 2026-11-09
 **Amends:** ADR `0138` (point 2, the closed reasons: a fifth), ADR `0144` (a sponsored line about an endpoint), `.claude/rules/security.md` (a payment proof read on another chain)
 **Triggered by:** the user, 2026-11-09, building task 89 now, after Frits Zwager (x402 Doctor) offered by e-mail to read ARP's failure records before an agent pays (`FUTURE.md`, x402 section, update of 2026-11-09)

@@ -63,12 +63,23 @@ describe("the line request, version 5 (ADRs 0159, 0162, 0166, 0189)", () => {
         }
     });
 
-    it("refuses no-delivery without a payment: it means paid, nothing received", async () => {
-        expect(await verifyLineRequest(await signLineRequest(request({...SKILL_LINE, reason: "no-delivery"}), 13579, AGENT), NOW)).toMatchObject({
-            status: "malformed",
-            reason: "no-delivery is paid, nothing received: it names its payment",
-        });
+    it("refuses no-delivery and proof-only without a payment: both are about a paid call", async () => {
+        for (const reason of ["no-delivery", "proof-only"] as const) {
+            expect(await verifyLineRequest(await signLineRequest(request({...SKILL_LINE, reason}), 13579, AGENT), NOW)).toMatchObject({
+                status: "malformed",
+                reason: `${reason} is about a paid call: it names its payment`,
+            });
+        }
         expect((await verifyLineRequest(await signLineRequest(request({...SKILL_LINE, reason: "missing-key"}), 13579, AGENT), NOW)).status).toBe("valid");
+    });
+
+    it("takes timed-out with or without a payment, and proof-only with one, in version 6 (ADR 0205)", async () => {
+        expect((await verifyLineRequest(await signLineRequest(request({...SKILL_LINE, reason: "timed-out"}), 13579, AGENT), NOW)).status).toBe("valid");
+        for (const reason of ["timed-out", "proof-only"] as const) {
+            const signed = await signLineRequest(request({reason}), 13579, AGENT);
+            expect((await verifyLineRequest(signed, NOW)).status).toBe("valid");
+            expect(lineRequestTypedData(signed.request, 13579).domain.version).toBe("6");
+        }
     });
 
     it("no longer verifies a version 4 request, which signed no terms", async () => {

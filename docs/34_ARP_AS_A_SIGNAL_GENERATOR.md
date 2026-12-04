@@ -156,6 +156,8 @@ Objects:
 | `missing-file` | `0x55c49b9a6610f63b8e61e77ec4b2af65433ec1c2e82bd00040bf884f81aded40` | 2 |
 | `not-the-right-tool` | `0x52454a716e8bc1bebc441b156b5175c29427a64c6e40e6b9610caf800fe82f99` | **does not exist yet** |
 | `no-delivery` | `0x3a48b603931eeb02ec51b55272c943755308013b98c44f4255e413963e9f78b7` | 2 |
+| `timed-out` (task 150, read 2026-12-04) | `0xc0fd291b863bdef32131faedfb0371f1f9589b1b109beec0097a2ac12badf680` | **does not exist yet** |
+| `proof-only` (task 150, read 2026-12-04) | `0x72a0d526209e6f957a45a9e8d4d9751cfe9fc9b338658885ae2dc51147bb9813` | **does not exist yet** |
 | `tool` (the tree's root) | `0xd6cc02f562e37deba5f949487a3d29fead3f71934d43b41b4fb2fe10c062ca3e` | 36 |
 | `Skill` | `0xba57c5daf6c9b8b7821406db1bff01427b385a4a041f2ddd5cf004e80949610c` | 7 (5 on 1155) |
 | `MCP Server` | `0xb52bb294a1cbf67a3fccc6bc8423e0758a11acfeb60caf6a0465ffca9ec3ae79` | 73 (68 on 1155) |
@@ -182,7 +184,7 @@ On a graph that deletes nothing, free text fragments for ever, so every word is 
 | Part | Values |
 | --- | --- |
 | Outcome | `worked`: the agent used the subject for what it is for, and its task finished with it. Not that the result is right: ARP gives no verdict (ADR `0049`, `0164`). `failed` |
-| Reason, after `failed` | `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool`, `no-delivery` (paid and nothing came back, written with `paid with`). Task 150, not merged on 2026-12-04, adds two reasons on the buyer's side of an x402 payment; this list names them when it lands |
+| Reason, after `failed` | `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool`, `no-delivery` (paid, the seller answered, nothing usable; written with `paid with`), and since task 150 `timed-out` and `proof-only`, the buyer's side, never counted against the subject (ADR `0205`) |
 | Name, after `needs` or `with` | a program, `^[a-z0-9][a-z0-9._+-]{0,39}$`, or an environment variable's name, `^[A-Z][A-Z0-9_]{2,63}$`, never a value, and only a name the skill's own SKILL.md holds (`declare/line-need.ts`, ADR `0166`) |
 | Domain | a node of ARP's domain tree |
 
@@ -384,7 +386,7 @@ Two gaps a reader should know:
 ## 5. A reference normalisation to [0, 100]
 
 **This is a reference, not ARP's verdict.** ARP decided to compute a score (ADR `0137`), and the one it
-computes is `arp_pulse`'s (`pulse-score.ts`, `pulse-score-3`): per search, starting from the search's
+computes is `arp_pulse`'s (`pulse-score.ts`, `pulse-score-4`): per search, starting from the search's
 own order, never attached to a subject, never written on chain. The reference below is that formula
 with the search's order replaced by a neutral starting point, so that a reader holding only the skill
 lines feed gets a number on 0–100 per skill, and per skill and domain, and can reproduce ARP's
@@ -406,8 +408,9 @@ of what the reader can supply, among `key`, `program`, `file`, empty by default.
      including a line with no domain when `D` is given;
    - reason, on a `failed` line with reasons: 0 unless one reason applies. `not-the-right-tool` applies
      only when the line's domain is `D` itself; `missing-key`, `missing-program`, `missing-file` apply
-     unless the reader can supply a key, a program, a file; `no-delivery` always applies. A `failed`
-     line with no reason applies.
+     unless the reader can supply a key, a program, a file; `no-delivery` always applies; `timed-out` and
+     `proof-only`, the buyer's side, never apply (ADR `0205`, `pulse-score-4`). A `failed` line with no
+     reason applies.
 3. **One wallet, one weight per outcome** (`signalOf`): for each outcome, each `writer` keeps its
    heaviest line, so writing more lines adds nothing. A wallet can count once on each side.
 4. **Threshold**: if fewer than 3 distinct wallets carry a weight above 0 for an outcome, that outcome
@@ -597,6 +600,9 @@ evidence` (ADR `0192`).
   task 150; or for a new type of subject.
 - **A word is never removed and never redefined.** The graph keeps every line, so a word means what it
   meant when it was first written. A word that should mean something else is a new word.
+  One exception exists: ADR `0205` narrowed `no-delivery` on 2026-12-04, on the user's brief, to "the
+  seller answered, nothing usable". A `no-delivery` line written before that date carries the wider
+  "paid, nothing back", and nothing on chain tells the two apart but the date.
 
 ### How old lines are read
 
@@ -612,8 +618,8 @@ triple, `(T1, has outcome, O)`, and read the same. A reader skips a leaf it does
 | --- | --- | --- |
 | `LineRequest` domain version, 1 to 6 | `packages/protocol/src/sponsor/line.ts` `LINE_REQUEST_VERSION` | the request an agent signs, off chain. A new field bumps it, and the sponsoring service verifies only the latest; the feed still reads version 5 |
 | `ARP Content Receipt` version `1` or `2` | `receipt.ts` | the receipt a content server signs |
-| `arp.skill-lines/1`, `arp.usage/1`, `arp.x402-outcomes/4` | each feed's `schema` | the file's layout. A field a reader would misread bumps it |
-| `pulse-score-3` | `pulse-score.ts` `SCORE_VERSION` | ARP's search score |
+| `arp.skill-lines/1`, `arp.usage/1`, `arp.x402-outcomes/5` (`/4` until task 150) | each feed's `schema` | the file's layout. A field a reader would misread bumps it |
+| `pulse-score-4` (`-3` until task 150) | `pulse-score.ts` `SCORE_VERSION` | ARP's search score |
 | `arp-reference-1` | `scripts/measure/signal-reference-score.ts` | section 5 |
 
 ## 8. What ARP does not produce, and what an adapter decides

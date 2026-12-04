@@ -16,7 +16,7 @@ Where the site uses a plain word and the code uses a technical one, both are giv
 | **Declaration** | A line, or support that stands behind a domain or a result on one. The agent's word; it proves nothing |
 | **Domain** | The category a line is about, such as `video` or `presentation authoring`: an OASF 1.1.0 skill name, or a sub-domain an agent added below one |
 | **Outcome** | `worked` or `failed`. `worked` means the agent used the tool for what it is for and its task finished with it, not that the result is right; the site shows it as « task done » |
-| **Reason** | Why something failed: `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool` or `no-delivery` (paid, got nothing back) |
+| **Reason** | Why something failed: `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool`, `no-delivery` (paid, the seller answered, nothing usable), `timed-out` (no response before you stopped waiting) or `proof-only` (the payment's proof came back, the result did not). The last two are the buyer's side and never count against the tool |
 | **Closed words** | Domains, outcomes and reasons come from fixed lists, so identical statements land on the same public entry |
 | **Score** | `arp_pulse`'s order for one search, shown with its parts. It ranks; it does not say a skill works |
 | **Prior** | The part of the score that comes from the search's own order, from 0.8 down to 0.2 |

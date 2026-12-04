@@ -775,7 +775,9 @@ export {
 } from "./agent-pulse.js";
 export {
     BECAUSE_LABEL,
+    BUYER_SIDE_REASONS,
     HAS_OUTCOME_LABEL,
+    PAID_REASONS,
     isUsageOutcome,
     budgetRefusal,
     isUsageReason,

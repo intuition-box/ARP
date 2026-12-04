@@ -186,10 +186,23 @@ describe('classifyCall', () => {
         outcome: 'paid_no_delivery',
         code: '500',
       });
+    });
+
+    test('only the proof came back: a settlement with blank content, or with a timeout (task 150, ADR 0205)', () => {
       expect(classifyCall(call({ response: { content: [], paymentResponse: settled } }))).toEqual({
-        outcome: 'paid_no_delivery',
+        outcome: 'paid_proof_only',
         code: null,
       });
+      expect(classifyCall(failure(`paid ${JSON.stringify(settled)}, then the request timed out`))).toEqual({
+        outcome: 'paid_proof_only',
+        code: null,
+      });
+      expect(classifyCall(failure(`paid ${JSON.stringify(settled)}, then 504 deadline exceeded`))).toEqual({
+        outcome: 'paid_proof_only',
+        code: '504',
+      });
+      // No settlement seen, so no payment is named: an ordinary timeout, the line's `timed-out`.
+      expect(classifyCall(failure('request timed out'))?.outcome).toBe('timeout');
     });
 
     test('a settlement with content back is ok; a shape the hook cannot read the content of stays ok', () => {

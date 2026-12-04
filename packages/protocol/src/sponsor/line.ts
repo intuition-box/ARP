@@ -1,6 +1,6 @@
 import {getAddress, isAddress, isHex, recoverTypedDataAddress, type Address, type Hex, type TypedDataDefinition} from "viem";
 
-import {isUsageOutcome, isUsageReason, type UsageOutcome, type UsageReason} from "../declare/usage-context.js";
+import {isUsageOutcome, isUsageReason, PAID_REASONS, type UsageOutcome, type UsageReason} from "../declare/usage-context.js";
 import {needShapeProblem} from "../declare/line-need.js";
 import {isReceiptHash} from "../line-evidence.js";
 import {isVersionDigest} from "../skill-version.js";
@@ -49,6 +49,11 @@ import type {X402Terms} from "../x402-terms.js";
  * `T1 = (agent, uses, V)`. `evidence` is the EIP-712 hash of a content receipt ARP's node signed for this agent,
  * over the same digest (`line-evidence.ts`); the receipt travels beside the request and becomes the level
  * `(T3, has evidence, content-receipt:<hash>)`. Both `""` for none. A version 5 request no longer verifies.
+ *
+ * **Still version 6 since task 150** (ADR `0205`): `reason` is a string in the struct, so two more closed words,
+ * `timed-out` and `proof-only`, change no typed data and nothing a signature covers. `proof-only` names its payment,
+ * as `no-delivery` does; `timed-out` may or may not. A service built before task 150 refuses a request that uses
+ * either word (`malformed`, `reason`) and accepts every other one.
  */
 export const LINE_REQUEST_TYPES = {
     LineRequest: [
@@ -268,7 +273,9 @@ async function verifyWith(
     const needProblem = needShapeProblem({need, outcome, reason});
     if (needProblem !== null) return {status: "malformed", reason: needProblem};
     if (need !== "" && payment !== "") return {status: "malformed", reason: "a need names a skill's word, and a paid endpoint has no SKILL.md"};
-    if (reason === "no-delivery" && payment === "") return {status: "malformed", reason: "no-delivery is paid, nothing received: it names its payment"};
+    if (reason !== "" && PAID_REASONS.has(reason) && payment === "") {
+        return {status: "malformed", reason: `${reason} is about a paid call: it names its payment`};
+    }
     if (typeof payTo !== "string" || typeof asset !== "string" || typeof price !== "string") return {status: "malformed", reason: "terms"};
     if (typeof termsAt !== "number" || !Number.isInteger(termsAt) || termsAt < 0) return {status: "malformed", reason: "termsAt"};
     if (payment === "" && (payTo !== "" || asset !== "" || price !== "" || termsAt !== 0)) {

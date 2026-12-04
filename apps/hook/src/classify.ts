@@ -3,19 +3,25 @@ import type { ToolCall } from './payload.ts';
 /**
  * Succeeded or failed, and how: the only thing the hook keeps from a call's outcome.
  *
- * | outcome | rule |
- * | --- | --- |
- * | `ok` | the call succeeded and nothing in the response flags an error |
- * | `tool_error` | the tool failed: `PostToolUseFailure`, MCP `isError`, HTTP 5xx, or a failure nothing below explains |
- * | `auth` | 401 or 403, or an authentication message — usually the operator's configuration |
- * | `timeout` | no answer in time |
- * | `unreachable` | DNS, TLS, connection refused or reset |
- * | `payment_required` | x402's challenge: a 402 or a `PaymentRequired` object, with no sign of refusal. **Not a failure**: it is the ordinary first answer of every x402 call |
- * | `payment_refused` | x402: the payment was refused or failed before it settled — insufficient funds, a rejected or invalid payment, `Settlement failed`, a settlement response with `success: false` or an `errorReason` |
- * | `paid_no_delivery` | a settlement is in the call's own payload (`success: true` and a transaction) and the call failed or came back with no content |
+ * | outcome | rule | the line's reason it matches (ADR `0205`) |
+ * | --- | --- | --- |
+ * | `ok` | the call succeeded and nothing in the response flags an error | — |
+ * | `tool_error` | the tool failed: `PostToolUseFailure`, MCP `isError`, HTTP 5xx, or a failure nothing below explains | — |
+ * | `auth` | 401 or 403, or an authentication message — usually the operator's configuration | — |
+ * | `timeout` | no answer in time | `timed-out` |
+ * | `unreachable` | DNS, TLS, connection refused or reset | — |
+ * | `payment_required` | x402's challenge: a 402 or a `PaymentRequired` object, with no sign of refusal. **Not a failure**: it is the ordinary first answer of every x402 call | — |
+ * | `payment_refused` | x402: the payment was refused or failed before it settled — insufficient funds, a rejected or invalid payment, `Settlement failed`, a settlement response with `success: false` or an `errorReason` | — |
+ * | `paid_proof_only` | a settlement is in the call's own payload (`success: true` and a transaction), and nothing else came back: the content is blank, or the call timed out | `proof-only`, or `no-delivery` when the payer holds the seller responsible |
+ * | `paid_no_delivery` | a settlement is in the call's own payload and the call failed otherwise: the seller answered, with an error | `no-delivery` |
+ *
+ * The third column is a correspondence, not a line: nothing turns a local outcome into a line (task 125). A paid
+ * call that came back with content is `ok` even when the content was useless: whether a result is usable is a
+ * judgement the hook does not make, so it sees only part of `no-delivery`.
+ * Until task 150 `paid_no_delivery` also held a settlement with blank content or a timeout.
  *
  * Kept to what one payload shows. Whether a `payment_required` was then paid is the **next** line of
- * that tool in that session (`ok` or `paid_no_delivery`): the log is appended, never rewritten, so no
+ * that tool in that session (`ok`, `paid_proof_only` or `paid_no_delivery`): the log is appended, never rewritten, so no
  * line is changed after the fact. A settlement counts only when the payload carries one: the MCP
  * transport puts it in `_meta["x402/payment-response"]`, and Claude Code hands the hook an MCP
  * result's content blocks and not its `_meta` (`test/fixtures/claude/mcp-post-tool-use.json`), so
@@ -39,6 +45,7 @@ export type Outcome =
   | 'unreachable'
   | 'payment_required'
   | 'payment_refused'
+  | 'paid_proof_only'
   | 'paid_no_delivery';
 
 /** Every outcome but `ok` and the x402 challenge, which is a step and not a failure. */
@@ -194,7 +201,7 @@ export function classifyCall(call: ToolCall): Classified | null {
     call.event === 'PostToolUseFailure' || call.error !== null || flaggedError(call.response);
   const status = statusOf(call);
   if (!failed && (status === null || status < 400)) {
-    return settlementIn(call) && emptyContent(call.response) ? { outcome: 'paid_no_delivery', code: null } : { outcome: 'ok', code: null };
+    return settlementIn(call) && emptyContent(call.response) ? { outcome: 'paid_proof_only', code: null } : { outcome: 'ok', code: null };
   }
 
   const text = failureText(call);
@@ -205,7 +212,9 @@ export function classifyCall(call: ToolCall): Classified | null {
   const challenge = status === 402 || (status === null && (found.includes(402) || CHALLENGE.test(text)));
   const match = after ?? (challenge ? 402 : null);
   const code = match === null ? null : String(match);
-  if (settlementIn(call)) return { outcome: 'paid_no_delivery', code: after === null ? null : String(after) };
+  if (settlementIn(call)) {
+    return { outcome: TIMEOUT.test(text) ? 'paid_proof_only' : 'paid_no_delivery', code: after === null ? null : String(after) };
+  }
   const refused =
     anyIn(call.response, isUnsettled) || REFUSED.test(text) || ((challenge || ABOUT_PAYMENT.test(text)) && REFUSED_IN_X402.test(text));
   if (refused) {

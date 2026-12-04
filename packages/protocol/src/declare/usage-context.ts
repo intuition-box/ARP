@@ -36,7 +36,7 @@ import {BECAUSE_LABEL, HAS_OUTCOME_LABEL, USAGE_OUTCOMES, USAGE_REASONS, type Us
  * `0049`), and whoever reads this reads who wrote it.
  */
 // The closed words, in a module with no dependency so the runtime hook can read lines (task 99, ADR `0168`).
-export {BECAUSE_LABEL, HAS_OUTCOME_LABEL, USAGE_OUTCOMES, USAGE_REASONS, type UsageOutcome, type UsageReason} from "./usage-words.js";
+export {BECAUSE_LABEL, BUYER_SIDE_REASONS, HAS_OUTCOME_LABEL, PAID_REASONS, USAGE_OUTCOMES, USAGE_REASONS, type UsageOutcome, type UsageReason} from "./usage-words.js";
 
 export type UsageContextRefusal = {
     status: "refused";

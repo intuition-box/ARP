@@ -196,7 +196,10 @@ What each part is worth to you as a reader:
 - **An x402 line** names the settlement transaction and the URL paid with every query value removed
   (`?city=paris` becomes `?city=`). The terms the endpoint's `402` asked for (payee, asset, price) are
   not on the line: the payer signed them in its request, which the sponsoring service keeps. Check the payment on its own chain; the payer is the token's `Transfer`, never
-  the transaction's sender.
+  the transaction's sender. A failure `because timed-out` (no response before the buyer stopped
+  waiting) or `because proof-only` (the payment's proof came back, the result did not) is the buyer's
+  side of the call and says nothing against the endpoint; `no-delivery` says the seller answered with
+  nothing usable, and before 2026-12-04 it meant any paid call with nothing back.
 - **The closed words** (`has outcome`, `because`, `needs`, `with`, the outcomes and reasons) **are plain
   strings**, so anybody's triple with the same word has the same id. Key on the
   structure, a `has outcome` whose subject is a `uses` line, never on a predicate alone.

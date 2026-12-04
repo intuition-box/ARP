@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-04 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-194 decisions. Newest last. `choices/README.md` says when to write one.
+195 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -31,7 +31,7 @@ Read these before relying on them.
 - **0101** (Proposed; the v2 receipt itself is the user's decision (2026-10-30), the shape is this task's) — The hire receipt v2 names the one verifier it is for, and the hirer chooses it
 - **0113** (Deferred (mainnet port). The user's decision, 2026-11-02: « intéressant mais inutile en) — Who may speak for an agent's identity: trusted writers, the market, then ambiguity
 - **0137** (Accepted. Its design is open.) — ARP will compute a score
-- **0138** (Accepted. Amended by ADR `0159`, 2026-11-09: a fifth reason, `no-delivery`.) — A line is written in form B, has a closed reason, and money does not weigh in the score
+- **0138** (Accepted. Amended by ADR `0159`, 2026-11-09: a fifth reason, `no-delivery`. Amended by ADR `0205`, 2026-12-04: a sixth and a seventh, `timed-out` and `proof-only`, which weigh nothing in the score.) — A line is written in form B, has a closed reason, and money does not weigh in the score
 - **0140** (Accepted; its "writes `worked` never" superseded by `0169` (2026-11-10)) — The hook records a skill's failure, in one file, and writes `worked` never
 - **0144** (Accepted. Amended by ADR `0159`, 2026-11-09: a line about an endpoint is sponsored when it names a payment the agent made. Its context's "a server holding an agent key does not run the search package" holds until ADR `0201`, 2026-11-12: such a server runs only the bundled copy.) — A sponsored line asks no proof of use, and its key stays out of the plugin's server
 - **0145** (Accepted. Amended 2026-11-06 for the Claude Code plugin, at the end: it no longer goes through `npx`.) — The published CLI carries viem and has no dependency
@@ -39,6 +39,7 @@ Read these before relying on them.
 - **0152** (Accepted; §5, §6 and §6's 2026-11-10 amendment reversed by ADR `0197` (2026-11-11: the) — The landing is one camera through a galaxy, and the claim field is on it
 - **0154** (Proposed) — Public read pages are dated static snapshots, not a live endpoint
 - **0155** (Accepted. Amended by ADR `0161` (2026-11-10): ARP's hosted read-only MCP endpoint receives the words of a caller who chooses it, and keeps none; point 3 holds for everything a person installs.) — A word names a node through a local alias table; the words never leave the machine
+- **0159** (Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`.) — An x402 line names its payment in one more level, and a feed keeps it only when the payment checks
 - **0164** (Accepted (the user saw both versions, 2026-11-10; on `feat/95-agent-lines`)) — The agent page leads with lines, and shows no payment yet
 - **0169** (Accepted. **Amended by ADR `0179`** (2026-11-10): asked when the skill loads, read at `Stop`, never continuing the turn; points 1, 2, the loop guard and the token cost below are superseded there.) — The model says whether a skill worked, at the end of a turn, once per skill
 - **0182** (Accepted (the user approved the design, 2026-11-10)) — Before you install answers the questions a person asks, in the content column
@@ -183,7 +184,7 @@ Read these before relying on them.
 | [0135](0135-a-declaration-can-carry-a-domain-and-an-outcome.md) | 2026-11-05 | Accepted | A declaration can carry a domain and an outcome, written by the declarer |
 | [0136](0136-the-product-is-the-search.md) | 2026-11-05 | Accepted | The product is the search |
 | [0137](0137-arp-will-compute-a-score.md) | 2026-11-05 | Accepted. Its design is open. | ARP will compute a score |
-| [0138](0138-a-line-is-form-b-and-money-does-not-weigh.md) | 2026-11-05 | Accepted. Amended by ADR `0159`, 2026-11-09: a fifth reason, `no-delivery`. | A line is written in form B, has a closed reason, and money does not weigh in the score |
+| [0138](0138-a-line-is-form-b-and-money-does-not-weigh.md) | 2026-11-05 | Accepted. Amended by ADR `0159`, 2026-11-09: a fifth reason, `no-delivery`. Amended by ADR `0205`, 2026-12-04: a sixth and a seventh, `timed-out` and `proof-only`, which weigh nothing in the score. | A line is written in form B, has a closed reason, and money does not weigh in the score |
 | [0139](0139-one-search-two-kinds-of-result.md) | 2026-11-05 | Accepted | One search, two kinds of result, and four uses for an agent you can call |
 | [0140](0140-the-hook-records-a-skills-failure-and-only-that.md) | 2026-11-05 | Accepted; its "writes `worked` never" superseded by `0169` (2026-11-10) | The hook records a skill's failure, in one file, and writes `worked` never |
 | [0141](0141-an-agent-line-carries-the-receipt-of-the-hire.md) | 2026-11-05 | Accepted | An agent's line carries the receipt of the hire, and is read from the index first |
@@ -204,7 +205,7 @@ Read these before relying on them.
 | [0155](0155-words-to-the-tree-stay-local.md) | 2026-11-09 | Accepted. Amended by ADR `0161` (2026-11-10): ARP's hosted read-only MCP endpoint receives the words of a caller who chooses it, and keeps none; point 3 holds for everything a person installs. | A word names a node through a local alias table; the words never leave the machine |
 | [0156](0156-the-8004-sieve-orders-the-directory.md) | 2026-11-09 | Accepted | The 8004 sieve orders the agent directory, and only callable endpoints count |
 | [0157](0157-installs-offer-sharing-off-by-default.md) | 2026-11-09 | Accepted | Every install offers sharing once, off unless the person agrees |
-| [0159](0159-an-x402-line-names-its-payment-and-a-feed-checks-it.md) | 2026-11-09 | Accepted | An x402 line names its payment in one more level, and a feed keeps it only when the payment checks |
+| [0159](0159-an-x402-line-names-its-payment-and-a-feed-checks-it.md) | 2026-11-09 | Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`. | An x402 line names its payment in one more level, and a feed keeps it only when the payment checks |
 | [0160](0160-a-paying-network-is-added-by-configuration-and-the-demo-pays-on-base-sepolia.md) | 2026-11-09 | Accepted | A paying network is added by configuration, and the demo agent pays on Base Sepolia |
 | [0161](0161-a-hosted-read-only-mcp-endpoint.md) | 2026-11-10 | Accepted | A hosted read-only MCP endpoint, opt-in, that keeps no word it receives |
 | [0162](0162-the-x402-feed-names-the-endpoint-exactly-as-it-was-paid.md) | 2026-11-10 | Accepted | The x402 feed names the endpoint exactly as it was paid, and the tool atom stays canonical |
@@ -243,3 +244,4 @@ Read these before relying on them.
 | [0202](0202-the-backlog-leaves-the-public-repository.md) | 2026-11-12 | Accepted | The backlog leaves the public repository |
 | [0203](0203-ask-to-share-at-the-first-install.md) | 2026-12-04 | Accepted | Ask whether to share at the first install or skill load, and tell the person where a line is public |
 | [0204](0204-what-the-hosted-services-count.md) | 2026-12-04 | Accepted | What the hosted services count, and what they never count |
+| [0205](0205-two-buyer-side-reasons-never-count-against-the-endpoint.md) | 2026-12-04 | Accepted | Two buyer-side reasons, `timed-out` and `proof-only`, never count against the endpoint |

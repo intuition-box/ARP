@@ -122,7 +122,8 @@ const feeds: Record<string, unknown> = {};
 for (const url of FEEDS) {
     // ARP's published layout; the schema is checked on the next line, and every check reads the chain, not this file.
     const feed = (await (await fetch(url)).json()) as {schema: string; generated_at: string; records: FeedRecord[]};
-    if (feed.schema !== "arp.x402-outcomes/4") throw new Error(`unexpected schema ${String(feed.schema)} at ${url}`);
+    // `/5` (task 150) changed `by_endpoint` only; the records this reads are the same in both.
+    if (feed.schema !== "arp.x402-outcomes/4" && feed.schema !== "arp.x402-outcomes/5") throw new Error(`unexpected schema ${String(feed.schema)} at ${url}`);
     feeds[url] = {
         schema: feed.schema,
         generated_at: feed.generated_at,

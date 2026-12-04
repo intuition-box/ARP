@@ -23231,10 +23231,12 @@ var init_line_need = __esm(() => {
 });
 
 // ../../packages/protocol/dist/declare/usage-words.js
-var USAGE_OUTCOMES2, HAS_OUTCOME_LABEL2 = "has outcome", USAGE_REASONS2, BECAUSE_LABEL2 = "because";
+var USAGE_OUTCOMES2, HAS_OUTCOME_LABEL2 = "has outcome", USAGE_REASONS2, BECAUSE_LABEL2 = "because", BUYER_SIDE_REASONS, PAID_REASONS;
 var init_usage_words = __esm(() => {
   USAGE_OUTCOMES2 = ["worked", "failed"];
-  USAGE_REASONS2 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery"];
+  USAGE_REASONS2 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"];
+  BUYER_SIDE_REASONS = new Set(["timed-out", "proof-only"]);
+  PAID_REASONS = new Set(["no-delivery", "proof-only"]);
 });
 
 // ../../packages/protocol/dist/pulse-usage.js
@@ -26154,6 +26156,8 @@ function lineWeight(line, context, weights = SIGNAL_WEIGHTS) {
     return 0;
   if (line.outcome === "failed" && line.reasons.length > 0) {
     const applies = line.reasons.some((reason) => {
+      if (BUYER_SIDE_REASONS.has(reason))
+        return false;
       if (reason === "not-the-right-tool")
         return exact;
       const need = NEEDS[reason];
@@ -26211,8 +26215,9 @@ function scoreSkill(input) {
     version: SCORE_VERSION
   };
 }
-var SCORE_VERSION = "pulse-score-3", PRIOR_TOP = 0.8, PRIOR_BOTTOM = 0.2, WALLETS_TO_MOVE = 3, NEEDS, SIGNAL_WEIGHTS;
+var SCORE_VERSION = "pulse-score-4", PRIOR_TOP = 0.8, PRIOR_BOTTOM = 0.2, WALLETS_TO_MOVE = 3, NEEDS, SIGNAL_WEIGHTS;
 var init_pulse_score = __esm(() => {
+  init_usage_context();
   NEEDS = {
     "missing-key": "key",
     "missing-program": "program",
@@ -36092,8 +36097,8 @@ function lineFromArgs(args, env = process.env) {
   const terms = termsFromArgs(args);
   if (terms instanceof Error)
     return terms;
-  if (args.reason === "no-delivery" && args.paymentTx === undefined) {
-    return new Error("--reason no-delivery means paid, nothing received: it takes --payment-tx and --network");
+  if (args.reason !== undefined && isUsageReason2(args.reason) && PAID_REASONS.has(args.reason) && args.paymentTx === undefined) {
+    return new Error(`--reason ${args.reason} is about a paid call: it takes --payment-tx and --network`);
   }
   let toolUrl = args.toolUrl;
   if (args.paymentTx !== undefined) {
@@ -36488,8 +36493,8 @@ var init_tools = __esm(() => {
           },
           reason: {
             type: "string",
-            enum: ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery"],
-            description: "Optional, with `outcome: failed`. Why it failed, one more paid triple per tool. An agent that can " + "supply what was missing is not told this failure concerns it. `no-delivery`: paid, got nothing back."
+            enum: ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"],
+            description: "Optional, with `outcome: failed`. Why it failed, one more paid triple per tool. An agent that can " + "supply what was missing is not told this failure concerns it. `no-delivery`: paid, the seller answered, " + "nothing usable. `timed-out`: you stopped waiting before any response. `proof-only`: the payment's proof came " + "back, the result did not. The last two are your side of the call and never count against the tool."
           },
           needs: {
             type: "string",
@@ -43489,10 +43494,12 @@ var init_tool_thing2 = __esm(() => {
 });
 
 // ../../packages/protocol/src/declare/usage-words.ts
-var USAGE_OUTCOMES3, HAS_OUTCOME_LABEL3 = "has outcome", USAGE_REASONS3, BECAUSE_LABEL3 = "because";
+var USAGE_OUTCOMES3, HAS_OUTCOME_LABEL3 = "has outcome", USAGE_REASONS3, BECAUSE_LABEL3 = "because", BUYER_SIDE_REASONS2, PAID_REASONS2;
 var init_usage_words2 = __esm(() => {
   USAGE_OUTCOMES3 = ["worked", "failed"];
-  USAGE_REASONS3 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery"];
+  USAGE_REASONS3 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"];
+  BUYER_SIDE_REASONS2 = new Set(["timed-out", "proof-only"]);
+  PAID_REASONS2 = new Set(["no-delivery", "proof-only"]);
 });
 
 // ../../packages/protocol/src/skill-version.ts

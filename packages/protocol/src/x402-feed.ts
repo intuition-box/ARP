@@ -10,7 +10,7 @@ import {
 import {getAddress, recoverTypedDataAddress, type Address, type Hex, type TypedDataDefinition} from "viem";
 
 import {normaliseToolUrl} from "./declare/tool-thing.js";
-import {isUsageOutcome, isUsageReason, type UsageOutcome} from "./declare/usage-context.js";
+import {BUYER_SIDE_REASONS, isUsageOutcome, isUsageReason, type UsageOutcome} from "./declare/usage-context.js";
 import {redactEndpointUrl} from "./endpoint-redaction.js";
 import {lineTermsOf, readArchivedLineRequest, type LineRequestTypedDataJson, type SignedLineRequest} from "./sponsor/line.js";
 import {privateProbeTarget} from "./verify/probe.js";
@@ -59,8 +59,12 @@ import type {PayeeSource} from "./x402-terms.js";
  * sponsoring service checked when it wrote the line, against its probe's dated reading or a live read, and
  * kept the answer beside the request: `payee_check` is `probe`, `live` or `unchecked`. `by_endpoint` counts
  * only the checked records, with the unchecked ones beside them. Schema 4, because `by_endpoint` changed meaning.
+ *
+ * **A failure on the buyer's side is not the endpoint's** (task 150, ADR `0205`): a record whose reasons are all
+ * `timed-out` or `proof-only` stays in `records`, and `by_endpoint` counts it in `buyer_side`, never in `failed`.
+ * Schema 5, because `failed` changed meaning and `buyer_side` is new.
  */
-export const X402_FEED_SCHEMA = "arp.x402-outcomes/4";
+export const X402_FEED_SCHEMA = "arp.x402-outcomes/5";
 
 export type X402FeedRecord = {
     /**
@@ -119,6 +123,15 @@ export type X402FeedRecord = {
     payee_checked_at: string | null;
 };
 
+/**
+ * Whether a record is a failure on the buyer's side of the call (ADR `0205`): every reason it gives is `timed-out`
+ * or `proof-only`. A failure that also names a reason against the endpoint stays the endpoint's.
+ */
+function buyerSide(record: Pick<X402FeedRecord, "outcome" | "reason">): boolean {
+    if (record.outcome !== "failed" || record.reason === null || record.reason === "") return false;
+    return record.reason.split(",").every((reason) => isUsageReason(reason) && BUYER_SIDE_REASONS.has(reason));
+}
+
 /** EIP-712 typed data in JSON and the signature over it: viem's `verifyTypedData` takes both as they are. */
 export type X402SignedRequest = {typed_data: LineRequestTypedDataJson; signature: Hex};
 
@@ -138,8 +151,11 @@ export type X402EndpointSummary = {
     /** Records whose payment the endpoint's own reading names as its payee. */
     records: number;
     worked: number;
+    /** Failures held against the endpoint: every failure but those on the buyer's side. */
     failed: number;
     no_delivery: number;
+    /** Failures whose every reason is on the buyer's side, `timed-out` or `proof-only` (ADR `0205`): not in `failed`. */
+    buyer_side: number;
     /** Distinct paying addresses. Several can be one person. */
     payers: number;
     /** Records about this endpoint whose payee no reading confirmed, counted in nothing above. */
@@ -194,7 +210,7 @@ export type X402FeedConfig = {
 
 export const X402_FEED_NOTE =
     "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " +
-    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint counts a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.";
+    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint counts a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.";
 
 type Level = {
     termId: string;
@@ -532,14 +548,15 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
     const byEndpoint: Record<string, X402EndpointSummary> = {};
     const payersOf = new Map<string, Set<string>>();
     for (const record of records) {
-        const summary = (byEndpoint[record.endpoint_canonical] ??= {records: 0, worked: 0, failed: 0, no_delivery: 0, payers: 0, unchecked: 0});
+        const summary = (byEndpoint[record.endpoint_canonical] ??= {records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0});
         // A payment no reading names as the endpoint's is not counted as one to the endpoint (ADR `0189`).
         if (record.payee_check === "unchecked") {
             summary.unchecked += 1;
             continue;
         }
         summary.records += 1;
-        summary[record.outcome] += 1;
+        if (buyerSide(record)) summary.buyer_side += 1;
+        else summary[record.outcome] += 1;
         if (record.reason?.split(",").includes("no-delivery") === true) summary.no_delivery += 1;
         payersOf.set(record.endpoint_canonical, (payersOf.get(record.endpoint_canonical) ?? new Set()).add(key(record.payer)));
         summary.payers = payersOf.get(record.endpoint_canonical)?.size ?? 0;

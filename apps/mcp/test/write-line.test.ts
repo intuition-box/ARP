@@ -15,6 +15,7 @@ import {
     type SignedContentReceipt,
     type SignedLineRequest,
     type X402TransferReads,
+    USAGE_REASONS,
 } from "@arp-protocol/core";
 import {getAddress, type Hex} from "viem";
 import {privateKeyToAccount} from "viem/accounts";
@@ -23,6 +24,7 @@ import {afterEach, describe, expect, it} from "vitest";
 import type {AgentSender} from "../src/desktop/agent-key.js";
 import {writeLine, type LoopConfig} from "../src/desktop/loop.js";
 import {lineFromArgs, writeLineChecked} from "../src/line.js";
+import {TOOLS} from "../src/tools.js";
 
 const ATOM = `0x${"77".repeat(32)}` as Hex;
 const MULTI_VAULT = "0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91";
@@ -309,10 +311,24 @@ describe("lineFromArgs", () => {
         expect(lineFromArgs({...args, outcome: "failed", reason: "missing-key", ...TERMS_ARGS})).toBeInstanceOf(Error);
     });
 
-    it("refuses no-delivery without a payment: it means paid, nothing received", () => {
-        const refused = lineFromArgs({...args, outcome: "failed", reason: "no-delivery"});
-        expect(refused).toBeInstanceOf(Error);
-        expect((refused as Error).message).toContain("--payment-tx"); // checked to be an Error on the line above
+    it("refuses no-delivery and proof-only without a payment: both are about a paid call", () => {
+        for (const reason of ["no-delivery", "proof-only"]) {
+            const refused = lineFromArgs({...args, outcome: "failed", reason});
+            expect(refused).toBeInstanceOf(Error);
+            expect((refused as Error).message).toContain(`--reason ${reason} is about a paid call`); // checked to be an Error on the line above
+        }
+    });
+
+    it("takes timed-out with or without a payment, and proof-only with one (ADR 0205)", () => {
+        const tx = `0x${"ab".repeat(32)}`;
+        expect(lineFromArgs({...args, outcome: "failed", reason: "timed-out"})).toMatchObject({reason: "timed-out"});
+        for (const reason of ["timed-out", "proof-only"]) {
+            const toolUrl = "https://api.example.com/x402/weather";
+            expect(lineFromArgs({...args, ...TERMS_ARGS, toolUrl, outcome: "failed", reason, paymentTx: tx, network: "eip155:8453"})).toMatchObject({
+                reason,
+                payment: {network: "eip155:8453", txHash: tx},
+            });
+        }
     });
 
     it("takes --needs on a missing program or key, and --with on a worked line (ADR 0166)", () => {
@@ -517,5 +533,13 @@ describe("writeLineChecked", () => {
             await expect(writeLine(config, agent, {...PAID, toolUrl: "https://user:pass@api.example.com/x"})).rejects.toThrow(/credentials/);
             expect(asked).toEqual([]);
         });
+    });
+});
+
+describe("arp_declare_used's reasons", () => {
+    it("are the closed set, buyer's side included (ADR 0205)", () => {
+        const tool = TOOLS.find((one) => one.name === "arp_declare_used");
+        const reason = (tool?.inputSchema.properties as Record<string, {enum?: readonly string[]}> | undefined)?.["reason"]; // the schema is a literal
+        expect(reason?.enum).toEqual([...USAGE_REASONS]);
     });
 });

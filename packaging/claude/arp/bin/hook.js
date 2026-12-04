@@ -948,7 +948,7 @@ function classifyCall(call) {
   const failed = call.event === "PostToolUseFailure" || call.error !== null || flaggedError(call.response);
   const status = statusOf(call);
   if (!failed && (status === null || status < 400)) {
-    return settlementIn(call) && emptyContent(call.response) ? { outcome: "paid_no_delivery", code: null } : { outcome: "ok", code: null };
+    return settlementIn(call) && emptyContent(call.response) ? { outcome: "paid_proof_only", code: null } : { outcome: "ok", code: null };
   }
   const text = failureText(call);
   if (CANCELLED.test(text))
@@ -958,8 +958,9 @@ function classifyCall(call) {
   const challenge = status === 402 || status === null && (found.includes(402) || CHALLENGE.test(text));
   const match = after ?? (challenge ? 402 : null);
   const code = match === null ? null : String(match);
-  if (settlementIn(call))
-    return { outcome: "paid_no_delivery", code: after === null ? null : String(after) };
+  if (settlementIn(call)) {
+    return { outcome: TIMEOUT.test(text) ? "paid_proof_only" : "paid_no_delivery", code: after === null ? null : String(after) };
+  }
   const refused = anyIn(call.response, isUnsettled) || REFUSED.test(text) || (challenge || ABOUT_PAYMENT.test(text)) && REFUSED_IN_X402.test(text);
   if (refused) {
     return { outcome: "payment_refused", code };
@@ -1342,8 +1343,10 @@ function toolThing2(url) {
 // ../../packages/protocol/src/declare/usage-words.ts
 var USAGE_OUTCOMES3 = ["worked", "failed"];
 var HAS_OUTCOME_LABEL3 = "has outcome";
-var USAGE_REASONS3 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery"];
+var USAGE_REASONS3 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"];
 var BECAUSE_LABEL3 = "because";
+var BUYER_SIDE_REASONS2 = new Set(["timed-out", "proof-only"]);
+var PAID_REASONS2 = new Set(["no-delivery", "proof-only"]);
 
 // ../../packages/protocol/src/skill-version.ts
 var LABEL = /^sha256:([0-9a-f]{64})$/;

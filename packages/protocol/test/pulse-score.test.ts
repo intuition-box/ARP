@@ -57,7 +57,7 @@ describe("scoreSkill", () => {
             const {score, version} = scoreSkill({rank: 3, total: 10, worked, failed});
             expect(score).toBeGreaterThanOrEqual(0);
             expect(score).toBeLessThanOrEqual(1);
-            expect(version).toBe("pulse-score-3");
+            expect(version).toBe("pulse-score-4");
         }
     });
 
@@ -115,6 +115,15 @@ describe("lineWeight", () => {
         expect(lineWeight({...failed("not-the-right-tool"), domain: "video-editing"}, video())).toBe(0);
     });
 
+    it("never counts a failure on the buyer's side of the call, in any domain, for anyone (ADR 0205)", () => {
+        for (const reason of ["timed-out", "proof-only"] as const) {
+            expect(lineWeight(failed(reason), video())).toBe(0);
+            expect(lineWeight(failed(reason), {domain: null, near: new Set(), canProvide: new Set()})).toBe(0);
+        }
+        expect(lineWeight(failed("no-delivery"), video())).toBe(1);
+        expect(lineWeight(failed("timed-out", "no-delivery"), video())).toBe(1);
+    });
+
     it("gives a proof no more weight than a declaration today", () => {
         expect(lineWeight({...worked, domain: "video", proven: true}, video())).toBe(1);
     });
@@ -155,6 +164,11 @@ describe("signalOf", () => {
             line("0xB", ["video"], ["failed"]),
         );
         expect(signalOf(read, video({canProvide: new Set(["key"])}))).toMatchObject({failuresThatDoNotApply: 1, heard: {failed: 1}});
+    });
+
+    it("leaves three wallets' timed-out lines out of the score, as failures that do not apply", () => {
+        const read = usage(...["0xA", "0xB", "0xC"].map((wallet) => line(wallet, ["video"], ["failed"], ["timed-out"])));
+        expect(signalOf(read, video())).toMatchObject({failed: 0, failuresThatDoNotApply: 3, heard: none});
     });
 
     it("does not call a failure in another domain one that does not apply", () => {

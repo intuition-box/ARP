@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-04 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-143 entries, one per completed task. Written by `task-verifier` on a pass.
+144 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -147,5 +147,6 @@
 | [135](135-an-engagement-loop.md) | `docs/tasks/147-an-engagement-loop.md` | PASS | An engagement loop: the question earlier, the index at install, the page after a send |
 | [136](136-found-by-agents.md) | `docs/tasks/148-found-by-agents.md` | PASS | Found by agents |
 | [137](137-the-funnel-is-counted.md) | `docs/tasks/149-the-funnel-is-counted.md` | PASS | The funnel is counted |
+| [138](138-two-buyer-side-reasons.md) | `docs/tasks/150-two-buyer-side-reasons.md` | PASS | Two buyer-side reasons, never held against the endpoint |
 | [139](139-the-signal-generator-spec-completed.md) | `docs/tasks/151-the-signal-generator-spec-completed.md` | PASS (round 2) | The signal-generator spec, completed for the adapter's author |
 | [140](140-lines-from-outside.md) | `docs/tasks/152-lines-from-outside.md` | PASS | Lines from outside, measured |

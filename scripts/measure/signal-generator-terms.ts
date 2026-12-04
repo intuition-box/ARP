@@ -43,6 +43,8 @@ const WORDS: {word: string; role: string; source: string}[] = [
     {word: "missing-file", role: "object of because", source: "declare/usage-words.ts USAGE_REASONS"},
     {word: "not-the-right-tool", role: "object of because", source: "declare/usage-words.ts USAGE_REASONS"},
     {word: "no-delivery", role: "object of because", source: "declare/usage-words.ts USAGE_REASONS"},
+    {word: "timed-out", role: "object of because, the buyer's side (task 150)", source: "declare/usage-words.ts USAGE_REASONS"},
+    {word: "proof-only", role: "object of because, the buyer's side (task 150)", source: "declare/usage-words.ts USAGE_REASONS"},
     {word: "tool", role: "root of the domain tree", source: "apps/mcp/src/config.ts DOMAIN_ROOT"},
 ];
 

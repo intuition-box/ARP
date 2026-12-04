@@ -13,6 +13,7 @@ import {
   isUsageReason,
   needShapeProblem,
   normaliseCategoryLabel,
+  PAID_REASONS,
   readDomainTree,
   redactEndpointUrl,
   resolveDomain,
@@ -89,8 +90,9 @@ export function lineFromArgs(args: {
   if (args.paymentTx !== undefined && !/^0x[0-9a-fA-F]{64}$/.test(args.paymentTx)) return new Error('--payment-tx is a 32-byte transaction hash');
   const terms = termsFromArgs(args);
   if (terms instanceof Error) return terms;
-  if (args.reason === 'no-delivery' && args.paymentTx === undefined) {
-    return new Error('--reason no-delivery means paid, nothing received: it takes --payment-tx and --network');
+  // `no-delivery` and `proof-only` are about a paid call; `timed-out` may name a payment or not (ADR `0205`).
+  if (args.reason !== undefined && isUsageReason(args.reason) && PAID_REASONS.has(args.reason) && args.paymentTx === undefined) {
+    return new Error(`--reason ${args.reason} is about a paid call: it takes --payment-tx and --network`);
   }
   // The line names the URL as it was called, beside the tool's canonical atom (ADR `0162`), with its values
   // removed before anything is signed (ADR `0186`): `?city=paris` is written `?city=`.

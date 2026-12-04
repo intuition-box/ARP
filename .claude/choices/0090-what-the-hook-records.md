@@ -3,6 +3,8 @@
 **Status:** Accepted. Extended 2026-10-30 by task 33i — see "Extension: captures" at the end.
 Outcome list amended 2026-11-11 by task 125 (`docs/tasks/125-a-402-is-not-a-refusal.md`): `payment` is
 split into `payment_required` (x402's first 402, not a failure), `payment_refused` and `paid_no_delivery`.
+Amended again 2026-12-04 by task 150 (ADR `0205`): `paid_proof_only`, a settlement with nothing else back or a
+timeout after it, leaves `paid_no_delivery`.
 **Date:** 2026-10-30
 **Triggered by:** task `docs/tasks/33-one-installer.md` 33a, and its first `task-verifier` FAIL.
 Post-mortem `.claude/learning/23-one-installer-33a.md`.
@@ -31,7 +33,7 @@ the log verbatim, because `normaliseToolUrl` keeps the query.
 - the call id;
 - the payload's format, `claude` or `grok`;
 - an outcome: `ok`, `tool_error`, `auth`, `timeout`, `unreachable` or ~~`payment`~~ (since
-  2026-11-11, task 125: `payment_required`, `payment_refused` or `paid_no_delivery`; see the header);
+  2026-11-11, task 125: `payment_required`, `payment_refused` or `paid_no_delivery`; since 2026-12-04, task 150, also `paid_proof_only`; see the header);
 - at most a status code;
 - the duration the runtime measured;
 - the response's size;

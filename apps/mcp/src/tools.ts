@@ -301,10 +301,12 @@ export const TOOLS = [
         },
         reason: {
           type: 'string',
-          enum: ['missing-key', 'missing-program', 'missing-file', 'not-the-right-tool', 'no-delivery'],
+          enum: ['missing-key', 'missing-program', 'missing-file', 'not-the-right-tool', 'no-delivery', 'timed-out', 'proof-only'],
           description:
             'Optional, with `outcome: failed`. Why it failed, one more paid triple per tool. An agent that can ' +
-            'supply what was missing is not told this failure concerns it. `no-delivery`: paid, got nothing back.',
+            'supply what was missing is not told this failure concerns it. `no-delivery`: paid, the seller answered, ' +
+            'nothing usable. `timed-out`: you stopped waiting before any response. `proof-only`: the payment\'s proof came ' +
+            'back, the result did not. The last two are your side of the call and never count against the tool.',
         },
         needs: {
           type: 'string',

@@ -122,10 +122,10 @@ describe("buildX402Feed", () => {
         ]);
         expect(feed.signed_requests_from).toBeNull();
         // Keyed by the canonical URL, so every spelling of one endpoint counts under one key; no terms, so unchecked.
-        expect(feed.by_endpoint[ENDPOINT]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, payers: 0, unchecked: 1});
+        expect(feed.by_endpoint[ENDPOINT]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 1});
         expect(feed.skipped).toEqual({count: 0, reasons: {}});
         expect(feed.trace.chain).toBe("eip155:13579");
-        expect(feed.schema).toBe("arp.x402-outcomes/4");
+        expect(feed.schema).toBe("arp.x402-outcomes/5");
         expect(feed.note).toContain("3 distinct wallets");
     });
 
@@ -398,7 +398,34 @@ describe("the request the payer signed (task 121, ADR 0188)", () => {
         it("counts a record whose terms the probe's reading named, with its price and the reading's time", async () => {
             const feed = await feedWith({}, {payee_check: "probe", payee_checked_at: 1_762_700_000});
             expect(feed.records.map((r) => [r.price, r.payee_check, r.payee_checked_at])).toEqual([["20000", "probe", "2025-11-09T14:53:20.000Z"]]);
-            expect(feed.by_endpoint[ENDPOINT]).toEqual({records: 1, worked: 0, failed: 1, no_delivery: 1, payers: 1, unchecked: 0});
+            expect(feed.by_endpoint[ENDPOINT]).toEqual({records: 1, worked: 0, failed: 1, no_delivery: 1, buyer_side: 0, payers: 1, unchecked: 0});
+        });
+
+        it("counts a failure on the buyer's side in buyer_side, never in failed (task 150, ADR 0205)", async () => {
+            const signed = await signLineRequest(request(AGENT.address), 13579, AGENT);
+            const probed = {...signed, payee_check: "probe", payee_checked_at: 1_762_700_000};
+            const because = (reasons: string[]) => {
+                const rows = line(0, AGENT.address.toLowerCase()).filter((r) => r.predicate_id !== PRED.because);
+                const one = line(0, AGENT.address.toLowerCase()).find((r) => r.predicate_id === PRED.because) as Row; // line() writes one
+                return [...rows, ...reasons.map((label, n) => ({...one, term_id: id(50 + n), object: {...one.object, term_id: id(1050 + n), label, data: label}}))];
+            };
+            const cases: [string[], {failed: number; no_delivery: number; buyer_side: number}][] = [
+                [["timed-out"], {failed: 0, no_delivery: 0, buyer_side: 1}],
+                [["proof-only"], {failed: 0, no_delivery: 0, buyer_side: 1}],
+                [["timed-out", "proof-only"], {failed: 0, no_delivery: 0, buyer_side: 1}],
+                // A reason against the endpoint keeps the failure the endpoint's.
+                [["no-delivery", "timed-out"], {failed: 1, no_delivery: 1, buyer_side: 0}],
+            ];
+            for (const [reasons, counts] of cases) {
+                const feed = await buildX402Feed(
+                    config(because(reasons), {
+                        readsFor: () => recordedReads(paidBy(AGENT.address)),
+                        signedRequests: store(probed),
+                    }),
+                );
+                expect(feed.records.map((r) => r.reason)).toEqual([[...reasons].sort().join(",")]);
+                expect(feed.by_endpoint[ENDPOINT]).toEqual({records: 1, worked: 0, payers: 1, unchecked: 0, ...counts});
+            }
         });
 
         it("keeps a record the service could not check, and counts it apart", async () => {

@@ -2,7 +2,7 @@ import {decodeFunctionData, type Hex} from "viem";
 import {describe, expect, it} from "vitest";
 
 import {multiVaultDeclareAbi} from "../src/declare/multivault.js";
-import {isUsageOutcome, isUsageReason, prepareUsageContext, USAGE_REASONS} from "../src/declare/usage-context.js";
+import {BUYER_SIDE_REASONS, isUsageOutcome, isUsageReason, PAID_REASONS, prepareUsageContext, USAGE_REASONS} from "../src/declare/usage-context.js";
 import {atomIdFor, fakeReads} from "./helpers.js";
 
 const EDGE = `0x${"ab".repeat(32)}` as Hex;
@@ -181,8 +181,10 @@ describe("prepareUsageContext", () => {
         }
     });
 
-    it("has five reasons and no sixth", () => {
-        expect(USAGE_REASONS).toEqual(["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery"]);
+    it("has seven reasons and no eighth, two of them the buyer's side (ADR 0205)", () => {
+        expect(USAGE_REASONS).toEqual(["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"]);
+        expect([...BUYER_SIDE_REASONS]).toEqual(["timed-out", "proof-only"]);
+        expect([...PAID_REASONS]).toEqual(["no-delivery", "proof-only"]);
         expect(isUsageReason("because I said so")).toBe(false);
     });
 
