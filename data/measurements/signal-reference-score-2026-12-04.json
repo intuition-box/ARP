@@ -1,0 +1,393 @@
+{
+ "at": "2026-12-04T05:20:24.265Z",
+ "reference": "arp-reference-1",
+ "formula": "100 * (0.5 + W) / (1 + W + F), pulse-score-3's scoreFrom with a neutral prior; W and F from signalOf, zero below 3 wallets",
+ "feed": {
+  "source": "data/measurements/skill-lines-feed-2026-12-04.json",
+  "schema": "arp.skill-lines/1",
+  "generated_at": "2026-12-04T05:19:31.287Z",
+  "trace": {
+   "chain": "eip155:13579",
+   "graphql": "https://testnet.intuition.sh/v1/graphql"
+  }
+ },
+ "tree": {
+  "graphql": "https://testnet.intuition.sh/v1/graphql",
+  "attestors": [
+   "0x906f3A52ec089f8D4E9127F91C6bE5Ae0d18f91f",
+   "0xE596096F4176b682E300d73963e7B04B383C1AA1",
+   "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9"
+  ]
+ },
+ "skills": [
+  {
+   "url": "https://github.com/agenticluke/claude-skill-video-editing-plus?skill=video-editing",
+   "atom_id": "0x6a7186bb7f62374f852843bc3610b034cfdf14633e25ad4ee609c9a9cadc6d8f",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {
+    "video": {
+     "near": [
+      "computer vision",
+      "image to video",
+      "talking avatar generation",
+      "text to video",
+      "video editing"
+     ],
+     "reference": {
+      "score": 50,
+      "moved": false,
+      "worked": 0,
+      "failed": 0,
+      "heard": {
+       "worked": 0,
+       "failed": 0
+      },
+      "failures_that_do_not_apply": 0
+     }
+    }
+   },
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 1,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/anthropics/skills?skill=pdf",
+   "atom_id": "0x9b3a3cc69100e9a0f88d3bc242fe65dec438481c647f0f081cb34ea2ad21a8ce",
+   "lines": 2,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {},
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 2,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/anthropics/skills?skill=pptx",
+   "atom_id": "0x4cb49a8e2058467977e5f7bdff59df19af0e280f06c2373637bafda3af023027",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {},
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 1,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/intuition-box/ARP?skill=arp",
+   "atom_id": "0xee6f20f09cbf6623d40f22bc9f3e8574fac50e394c8f2cf7495bd7463d95242b",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {},
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 1
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/magentosh/superpowers?skill=product-photography",
+   "atom_id": "0x02cc3ce7a6f521fec0a3a6ae6c9160ec6ecc160feebeed0cfb7d1f9fe9453a79",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {},
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/nateherkai/herk-edit-kit?skill=cut-silences",
+   "atom_id": "0x1a05bacde0e03b8b862e111696a9d68d89007e3a96d5a3f0f570e5413908d541",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {
+    "video": {
+     "near": [
+      "computer vision",
+      "image to video",
+      "talking avatar generation",
+      "text to video",
+      "video editing"
+     ],
+     "reference": {
+      "score": 50,
+      "moved": false,
+      "worked": 0,
+      "failed": 0,
+      "heard": {
+       "worked": 0,
+       "failed": 0
+      },
+      "failures_that_do_not_apply": 0
+     }
+    }
+   },
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 1
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/obra/superpowers?skill=brainstorming",
+   "atom_id": "0xf205a19595893612b5b716e6e5742d036c70a2cc82cf6581c394cbe3b9310885",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {},
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/obra/superpowers?skill=using-git-worktrees",
+   "atom_id": "0x02f91b9675137a2ee045784dc85a4e8f50ce1e7348e8f8eddbd297f681c06045",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {},
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/obra/superpowers?skill=writing-plans",
+   "atom_id": "0x7e6faaefcbe1e6c7ce1608afe46837c257d0c68c95a06817c678f16230240271",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {},
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/prime-skills/runcomfy-agent-skills?skill=flux-2-klein",
+   "atom_id": "0x078c817bc92f453d3d6ef8979994908062871345aaa8aa17e5a53dc77d0da653",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {},
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   }
+  },
+  {
+   "url": "https://github.com/softaworks/agent-toolkit?skill=web-to-markdown",
+   "atom_id": "0x4c301beda47a7e16085bda1e86fb4e14bf5de40fa413cbdbc45d445d08ce519d",
+   "lines": 1,
+   "lines_outside_arp_test": 0,
+   "reference": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 0
+    },
+    "failures_that_do_not_apply": 0
+   },
+   "by_domain": {},
+   "with_arp_test": {
+    "score": 50,
+    "moved": false,
+    "worked": 0,
+    "failed": 0,
+    "heard": {
+     "worked": 0,
+     "failed": 1
+    },
+    "failures_that_do_not_apply": 0
+   }
+  }
+ ],
+ "summary": {
+  "skills": 11,
+  "moved": 0,
+  "moved_with_arp_test": 0,
+  "scores": [
+   50
+  ]
+ }
+}

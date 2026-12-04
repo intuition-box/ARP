@@ -1,0 +1,60 @@
+{
+ "at": "2026-12-04T05:21:51.595Z",
+ "feeds": {
+  "https://arp.intuition.box/feeds/x402-outcomes.json": {
+   "schema": "arp.x402-outcomes/4",
+   "generated_at": "2026-11-11T13:47:03.308Z",
+   "records": 0,
+   "checks": []
+  },
+  "https://arp.intuition.box/feeds/x402-outcomes-test.json": {
+   "schema": "arp.x402-outcomes/4",
+   "generated_at": "2026-11-11T15:50:11.494Z",
+   "records": 1,
+   "checks": [
+    {
+     "settlement_tx": "0x10f48d8562e0bed45eeffc825624b6af5579c75e90acddd55b1ef141ae179e5d",
+     "network": "eip155:84532",
+     "payment": {
+      "status": "success",
+      "tx_from": "0xd407e409e34e0b9afb99ecceb609bdbcd5e7f1bf",
+      "transfer_payer": "0x56BC52C2A0B863C39dBcBE9aC853f301D79bec42",
+      "transfer_payee": "0x000000000000000000000000000000000000dEaD",
+      "transfer_amount": "1000",
+      "payer_matches_record": true,
+      "payer_is_not_tx_from": true,
+      "payee_matches_record": true,
+      "amount_matches_record": true
+     },
+     "signature": {
+      "present": true,
+      "domain": {
+       "name": "ARP Line Request",
+       "version": "5",
+       "chainId": 13579
+      },
+      "recovers_to_payer": true,
+      "words_match_record": true,
+      "equals_record_signed_by_payer": true,
+      "payee": {
+       "signed_pay_to": "0x000000000000000000000000000000000000dEaD",
+       "transfer_pays_signed_pay_to": true,
+       "transfer_at_least_signed_price": true,
+       "payee_check_in_record": "live"
+      }
+     },
+     "line": {
+      "line_id": "0xd2930d0376524eec84d182d0758aec67e996d358545f603a2996ce16003f5924",
+      "found": true,
+      "predicate": "paid with",
+      "object_names_settlement": true,
+      "holders": [
+       "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+       "0x56BC52C2A0B863C39dBcBE9aC853f301D79bec42"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
