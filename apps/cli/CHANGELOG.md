@@ -13,7 +13,7 @@
   unsigned calls is marked read-only, since it changes nothing itself; the sponsored set's `arp_get_skill`,
   `arp_declare_used` and `arp_file_category`, and `arp_propose_category`, are not. No behaviour changed.
 
-## 0.0.8 — unreleased
+## 0.0.8 — published 2026-12-04
 
 - **Two more closed reasons for a failed call, on the buyer's side** (task 150, ADR `0205`). `arp line
   --reason timed-out`: you stopped waiting before any response arrived, with `--payment-tx` or without.
