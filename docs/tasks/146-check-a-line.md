@@ -1,6 +1,6 @@
 # Task 146 — Check a line: a yes or a no anyone can link to, and a link to each line
 
-**Status:** in progress on `task-146-check-a-line`, from `dev` `009a587e`. Task 146 and post-mortem `134`
+**Status:** complete 2026-12-04 on `task-146-check-a-line`, from `dev` `009a587e`, code in `2facde66`, fix in `580492a4`. `ui-reviewer` PASS round 2, `task-verifier` PASS round 2 (round 1: a wording replace had reached task 95's file); post-mortem `.claude/learning/134-check-a-line.md`. Task 146 and post-mortem `134`
 allocated by the orchestrator. No ADR (see "What I decided").
 **Rules:** `code.md`, `ui.md`, `portability.md`, `claims.md`, `workflow.md`.
 **Required skills:** `arp-contributing`.
@@ -70,7 +70,19 @@ test-agent answers have (below).
 
 ## Gates
 
-See the completion note.
+All on the code commit's tree plus the round-2 fixes, 2026-12-04: `apps/web` `bunx tsc -b` 0, `bun run lint` 0,
+`bun run test` 165 files pass, coverage over 90% (lines 98.2, branches 94.19), `bun run check:tokens` ok; root
+`bun run check` exit 0; root `bun run test` exit 0; `bun run --cwd apps/cli packages --check`: `packaging/`
+matches.
+
+## Completion note
+
+Complete 2026-12-04. Routes `/check`, `/check/:chainId/:tokenId`, `/check/wallet/:address`; an agent's line
+rows carry `id="line-<triple id>"`. Post-mortem `.claude/learning/134-check-a-line.md`.
+
+**Evidence ladder:** column agent (and skill), tier declared: the page makes an agent's declared lines
+checkable by a third party, such as a quest operator, which is the loop meant to bring the first third-party
+lines; it does not by itself move ARP to observed or corroborated.
 
 ## Do not do in this task
 
