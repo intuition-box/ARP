@@ -1,6 +1,6 @@
 # Task 147 — An engagement loop: the question earlier, the index at install, the page after a send
 
-**Status:** in progress.
+**Status:** verified 2026-12-04 (round 1). Implementation `8fd8a4a0`. Post-mortem `.claude/learning/135-an-engagement-loop.md`.
 **ADR:** `0203` (amends `0191` on when the sharing question is put).
 **Rules:** `code.md`, `claims.md`, `workflow.md`. Gates: `apps/hook` test and lint, `apps/cli` test, lint,
 `check:node` and `packages --check`, `apps/mcp` test and lint (`WrittenLine` gained `agentId`),

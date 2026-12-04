@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-04 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-139 entries, one per completed task. Written by `task-verifier` on a pass.
+140 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -144,4 +144,5 @@
 | [132](132-atom-page-excludes-sponsor-position.md) | `docs/tasks/144-atom-page-excludes-sponsor-position.md` | PASS (round 2) | a tool's page does not count the sponsor's opening position as a support |
 | [133](133-the-share-card-is-the-current-landing.md) | `docs/tasks/145-the-share-card-is-the-current-landing.md` | PASS (round 2) | The share card is the current landing |
 | [134](134-check-a-line.md) | `docs/tasks/146-check-a-line.md` | PASS (round 2) | Check a line: a yes or a no anyone can link to, and a link to each line |
+| [135](135-an-engagement-loop.md) | `docs/tasks/147-an-engagement-loop.md` | PASS | An engagement loop: the question earlier, the index at install, the page after a send |
 | [136](136-found-by-agents.md) | `docs/tasks/148-found-by-agents.md` | PASS | Found by agents |
