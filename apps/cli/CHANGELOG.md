@@ -3,6 +3,16 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
+## Unreleased
+
+- **The MCP tools describe themselves better** (task 153). Every tool's description now says what it does
+  first, when to use it and which other tool to use instead, what it returns, and its limits, and each
+  required parameter gives an example and where its value comes from (`tool_atom_id` is `arp_pulse`'s
+  `atom_id`; an agent's ids are an `agents` entry of `arp_pulse`). Each tool now carries a `title` and MCP
+  annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). A tool that returns
+  unsigned calls is marked read-only, since it changes nothing itself; the sponsored set's `arp_get_skill`,
+  `arp_declare_used` and `arp_file_category`, and `arp_propose_category`, are not. No behaviour changed.
+
 ## 0.0.8 — unreleased
 
 - **Two more closed reasons for a failed call, on the buyer's side** (task 150, ADR `0205`). `arp line
