@@ -5,6 +5,13 @@
 
 ## Unreleased
 
+- **Two more closed reasons for a failed call, on the buyer's side** (task 150, ADR `0205`). `arp line
+  --reason timed-out`: you stopped waiting before any response arrived, with `--payment-tx` or without.
+  `--reason proof-only`: the payment's proof came back and the result did not, with `--payment-tx`.
+  Neither counts against the tool in `arp_pulse`'s score. `no-delivery` now means the seller answered and
+  nothing usable came back. The line request stays version 6: a sponsoring service built before task 150
+  refuses a line with either new word and accepts every other one. The hook writes `paid_proof_only` for a
+  settled payment with nothing else back or a timeout after it, which was `paid_no_delivery`.
 - **You are told where your line is public** (task 147, ADR `0203`). Each line sent keeps the page that lists
   it, `https://arp.intuition.box/agent/13579/<id>`, in `~/.arp/share-log.jsonl`. After a background send, the
   hook's new `SessionStart` entry gives the agent one closed sentence per line at the next session start, "Your
@@ -19,15 +26,8 @@
   answered by the person, and "always" still means from the choice onward. A "yes" at an install covers the
   result of each skill that install took, in that session.
 
-## 0.0.7 — unreleased
+## 0.0.7 — published 2026-11-12
 
-- **Two more closed reasons for a failed call, on the buyer's side** (task 150, ADR `0205`). `arp line
-  --reason timed-out`: you stopped waiting before any response arrived, with `--payment-tx` or without.
-  `--reason proof-only`: the payment's proof came back and the result did not, with `--payment-tx`.
-  Neither counts against the tool in `arp_pulse`'s score. `no-delivery` now means the seller answered and
-  nothing usable came back. The line request stays version 6: a sponsoring service built before task 150
-  refuses a line with either new word and accepts every other one. The hook writes `paid_proof_only` for a
-  settled payment with nothing else back or a timeout after it, which was `paid_no_delivery`.
 - **`arp_pulse` searches in Claude Desktop and in the sponsored setup** (task 141, ADR `0201`). The release
   carries `skills@1.7.6` bundled with its dependencies as `skills-cli.js`, with their licences in
   `skills-cli.LICENSE.txt`, and runs it with this Node: no `npx`, nothing downloaded when it runs. The modes
