@@ -19,7 +19,7 @@ identity and a domain, which is a line.
 ## Deliverables
 
 1. **`getAgentLines`** (`packages/protocol/src/agent-lines.ts`): for one agent atom, the lines where it is
-   what was used (`(other, uses, agent)`) and the what it used about what it used (`(agent, uses, tool)`),
+   what was used (`(other, uses, agent)`) and the lines it wrote about what it used (`(agent, uses, tool)`),
    with domains and outcomes, through `getPulseUsage`'s rules (ADR `0138`), so a stranger's qualifier
    never counts as the declarer's. One new query, `PULSE_SUBJECT_USES_QUERY`.
 2. ~~**A `Lines` tab, first**~~ — **superseded** (ADR `0164` amendment, the user: « je comprends pas

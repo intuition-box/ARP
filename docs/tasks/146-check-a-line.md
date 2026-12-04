@@ -55,6 +55,9 @@ test-agent answers have (below).
   2026-11-10: the field, not a second list); a link to one line needs a row to point at, and the user
   asked for line rows linkable one by one. The rows reuse `Group`, the list that already sits under the
   field, so this is the list's other half rather than a new section.
+- **The rows carry the support figure the loupe already shows.** `fieldGroups` has put each edge's backing
+  and positions on these rows since task 95, where only the field's loupe printed them; the rows print the
+  same figure, so nothing new is counted on the page.
 - **No ADR**: no rule changes, and the test-identity rule is task 74's, applied.
 
 ## Checked
