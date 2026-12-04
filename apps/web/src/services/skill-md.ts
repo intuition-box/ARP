@@ -124,7 +124,9 @@ function unquote(value: string): string {
  * Split after the first `. `, `! ` or `? ` that ends a sentence, so `firestore.rules` and `e.g.`
  * inside one do not cut it. `null` for the rest when there is only one sentence.
  */
-export function splitFirstSentence(text: string): {head: string; rest: string | null} {
+export function splitFirstSentence(raw: string): {head: string; rest: string | null} {
+    // A YAML block description (`description: |`) keeps its line breaks, and `.` matches none of them.
+    const text = raw.replace(/\s+/g, " ").trim();
     const match = /^(.+?[.!?])\s+(?=[A-Z])/.exec(text);
     if (match === null) return {head: text, rest: null};
     const head = match[1] ?? text;

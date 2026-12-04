@@ -58,6 +58,17 @@ describe("rawSkillUrl", () => {
 });
 
 describe("splitFirstSentence", () => {
+    it("cuts a block description whose first sentence spans line breaks", () => {
+        expect(
+            splitFirstSentence(
+                "Generate marketplace product image cards through Higgsfield: compliant\nmain image and A+ style modules. Use when\nthe user asks for listing images.",
+            ),
+        ).toEqual({
+            head: "Generate marketplace product image cards through Higgsfield: compliant main image and A+ style modules.",
+            rest: "Use when the user asks for listing images.",
+        });
+    });
+
     it("cuts after the first sentence, not after a dot inside a file name", () => {
         expect(
             splitFirstSentence(
