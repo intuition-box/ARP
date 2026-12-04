@@ -1,6 +1,6 @@
 # Task 153 — the tool descriptions directories score
 
-**Status:** in progress.
+**Status:** verified 2026-12-04, `task-verifier` PASS (round 1), post-mortem `.claude/learning/141-the-tool-descriptions-directories-score.md`; on the worktree branch, for the orchestrator to merge into `dev`.
 **ADR:** none (below).
 **Rules:** `code.md`, `claims.md`, `workflow.md`; `docs/30` for what a description may claim. Gates: `apps/mcp`
 (test, lint), `apps/cli` (test, `check:node`, `packages --check`), root `bun run check`, root `bun run test`.
@@ -34,7 +34,7 @@ restating the schema.
 
 1. `apps/mcp/src/tools.ts`: every tool in `TOOLS` and `DESKTOP_TOOLS` rewritten in that order: purpose,
    when to use it and which sibling instead, what it returns, its limits from the code (200 declarations,
-   the 10 latest lines, the 3 newest signed addresses at 5 seconds each, 25 a page, daily limits on the
+   the 10 latest lines, the 3 newest signed addresses with a 5-second timeout and one retry, 25 a page, daily limits on the
    sponsored writes), read-only / free / no key where true; every required parameter with an `e.g.` example
    and where its value comes from; internal references (`ADR 0034`, a source path) dropped. A `title` and MCP
    annotations on every tool (protocol `2025-06-18`, the version `server.ts` answers; the server is
