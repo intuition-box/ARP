@@ -64,9 +64,11 @@ The runtime hook. It reads one tool-call payload on stdin, appends at most one l
 | `.arp/searches.jsonl` (next to it) | The searches made with `arp_pulse` |
 | `~/.arp/failures.jsonl` | A skill's failure: the skill, its source, the domain and a closed reason. Never the command or its output |
 | `~/.arp/asked.jsonl`, `~/.arp/outcomes.jsonl` | The skills it asked about when they loaded, and on `Stop` the model's closing line, `worked`, `failed` or `unsure`. Never the model's message |
-| `~/.arp/share-question.json`, `~/.arp/share-once.jsonl`, `~/.arp/sharing.json` | While sharing is undecided, the one question it puts after the first result, and on `Stop` the answer line, `arp-share: once`, `always` or `no` ([Sharing](/docs/local-memory#sharing)) |
+| `~/.arp/share-question.json`, `~/.arp/share-once.jsonl`, `~/.arp/sharing.json` | While sharing is undecided, the one question it puts at the first skills install or skill use, and on `Stop` the answer line, `arp-share: once`, `always` or `no` ([Sharing](/docs/local-memory#sharing)) |
 
 On `SessionEnd`, with sharing on or a "yes, this once" from that session, it starts `arp share send --auto` detached and returns. `ARP_SHARE_AUTO=off` stops the question and that send.
+
+On `SessionStart`, it reads `~/.arp/share-log.jsonl`, where each send keeps the agent page that lists each line, and has the agent tell you once, per line not yet told, "Your result on <skill> is public: <url>"; what it told goes to `~/.arp/share-shown.jsonl`. No request is made. Before a skills install it also adds what agents wrote on that skill on the index, within 3 seconds; `ARP_FAILURE_LINES=off` stops that read.
 
 `arp init` installs it for you. You do not run it by hand.
 

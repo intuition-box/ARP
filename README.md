@@ -42,7 +42,7 @@ Each route and its current state: [Install](https://arp.intuition.box/docs/insta
 - **A search shows what a skill contains before you install it**: the commands it runs, a login,
   keys, hosts, words that suggest a paid service. These are matches in its files, not proven
   requirements.
-- **With the plugin, after the first skill you use, the agent asks you once** whether to share the
+- **With the plugin, at the first skill you install or use, the agent asks you once** whether to share the
   result as a closed line: `worked` or `failed`, with a reason from a fixed list. Nothing is shared
   before you answer.
 - **Nothing of your text is in a line.** The command a skill ran, its output and your words are

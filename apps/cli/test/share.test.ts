@@ -4,7 +4,16 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
-import { decide, describe as describeShare, logSend, sendShared, setSharing, type ShareEnv, withSendLock } from '../src/share.ts';
+import {
+  decide,
+  describe as describeShare,
+  logSend,
+  recordPublished,
+  sendShared,
+  setSharing,
+  type ShareEnv,
+  withSendLock,
+} from '../src/share.ts';
 
 let dir: string;
 let env: ShareEnv;
@@ -34,7 +43,7 @@ test('by default nothing leaves: the writer is never called and nothing is recor
   const result = await sendShared(env, async () => {
     calls += 1;
   });
-  expect(result).toEqual({ sent: 0, failed: 0, firstError: null });
+  expect(result).toEqual({ sent: 0, failed: 0, firstError: null, published: [] });
   expect(calls).toBe(0);
   expect(existsSync(join(env.arpHome, 'shared-failures.jsonl'))).toBe(false);
   expect(existsSync(join(env.arpHome, 'sharing.json'))).toBe(false);
@@ -47,7 +56,7 @@ test('turned on, only the public skill goes, in closed words', async () => {
   const result = await sendShared(env, async (line) => {
     written.push(line);
   });
-  expect(result).toEqual({ sent: 1, failed: 0, firstError: null });
+  expect(result).toEqual({ sent: 1, failed: 0, firstError: null, published: [] });
   expect(written).toEqual([{ toolUrl: 'https://github.com/a/b?skill=clip', outcome: 'failed', reason: 'missing-key' }]);
   expect(JSON.stringify(written)).not.toContain('SESSION-ID');
   expect(JSON.stringify(written)).not.toContain('my-private-skill');
@@ -55,9 +64,9 @@ test('turned on, only the public skill goes, in closed words', async () => {
 
 test('a line goes once, and one that failed to write is tried again', async () => {
   setSharing(env, true);
-  expect(await sendShared(env, () => Promise.reject(new Error('down')))).toEqual({ sent: 0, failed: 1, firstError: 'down' });
-  expect(await sendShared(env, async () => {})).toEqual({ sent: 1, failed: 0, firstError: null });
-  expect(await sendShared(env, async () => {})).toEqual({ sent: 0, failed: 0, firstError: null });
+  expect(await sendShared(env, () => Promise.reject(new Error('down')))).toEqual({ sent: 0, failed: 1, firstError: 'down', published: [] });
+  expect(await sendShared(env, async () => {})).toEqual({ sent: 1, failed: 0, firstError: null, published: [] });
+  expect(await sendShared(env, async () => {})).toEqual({ sent: 0, failed: 0, firstError: null, published: [] });
 });
 
 test('a skill fetched through ARP is recognised from its receipt', () => {
@@ -69,7 +78,7 @@ test('a skill fetched through ARP is recognised from its receipt', () => {
 test('turned off again, nothing leaves', async () => {
   setSharing(env, true);
   setSharing(env, false);
-  expect(await sendShared(env, () => Promise.reject(new Error('must not be called')))).toEqual({ sent: 0, failed: 0, firstError: null });
+  expect(await sendShared(env, () => Promise.reject(new Error('must not be called')))).toEqual({ sent: 0, failed: 0, firstError: null, published: [] });
   expect(readFileSync(join(env.arpHome, 'sharing.json'), 'utf8')).toContain('false');
 });
 
@@ -108,7 +117,7 @@ test("the model's worked answer goes as a worked line, with what it worked with;
       .map((row) => JSON.stringify(row))
       .join('\n'),
   );
-  expect(await sendShared(env, () => Promise.reject(new Error('must not be called')))).toEqual({ sent: 0, failed: 0, firstError: null });
+  expect(await sendShared(env, () => Promise.reject(new Error('must not be called')))).toEqual({ sent: 0, failed: 0, firstError: null, published: [] });
   setSharing(env, true);
   expect(describeShare(decide(env))).toContain('https://github.com/a/b?skill=clip  video  worked  with ffmpeg');
   const written: unknown[] = [];
@@ -119,7 +128,7 @@ test("the model's worked answer goes as a worked line, with what it worked with;
   // The failure from beforeEach, and the one worked line.
   expect(written).toHaveLength(2);
   expect(JSON.stringify(written)).not.toContain('SESSION-ID');
-  expect(await sendShared(env, async () => {})).toEqual({ sent: 0, failed: 0, firstError: null });
+  expect(await sendShared(env, async () => {})).toEqual({ sent: 0, failed: 0, firstError: null, published: [] });
 });
 
 test("a project install's skills-lock.json fills a missing source, as the hook reads it (task 110)", () => {
@@ -177,9 +186,9 @@ test('"yes, this once" sends that session\'s result and nothing else, and shows 
     await sendShared(env, async (line) => {
       written.push(line);
     }),
-  ).toEqual({ sent: 1, failed: 0, firstError: null });
+  ).toEqual({ sent: 1, failed: 0, firstError: null, published: [] });
   expect(written).toEqual([{ toolUrl: 'https://github.com/a/b?skill=clip', outcome: 'worked' }]);
-  expect(await sendShared(env, () => Promise.reject(new Error('must not be called')))).toEqual({ sent: 0, failed: 0, firstError: null });
+  expect(await sendShared(env, () => Promise.reject(new Error('must not be called')))).toEqual({ sent: 0, failed: 0, firstError: null, published: [] });
 });
 
 test('"always" sends the result it was asked about and what comes after, never what was kept before (task 126)', async () => {
@@ -240,4 +249,50 @@ test('what a background send did is kept here, never shown (task 126)', () => {
     failed: 1,
     error: 'sponsor down',
   });
+});
+
+test('a line sent keeps the page that lists it, told later by the hook unless printed now (task 147)', async () => {
+  setSharing(env, true);
+  const result = await sendShared(env, async () => ({ agentId: '52' }));
+  expect(result.sent).toBe(1);
+  expect(result.published).toEqual([
+    {
+      at: expect.any(String),
+      skill: 'clip',
+      toolUrl: 'https://github.com/a/b?skill=clip',
+      outcome: 'failed',
+      url: 'https://arp.intuition.box/agent/13579/52',
+      shown: false,
+    },
+  ]);
+  // A summary row beside it is not a page.
+  logSend(env, result);
+  const decision = decide(env);
+  expect(decision.published.map((row) => row.url)).toEqual(['https://arp.intuition.box/agent/13579/52']);
+  const shown = describeShare(decision);
+  expect(shown).toContain('public, on the agent page that lists each:');
+  expect(shown).toContain('clip  failed  https://arp.intuition.box/agent/13579/52');
+});
+
+test('arp share send, run by hand, keeps its pages as shown; a writer that names no agent keeps none', async () => {
+  setSharing(env, true);
+  const result = await sendShared(env, async () => ({ agentId: '9' }), true);
+  expect(result.published[0]?.shown).toBe(true);
+  const row = recordPublished(
+    env,
+    { toolUrl: 'https://mcp.example.com/mcp', outcome: 'worked' },
+    '9',
+    true,
+    new Date('2026-12-04T10:00:00.000Z'),
+  );
+  expect(row).toEqual({
+    at: '2026-12-04T10:00:00.000Z',
+    skill: 'mcp.example.com/mcp',
+    toolUrl: 'https://mcp.example.com/mcp',
+    outcome: 'worked',
+    url: 'https://arp.intuition.box/agent/13579/9',
+    shown: true,
+  });
+  rmSync(join(env.arpHome, 'shared-failures.jsonl'));
+  expect((await sendShared(env, async () => {})).published).toEqual([]);
 });

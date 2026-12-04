@@ -384,9 +384,11 @@ export type LineInput = {
 };
 /**
  * `toolUrl` is the spelling it was listed under, which can differ from the one asked: GitHub's own wins. `version`
- * is the digest the line was written on, `null` when it names none; `backed` says a receipt backs it.
+ * is the digest the line was written on, `null` when it names none; `backed` says a receipt backs it. `agentId` is
+ * the agent's token id on ARP's registry: its page lists the line (`linePageUrl`, task 147).
  */
 export type WrittenLine = {
+  agentId: string;
   toolUrl: string;
   termId: Hex;
   levels: Hex[];
@@ -483,6 +485,7 @@ export async function writeLine(config: LoopConfig, agent: AgentSender, asked: L
     const answer = await post(config, '/line', receipt === null ? { request } : { request, receipt });
     if (answer.status === 200) {
       return {
+        agentId: state.agentId,
         toolUrl: String(listed.body['url']),
         termId: answer.body['termId'] as Hex, // the service's own answer
         levels: answer.body['levels'] as Hex[], // the service's own answer

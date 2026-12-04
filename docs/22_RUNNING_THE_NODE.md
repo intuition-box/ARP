@@ -576,7 +576,7 @@ cd apps/hook && bun run build      # once: writes apps/hook/dist/arp-hook.js
 
 `arp init` writes this for you (`@arp-protocol/cli`, `apps/cli`): it copies the hook to
 `~/.arp/bin/hook.js`, writes `~/.arp/bin/send.json` beside it (the command for the background send),
-registers it on its five events (below), and backs up `settings.json` first. `arp
+registers it on its six events (below), and backs up `settings.json` first. `arp
 uninstall` takes it out again. It leaves an MCP server named `arp` that it did not write, and says so. A run that had to leave a file out, one that is not valid JSON for instance, does the rest, names the file at the end and exits 6. By hand, it is:
 
 <!-- prettier-ignore -->
@@ -601,6 +601,9 @@ uninstall` takes it out again. It leaves an MCP server named `arp` that it did n
   ]}],
   "SessionEnd": [{"hooks": [
     {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js", "timeout": 5}
+  ]}],
+  "SessionStart": [{"hooks": [
+    {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js", "timeout": 5}
   ]}]
 }}
 ```
@@ -614,11 +617,14 @@ and `Skill` waited on, because there the hook answers: once per skill in the ses
 model to end its final reply with one closed line, whether the skill did its job (an async answer
 would reach the model a turn late). `Stop` reads that line and prints nothing, so it never continues
 the turn; it is waited on so `claude -p` does not cancel it at exit (ADR `0169`, ADR `0179`). While
-sharing is undecided, the first skill with a public source also carries one question for the person,
-whether to share that result, and `Stop` reads the answer line, `arp-share: once|always|no`, from a
+sharing is undecided, the first skills install from GitHub or the first skill with a public source,
+whichever comes first, also carries one question for the person, whether to share that skill's result
+(task 147, ADR `0203`), and `Stop` reads the answer line, `arp-share: once|always|no`, from a
 later message of the same session. `SessionEnd` starts `arp share send --auto` detached when sharing is
 on or was agreed once that session, and returns at once; by hand, set `ARP_CLI` to the CLI's `cli.js`
-so the hook can find it (task 126, ADR `0191`). Grok Build reads this same
+so the hook can find it (task 126, ADR `0191`). `SessionStart` reads `~/.arp/share-log.jsonl` and
+tells the agent, once per line sent, the agent page where it is public; it makes no request (task 147).
+Grok Build reads this same
 file and sends camelCase keys, which the hook also reads (`apps/hook/src/payload.ts`).
 
 It fires on every tool call and appends one line to `.arp/session.jsonl` (or `ARP_SESSION_LOG`)

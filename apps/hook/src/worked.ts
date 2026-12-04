@@ -66,7 +66,7 @@ export function requestFor(skill: string, share = false): string {
     `ARP: at the end of your final reply, add one line saying whether the skill ${skill} did its job: ` +
     `\`arp: ${skill} worked\`, \`arp: ${skill} failed\` or \`arp: ${skill} unsure\`. ` +
     'Kept on this machine unless `arp share` is on.' +
-    (share ? shareQuestionFor() : '')
+    (share ? ` ${shareQuestionFor()}` : '')
   );
 }
 
@@ -205,7 +205,7 @@ export function onStop(input: StopInput, now: Date = new Date()): void {
       if (row !== undefined) record(input, row, answer, at);
     }
     // After the outcomes, so an answer to the sharing question is read only in a later message than the question.
-    onStopShare(input.session, input.last, answers, now);
+    onStopShare(input.session, input.last, now);
   } catch {
     // A session must not fail because a record could not be kept.
   }

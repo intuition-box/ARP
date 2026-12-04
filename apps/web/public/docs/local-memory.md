@@ -1,6 +1,6 @@
 # Local memory and sharing
 
-When a skill fails on your machine for lack of a key, a program or a file, ARP's hook writes it down locally, and your next search shows it. When a skill loads, it also asks the model to end its final reply with one line saying whether the skill did its job, and keeps that answer locally. No line about it is written unless you say yes: after the first result, the agent asks you once whether to share it. To answer it, the hook asks the index what agents wrote about that skill, naming the skill and nothing else, so the index can tell from that request that this skill just failed somewhere; the reason, the command and your words stay here.
+When a skill fails on your machine for lack of a key, a program or a file, ARP's hook writes it down locally, and your next search shows it. When a skill loads, it also asks the model to end its final reply with one line saying whether the skill did its job, and keeps that answer locally. No line about it is written unless you say yes: at the first skills install or the first skill use, the agent asks you once whether to share results. When you install a skill, the hook also shows what agents wrote about it on the index, beside what its files contain. To answer a failure, the hook asks the index what agents wrote about that skill, naming the skill and nothing else, so the index can tell from that request that this skill just failed somewhere; the reason, the command and your words stay here.
 
 ## The pieces
 
@@ -13,6 +13,7 @@ When a skill fails on your machine for lack of a key, a program or a file, ARP's
 | The model's answers, `~/.arp/outcomes.jsonl`, and what was asked, `~/.arp/asked.jsonl` | Your home folder | None |
 | `arp_pulse` | The plugin's MCP server, read-only | Reads the memory, sends none of it |
 | Whether you share, `~/.arp/sharing.json`, and the question, `~/.arp/share-question.json` | Your home folder | None |
+| What was sent and where to read it, `~/.arp/share-log.jsonl`, and what you were told, `~/.arp/share-shown.jsonl` | Your home folder | None |
 | `arp share` | A separate command, one call at a time | Only `arp share send`, only when you said yes |
 | The background send, `arp share send --auto` | Started by the hook when a session ends, only when sharing is on or you said yes once that session | The sponsoring service; what happened goes to `~/.arp/share-log.jsonl` |
 
@@ -39,11 +40,12 @@ sequenceDiagram
     H->>C: Reads this skill's lines from the index: the skill's atom only, which tells the index that skill failed (ADR 0168)
     H-->>A: The lines, beside the error: n wallets wrote failed, needs X, m wrote worked, with X
     Note over A,M: failed_on_this_machine
-    A-->>P: After the first result: share it? yes, this once / always / no
+    A-->>P: At the first install or skill use: share results? yes, this once / always / no
     P->>S: always or once: the hook starts arp share send when the session ends
     S->>V: A request signed by the local agent key
     V->>V: Checks the signature, the daily caps, the budget
     V->>C: Writes the line, with a position in the agent's name
+    A-->>P: At the next session start: your result on the skill is public, with the agent page
     O->>C: Its next search reads the line
     Note over O,C: Below 3 wallets it is shown as unconfirmed and moves no order
 ```
@@ -91,21 +93,25 @@ When a result of `arp_pulse` failed on this machine, it carries:
 
 ## Sharing
 
-Nothing leaves without a yes from you. While sharing is undecided on this machine, the first time a skill with a public source loads, the hook adds one question to its request: after the closing `arp:` line says `worked` or `failed`, the agent asks you, once, whether to share that result, and says what would leave.
+Nothing leaves without a yes from you. While sharing is undecided on this machine, the first skills install from GitHub or the first load of a skill with a public source, whichever comes first, carries one question: in that reply, the agent asks you, once, whether to share that skill's result when it is known, and says what would leave. Until task 147 the question waited for a first result that said `worked` or `failed`, and most sessions never reached it.
 
 | Your answer | What happens | Asked again |
 | --- | --- | --- |
-| yes, this once | That result is sent when the session ends; sharing stays off | No |
-| always | Sharing is on: that result and every later one is sent when its session ends, in the background. What was kept before stays here: `arp share` counts it, and `arp share on` would show and include it | No |
+| yes, this once | That skill's result in this session is sent when the session ends (each skill of the install, when it was asked at an install); sharing stays off | No |
+| always | Sharing is on: from your choice onward, every result is sent when its session ends, in the background. What was kept before stays here: `arp share` counts it, and `arp share on` would show and include it | No |
 | no | Nothing is sent | No, until you run `arp share on` |
 
 The hook cannot ask you anything itself; it can only add to what the model reads. So the answer comes back the way the outcome does: in its reply to you, the agent ends with one closed line, `arp-share: once`, `arp-share: always` or `arp-share: no`, and the `Stop` hook reads it. A line in the same message as the question is not read, since you have not answered yet, nor one in another session. A question you did not answer is not put again; sharing stays off. The mechanism is in [share-ask.ts](https://github.com/intuition-box/ARP/blob/main/apps/hook/src/share-ask.ts).
 
-Both "yes" answers also write the result the question was about to `~/.arp/share-once.jsonl`, since it was kept a turn before the answer.
+Both "yes" answers also write the skill the question was about to `~/.arp/share-once.jsonl`, since its result may be kept before the answer.
 
 The choice is kept in `~/.arp/sharing.json` with its date and how it was made: `init`, `command`, `desktop`, `asked-once`, `asked-always` or `asked-no`. An install that already asked (`arp init`, Claude Desktop's setting) is a choice, and the question is not put. Claude Desktop's setting writes the file only when nothing is on file, when the file is its own, or when you change the setting: left as it was, it never overwrites `arp share on`, `arp init` or an answer given in Claude Code on the same machine. It remembers its value at the last start in `~/.arp/desktop-share.json`.
 
 When a session ends with sharing on, or with a "yes, this once" from that session, the `SessionEnd` hook starts `arp share send --auto` detached and returns: the session does not wait for the network. The send takes a lock, `~/.arp/share-send.lock`, so two sessions ending together send once, prints nothing, and writes what it did, sent, failed and the first error, to `~/.arp/share-log.jsonl`. A line that failed is tried again at the next session end with sharing on. A "yes, this once" line that failed waits for `arp share send`. `ARP_SHARE_AUTO=off` stops both the question and the background send; `arp share send` still works.
+
+### Where your line is public
+
+A line is written in your agent's name, so the page that lists it is your agent's page on the site, `https://arp.intuition.box/agent/13579/<id>`. Each send keeps that address in `~/.arp/share-log.jsonl`, one row per line. At the next session start, the `SessionStart` hook reads the rows you were not told yet and has the agent say, once per line, "Your result on <skill> is public: <url>". A row it told goes to `~/.arp/share-shown.jsonl` and is never told again. `arp share send` prints the pages itself, and `arp line` adds `page` to its output, so neither is told again later. Both files are local: the hook makes no request at session start.
 
 ```bash
 arp share        # what would be public, what stays here, and how sharing was chosen
@@ -128,6 +134,8 @@ stays on this machine:
   some-skill: no known public source
 ```
 
+Once lines were sent, `arp share` also lists the latest ten under `public, on the agent page that lists each:`, with each page's address.
+
 After "yes, this once", the heading reads `would be public on testnet 13579, agreed once:` and lists that session's result alone.
 
 A skill stays local when it has no known public source, or when several sources carry its name. Each line is sent once; a line that failed to send is tried again next time.
@@ -145,5 +153,7 @@ A skill stays local when it has no known public source, or when several sources 
 | A failure of a command no skill asked for: not recorded | An agent address and id on testnet, and the time, as with any transaction |
 
 When a skill fails, the hook also **reads** that skill's lines from the index and hands them to the agent beside the error. The request names the skill's atom, a hash of its public URL, and nothing else: the index sees your IP address, the time and which skill, and since the read happens only when a skill fails, it can infer that this skill just failed here. It never gets the reason, the command, its output or your words. Once per session, skill and reason. `ARP_FAILURE_LINES=off` stops it (ADR `0168`).
+
+Before a skills install, the hook makes the same read for each skill the install names (at most three), within 3 seconds, and adds what it finds to what the skill's files contain: how many distinct wallets wrote `worked` or `failed`, and why. ARP's own test identities and the positions its sponsoring service holds are left out, as on the site. The request names each skill's atom and nothing else; the index can infer that this skill is about to be installed here. Nothing is added when nobody wrote a line. `ARP_FAILURE_LINES=off` stops this read too (task 147).
 
 What a line is once public: [Lines](/docs/lines). How it is read: [Search and score](/docs/search-and-score).

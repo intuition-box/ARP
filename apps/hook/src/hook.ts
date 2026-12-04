@@ -17,6 +17,8 @@
  *                                      answer to the one sharing question (share-ask.ts, task 126)
  * SessionEnd          share-ask.ts     sharing on, or agreed once this session: starts `arp share send --auto`
  *                                      detached, and prints nothing (task 126, ADR `0191`)
+ * SessionStart        published.ts     lines sent since the last session: one sentence each, told once, so the
+ *                                      agent tells the person where to read them (task 147, ADR `0203`)
  * ```
  *
  * A route returns its stdout, or `null` for none, and the hook exits 0 either way; or `RECORD`, and
@@ -116,6 +118,7 @@ import { eventOf, type PayloadFormat, type ToolCall, toolCallOf } from './payloa
 import { preToolUse } from './pre-install.ts';
 import { postToolUseFailure, RECORD } from './failure-answer.ts';
 import { recordSearch, recordSkillFailure } from './skill-failure.ts';
+import { sessionStart } from './published.ts';
 import { sessionEnd } from './share-ask.ts';
 import { askOnSkill, requestOutput, stop } from './worked.ts';
 
@@ -131,6 +134,7 @@ const ROUTES: Readonly<Record<string, Route>> = {
   PostToolUseFailure: (payload) => postToolUseFailure(payload),
   Stop: (payload) => stop(payload),
   SessionEnd: (payload) => sessionEnd(payload),
+  SessionStart: (payload) => sessionStart(payload),
 };
 
 /** Run a route and exit 0, whatever it did, unless it hands the call on. A hook that fails must never stop the session. */

@@ -36,9 +36,11 @@ the model to end its final reply with one line, `arp: <skill> worked`, `failed` 
 turn: `Stop` prints nothing. A reply without the line records nothing (ADR `0169`, ADR `0179`).
 
 **It asks once whether to share, and starts the sending.** While `~/.arp/sharing.json` does not exist,
-the first skill with a public source to load carries one more request: when the closing line says
-`worked` or `failed`, the agent asks the person whether to share that result, "yes, this once",
-"always" or "no", and ends its reply to the answer with `arp-share: once`, `always` or `no`. `Stop`
+the first skills install from GitHub or the first skill with a public source to load, whichever comes
+first, carries one more request: in that reply the agent asks the person whether to share that skill's
+result when it is known, "yes, this once", "always" or "no", and ends its reply to the answer with
+`arp-share: once`, `always` or `no` (task 147, ADR `0203`; until then the question waited for a first
+`worked` or `failed`). `Stop`
 reads it from a later message of the same session, never the one that asked, and writes
 `sharing.json` with the date and how it was chosen. The question is put once per machine. On
 `SessionEnd`, with sharing on or a "yes, this once" from that session, it starts
@@ -48,6 +50,18 @@ finds it beside itself (`arp.js` in the plugin, `cli.js` under `arp hook`), in `
 it (written by `arp init`), or in `ARP_CLI`. `ARP_SHARE_AUTO=off` stops the question and the sending
 (`src/share-ask.ts`, ADR `0191`).
 
+**It tells the person where a line is public.** Each send keeps the agent page that lists the line in
+`~/.arp/share-log.jsonl`. On `SessionStart` the hook reads the rows not yet told and answers with one
+closed sentence per row, "Your result on <skill> is public: <url>", for the agent to pass on; a row
+told goes to `~/.arp/share-shown.jsonl` and is never told again. No network (`src/published.ts`,
+task 147).
+
+**Before a skills install it adds what agents wrote.** Beside what the skill's files contain, it
+reads the index for each skill the install names (at most three), within 3 seconds, sending only
+the skill's atom URI, and adds the count of distinct wallets that wrote `worked` or `failed`, ARP's
+own tests and its payers left out. Nothing is added when there is nothing; `ARP_FAILURE_LINES=off`
+stops the read (`src/pre-install.ts`, task 147).
+
 ## Install
 
 ```bash
@@ -55,7 +69,7 @@ arp init         # copies the hook to ~/.arp/bin and registers it, backing up yo
 arp uninstall    # removes it
 ```
 
-By hand: `cd apps/hook && bun run build`, then point its five events in `.claude/settings.json` (`Stop`, `SessionEnd` and the `Skill` row of `PostToolUse` without `async`) at
+By hand: `cd apps/hook && bun run build`, then point its six events in `.claude/settings.json` (`Stop`, `SessionEnd`, `SessionStart` and the `Skill` row of `PostToolUse` without `async`) at
 `apps/hook/dist/arp-hook.js`. The exact snippet is in
 [Running the node](../../docs/22_RUNNING_THE_NODE.md#the-hook--appshook).
 

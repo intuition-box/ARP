@@ -1,7 +1,7 @@
 /**
  * Whether this machine shares, when that was chosen, and how (task 126, ADR `0191`). One file,
  * `<arpHome>/sharing.json`, written by every way of choosing: `arp init`, `arp share on|off`, the Desktop
- * setting, and the person's answer to the one question the agent puts after the first skill result. **Pure and
+ * setting, and the person's answer to the one question the agent puts at the first skills install or skill load (ADR `0203`). **Pure and
  * dependency-free**, so the hook imports it by path (ADR `0145`).
  *
  * No file means **undecided**: nothing is shared, and the question may still be put, once. A file written before

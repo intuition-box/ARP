@@ -75,7 +75,7 @@ sequenceDiagram
     H->>C: Reads this skill's lines from the index: the skill's atom only, which tells the index that skill failed (ADR 0168)
     H-->>A: The lines, beside the error: n wallets wrote failed, needs X, m wrote worked, with X
     Note over A,M: failed_on_this_machine
-    A-->>P: After the first result, once: share it? yes, this once / always / no (ADR 0191)
+    A-->>P: At the first install or skill load, once: share results? yes, this once / always / no (ADR 0191, 0203)
     P->>S: always or once: the hook starts arp share send when the session ends; or arp share send by hand
     S->>V: A request signed by the local agent key: public URL, domain, failed, reason
     V->>V: Checks the signature, the daily caps and the budget

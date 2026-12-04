@@ -366,7 +366,7 @@ describe("writeLineChecked", () => {
         const seen: unknown[] = [];
         const write = (async (_config: unknown, _agent: unknown, input: unknown) => {
             seen.push(input);
-            return {toolUrl: "", termId: ATOM, levels: [], created: true, transactions: [], version: null, backed: false};
+            return {agentId: "7", toolUrl: "", termId: ATOM, levels: [], created: true, transactions: [], version: null, backed: false};
         }) as Parameters<typeof writeLineChecked>[0]["write"];
         const steps = {config, isCategory: async (label: string) => label === "design" || label === "video", agent: () => agent, write};
         await writeLineChecked(steps, {...INPUT, domain: " Slides ", newDomain: {parent: "Design", why: "decks"}});
@@ -381,7 +381,7 @@ describe("writeLineChecked", () => {
         const seen: unknown[] = [];
         const write = (async (_c: unknown, _a: unknown, input: unknown) => {
             seen.push(input);
-            return {toolUrl: "", termId: ATOM, levels: [], created: true, transactions: [], version: null, backed: false};
+            return {agentId: "7", toolUrl: "", termId: ATOM, levels: [], created: true, transactions: [], version: null, backed: false};
         }) as Parameters<typeof writeLineChecked>[0]["write"];
         const resolve = async (word: string): Promise<DomainResolution> =>
             word === "slides"

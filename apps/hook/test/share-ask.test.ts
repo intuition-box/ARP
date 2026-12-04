@@ -117,14 +117,29 @@ test('"once" keeps sharing off and grants this session\'s result, and "no" is ne
   expect(useSkill('later', 'owner/later', 's4').trim()).toBe(asked('later'));
 });
 
-test('an unsure result does not count as asked, and the next session may ask; an answer in another session is not read', () => {
+test('the question is put by the reply that asks, whatever it says of a result (task 147); another session may ask one never put; an answer in another session is not read', () => {
   useSkill('gadget', 'owner/repo');
-  stop('arp: gadget unsure');
-  expect(json('share-question.json')).toMatchObject({ state: 'offered' });
-  expect(useSkill('next', 'owner/next', 's2').trim()).toBe(asked('next', true));
-  stop('arp: next worked', 's2');
+  stop('Share gadget\'s result when it is known? yes, this once / always / no\n\narp: gadget unsure');
+  expect(json('share-question.json')).toMatchObject({ state: 'put' });
+  expect(useSkill('next', 'owner/next', 's2').trim()).toBe(asked('next'));
+  // Offered in a session that ended before its Stop: the next session may carry it.
+  writeFileSync(home('share-question.json'), `${JSON.stringify({ at: '', session: 's0', skill: 'gadget', state: 'offered' })}\n`);
+  expect(useSkill('later', 'owner/later', 's3').trim()).toBe(asked('later', true));
   expect(stop('arp-share: always', 's9')).toBe('');
   expect(existsSync(home('sharing.json'))).toBe(false);
+});
+
+test('a skills install carries the question first, and the skill loaded after it in that session does not (task 147)', () => {
+  const pre = fire({
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Bash',
+    tool_use_id: 't1',
+    tool_input: { command: 'npx skills add local-only-path' },
+  }).out;
+  // Not a GitHub source: nothing to ask about, and nothing read.
+  expect(pre).not.toContain('arp-share');
+  expect(existsSync(home('share-question.json'))).toBe(false);
+  expect(useSkill('gadget', 'owner/repo').trim()).toBe(asked('gadget', true));
 });
 
 test('a choice made another way stands: nothing is asked, and an answer line changes nothing', () => {

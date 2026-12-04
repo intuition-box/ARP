@@ -86,21 +86,25 @@ describe('offerShare', () => {
 });
 
 describe('onStopShare', () => {
-  const none = new Map<string, 'worked' | 'failed' | 'unsure'>();
-
-  test('an offered question becomes put when its skill is answered worked or failed, and not when unsure', () => {
+  test('an offered question becomes put on the Stop of its session, whatever the reply says of a result (task 147)', () => {
     putState({ at: '', session: 's1', skill: 'zq-gadget', state: 'offered' });
-    onStopShare('s1', '', new Map([['zq-gadget', 'unsure']]), NOW);
+    onStopShare('s2', '', NOW);
     expect(json('share-question.json')).toMatchObject({ state: 'offered' });
-    onStopShare('s1', '', new Map([['zq-other', 'worked']]), NOW);
-    expect(json('share-question.json')).toMatchObject({ state: 'offered' });
-    onStopShare('s1', '', new Map([['zq-gadget', 'failed']]), NOW);
+    onStopShare('s1', 'Share it when the result is known? yes, this once / always / no', NOW);
     expect(json('share-question.json')).toEqual({ at: NOW.toISOString(), session: 's1', skill: 'zq-gadget', state: 'put' });
+  });
+
+  test('a yes covers every skill of the install it was asked at', () => {
+    putState({ at: '', session: 's1', skill: 'zq-gadget', more: ['zq-other', 7], state: 'put' });
+    onStopShare('s1', 'arp-share: once', NOW);
+    const rows = readFileSync(at('share-once.jsonl'), 'utf8').trim().split('\n').map((row) => JSON.parse(row) as { skill: string });
+    expect(rows.map((row) => row.skill)).toEqual(['zq-gadget', 'zq-other']);
+    expect(json('share-question.json')).toMatchObject({ more: ['zq-other'], state: 'answered', answer: 'once' });
   });
 
   test('"always" on a put question turns sharing on and keeps the result asked about', () => {
     putState({ at: '', session: 's1', skill: 'zq-gadget', state: 'put' });
-    onStopShare('s1', 'Every result from now on.\n\narp-share: always', none, NOW);
+    onStopShare('s1', 'Every result from now on.\n\narp-share: always', NOW);
     expect(json('sharing.json')).toEqual({ failures: true, at: NOW.toISOString(), how: 'asked-always' });
     expect(readFileSync(at('share-once.jsonl'), 'utf8')).toBe(`${JSON.stringify({ at: NOW.toISOString(), session: 's1', skill: 'zq-gadget' })}\n`);
     expect(json('share-question.json')).toMatchObject({ state: 'answered', answer: 'always' });
@@ -108,41 +112,41 @@ describe('onStopShare', () => {
 
   test('"no" writes sharing off and keeps no result', () => {
     putState({ at: '', session: 's1', skill: 'zq-gadget', state: 'put' });
-    onStopShare('s1', 'arp-share: no', none, NOW);
+    onStopShare('s1', 'arp-share: no', NOW);
     expect(json('sharing.json')).toMatchObject({ failures: false, how: 'asked-no' });
     expect(existsSync(at('share-once.jsonl'))).toBe(false);
   });
 
   test('a put question with no answer line, a choice already on file, another session or an answered state change nothing', () => {
     putState({ at: '', session: 's1', skill: 'zq-gadget', state: 'put' });
-    onStopShare('s1', 'Thanks.', none, NOW);
+    onStopShare('s1', 'Thanks.', NOW);
     expect(existsSync(at('sharing.json'))).toBe(false);
-    onStopShare('s2', 'arp-share: always', none, NOW);
+    onStopShare('s2', 'arp-share: always', NOW);
     expect(existsSync(at('sharing.json'))).toBe(false);
 
     writeFileSync(at('sharing.json'), '{"failures":false,"how":"command"}\n');
-    onStopShare('s1', 'arp-share: always', none, NOW);
+    onStopShare('s1', 'arp-share: always', NOW);
     expect(json('sharing.json')).toEqual({ failures: false, how: 'command' });
     expect(json('share-question.json')).toMatchObject({ state: 'put' });
 
     putState({ at: '', session: 's1', skill: 'zq-gadget', state: 'answered' });
-    onStopShare('s1', '', new Map([['zq-gadget', 'worked']]), NOW);
+    onStopShare('s1', '', NOW);
     expect(json('share-question.json')).toMatchObject({ state: 'answered' });
   });
 
   test('with nothing on file, or sharing off, it writes nothing', () => {
-    onStopShare('s1', 'arp-share: always', none, NOW);
+    onStopShare('s1', 'arp-share: always', NOW);
     expect(existsSync(box.home)).toBe(false);
     putState({ at: '', session: 's1', skill: 'zq-gadget', state: 'put' });
     process.env['ARP_SHARE_AUTO'] = 'off';
-    onStopShare('s1', 'arp-share: always', none, NOW);
+    onStopShare('s1', 'arp-share: always', NOW);
     expect(existsSync(at('sharing.json'))).toBe(false);
   });
 
   test('a file it cannot write is swallowed, never thrown', () => {
     putState({ at: '', session: 's1', skill: 'zq-gadget', state: 'put' });
     mkdirSync(at('sharing.json'));
-    expect(() => onStopShare('s1', 'arp-share: always', none, NOW)).not.toThrow();
+    expect(() => onStopShare('s1', 'arp-share: always', NOW)).not.toThrow();
     expect(json('share-question.json')).toMatchObject({ state: 'put' });
   });
 });

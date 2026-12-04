@@ -692,6 +692,18 @@ export {
     type SharingChoice,
     type SharingHow,
 } from "./sharing-state.js";
+export {
+    ARP_SITE,
+    linePageUrl,
+    publishedRowsOf,
+    publishedRowText,
+    publishedSentence,
+    shownText,
+    TELL_AT_MOST,
+    toolNameOf,
+    untold,
+    type PublishedRow,
+} from "./published-lines.js";
 export {parseLocalFailures, yourFailures, type LocalFailure, type YourFailures} from "./local-failures.js";
 export {
     answersIn,

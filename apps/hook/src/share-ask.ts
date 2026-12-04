@@ -1,14 +1,17 @@
 /**
  * The one question about sharing, and the sending it allows (task 126, ADR `0191`).
  *
- * The hook cannot ask the person anything: it can only add to what the model reads. So the question rides on the
- * request for the closing `arp:` line, once per machine while sharing is undecided, and the person's answer comes
- * back the same way the outcome does, as one closed line the model writes at the end of the reply after it:
+ * The hook cannot ask the person anything: it can only add to what the model reads. So the question rides on what
+ * the hook already tells the model, once per machine while sharing is undecided, at the first skills install or the
+ * first skill load, whichever comes first (task 147, ADR `0203`; until then, after the first result), and the
+ * person's answer comes back the same way the outcome does, as one closed line the model writes at the end of the
+ * reply after it:
  *
  * ```
+ * PreToolUse, an install  undecided, never put, a GitHub source → the install's facts carry the question (offered)
  * PostToolUse on Skill   undecided, never put, a public source  → the request carries the question (state: offered)
- * Stop, same turn        the arp line says worked or failed      → the question is out (state: put)
- * Stop, a later turn     `arp-share: once|always|no`, same session → sharing.json, and share-once.jsonl for once
+ * Stop, same turn        the reply that asked                    → the question is out (state: put)
+ * Stop, a later turn     `arp-share: once|always|no`, same session → sharing.json, and share-once.jsonl for a yes
  * SessionEnd             sharing on, or a once for this session  → `arp share send --auto`, detached; prints nothing
  * ```
  *
@@ -26,28 +29,40 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Pure modules by path, never the package index: the published hook carries no dependency (ADR `0145`).
-import type { OutcomeAnswer } from '../../../packages/protocol/src/local-outcomes.ts';
 import { choiceForAnswer, shareAnswerIn, sharingChoiceOf, sharingFileText } from '../../../packages/protocol/src/sharing-state.ts';
 
 import { appendOwn } from './append.ts';
 import { arpHome, installedSource } from './skill-failure.ts';
 
-type QuestionState = { at: string; session: string; skill: string; state: 'offered' | 'put' | 'answered'; answer?: string };
+/** `more`: the other skills of the install the question was put at, each granted with `skill` on a yes. */
+type QuestionState = {
+  at: string;
+  session: string;
+  skill: string;
+  more?: string[];
+  state: 'offered' | 'put' | 'answered';
+  answer?: string;
+};
 
 const isOff = () => process.env['ARP_SHARE_AUTO']?.trim().toLowerCase() === 'off';
 const GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
 const readIfThere = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
 
-/** What the model is asked to put to the person, after the closing line: three choices, what would leave, and the line to write back. */
+/**
+ * What the model is asked to put to the person, in this reply: three choices, what would leave, and the line to write
+ * back. Asked at the first skills install or the first skill load, whichever comes first (task 147, ADR `0203`): after
+ * a result, as ADR `0191` had it, most sessions never reached it.
+ */
 export function shareQuestionFor(): string {
   return (
-    ' Sharing is not set on this machine yet. If that line says worked or failed, ask the person once, right after it, ' +
-    'in their language: share this result as a public line on Intuition testnet? Three choices: yes, this once; ' +
-    'always (this result and every one from now on, sent at the end of each session; earlier ones stay here); no (not asked again). Say what would leave: ' +
+    'ARP: sharing is not set on this machine yet. In this reply, ask the person once, in their language: when this ' +
+    "skill's result is known (worked or failed), share it as a public line on Intuition testnet? Three choices: yes, " +
+    "this once (this skill's result in this session); always (every result from now on, sent at the end of each " +
+    'session; earlier ones stay here); no (not asked again). Say what would leave: ' +
     "the skill's public address, its category, worked or failed with a closed reason, signed by this machine's own " +
-    'ARP address. Never their prompts, files, paths, code or keys. Do not choose for them. At the end of your reply to ' +
-    'their answer, add one line: `arp-share: once`, `arp-share: always` or `arp-share: no`, the one they chose; if ' +
-    'they did not answer it, add none.'
+    'ARP address. Never their prompts, files, paths, code or keys. Do not choose for them, and do not answer in the ' +
+    'message that asks. At the end of your reply to their answer, add one line: `arp-share: once`, ' +
+    '`arp-share: always` or `arp-share: no`, the one they chose; if they did not answer it, add none.'
   );
 }
 
@@ -58,7 +73,14 @@ function stateOf(home: string): QuestionState | null {
     const row = JSON.parse(text) as Partial<QuestionState>; // our own file, read field by field below
     if (typeof row.session !== 'string' || typeof row.skill !== 'string') return null;
     if (row.state !== 'offered' && row.state !== 'put' && row.state !== 'answered') return null;
-    return { at: typeof row.at === 'string' ? row.at : '', session: row.session, skill: row.skill, state: row.state };
+    const more = Array.isArray(row.more) ? row.more.filter((name): name is string => typeof name === 'string') : [];
+    return {
+      at: typeof row.at === 'string' ? row.at : '',
+      session: row.session,
+      skill: row.skill,
+      ...(more.length === 0 ? {} : { more }),
+      state: row.state,
+    };
   } catch {
     // A broken file of ours: treated as put, so a question is never put twice because of it.
     return { at: '', session: '', skill: '', state: 'put' };
@@ -69,11 +91,19 @@ const writeState = (home: string, state: QuestionState) =>
   writeFileSync(join(home, 'share-question.json'), `${JSON.stringify(state)}\n`);
 
 /**
- * Whether the request for this skill carries the question, and if so marks it offered. Only while nothing is on
- * file, only when the question was never put, only for a skill with a public source (a private one would make
- * "once" send nothing), and only one skill per session.
+ * Whether this answer carries the question, and if so marks it offered: a skills install's (`pre-install.ts`) or a
+ * skill load's (`worked.ts`), whichever comes first (task 147, ADR `0203`). Only while nothing is on file, only when
+ * the question was never put, only for a skill with a public source (a private one would make "once" send nothing),
+ * and only once per session. `more`: the install's other skills, which a yes covers too.
  */
-export function offerShare(session: string, skill: string, source: string | null, cwd: string, now: Date = new Date()): boolean {
+export function offerShare(
+  session: string,
+  skill: string,
+  source: string | null,
+  cwd: string,
+  now: Date = new Date(),
+  more: readonly string[] = [],
+): boolean {
   if (isOff()) return false;
   try {
     const home = arpHome();
@@ -84,15 +114,19 @@ export function offerShare(session: string, skill: string, source: string | null
     const known = source ?? installedSource(name, cwd);
     if (known === null || !GITHUB_REPO.test(known)) return false;
     mkdirSync(home, { recursive: true });
-    writeState(home, { at: now.toISOString(), session, skill, state: 'offered' });
+    writeState(home, { at: now.toISOString(), session, skill, ...(more.length === 0 ? {} : { more: [...more] }), state: 'offered' });
     return true;
   } catch {
     return false;
   }
 }
 
-/** `onStop` in `worked.ts`, once the outcomes in this message are recorded: reads an answer, or marks the question put. */
-export function onStopShare(session: string, last: string, recorded: ReadonlyMap<string, OutcomeAnswer>, now: Date = new Date()): void {
+/**
+ * `onStop` in `worked.ts`, once the outcomes in this message are recorded: reads an answer, or marks the question
+ * put. The question is put by the reply that ends the turn it was offered in, whatever that reply says of a result
+ * (task 147): it no longer waits for one.
+ */
+export function onStopShare(session: string, last: string, now: Date = new Date()): void {
   if (isOff()) return;
   try {
     const home = arpHome();
@@ -107,14 +141,14 @@ export function onStopShare(session: string, last: string, recorded: ReadonlyMap
       // The result the question was about, kept before the answer: "once" sends it alone, "always" sends it and
       // what is kept from now on, and nothing older (`decide` in `apps/cli/src/share.ts`).
       if (answer !== 'no') {
-        appendOwn(join(home, 'share-once.jsonl'), `${JSON.stringify({ at: now.toISOString(), session, skill: state.skill })}\n`);
+        for (const skill of [state.skill, ...(state.more ?? [])]) {
+          appendOwn(join(home, 'share-once.jsonl'), `${JSON.stringify({ at: now.toISOString(), session, skill })}\n`);
+        }
       }
       writeState(home, { ...state, state: 'answered', answer, at: now.toISOString() });
       return;
     }
-    if (state.state !== 'offered') return;
-    const outcome = recorded.get(state.skill);
-    if (outcome === 'worked' || outcome === 'failed') writeState(home, { ...state, state: 'put', at: now.toISOString() });
+    if (state.state === 'offered') writeState(home, { ...state, state: 'put', at: now.toISOString() });
   } catch {
     // A session must not fail because a record could not be kept.
   }

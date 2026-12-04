@@ -3,8 +3,8 @@
  * public lines (`docs/tasks/70` item 2).
  *
  * Off until the person turns it on: `arp share on`, `arp init`'s question, or the answer `always` to the one
- * question the agent puts after the first skill result (task 126, ADR `0191`). The answer `once` sends that
- * session's result and nothing after it (`share-once.jsonl`). The decision and the content are in
+ * question the agent puts at the first skills install or skill load (task 126, ADR `0191`; moved by task 147, ADR
+ * `0203`). The answer `once` sends that session's result for that skill and nothing after it (`share-once.jsonl`). The decision and the content are in
  * `@arp-protocol/core` (`share-failures.ts`, `sharing-state.ts`). Writing is injected, so nothing here reaches a
  * network by itself, and with nothing agreed the writer is never called.
  */
@@ -16,7 +16,11 @@ import {
   installedFromReceipts,
   installedFromSkillLock,
   isSharingOn,
+  linePageUrl,
   parseLocalFailures,
+  publishedRowsOf,
+  publishedRowText,
+  type PublishedRow,
   parseLocalOutcomes,
   type ShareDecision,
   type SharedLine,
@@ -25,6 +29,7 @@ import {
   sharingChoiceOf,
   sharingFileText,
   type SharingHow,
+  toolNameOf,
 } from '@arp-protocol/core';
 
 export type ShareEnv = { arpHome: string; home: string; cwd: string };
@@ -89,7 +94,14 @@ const rowCount = (text: string) => text.split('\n').filter((row) => row.trim() !
  * about this result and every later one, never shown the history, so the history waits for `arp share on`,
  * which prints it first (ADR `0191`).
  */
-export type Decided = ShareDecision & { on: boolean; choice: SharingChoice | null; once: boolean; earlier: number };
+export type Decided = ShareDecision & {
+  on: boolean;
+  choice: SharingChoice | null;
+  once: boolean;
+  earlier: number;
+  /** Lines this machine already sent, with the page that lists each (task 147), the latest last. */
+  published: PublishedRow[];
+};
 
 export function decide(env: ShareEnv): Decided {
   const choice = sharingChoiceOf(read(join(env.arpHome, 'sharing.json')));
@@ -119,7 +131,8 @@ export function decide(env: ShareEnv): Decided {
     installed,
     alreadyShared,
   });
-  if (on || grants.length === 0) return { ...all, on, choice, once: false, earlier };
+  const published = publishedRowsOf(read(join(env.arpHome, 'share-log.jsonl')));
+  if (on || grants.length === 0) return { ...all, on, choice, once: false, earlier, published };
   // Off, with a yes for one result: that result alone, decided as if on; everything else stays here.
   const once = decideShare({
     on: true,
@@ -130,7 +143,15 @@ export function decide(env: ShareEnv): Decided {
   });
   const onceSkills = new Set(grants.map((grant) => nameOf(grant.skill)));
   const stillOff = all.keptLocal.filter((row) => !onceSkills.has(row.skill));
-  return { lines: once.lines, keptLocal: [...once.keptLocal, ...stillOff], on, choice, once: once.lines.length > 0, earlier: 0 };
+  return {
+    lines: once.lines,
+    keptLocal: [...once.keptLocal, ...stillOff],
+    on,
+    choice,
+    once: once.lines.length > 0,
+    earlier: 0,
+    published,
+  };
 }
 
 export function setSharing(env: ShareEnv, on: boolean, how: SharingHow = 'command', now: Date = new Date()): void {
@@ -187,27 +208,63 @@ export function logSend(env: ShareEnv, result: { sent: number; failed: number; f
   appendFileSync(join(env.arpHome, 'share-log.jsonl'), `${JSON.stringify(row)}\n`);
 }
 
-/** Sends what the decision allows. A line is recorded only once written, so a failed one is tried again. */
+/** A line is written on testnet 13579 only for now (`writeLineHere`), so its page is on that chain. */
+export const LINE_CHAIN_ID = 13579;
+
+/**
+ * One row of the local share log for a line just written: where it can be read (task 147, ADR `0203`). `shown`
+ * when the URL was printed where the person or the agent reads it, so the hook does not tell it again.
+ */
+export function recordPublished(
+  env: ShareEnv,
+  line: Pick<SharedLine, 'toolUrl' | 'outcome'>,
+  agentId: string,
+  shown: boolean,
+  now: Date = new Date(),
+): PublishedRow {
+  const row: PublishedRow = {
+    at: now.toISOString(),
+    skill: toolNameOf(line.toolUrl),
+    toolUrl: line.toolUrl,
+    outcome: line.outcome,
+    url: linePageUrl(LINE_CHAIN_ID, agentId),
+    shown,
+  };
+  mkdirSync(env.arpHome, { recursive: true });
+  appendFileSync(join(env.arpHome, 'share-log.jsonl'), publishedRowText(row));
+  return row;
+}
+
+export type Sent = { sent: number; failed: number; firstError: string | null; published: PublishedRow[] };
+
+/**
+ * Sends what the decision allows. A line is recorded only once written, so a failed one is tried again. `write`
+ * returns the agent's token id when it knows it, and the line's page is then kept in the share log; `shown` says
+ * whether the caller prints it (`arp share send`) or not (the background send).
+ */
 export async function sendShared(
   env: ShareEnv,
-  write: (line: SharedLine) => Promise<void>,
-): Promise<{ sent: number; failed: number; firstError: string | null }> {
+  write: (line: SharedLine) => Promise<{ agentId: string } | void>,
+  shown = false,
+): Promise<Sent> {
   const { on, once, lines } = decide(env);
-  if (!on && !once) return { sent: 0, failed: 0, firstError: null };
+  if (!on && !once) return { sent: 0, failed: 0, firstError: null, published: [] };
   let sent = 0;
   let failed = 0;
   let firstError: string | null = null;
+  const published: PublishedRow[] = [];
   for (const line of lines) {
     try {
-      await write(line);
+      const written = await write(line);
       appendFileSync(join(env.arpHome, 'shared-failures.jsonl'), `${JSON.stringify(line)}\n`);
+      if (written !== undefined) published.push(recordPublished(env, line, written.agentId, shown));
       sent += 1;
     } catch (error) {
       failed += 1;
       firstError ??= error instanceof Error ? error.message : String(error);
     }
   }
-  return { sent, failed, firstError };
+  return { sent, failed, firstError, published };
 }
 
 const WHY = {
@@ -234,7 +291,10 @@ function status(decision: Decided): string {
   return when === '' && how === '' ? `sharing is ${state}` : `sharing is ${state}, chosen${when}${how}`;
 }
 
-/** What a person reads before and after turning it on: exactly what would be public. */
+/** `arp share` lists the latest lines sent, not the whole history. */
+const PUBLISHED_SHOWN = 10;
+
+/** What a person reads before and after turning it on: exactly what would be public, and what already is. */
 export function describe(decision: Decided): string {
   const out = [status(decision)];
   if (decision.lines.length > 0) {
@@ -250,6 +310,10 @@ export function describe(decision: Decided): string {
   if (decision.keptLocal.length > 0) {
     out.push('', 'stays on this machine:');
     for (const row of decision.keptLocal) out.push(`  ${row.skill}: ${WHY[row.why]}`);
+  }
+  if (decision.published.length > 0) {
+    out.push('', 'public, on the agent page that lists each:');
+    for (const row of decision.published.slice(-PUBLISHED_SHOWN)) out.push(`  ${row.at.slice(0, 10)}  ${row.skill}  ${row.outcome}  ${row.url}`);
   }
   if (decision.earlier > 0) {
     out.push('', `kept before "always" was chosen, and staying here: ${decision.earlier} record(s). \`arp share on\` would show and include them`);

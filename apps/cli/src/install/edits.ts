@@ -92,6 +92,7 @@ export type HookEvent = {
  * | `PreToolUse` on `Bash`, waited on | a skills install, read before it runs (task 98, ADR `0167`) |
  * | `Stop`, waited on | reads that line into `outcomes.jsonl`; prints nothing, so it never continues the turn (task 100, ADR `0179`); and the answer to the one sharing question (task 126, ADR `0191`) |
  * | `SessionEnd`, waited on | with sharing on, or agreed once that session, starts `arp share send --auto` detached and returns (task 126, ADR `0191`) |
+ * | `SessionStart`, waited on | lines sent since the last session, told once to the agent so it tells the person where they are public (task 147, ADR `0203`); reads two local files, no request |
  *
  * `^(?!Skill$)` is a JavaScript regular expression (any character outside letters, digits, `_`, `-`,
  * spaces, `,` and `|` puts a matcher on that path, per the docs read 2026-11-10): every tool but
@@ -115,6 +116,8 @@ export const CLAUDE_HOOKS: HookSpec = {
     // Only starts `arp share send --auto` detached, when sharing is on (task 126): waited on so it runs before
     // the runtime exits, and it returns at once.
     { name: 'SessionEnd', sync: true, timeout: 5 },
+    // Reads two local files and answers: waited on, since an async hook's context reaches the model a turn late.
+    { name: 'SessionStart', sync: true, timeout: 5 },
   ],
   entry: (command, event) => ({
     type: 'command',

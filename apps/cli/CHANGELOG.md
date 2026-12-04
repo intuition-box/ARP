@@ -3,6 +3,22 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
+## Unreleased
+
+- **You are told where your line is public** (task 147, ADR `0203`). Each line sent keeps the page that lists
+  it, `https://arp.intuition.box/agent/13579/<id>`, in `~/.arp/share-log.jsonl`. After a background send, the
+  hook's new `SessionStart` entry gives the agent one closed sentence per line at the next session start, "Your
+  result on <skill> is public: <url>", once per line (`~/.arp/share-shown.jsonl`). `arp share send` prints the
+  pages, `arp line` adds `page` to its output, and `arp share` lists the latest ten.
+- **What agents wrote, before a skills install** (task 147). Beside what the skill's files contain, the
+  `PreToolUse` answer adds what the index holds on that skill: distinct wallets that wrote `worked` or `failed`,
+  with their reasons, ARP's own test identities and its payers' positions left out. Only the skill's atom URI is
+  sent, within 3 seconds; nothing is added when there is nothing, and `ARP_FAILURE_LINES=off` sends nothing.
+- **The sharing question comes earlier** (task 147, ADR `0203`, amends `0191`). It is put at the first skills
+  install or the first skill load, whichever comes first, instead of after the first result. Same three answers,
+  answered by the person, and "always" still means from the choice onward. A "yes" at an install covers the
+  result of each skill that install took, in that session.
+
 ## 0.0.7 — unreleased
 
 - **`arp_pulse` searches in Claude Desktop and in the sponsored setup** (task 141, ADR `0201`). The release

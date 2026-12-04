@@ -14,9 +14,9 @@ function appendOwn(path, text) {
 }
 
 // ../hook/src/hook.ts
-import { existsSync as existsSync4, lstatSync as lstatSync3, mkdirSync as mkdirSync5, readFileSync as readFileSync6, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync5, lstatSync as lstatSync3, mkdirSync as mkdirSync6, readFileSync as readFileSync7, writeFileSync as writeFileSync3 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { dirname as dirname4, join as join7 } from "node:path";
+import { dirname as dirname4, join as join8 } from "node:path";
 // ../../packages/protocol/dist/declare/tool-thing.js
 class InvalidToolUrlError extends Error {
   input;
@@ -1196,6 +1196,9 @@ function toolCallOf(raw) {
   };
 }
 
+// ../hook/src/pre-install.ts
+import { createHash as createHash2 } from "node:crypto";
+
 // ../../packages/protocol/src/content-path.ts
 function skillRefFromUrl3(url) {
   let parsed2;
@@ -1222,6 +1225,516 @@ function directoryOf2(path) {
 }
 function skillFilesIn2(listing) {
   return listing.filter((file) => (file.path.split("/").pop() ?? "").toLowerCase() === "skill.md");
+}
+
+// ../../packages/protocol/src/declare/line-need.ts
+var NEEDS_LABEL3 = "needs";
+var WITH_LABEL3 = "with";
+var PROGRAM_NAME3 = /^[a-z0-9][a-z0-9._+-]{0,39}$/;
+var KEY_NAME3 = /^[A-Z][A-Z0-9_]{2,63}$/;
+function needKindOf3(name) {
+  if (PROGRAM_NAME3.test(name))
+    return "program";
+  if (KEY_NAME3.test(name))
+    return "key";
+  return null;
+}
+function needKindOfReason3(reason) {
+  if (reason === "missing-program")
+    return "program";
+  if (reason === "missing-key")
+    return "key";
+  return null;
+}
+var escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function namedInSkill3(name, markdown) {
+  const kind = needKindOf3(name);
+  if (kind === null)
+    return false;
+  const pattern = new RegExp(`(?<![A-Za-z0-9_+.-])${escaped(name)}(?![A-Za-z0-9_+-])(?!\\.[A-Za-z0-9])`, kind === "program" ? "i" : "");
+  return pattern.test(markdown);
+}
+function publishableNeed3(name, markdown, kind) {
+  const shape = needKindOf3(name);
+  if (shape === null || kind !== undefined && shape !== kind)
+    return null;
+  return namedInSkill3(name, markdown) ? name : null;
+}
+
+// ../../packages/protocol/src/declare/thing-cid.ts
+function thingDocument2(thing) {
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Thing",
+    description: thing.description,
+    image: thing.image,
+    name: thing.name,
+    url: thing.url
+  });
+}
+function base32(bytes) {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const byte of bytes) {
+    value = value << 8 | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += alphabet[value >>> bits - 5 & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0)
+    out += alphabet[value << 5 - bits & 31];
+  return out;
+}
+function thingUriOfDigest(digest) {
+  const cid = new Uint8Array(4 + digest.length);
+  cid.set([1, 85, 18, 32]);
+  cid.set(digest, 4);
+  return `ipfs://b${base32(cid)}`;
+}
+
+// ../../packages/protocol/src/declare/tool-thing.ts
+class InvalidToolUrlError2 extends Error {
+  input;
+  constructor(input, why) {
+    super(`${JSON.stringify(input)} is not a usable tool URL: ${why}`);
+    this.name = "InvalidToolUrlError";
+    this.input = input;
+  }
+}
+var TOOL_THING_DESCRIPTION2 = "A tool identified by its URL, so every declaration of its use lands on one atom.";
+function normaliseToolUrl2(input) {
+  const trimmed = input.trim();
+  if (trimmed.length === 0)
+    throw new InvalidToolUrlError2(input, "empty");
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let url;
+  try {
+    url = new URL(withScheme);
+  } catch {
+    throw new InvalidToolUrlError2(input, "not parseable as a URL");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new InvalidToolUrlError2(input, `scheme ${url.protocol} is not http or https`);
+  }
+  if (url.hostname.length === 0)
+    throw new InvalidToolUrlError2(input, "no host");
+  const host = url.hostname.replace(/\.+$/, "").replace(/^(?:www\.)+/, "");
+  const path = url.pathname.replace(/(?:\.git|\/)+$/, "");
+  const params = [...new URLSearchParams(url.search).entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const query = params.length === 0 ? "" : `?${new URLSearchParams(params).toString()}`;
+  const port = url.port === "" || url.port === "80" || url.port === "443" ? "" : `:${url.port}`;
+  return `https://${host}${port}${path}${query}`;
+}
+function toolThing2(url) {
+  const normalised = normaliseToolUrl2(url);
+  return {
+    name: normalised.slice("https://".length),
+    description: TOOL_THING_DESCRIPTION2,
+    image: "",
+    url: normalised
+  };
+}
+
+// ../../packages/protocol/src/declare/usage-words.ts
+var USAGE_OUTCOMES3 = ["worked", "failed"];
+var HAS_OUTCOME_LABEL3 = "has outcome";
+var USAGE_REASONS3 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery"];
+var BECAUSE_LABEL3 = "because";
+
+// ../../packages/protocol/src/skill-version.ts
+var LABEL = /^sha256:([0-9a-f]{64})$/;
+function digestOfVersionLabel2(label) {
+  const match = label === null || label === undefined ? null : LABEL.exec(label);
+  return match === null ? null : `0x${match[1]}`;
+}
+function manifestOfHashes2(files) {
+  return [...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map((file) => `${file.sha256}  ${file.path}
+`).join("");
+}
+
+// ../../packages/protocol/src/sources/intuition/terms.ts
+var VERSION2 = "0x9622ec9e9e8265253328648119d02f85234737b991cf34ac9416b163b6e10230";
+var USES2 = "0x5c0bde1cc696456c0268248c4656acdf9621fdb39e605bc99b0a83dc8ff6e800";
+
+// ../../packages/protocol/src/pulse-usage.ts
+var DEFAULT_LIMIT = 250;
+var rowsOf = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
+async function findToolAtoms2(uris, config) {
+  const out = new Map;
+  if (uris.length === 0)
+    return out;
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const data = await transport.request(PULSE_ATOMS_QUERY, { uris: [...uris], limit: uris.length });
+  const rows = Array.isArray(data["atoms"]) ? data["atoms"].filter(isRecord) : [];
+  for (const row of rows) {
+    const id = readString(row, "term_id");
+    const uri = readString(row, "data");
+    if (id !== null && uri !== null)
+      out.set(uri, id);
+  }
+  return out;
+}
+async function getPulseUsage2(toolAtomIds, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const limit = Math.min(config.limit ?? DEFAULT_LIMIT, DEFAULT_LIMIT);
+  const key = (id) => id.toLowerCase();
+  const empty = () => ({
+    declarations: [],
+    agents: 0,
+    wallets: 0,
+    byDomain: {},
+    byOutcome: {},
+    byReason: {},
+    byNeed: {},
+    byWith: {},
+    byOthers: [],
+    truncated: false
+  });
+  const out = new Map(toolAtomIds.map((id) => [key(id), empty()]));
+  if (toolAtomIds.length === 0)
+    return out;
+  const edgeRows = rowsOf(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, version: config.version, limit }));
+  const wanted = new Set(toolAtomIds.map(key));
+  const edges = new Map;
+  const NESTED_CAP = 100;
+  let truncated = edgeRows.length >= limit;
+  for (const row of edgeRows) {
+    const tripleId = readString(row, "term_id");
+    const versioned = versionOf(row, config.version);
+    const tool = versioned?.tool ?? readString(row, "object_id");
+    if (versioned === null && config.version !== undefined && !wanted.has(key(tool ?? "")))
+      continue;
+    const writer = readString(row, "creator_id");
+    const subject = readRecord(row, "subject");
+    const atomId = subject === null ? null : readString(subject, "term_id");
+    if (tripleId === null || tool === null || writer === null || subject === null || atomId === null)
+      continue;
+    const edgeHolders = (Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : []).map((holder) => readString(holder, "account_id")).filter((account) => account !== null);
+    const declaration = (wallet, declaredAt) => ({
+      tripleId,
+      ...versioned === null ? {} : { version: versioned.digest },
+      agent: { atomId, label: readString(subject, "label") },
+      writer: wallet,
+      holders: edgeHolders,
+      declaredAt,
+      domains: [],
+      outcomes: [],
+      lines: []
+    });
+    const declarers = new Map([[key(writer), declaration(writer, readString(row, "created_at"))]]);
+    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
+    if (holders.length >= NESTED_CAP)
+      truncated = true;
+    for (const holder of holders) {
+      const wallet = readString(holder, "account_id");
+      if (wallet !== null && !declarers.has(key(wallet)))
+        declarers.set(key(wallet), declaration(wallet, null));
+    }
+    edges.set(key(tripleId), { tool: key(tool), declarers });
+  }
+  const payers = new Set(config.payers.map(key));
+  const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
+  const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
+  const pass = (rows) => {
+    truncated = truncated || rows.length >= limit;
+    return rows;
+  };
+  const standing = (row, edge, below) => {
+    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
+    if (holders.length >= NESTED_CAP)
+      truncated = true;
+    const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
+    return new Set(wallets.filter((wallet) => wallet !== null).map(key).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
+  };
+  const parts = (row) => {
+    const object = readRecord(row, "object");
+    return {
+      termId: readString(row, "term_id"),
+      subjectId: readString(row, "subject_id"),
+      predicateId: readString(row, "predicate_id"),
+      writer: readString(row, "creator_id"),
+      value: object === null ? null : readString(object, "label")
+    };
+  };
+  const isOutcome = (value) => USAGE_OUTCOMES3.some((word) => word === value);
+  const isReason = (value) => USAGE_REASONS3.some((word) => word === value);
+  const contexts = new Map;
+  const outcomes = new Map;
+  const others = (edge, row, predicate) => out.get(edge.tool)?.byOthers.push({
+    tripleId: row.termId ?? "",
+    writer: row.writer ?? "",
+    predicate,
+    value: row.value ?? ""
+  });
+  const onEdge = pass(await qualifiers([...edges.keys()], [config.inContextOf, config.hasOutcome]));
+  for (const row of onEdge) {
+    const line = parts(row);
+    const edge = line.subjectId === null ? undefined : edges.get(key(line.subjectId));
+    if (edge === undefined || line.predicateId === null || line.writer === null || line.value === null || line.termId === null)
+      continue;
+    const isOutcomeLine = key(line.predicateId) === key(config.hasOutcome);
+    if (isOutcomeLine && !isOutcome(line.value))
+      continue;
+    const wallets = standing(row, edge);
+    if (wallets.size === 0) {
+      others(edge, line, isOutcomeLine ? "outcome" : "context");
+    } else if (isOutcomeLine && isOutcome(line.value)) {
+      outcomes.set(key(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
+    } else {
+      contexts.set(key(line.termId), { edge, domain: line.value, wallets });
+    }
+  }
+  const onContext = pass(await qualifiers([...contexts.keys()], [config.hasOutcome]));
+  for (const row of onContext) {
+    const line = parts(row);
+    const context = line.subjectId === null ? undefined : contexts.get(key(line.subjectId));
+    if (context === undefined || line.value === null || line.termId === null || !isOutcome(line.value))
+      continue;
+    const wallets = standing(row, context.edge, context.wallets);
+    if (wallets.size === 0) {
+      others(context.edge, line, "outcome");
+    } else {
+      outcomes.set(key(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
+    }
+  }
+  const reading = (predicate) => predicate !== undefined;
+  const failures = [...outcomes.entries()].filter(([, found]) => found.outcome === "failed").map(([id]) => id);
+  const worked = [...outcomes.entries()].filter(([, found]) => found.outcome === "worked").map(([id]) => id);
+  const withId = config.with;
+  const onOutcome = pass(await qualifiers(reading(withId) ? [...failures, ...worked] : failures, [config.because, ...reading(withId) ? [withId] : []]));
+  const reasonTerms = new Map;
+  const addName = (found, wallets, name) => {
+    for (const wallet of wallets) {
+      const given = found.named.get(wallet) ?? [];
+      if (!given.includes(name))
+        given.push(name);
+      found.named.set(wallet, given);
+    }
+  };
+  for (const row of onOutcome) {
+    const line = parts(row);
+    const found = line.subjectId === null ? undefined : outcomes.get(key(line.subjectId));
+    if (found === undefined || line.value === null || line.predicateId === null)
+      continue;
+    if (withId !== undefined && key(line.predicateId) === key(withId)) {
+      if (found.outcome !== "worked" || needKindOf3(line.value) === null)
+        continue;
+      const wallets2 = standing(row, found.edge, found.wallets);
+      if (wallets2.size === 0)
+        others(found.edge, line, "with");
+      addName(found, wallets2, line.value);
+      continue;
+    }
+    if (found.outcome !== "failed" || !isReason(line.value))
+      continue;
+    const wallets = standing(row, found.edge, found.wallets);
+    if (wallets.size === 0)
+      others(found.edge, line, "reason");
+    for (const wallet of wallets) {
+      const given = found.reasons.get(wallet) ?? [];
+      if (!given.includes(line.value))
+        given.push(line.value);
+      found.reasons.set(wallet, given);
+    }
+    if (line.termId !== null && wallets.size > 0 && needKindOfReason3(line.value) !== null) {
+      reasonTerms.set(key(line.termId), { found, reason: line.value, wallets });
+    }
+  }
+  const needsId = config.needs;
+  if (reading(needsId)) {
+    const onReason = pass(await qualifiers([...reasonTerms.keys()], [needsId]));
+    for (const row of onReason) {
+      const line = parts(row);
+      const reason = line.subjectId === null ? undefined : reasonTerms.get(key(line.subjectId));
+      if (reason === undefined || line.value === null)
+        continue;
+      const kind = needKindOf3(line.value);
+      if (kind === null || kind !== needKindOfReason3(reason.reason))
+        continue;
+      const wallets = standing(row, reason.found.edge, reason.wallets);
+      if (wallets.size === 0)
+        others(reason.found.edge, line, "needs");
+      addName(reason.found, wallets, line.value);
+    }
+  }
+  for (const { edge, domain, wallets } of contexts.values()) {
+    for (const wallet of wallets)
+      edge.declarers.get(wallet)?.domains.push(domain);
+  }
+  const ordered = [...outcomes.values()].sort((a, b) => Number(b.form === "nested") - Number(a.form === "nested"));
+  for (const found of ordered) {
+    for (const wallet of found.wallets) {
+      const declaration = found.edge.declarers.get(wallet);
+      if (declaration === undefined)
+        continue;
+      const reasons = found.reasons.get(wallet) ?? [];
+      const named = found.named.get(wallet) ?? [];
+      const field = found.outcome === "failed" ? "needs" : "with";
+      if (!declaration.outcomes.includes(found.outcome))
+        declaration.outcomes.push(found.outcome);
+      const domains = found.form === "nested" ? [found.domain] : declaration.domains.length > 0 ? declaration.domains : [null];
+      for (const domain of domains) {
+        const same = declaration.lines.find((line) => line.domain === domain && line.outcome === found.outcome);
+        if (same === undefined) {
+          declaration.lines.push({ domain, outcome: found.outcome, reasons, form: found.form, ...named.length === 0 ? {} : { [field]: named } });
+        } else {
+          same.reasons = [...new Set([...same.reasons, ...reasons])];
+          if (named.length > 0)
+            same[field] = [...new Set([...same[field] ?? [], ...named])];
+        }
+      }
+    }
+  }
+  for (const { tool, declarers } of edges.values()) {
+    const rows = [...declarers.values()].filter((row, at) => at === 0 || row.domains.length > 0 || row.lines.length > 0);
+    out.get(tool)?.declarations.push(...rows);
+  }
+  for (const usage of out.values()) {
+    usage.truncated = truncated;
+    usage.agents = new Set(usage.declarations.map((declaration) => key(declaration.agent.atomId))).size;
+    usage.wallets = new Set(usage.declarations.map((declaration) => key(declaration.writer)).filter((wallet) => !payers.has(wallet))).size;
+    for (const declaration of usage.declarations) {
+      for (const domain of declaration.domains)
+        usage.byDomain[domain] = (usage.byDomain[domain] ?? 0) + 1;
+      for (const outcome of declaration.outcomes)
+        usage.byOutcome[outcome] = (usage.byOutcome[outcome] ?? 0) + 1;
+      for (const reason of new Set(declaration.lines.flatMap((line) => line.reasons))) {
+        usage.byReason[reason] = (usage.byReason[reason] ?? 0) + 1;
+      }
+      const byNeed = usage.byNeed ??= {};
+      for (const name of new Set(declaration.lines.flatMap((line) => line.needs ?? [])))
+        byNeed[name] = (byNeed[name] ?? 0) + 1;
+      const byWith = usage.byWith ??= {};
+      for (const name of new Set(declaration.lines.flatMap((line) => line.with ?? [])))
+        byWith[name] = (byWith[name] ?? 0) + 1;
+    }
+    if (config.version !== undefined) {
+      const wallets = new Map;
+      for (const declaration of usage.declarations) {
+        if (declaration.version === undefined || payers.has(key(declaration.writer)))
+          continue;
+        const seen = wallets.get(declaration.version) ?? new Set;
+        seen.add(key(declaration.writer));
+        wallets.set(declaration.version, seen);
+      }
+      usage.byVersion = Object.fromEntries([...wallets].map(([digest, seen]) => [digest, seen.size]));
+    }
+  }
+  return out;
+}
+function versionOf(row, version) {
+  if (version === undefined)
+    return null;
+  const term = readRecord(row, "object_term");
+  const triple = term === null ? null : readRecord(term, "triple");
+  if (triple === null)
+    return null;
+  const predicate = readString(triple, "predicate_id");
+  const tool = readString(triple, "subject_id");
+  const object = readRecord(triple, "object");
+  const digest = digestOfVersionLabel2(object === null ? null : readString(object, "label"));
+  if (predicate === null || predicate.toLowerCase() !== version.toLowerCase() || tool === null || digest === null)
+    return null;
+  return { tool, digest };
+}
+
+// ../../packages/protocol/src/failure-lines.ts
+function skillUrlOf2(source, skill) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(source))
+    return null;
+  const name = skill.split(":").pop() ?? skill;
+  const url = `https://github.com/${source}?skill=${encodeURIComponent(name)}`;
+  return skillRefFromUrl3(url) === null ? null : url;
+}
+function skillAtom(url, sha256) {
+  const thing = toolThing2(url);
+  return { uri: thingUriOfDigest(sha256(thingDocument2(thing))), label: thing.name };
+}
+async function readSkillLines(atomUri, config) {
+  const words = [HAS_OUTCOME_LABEL3, BECAUSE_LABEL3, NEEDS_LABEL3, WITH_LABEL3];
+  const atoms = await findToolAtoms2([atomUri, ...words], config);
+  const tool = atoms.get(atomUri);
+  const hasOutcome = atoms.get(HAS_OUTCOME_LABEL3);
+  const because = atoms.get(BECAUSE_LABEL3);
+  if (tool === undefined || hasOutcome === undefined || because === undefined)
+    return null;
+  const needs = atoms.get(NEEDS_LABEL3);
+  const withId = atoms.get(WITH_LABEL3);
+  const usage = await getPulseUsage2([tool], {
+    ...config,
+    hasOutcome,
+    because,
+    version: VERSION2,
+    ...needs === undefined ? {} : { needs },
+    ...withId === undefined ? {} : { with: withId }
+  });
+  return usage.get(tool.toLowerCase()) ?? null;
+}
+function counted(counts) {
+  return [...counts.entries()].sort(([a, x], [b, y]) => y.size - x.size || a.localeCompare(b)).map(([name, wallets]) => `${name} (${wallets.size})`).join(", ");
+}
+var plural = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
+function linesSentence(usage, label, where, lead = "ARP, lines agents wrote on") {
+  if (usage === null)
+    return null;
+  const parts = [];
+  for (const outcome of ["failed", "worked"]) {
+    const wallets = new Set;
+    const because = new Map;
+    const named = new Map;
+    const add = (to, name, wallet) => to.set(name, (to.get(name) ?? new Set).add(wallet));
+    for (const row of usage.declarations) {
+      const wallet = row.writer.toLowerCase();
+      for (const line of row.lines) {
+        if (line.outcome !== outcome)
+          continue;
+        wallets.add(wallet);
+        for (const reason of line.reasons)
+          add(because, reason, wallet);
+        for (const name of (outcome === "failed" ? line.needs : line.with) ?? [])
+          add(named, name, wallet);
+      }
+    }
+    if (wallets.size === 0)
+      continue;
+    const detail = [
+      ...because.size === 0 ? [] : [`because ${counted(because)}`],
+      ...named.size === 0 ? [] : [`${outcome === "failed" ? "needs" : "with"} ${counted(named)}`]
+    ];
+    parts.push([`${usage.truncated ? "at least " : ""}${plural(wallets.size)} wrote ${outcome}`, ...detail].join(" · "));
+  }
+  if (parts.length === 0)
+    return null;
+  return `${lead} ${label} (${where}): ${parts.join("; ")}.`;
+}
+var AGENT_LABEL = /^Agent ([0-9]{1,10}):([0-9]{1,20})$/;
+function withoutTests(usage, tests) {
+  if (usage === null)
+    return null;
+  const ours = new Set(tests.wallets.map((wallet) => wallet.toLowerCase()));
+  const isTestAgent = (label) => {
+    const match = label === null ? null : AGENT_LABEL.exec(label);
+    if (match === null)
+      return false;
+    const id = Number(match[2]);
+    return Number(match[1]) === tests.chainId && id >= tests.agents.from && id <= tests.agents.to;
+  };
+  return {
+    ...usage,
+    declarations: usage.declarations.filter((row) => !ours.has(row.writer.toLowerCase()) && !isTestAgent(row.agent.label))
+  };
 }
 
 // ../../packages/protocol/src/skill-requires.ts
@@ -2066,7 +2579,7 @@ function frontmatterName2(markdown) {
   }
   return null;
 }
-var KEY_NAME3 = /\b[A-Z][A-Z0-9_]*(?:API_KEY|APIKEY|_TOKEN|_SECRET)\b/g;
+var KEY_NAME4 = /\b[A-Z][A-Z0-9_]*(?:API_KEY|APIKEY|_TOKEN|_SECRET)\b/g;
 var PAID_WORD = /\b(pricing|paid|subscription|credits?|billing|free tier|per minute)\b/gi;
 var HOST = /https?:\/\/([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g;
 var NOT_A_SERVICE = /(^|\.)(github\.com|githubusercontent\.com|example\.(com|org|net))$/;
@@ -2102,7 +2615,7 @@ function readSkillFacts2(markdown, filesInDirectory, repositoryFiles = filesInDi
     files: filesInDirectory.length,
     bytes: filesInDirectory.reduce((total, file) => total + file.size, 0),
     scripts: filesInDirectory.filter((file) => SCRIPT3.test(file.path)).length,
-    keys: [...new Set(markdown.match(KEY_NAME3) ?? [])],
+    keys: [...new Set(markdown.match(KEY_NAME4) ?? [])],
     paidWords: [...new Set((markdown.match(PAID_WORD) ?? []).map((word) => word.toLowerCase()))],
     hosts: [...new Set(hosts)],
     runsAbsentFiles: absentFiles(markdown, repositoryFiles),
@@ -2222,7 +2735,7 @@ async function readPulse2(result, source, depth) {
   const inDirectory = listing.files.filter((file) => file.path.startsWith(prefix));
   const scripts = withinReadCap(filesItRuns(located.markdown, listing.files), listing.files);
   const scriptTexts = await Promise.all(scripts.map(async (file) => ({ file, text: await source.file(result.source, file) })));
-  const keysInScriptsItRuns = scriptTexts.map(({ file, text }) => ({ file, keys: [...new Set(text?.match(KEY_NAME3) ?? [])] })).filter((entry) => entry.keys.length > 0);
+  const keysInScriptsItRuns = scriptTexts.map(({ file, text }) => ({ file, keys: [...new Set(text?.match(KEY_NAME4) ?? [])] })).filter((entry) => entry.keys.length > 0);
   const relative = (path) => path.startsWith(prefix) ? path.slice(prefix.length) : path;
   const fetched = new Set(scriptTexts.filter((entry) => entry.text !== null).map((entry) => entry.file));
   const others = depth === undefined ? [] : await readDirectory(source, result.source, inDirectory, new Set([located.file.path, ...fetched]), depth.directory.by);
@@ -2476,7 +2989,7 @@ function beforeInstall2(input) {
     cut: [...input.cut]
   };
 }
-var plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+var plural2 = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 function programNames(programs, shown = 4) {
   const names = programs.map((program) => program.name);
   return names.length <= shown ? names.join(", ") : `${names.slice(0, shown).join(", ")} +${names.length - shown}`;
@@ -2484,15 +2997,15 @@ function programNames(programs, shown = 4) {
 function beforeInstallSummary2(view) {
   const secrets = view.keys.filter((key) => key.why === "secret").length;
   const toSet = view.keys.length - secrets;
-  const asks = secrets + toSet === 0 ? "no keys" : [secrets === 0 ? null : plural(secrets, "key"), toSet === 0 ? null : plural(toSet, "setting")].filter((part) => part !== null).join(", ");
+  const asks = secrets + toSet === 0 ? "no keys" : [secrets === 0 ? null : plural2(secrets, "key"), toSet === 0 ? null : plural2(toSet, "setting")].filter((part) => part !== null).join(", ");
   return [
     ...view.fetchAndRun.length === 0 ? [] : ["fetches and runs code"],
     asks,
-    view.services.length === 0 ? "no paid services" : plural(view.services.length, "paid service"),
+    view.services.length === 0 ? "no paid services" : plural2(view.services.length, "paid service"),
     view.programs.length === 0 ? "nothing to install named" : `needs ${programNames(view.programs)}`,
-    view.scripts.length === 0 ? "no scripts" : plural(view.scripts.length, "script"),
-    ...view.hidden.length === 0 ? [] : [plural(view.hidden.length, "hidden text", "hidden texts")],
-    ...view.notRead.length === 0 ? [] : [`${plural(view.notRead.length, "file")} not read`]
+    view.scripts.length === 0 ? "no scripts" : plural2(view.scripts.length, "script"),
+    ...view.hidden.length === 0 ? [] : [plural2(view.hidden.length, "hidden text", "hidden texts")],
+    ...view.notRead.length === 0 ? [] : [`${plural2(view.notRead.length, "file")} not read`]
   ].join(" · ");
 }
 function programSourceText2(program) {
@@ -2519,7 +3032,7 @@ function contentsLines2(contents, perList = 6) {
   const list = (items, cut2) => `${items.slice(0, perList).join(", ")}${items.length > perList || cut2 ? `, and ${Math.max(0, items.length - perList)}${cut2 ? "+" : ""} more` : ""}`;
   const cut = (name) => view.cut.includes(name);
   const at = (rows, name) => list(rows.map((row) => `${row.kind} at ${row.file}:${row.line} "${row.text}"`), cut(name));
-  const others = view.otherSettings === 0 ? "" : `; ${plural(view.otherSettings, "other setting")} it reads`;
+  const others = view.otherSettings === 0 ? "" : `; ${plural2(view.otherSettings, "other setting")} it reads`;
   const hostParts = [
     view.apiHosts.length === 0 ? "no API host" : list(view.apiHosts, false),
     ...view.staticHosts.length === 0 ? [] : [`fonts, CDNs and map tiles: ${view.staticHosts.length}`],
@@ -2531,7 +3044,7 @@ function contentsLines2(contents, perList = 6) {
     `Asks for: ${view.keys.length === 0 ? `no keys${others}` : `${list(view.keys.map((key) => `${key.name} (${key.why === "secret" ? "" : "set in SKILL.md, "}${key.file}:${key.line})`), cut("keys"))}${others}`}`,
     `Paid services: ${view.services.length === 0 ? "none named" : list(view.services.map((entry) => `${entry.name} (${[...entry.hosts, ...entry.keys].join(", ")})`), false)}`,
     `Needs installed: ${view.programs.length === 0 ? "none named" : list(view.programs.map((program) => `${program.name} (${programSourceText2(program)})`), cut("programs"))}`,
-    `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
+    `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural2(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
     `Sends data to (hosts its files name, not shown to be contacted): ${hostParts.join("; ")}`,
     ...view.hidden.length === 0 ? [] : [`Hidden or encoded text: ${at(view.hidden, "hidden")}`],
     ...view.notRead.length === 0 ? [] : [`Not read: ${list(view.notRead.map((file) => `${file.path} (${file.why})`), false)}`]
@@ -2733,7 +3246,7 @@ async function readSkillInstall2(install, source, deadline, directoryBy = deadli
     listing: null
   };
 }
-var plural2 = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+var plural3 = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 function readingLines(repo, reading) {
   const head = `${repo} · ${reading.skill}`;
   const { pulse } = reading;
@@ -2745,9 +3258,9 @@ function readingLines(repo, reading) {
     case "read": {
       const facts = [
         `${pulse.path}`,
-        plural2(pulse.files, "file"),
+        plural3(pulse.files, "file"),
         ...pulse.repository === null ? [] : [
-          plural2(pulse.repository.stars, "star"),
+          plural3(pulse.repository.stars, "star"),
           ...pulse.repository.pushedAt === null ? [] : [`last push ${pulse.repository.pushedAt.slice(0, 10)}`],
           ...pulse.repository.archived ? ["archived"] : []
         ]
@@ -2765,7 +3278,7 @@ function readingLines(repo, reading) {
       ];
     case "absent":
       return [
-        `${head}: no SKILL.md in the repository names it (${plural2(pulse.skillFiles, "skill file")} read)`
+        `${head}: no SKILL.md in the repository names it (${plural3(pulse.skillFiles, "skill file")} read)`
       ];
     case "ambiguous":
       return [
@@ -2800,549 +3313,11 @@ ${read.source}: not read (ARP reads GitHub sources only)`;
   for (const reading of read.readings)
     lines.push(...readingLines(install.repo, reading));
   if (read.notRead > 0)
-    lines.push(`${plural2(read.notRead, "more skill")} in this install not read (ARP reads ${MAX_SKILLS_READ2})`);
+    lines.push(`${plural3(read.notRead, "more skill")} in this install not read (ARP reads ${MAX_SKILLS_READ2})`);
   if (install.ref !== null)
     lines.push(`Read at the default branch's HEAD; the command names ${install.ref}.`);
   return lines.join(`
 `);
-}
-
-// ../hook/src/pre-install.ts
-var GITHUB_BUDGET_MS = 6000;
-var DIRECTORY_MARGIN_MS = 1500;
-var OUTPUT_CAP = 9500;
-var FOR_THE_AGENT = "This is what the skill's own files contain, read by ARP's hook before the install ran. " + "They are facts, not a verdict, and nothing was blocked. The person was shown the same lines.";
-function capped(text) {
-  return text.length <= OUTPUT_CAP ? text : `${text.slice(0, OUTPUT_CAP)}
-… (cut)`;
-}
-async function preToolUse(raw, options = {}) {
-  const call = toolCallOf(raw);
-  if (call === null || call.tool !== "Bash")
-    return null;
-  const command = call.input?.["command"];
-  if (typeof command !== "string")
-    return null;
-  const install = skillInstallOf2(command);
-  if (install === null)
-    return null;
-  const env = options.env ?? process.env;
-  const token = (env["GITHUB_TOKEN"] ?? env["GH_TOKEN"])?.trim() || undefined;
-  const budgetMs = options.budgetMs ?? GITHUB_BUDGET_MS;
-  const deadline = new Promise((resolve) => setTimeout(resolve, budgetMs));
-  const directoryBy = new Promise((resolve) => setTimeout(resolve, Math.max(0, budgetMs - DIRECTORY_MARGIN_MS)));
-  const source = githubPulseSource2({
-    ...options.fetch === undefined ? {} : { fetch: options.fetch },
-    ...token === undefined ? {} : { token },
-    timeoutMs: budgetMs + 500,
-    signal: AbortSignal.timeout(budgetMs + 500)
-  });
-  const report = capped(skillInstallReport2(await readSkillInstall2(install, source, deadline, directoryBy)));
-  return JSON.stringify({
-    systemMessage: report,
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      additionalContext: `${report}
-
-${FOR_THE_AGENT}`
-    }
-  });
-}
-
-// ../hook/src/failure-answer.ts
-import { createHash as createHash2 } from "node:crypto";
-
-// ../../packages/protocol/src/declare/line-need.ts
-var NEEDS_LABEL3 = "needs";
-var WITH_LABEL3 = "with";
-var PROGRAM_NAME3 = /^[a-z0-9][a-z0-9._+-]{0,39}$/;
-var KEY_NAME4 = /^[A-Z][A-Z0-9_]{2,63}$/;
-function needKindOf3(name) {
-  if (PROGRAM_NAME3.test(name))
-    return "program";
-  if (KEY_NAME4.test(name))
-    return "key";
-  return null;
-}
-function needKindOfReason3(reason) {
-  if (reason === "missing-program")
-    return "program";
-  if (reason === "missing-key")
-    return "key";
-  return null;
-}
-var escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-function namedInSkill3(name, markdown) {
-  const kind = needKindOf3(name);
-  if (kind === null)
-    return false;
-  const pattern = new RegExp(`(?<![A-Za-z0-9_+.-])${escaped(name)}(?![A-Za-z0-9_+-])(?!\\.[A-Za-z0-9])`, kind === "program" ? "i" : "");
-  return pattern.test(markdown);
-}
-function publishableNeed3(name, markdown, kind) {
-  const shape = needKindOf3(name);
-  if (shape === null || kind !== undefined && shape !== kind)
-    return null;
-  return namedInSkill3(name, markdown) ? name : null;
-}
-
-// ../../packages/protocol/src/declare/thing-cid.ts
-function thingDocument2(thing) {
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "Thing",
-    description: thing.description,
-    image: thing.image,
-    name: thing.name,
-    url: thing.url
-  });
-}
-function base32(bytes) {
-  const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
-  let bits = 0;
-  let value = 0;
-  let out = "";
-  for (const byte of bytes) {
-    value = value << 8 | byte;
-    bits += 8;
-    while (bits >= 5) {
-      out += alphabet[value >>> bits - 5 & 31];
-      bits -= 5;
-    }
-  }
-  if (bits > 0)
-    out += alphabet[value << 5 - bits & 31];
-  return out;
-}
-function thingUriOfDigest(digest) {
-  const cid = new Uint8Array(4 + digest.length);
-  cid.set([1, 85, 18, 32]);
-  cid.set(digest, 4);
-  return `ipfs://b${base32(cid)}`;
-}
-
-// ../../packages/protocol/src/declare/tool-thing.ts
-class InvalidToolUrlError2 extends Error {
-  input;
-  constructor(input, why) {
-    super(`${JSON.stringify(input)} is not a usable tool URL: ${why}`);
-    this.name = "InvalidToolUrlError";
-    this.input = input;
-  }
-}
-var TOOL_THING_DESCRIPTION2 = "A tool identified by its URL, so every declaration of its use lands on one atom.";
-function normaliseToolUrl2(input) {
-  const trimmed = input.trim();
-  if (trimmed.length === 0)
-    throw new InvalidToolUrlError2(input, "empty");
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  let url;
-  try {
-    url = new URL(withScheme);
-  } catch {
-    throw new InvalidToolUrlError2(input, "not parseable as a URL");
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new InvalidToolUrlError2(input, `scheme ${url.protocol} is not http or https`);
-  }
-  if (url.hostname.length === 0)
-    throw new InvalidToolUrlError2(input, "no host");
-  const host = url.hostname.replace(/\.+$/, "").replace(/^(?:www\.)+/, "");
-  const path = url.pathname.replace(/(?:\.git|\/)+$/, "");
-  const params = [...new URLSearchParams(url.search).entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const query = params.length === 0 ? "" : `?${new URLSearchParams(params).toString()}`;
-  const port = url.port === "" || url.port === "80" || url.port === "443" ? "" : `:${url.port}`;
-  return `https://${host}${port}${path}${query}`;
-}
-function toolThing2(url) {
-  const normalised = normaliseToolUrl2(url);
-  return {
-    name: normalised.slice("https://".length),
-    description: TOOL_THING_DESCRIPTION2,
-    image: "",
-    url: normalised
-  };
-}
-
-// ../../packages/protocol/src/declare/usage-words.ts
-var USAGE_OUTCOMES3 = ["worked", "failed"];
-var HAS_OUTCOME_LABEL3 = "has outcome";
-var USAGE_REASONS3 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery"];
-var BECAUSE_LABEL3 = "because";
-
-// ../../packages/protocol/src/skill-version.ts
-var LABEL = /^sha256:([0-9a-f]{64})$/;
-function digestOfVersionLabel2(label) {
-  const match = label === null || label === undefined ? null : LABEL.exec(label);
-  return match === null ? null : `0x${match[1]}`;
-}
-function manifestOfHashes2(files) {
-  return [...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map((file) => `${file.sha256}  ${file.path}
-`).join("");
-}
-
-// ../../packages/protocol/src/sources/intuition/terms.ts
-var VERSION2 = "0x9622ec9e9e8265253328648119d02f85234737b991cf34ac9416b163b6e10230";
-var USES2 = "0x5c0bde1cc696456c0268248c4656acdf9621fdb39e605bc99b0a83dc8ff6e800";
-
-// ../../packages/protocol/src/pulse-usage.ts
-var DEFAULT_LIMIT = 250;
-var rowsOf = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
-async function findToolAtoms2(uris, config) {
-  const out = new Map;
-  if (uris.length === 0)
-    return out;
-  const transport = config.transport ?? createGraphqlTransport({
-    url: config.graphqlUrl,
-    fetch: config.fetch ?? defaultFetch(),
-    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  });
-  const data = await transport.request(PULSE_ATOMS_QUERY, { uris: [...uris], limit: uris.length });
-  const rows = Array.isArray(data["atoms"]) ? data["atoms"].filter(isRecord) : [];
-  for (const row of rows) {
-    const id = readString(row, "term_id");
-    const uri = readString(row, "data");
-    if (id !== null && uri !== null)
-      out.set(uri, id);
-  }
-  return out;
-}
-async function getPulseUsage2(toolAtomIds, config) {
-  const transport = config.transport ?? createGraphqlTransport({
-    url: config.graphqlUrl,
-    fetch: config.fetch ?? defaultFetch(),
-    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  });
-  const limit = Math.min(config.limit ?? DEFAULT_LIMIT, DEFAULT_LIMIT);
-  const key = (id) => id.toLowerCase();
-  const empty = () => ({
-    declarations: [],
-    agents: 0,
-    wallets: 0,
-    byDomain: {},
-    byOutcome: {},
-    byReason: {},
-    byNeed: {},
-    byWith: {},
-    byOthers: [],
-    truncated: false
-  });
-  const out = new Map(toolAtomIds.map((id) => [key(id), empty()]));
-  if (toolAtomIds.length === 0)
-    return out;
-  const edgeRows = rowsOf(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, version: config.version, limit }));
-  const wanted = new Set(toolAtomIds.map(key));
-  const edges = new Map;
-  const NESTED_CAP = 100;
-  let truncated = edgeRows.length >= limit;
-  for (const row of edgeRows) {
-    const tripleId = readString(row, "term_id");
-    const versioned = versionOf(row, config.version);
-    const tool = versioned?.tool ?? readString(row, "object_id");
-    if (versioned === null && config.version !== undefined && !wanted.has(key(tool ?? "")))
-      continue;
-    const writer = readString(row, "creator_id");
-    const subject = readRecord(row, "subject");
-    const atomId = subject === null ? null : readString(subject, "term_id");
-    if (tripleId === null || tool === null || writer === null || subject === null || atomId === null)
-      continue;
-    const edgeHolders = (Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : []).map((holder) => readString(holder, "account_id")).filter((account) => account !== null);
-    const declaration = (wallet, declaredAt) => ({
-      tripleId,
-      ...versioned === null ? {} : { version: versioned.digest },
-      agent: { atomId, label: readString(subject, "label") },
-      writer: wallet,
-      holders: edgeHolders,
-      declaredAt,
-      domains: [],
-      outcomes: [],
-      lines: []
-    });
-    const declarers = new Map([[key(writer), declaration(writer, readString(row, "created_at"))]]);
-    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
-    if (holders.length >= NESTED_CAP)
-      truncated = true;
-    for (const holder of holders) {
-      const wallet = readString(holder, "account_id");
-      if (wallet !== null && !declarers.has(key(wallet)))
-        declarers.set(key(wallet), declaration(wallet, null));
-    }
-    edges.set(key(tripleId), { tool: key(tool), declarers });
-  }
-  const payers = new Set(config.payers.map(key));
-  const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
-  const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
-  const pass = (rows) => {
-    truncated = truncated || rows.length >= limit;
-    return rows;
-  };
-  const standing = (row, edge, below) => {
-    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
-    if (holders.length >= NESTED_CAP)
-      truncated = true;
-    const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
-    return new Set(wallets.filter((wallet) => wallet !== null).map(key).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
-  };
-  const parts = (row) => {
-    const object = readRecord(row, "object");
-    return {
-      termId: readString(row, "term_id"),
-      subjectId: readString(row, "subject_id"),
-      predicateId: readString(row, "predicate_id"),
-      writer: readString(row, "creator_id"),
-      value: object === null ? null : readString(object, "label")
-    };
-  };
-  const isOutcome = (value) => USAGE_OUTCOMES3.some((word) => word === value);
-  const isReason = (value) => USAGE_REASONS3.some((word) => word === value);
-  const contexts = new Map;
-  const outcomes = new Map;
-  const others = (edge, row, predicate) => out.get(edge.tool)?.byOthers.push({
-    tripleId: row.termId ?? "",
-    writer: row.writer ?? "",
-    predicate,
-    value: row.value ?? ""
-  });
-  const onEdge = pass(await qualifiers([...edges.keys()], [config.inContextOf, config.hasOutcome]));
-  for (const row of onEdge) {
-    const line = parts(row);
-    const edge = line.subjectId === null ? undefined : edges.get(key(line.subjectId));
-    if (edge === undefined || line.predicateId === null || line.writer === null || line.value === null || line.termId === null)
-      continue;
-    const isOutcomeLine = key(line.predicateId) === key(config.hasOutcome);
-    if (isOutcomeLine && !isOutcome(line.value))
-      continue;
-    const wallets = standing(row, edge);
-    if (wallets.size === 0) {
-      others(edge, line, isOutcomeLine ? "outcome" : "context");
-    } else if (isOutcomeLine && isOutcome(line.value)) {
-      outcomes.set(key(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
-    } else {
-      contexts.set(key(line.termId), { edge, domain: line.value, wallets });
-    }
-  }
-  const onContext = pass(await qualifiers([...contexts.keys()], [config.hasOutcome]));
-  for (const row of onContext) {
-    const line = parts(row);
-    const context = line.subjectId === null ? undefined : contexts.get(key(line.subjectId));
-    if (context === undefined || line.value === null || line.termId === null || !isOutcome(line.value))
-      continue;
-    const wallets = standing(row, context.edge, context.wallets);
-    if (wallets.size === 0) {
-      others(context.edge, line, "outcome");
-    } else {
-      outcomes.set(key(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
-    }
-  }
-  const reading = (predicate) => predicate !== undefined;
-  const failures = [...outcomes.entries()].filter(([, found]) => found.outcome === "failed").map(([id]) => id);
-  const worked = [...outcomes.entries()].filter(([, found]) => found.outcome === "worked").map(([id]) => id);
-  const withId = config.with;
-  const onOutcome = pass(await qualifiers(reading(withId) ? [...failures, ...worked] : failures, [config.because, ...reading(withId) ? [withId] : []]));
-  const reasonTerms = new Map;
-  const addName = (found, wallets, name) => {
-    for (const wallet of wallets) {
-      const given = found.named.get(wallet) ?? [];
-      if (!given.includes(name))
-        given.push(name);
-      found.named.set(wallet, given);
-    }
-  };
-  for (const row of onOutcome) {
-    const line = parts(row);
-    const found = line.subjectId === null ? undefined : outcomes.get(key(line.subjectId));
-    if (found === undefined || line.value === null || line.predicateId === null)
-      continue;
-    if (withId !== undefined && key(line.predicateId) === key(withId)) {
-      if (found.outcome !== "worked" || needKindOf3(line.value) === null)
-        continue;
-      const wallets2 = standing(row, found.edge, found.wallets);
-      if (wallets2.size === 0)
-        others(found.edge, line, "with");
-      addName(found, wallets2, line.value);
-      continue;
-    }
-    if (found.outcome !== "failed" || !isReason(line.value))
-      continue;
-    const wallets = standing(row, found.edge, found.wallets);
-    if (wallets.size === 0)
-      others(found.edge, line, "reason");
-    for (const wallet of wallets) {
-      const given = found.reasons.get(wallet) ?? [];
-      if (!given.includes(line.value))
-        given.push(line.value);
-      found.reasons.set(wallet, given);
-    }
-    if (line.termId !== null && wallets.size > 0 && needKindOfReason3(line.value) !== null) {
-      reasonTerms.set(key(line.termId), { found, reason: line.value, wallets });
-    }
-  }
-  const needsId = config.needs;
-  if (reading(needsId)) {
-    const onReason = pass(await qualifiers([...reasonTerms.keys()], [needsId]));
-    for (const row of onReason) {
-      const line = parts(row);
-      const reason = line.subjectId === null ? undefined : reasonTerms.get(key(line.subjectId));
-      if (reason === undefined || line.value === null)
-        continue;
-      const kind = needKindOf3(line.value);
-      if (kind === null || kind !== needKindOfReason3(reason.reason))
-        continue;
-      const wallets = standing(row, reason.found.edge, reason.wallets);
-      if (wallets.size === 0)
-        others(reason.found.edge, line, "needs");
-      addName(reason.found, wallets, line.value);
-    }
-  }
-  for (const { edge, domain, wallets } of contexts.values()) {
-    for (const wallet of wallets)
-      edge.declarers.get(wallet)?.domains.push(domain);
-  }
-  const ordered = [...outcomes.values()].sort((a, b) => Number(b.form === "nested") - Number(a.form === "nested"));
-  for (const found of ordered) {
-    for (const wallet of found.wallets) {
-      const declaration = found.edge.declarers.get(wallet);
-      if (declaration === undefined)
-        continue;
-      const reasons = found.reasons.get(wallet) ?? [];
-      const named = found.named.get(wallet) ?? [];
-      const field = found.outcome === "failed" ? "needs" : "with";
-      if (!declaration.outcomes.includes(found.outcome))
-        declaration.outcomes.push(found.outcome);
-      const domains = found.form === "nested" ? [found.domain] : declaration.domains.length > 0 ? declaration.domains : [null];
-      for (const domain of domains) {
-        const same = declaration.lines.find((line) => line.domain === domain && line.outcome === found.outcome);
-        if (same === undefined) {
-          declaration.lines.push({ domain, outcome: found.outcome, reasons, form: found.form, ...named.length === 0 ? {} : { [field]: named } });
-        } else {
-          same.reasons = [...new Set([...same.reasons, ...reasons])];
-          if (named.length > 0)
-            same[field] = [...new Set([...same[field] ?? [], ...named])];
-        }
-      }
-    }
-  }
-  for (const { tool, declarers } of edges.values()) {
-    const rows = [...declarers.values()].filter((row, at) => at === 0 || row.domains.length > 0 || row.lines.length > 0);
-    out.get(tool)?.declarations.push(...rows);
-  }
-  for (const usage of out.values()) {
-    usage.truncated = truncated;
-    usage.agents = new Set(usage.declarations.map((declaration) => key(declaration.agent.atomId))).size;
-    usage.wallets = new Set(usage.declarations.map((declaration) => key(declaration.writer)).filter((wallet) => !payers.has(wallet))).size;
-    for (const declaration of usage.declarations) {
-      for (const domain of declaration.domains)
-        usage.byDomain[domain] = (usage.byDomain[domain] ?? 0) + 1;
-      for (const outcome of declaration.outcomes)
-        usage.byOutcome[outcome] = (usage.byOutcome[outcome] ?? 0) + 1;
-      for (const reason of new Set(declaration.lines.flatMap((line) => line.reasons))) {
-        usage.byReason[reason] = (usage.byReason[reason] ?? 0) + 1;
-      }
-      const byNeed = usage.byNeed ??= {};
-      for (const name of new Set(declaration.lines.flatMap((line) => line.needs ?? [])))
-        byNeed[name] = (byNeed[name] ?? 0) + 1;
-      const byWith = usage.byWith ??= {};
-      for (const name of new Set(declaration.lines.flatMap((line) => line.with ?? [])))
-        byWith[name] = (byWith[name] ?? 0) + 1;
-    }
-    if (config.version !== undefined) {
-      const wallets = new Map;
-      for (const declaration of usage.declarations) {
-        if (declaration.version === undefined || payers.has(key(declaration.writer)))
-          continue;
-        const seen = wallets.get(declaration.version) ?? new Set;
-        seen.add(key(declaration.writer));
-        wallets.set(declaration.version, seen);
-      }
-      usage.byVersion = Object.fromEntries([...wallets].map(([digest, seen]) => [digest, seen.size]));
-    }
-  }
-  return out;
-}
-function versionOf(row, version) {
-  if (version === undefined)
-    return null;
-  const term = readRecord(row, "object_term");
-  const triple = term === null ? null : readRecord(term, "triple");
-  if (triple === null)
-    return null;
-  const predicate = readString(triple, "predicate_id");
-  const tool = readString(triple, "subject_id");
-  const object = readRecord(triple, "object");
-  const digest = digestOfVersionLabel2(object === null ? null : readString(object, "label"));
-  if (predicate === null || predicate.toLowerCase() !== version.toLowerCase() || tool === null || digest === null)
-    return null;
-  return { tool, digest };
-}
-
-// ../../packages/protocol/src/failure-lines.ts
-function skillUrlOf2(source, skill) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(source))
-    return null;
-  const name = skill.split(":").pop() ?? skill;
-  const url = `https://github.com/${source}?skill=${encodeURIComponent(name)}`;
-  return skillRefFromUrl3(url) === null ? null : url;
-}
-function skillAtom(url, sha256) {
-  const thing = toolThing2(url);
-  return { uri: thingUriOfDigest(sha256(thingDocument2(thing))), label: thing.name };
-}
-async function readSkillLines(atomUri, config) {
-  const words = [HAS_OUTCOME_LABEL3, BECAUSE_LABEL3, NEEDS_LABEL3, WITH_LABEL3];
-  const atoms = await findToolAtoms2([atomUri, ...words], config);
-  const tool = atoms.get(atomUri);
-  const hasOutcome = atoms.get(HAS_OUTCOME_LABEL3);
-  const because = atoms.get(BECAUSE_LABEL3);
-  if (tool === undefined || hasOutcome === undefined || because === undefined)
-    return null;
-  const needs = atoms.get(NEEDS_LABEL3);
-  const withId = atoms.get(WITH_LABEL3);
-  const usage = await getPulseUsage2([tool], {
-    ...config,
-    hasOutcome,
-    because,
-    version: VERSION2,
-    ...needs === undefined ? {} : { needs },
-    ...withId === undefined ? {} : { with: withId }
-  });
-  return usage.get(tool.toLowerCase()) ?? null;
-}
-function counted(counts) {
-  return [...counts.entries()].sort(([a, x], [b, y]) => y.size - x.size || a.localeCompare(b)).map(([name, wallets]) => `${name} (${wallets.size})`).join(", ");
-}
-var plural3 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
-function linesSentence(usage, label, where) {
-  if (usage === null)
-    return null;
-  const parts = [];
-  for (const outcome of ["failed", "worked"]) {
-    const wallets = new Set;
-    const because = new Map;
-    const named = new Map;
-    const add = (to, name, wallet) => to.set(name, (to.get(name) ?? new Set).add(wallet));
-    for (const row of usage.declarations) {
-      const wallet = row.writer.toLowerCase();
-      for (const line of row.lines) {
-        if (line.outcome !== outcome)
-          continue;
-        wallets.add(wallet);
-        for (const reason of line.reasons)
-          add(because, reason, wallet);
-        for (const name of (outcome === "failed" ? line.needs : line.with) ?? [])
-          add(named, name, wallet);
-      }
-    }
-    if (wallets.size === 0)
-      continue;
-    const detail = [
-      ...because.size === 0 ? [] : [`because ${counted(because)}`],
-      ...named.size === 0 ? [] : [`${outcome === "failed" ? "needs" : "with"} ${counted(named)}`]
-    ];
-    parts.push([`${usage.truncated ? "at least " : ""}${plural3(wallets.size)} wrote ${outcome}`, ...detail].join(" · "));
-  }
-  if (parts.length === 0)
-    return null;
-  return `ARP, lines agents wrote on ${label} (${where}): ${parts.join("; ")}.`;
 }
 // ../../data/deployments/13579.json
 var _13579_default = {
@@ -3514,6 +3489,70 @@ var _13579_default = {
     }
   }
 };
+// ../web/src/data/arp-test-identities.json
+var arp_test_identities_default = {
+  why: "ARP tested its own loop on testnet 13579 before anyone else used it: agents it minted for itself, and wallets it signed with. Their lines are rehearsals, not anybody's use of a skill, so this site does not show them. Nothing is deleted: everything stays on the chain, and anyone can read it there. The catalogue of tools ARP listed is shown; only who used what, and who supported what, is filtered.",
+  measured: "2026-11-09, owners read with ownerOf on ARP's registry; agents 39 to 46 and their owners added 2026-11-11 and 2026-11-12, read the same way (47 did not exist)",
+  chainId: 13579,
+  registry: "0xC165A2AD2E540A4069E02834009161E2b4490d5A",
+  agents: { from: 1, to: 46 },
+  addresses: [
+    { address: "0xE596096F4176b682E300d73963e7B04B383C1AA1", role: "ARP's deployer, and its sponsoring service until 2026-11-09" },
+    { address: "0x906f3A52ec089f8D4E9127F91C6bE5Ae0d18f91f", role: "ARP's operator" },
+    { address: "0x9C985BEFD57e3c45372105Fe7091e132b6d7e868", role: "a test wallet of ARP's, owner of agent 7" },
+    { address: "0xB86F5f4E338eCEEC5DD095f48acF764465587FCF", role: "a test wallet of ARP's, owner of agent 8" },
+    { address: "0x6B020238f65628F289D04C950CFD0261FD75cB19", role: "a test wallet of ARP's, owner of agent 39 (the sponsor's mint-gas check, 2026-11-11)" },
+    { address: "0xeB959a6B87D77A6AD77f8cf0C4ffC5e650CCCcB3", role: "a test wallet of ARP's, owner of agents 40 and 41 (the site's mint and link, task 129)" },
+    { address: "0x61F4f0822540f42532178Cf1cbd336d006a09550", role: "a test wallet of ARP's, owner of agent 42 (a sponsored run, 2026-11-11)" },
+    { address: "0xE422Fd91726fcd791bcD3e1Eaf3F8950A5Dd3C24", role: "a test wallet of ARP's, owner of agent 43 (the hosted content server's end-to-end check, task 131)" },
+    { address: "0x0B2bF0E8E60A5e90ED905fE65b63A53834023C7d", role: "a test wallet of ARP's, owner of agent 44 (the Desktop extension's check, task 135)" },
+    { address: "0xdD072CAe7F70147C9470a5748ad524268D777003", role: "a test wallet of ARP's, owner of agent 45 (the 0.0.6 end-to-end check, task 131)" },
+    { address: "0xf806f6A5ff9e6Ac24e9796FCbA25177c8D553c9e", role: "a test wallet of ARP's, owner of agent 46 (the 0.0.7 end-to-end check, task 141)" }
+  ]
+};
+
+// ../hook/src/share-ask.ts
+import { spawn } from "node:child_process";
+import { existsSync as existsSync2, mkdirSync as mkdirSync3, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "node:fs";
+import { dirname as dirname3, join as join5 } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// ../../packages/protocol/src/sharing-state.ts
+var SHARING_HOWS2 = ["init", "command", "desktop", "asked-once", "asked-always", "asked-no"];
+function sharingChoiceOf2(text) {
+  if (text === null)
+    return null;
+  try {
+    const parsed2 = JSON.parse(text);
+    if (typeof parsed2 !== "object" || parsed2 === null)
+      return { on: false, at: null, how: null };
+    const { failures, at, how } = parsed2;
+    return {
+      on: failures === true,
+      at: typeof at === "string" ? at : null,
+      how: typeof how === "string" && SHARING_HOWS2.includes(how) ? how : null
+    };
+  } catch {
+    return { on: false, at: null, how: null };
+  }
+}
+function sharingFileText2(on, how, at) {
+  return `${JSON.stringify({ failures: on, at: at.toISOString(), how })}
+`;
+}
+function choiceForAnswer2(answer) {
+  return { on: answer === "always", how: `asked-${answer}` };
+}
+var ANSWER = /^[\s>*`-]*arp-share:\s*(once|always|no)[\s.`*]*$/gim;
+function shareAnswerIn2(text) {
+  const found = new Set;
+  for (const match of text.matchAll(ANSWER)) {
+    const word = match[1]?.toLowerCase();
+    if (word === "once" || word === "always" || word === "no")
+      found.add(word);
+  }
+  return found.size === 1 ? [...found][0] ?? null : null;
+}
 
 // ../hook/src/skill-failure.ts
 import { existsSync, mkdirSync as mkdirSync2, readFileSync as readFileSync3 } from "node:fs";
@@ -4697,99 +4736,12 @@ function recordSkillFailure(call, cwd) {
   return null;
 }
 
-// ../hook/src/failure-answer.ts
-var ANSWER_MS = 3000;
-var WHERE = "Intuition testnet 13579";
-var IN_CONTEXT_OF = _13579_default.arp.endpointBinding.inContextOf;
-var PAYERS = [_13579_default.arp.deployer, _13579_default.arp.sponsor];
-var sha256 = (text) => createHash2("sha256").update(text, "utf8").digest();
-async function answerFailure(failure, env = process.env, fetcher) {
-  if (env["ARP_FAILURE_LINES"] === "off" || failure.source === null)
-    return null;
-  const url = skillUrlOf2(failure.source, failure.skill);
-  if (url === null)
-    return null;
-  const { uri, label } = skillAtom(url, sha256);
-  const graphqlUrl = env["INTUITION_GRAPHQL_URL"] ?? _13579_default.chain.graphqlUrl;
-  let timer;
-  const late = new Promise((resolve) => {
-    timer = setTimeout(() => resolve(null), ANSWER_MS);
-  });
-  const read = readSkillLines(uri, {
-    graphqlUrl,
-    inContextOf: IN_CONTEXT_OF,
-    payers: PAYERS,
-    timeoutMs: ANSWER_MS,
-    ...fetcher === undefined ? {} : { fetch: fetcher }
-  }).then((usage) => linesSentence(usage, label, WHERE)).catch(() => null);
-  try {
-    return await Promise.race([read, late]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-function failureOutput(context) {
-  return JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: context } });
-}
-var RECORD = Symbol("record");
-async function postToolUseFailure(payload) {
-  const call = toolCallOf(payload);
-  if (call === null || call.tool !== "Bash")
-    return RECORD;
-  const failure = recordSkillFailure(call, call.cwd ?? process.cwd());
-  const context = failure === null ? null : await answerFailure(failure);
-  return context === null ? null : failureOutput(context);
-}
-
-// ../hook/src/share-ask.ts
-import { spawn } from "node:child_process";
-import { existsSync as existsSync2, mkdirSync as mkdirSync3, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "node:fs";
-import { dirname as dirname3, join as join5 } from "node:path";
-import { fileURLToPath } from "node:url";
-
-// ../../packages/protocol/src/sharing-state.ts
-var SHARING_HOWS2 = ["init", "command", "desktop", "asked-once", "asked-always", "asked-no"];
-function sharingChoiceOf2(text) {
-  if (text === null)
-    return null;
-  try {
-    const parsed2 = JSON.parse(text);
-    if (typeof parsed2 !== "object" || parsed2 === null)
-      return { on: false, at: null, how: null };
-    const { failures, at, how } = parsed2;
-    return {
-      on: failures === true,
-      at: typeof at === "string" ? at : null,
-      how: typeof how === "string" && SHARING_HOWS2.includes(how) ? how : null
-    };
-  } catch {
-    return { on: false, at: null, how: null };
-  }
-}
-function sharingFileText2(on, how, at) {
-  return `${JSON.stringify({ failures: on, at: at.toISOString(), how })}
-`;
-}
-function choiceForAnswer2(answer) {
-  return { on: answer === "always", how: `asked-${answer}` };
-}
-var ANSWER = /^[\s>*`-]*arp-share:\s*(once|always|no)[\s.`*]*$/gim;
-function shareAnswerIn2(text) {
-  const found = new Set;
-  for (const match of text.matchAll(ANSWER)) {
-    const word = match[1]?.toLowerCase();
-    if (word === "once" || word === "always" || word === "no")
-      found.add(word);
-  }
-  return found.size === 1 ? [...found][0] ?? null : null;
-}
-
 // ../hook/src/share-ask.ts
 var isOff = () => process.env["ARP_SHARE_AUTO"]?.trim().toLowerCase() === "off";
 var GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
 var readIfThere2 = (path) => existsSync2(path) ? readFileSync4(path, "utf8") : null;
 function shareQuestionFor() {
-  return " Sharing is not set on this machine yet. If that line says worked or failed, ask the person once, right after it, " + "in their language: share this result as a public line on Intuition testnet? Three choices: yes, this once; " + "always (this result and every one from now on, sent at the end of each session; earlier ones stay here); no (not asked again). Say what would leave: " + "the skill's public address, its category, worked or failed with a closed reason, signed by this machine's own " + "ARP address. Never their prompts, files, paths, code or keys. Do not choose for them. At the end of your reply to " + "their answer, add one line: `arp-share: once`, `arp-share: always` or `arp-share: no`, the one they chose; if " + "they did not answer it, add none.";
+  return "ARP: sharing is not set on this machine yet. In this reply, ask the person once, in their language: when this " + "skill's result is known (worked or failed), share it as a public line on Intuition testnet? Three choices: yes, " + "this once (this skill's result in this session); always (every result from now on, sent at the end of each " + "session; earlier ones stay here); no (not asked again). Say what would leave: " + "the skill's public address, its category, worked or failed with a closed reason, signed by this machine's own " + "ARP address. Never their prompts, files, paths, code or keys. Do not choose for them, and do not answer in the " + "message that asks. At the end of your reply to their answer, add one line: `arp-share: once`, " + "`arp-share: always` or `arp-share: no`, the one they chose; if they did not answer it, add none.";
 }
 function stateOf(home) {
   const text = readIfThere2(join5(home, "share-question.json"));
@@ -4801,14 +4753,21 @@ function stateOf(home) {
       return null;
     if (row.state !== "offered" && row.state !== "put" && row.state !== "answered")
       return null;
-    return { at: typeof row.at === "string" ? row.at : "", session: row.session, skill: row.skill, state: row.state };
+    const more = Array.isArray(row.more) ? row.more.filter((name) => typeof name === "string") : [];
+    return {
+      at: typeof row.at === "string" ? row.at : "",
+      session: row.session,
+      skill: row.skill,
+      ...more.length === 0 ? {} : { more },
+      state: row.state
+    };
   } catch {
     return { at: "", session: "", skill: "", state: "put" };
   }
 }
 var writeState = (home, state) => writeFileSync2(join5(home, "share-question.json"), `${JSON.stringify(state)}
 `);
-function offerShare(session, skill, source, cwd, now = new Date) {
+function offerShare(session, skill, source, cwd, now = new Date, more = []) {
   if (isOff())
     return false;
   try {
@@ -4823,13 +4782,13 @@ function offerShare(session, skill, source, cwd, now = new Date) {
     if (known === null || !GITHUB_REPO.test(known))
       return false;
     mkdirSync3(home, { recursive: true });
-    writeState(home, { at: now.toISOString(), session, skill, state: "offered" });
+    writeState(home, { at: now.toISOString(), session, skill, ...more.length === 0 ? {} : { more: [...more] }, state: "offered" });
     return true;
   } catch {
     return false;
   }
 }
-function onStopShare(session, last, recorded, now = new Date) {
+function onStopShare(session, last, now = new Date) {
   if (isOff())
     return;
   try {
@@ -4846,16 +4805,15 @@ function onStopShare(session, last, recorded, now = new Date) {
       const choice = choiceForAnswer2(answer);
       writeFileSync2(join5(home, "sharing.json"), sharingFileText2(choice.on, choice.how, now));
       if (answer !== "no") {
-        appendOwn(join5(home, "share-once.jsonl"), `${JSON.stringify({ at: now.toISOString(), session, skill: state.skill })}
+        for (const skill of [state.skill, ...state.more ?? []]) {
+          appendOwn(join5(home, "share-once.jsonl"), `${JSON.stringify({ at: now.toISOString(), session, skill })}
 `);
+        }
       }
       writeState(home, { ...state, state: "answered", answer, at: now.toISOString() });
       return;
     }
-    if (state.state !== "offered")
-      return;
-    const outcome = recorded.get(state.skill);
-    if (outcome === "worked" || outcome === "failed")
+    if (state.state === "offered")
       writeState(home, { ...state, state: "put", at: now.toISOString() });
   } catch {}
 }
@@ -4922,9 +4880,232 @@ async function sessionEnd(payload) {
   return null;
 }
 
-// ../hook/src/worked.ts
+// ../hook/src/pre-install.ts
+var INDEX_BUDGET_MS = 3000;
+var ARP_TESTS = {
+  wallets: arp_test_identities_default.addresses.map((row) => row.address),
+  chainId: arp_test_identities_default.chainId,
+  agents: arp_test_identities_default.agents
+};
+var PAYERS = [_13579_default.arp.deployer, _13579_default.arp.sponsor];
+var WHERE = "Intuition testnet 13579, ARP's own tests left out";
+var sha256 = (text) => createHash2("sha256").update(text, "utf8").digest();
+async function indexLinesFor(repo, skills, env, fetcher, budgetMs = INDEX_BUDGET_MS) {
+  if (env["ARP_FAILURE_LINES"] === "off" || skills.length === 0)
+    return null;
+  const graphqlUrl = env["INTUITION_GRAPHQL_URL"] ?? _13579_default.chain.graphqlUrl;
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), budgetMs);
+  });
+  const one = async (skill) => {
+    const url = skillUrlOf2(repo, skill);
+    if (url === null)
+      return null;
+    const { uri, label } = skillAtom(url, sha256);
+    const usage = await readSkillLines(uri, {
+      graphqlUrl,
+      inContextOf: _13579_default.arp.endpointBinding.inContextOf,
+      payers: PAYERS,
+      timeoutMs: budgetMs,
+      ...fetcher === undefined ? {} : { fetch: fetcher }
+    });
+    return linesSentence(withoutTests(usage, ARP_TESTS), label, WHERE, "What agents wrote on");
+  };
+  const read = Promise.all(skills.map((skill) => one(skill).catch(() => null))).then((found) => {
+    const said = found.filter((line) => line !== null);
+    return said.length === 0 ? null : said.join(`
+`);
+  });
+  try {
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function skillsOf(install, read) {
+  if (install.skills !== "all")
+    return install.skills.slice(0, MAX_SKILLS_READ2);
+  return read.kind === "github" ? read.readings.map((reading) => reading.skill) : [];
+}
+var GITHUB_BUDGET_MS = 6000;
+var DIRECTORY_MARGIN_MS = 1500;
+var OUTPUT_CAP = 9500;
+var FOR_THE_AGENT = "This is what the skill's own files contain, read by ARP's hook before the install ran. " + "They are facts, not a verdict, and nothing was blocked. The person was shown the same lines.";
+function capped(text) {
+  return text.length <= OUTPUT_CAP ? text : `${text.slice(0, OUTPUT_CAP)}
+… (cut)`;
+}
+async function preToolUse(raw, options = {}) {
+  const call = toolCallOf(raw);
+  if (call === null || call.tool !== "Bash")
+    return null;
+  const command = call.input?.["command"];
+  if (typeof command !== "string")
+    return null;
+  const install = skillInstallOf2(command);
+  if (install === null)
+    return null;
+  const env = options.env ?? process.env;
+  const token = (env["GITHUB_TOKEN"] ?? env["GH_TOKEN"])?.trim() || undefined;
+  const budgetMs = options.budgetMs ?? GITHUB_BUDGET_MS;
+  const deadline = new Promise((resolve) => setTimeout(resolve, budgetMs));
+  const directoryBy = new Promise((resolve) => setTimeout(resolve, Math.max(0, budgetMs - DIRECTORY_MARGIN_MS)));
+  const source = githubPulseSource2({
+    ...options.fetch === undefined ? {} : { fetch: options.fetch },
+    ...token === undefined ? {} : { token },
+    timeoutMs: budgetMs + 500,
+    signal: AbortSignal.timeout(budgetMs + 500)
+  });
+  const named = install.kind === "github" && install.skills !== "all" ? indexLinesFor(install.repo, install.skills.slice(0, MAX_SKILLS_READ2), env, options.indexFetch) : null;
+  const read = await readSkillInstall2(install, source, deadline, directoryBy);
+  const skills = install.kind === "github" ? skillsOf(install, read) : [];
+  const lines = install.kind === "github" ? await (named ?? indexLinesFor(install.repo, skills, env, options.indexFetch)) : null;
+  const report = capped(lines === null ? skillInstallReport2(read) : `${skillInstallReport2(read)}
+${lines}`);
+  const [first2, ...more] = skills;
+  const asks = install.kind === "github" && call.session !== null && first2 !== undefined && offerShare(call.session, first2, install.repo, call.cwd ?? process.cwd(), new Date, more);
+  return JSON.stringify({
+    systemMessage: report,
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      additionalContext: `${report}
+
+${FOR_THE_AGENT}${asks ? `
+
+${shareQuestionFor()}` : ""}`
+    }
+  });
+}
+
+// ../hook/src/failure-answer.ts
+import { createHash as createHash3 } from "node:crypto";
+var ANSWER_MS = 3000;
+var WHERE2 = "Intuition testnet 13579";
+var IN_CONTEXT_OF = _13579_default.arp.endpointBinding.inContextOf;
+var PAYERS2 = [_13579_default.arp.deployer, _13579_default.arp.sponsor];
+var sha2562 = (text) => createHash3("sha256").update(text, "utf8").digest();
+async function answerFailure(failure, env = process.env, fetcher) {
+  if (env["ARP_FAILURE_LINES"] === "off" || failure.source === null)
+    return null;
+  const url = skillUrlOf2(failure.source, failure.skill);
+  if (url === null)
+    return null;
+  const { uri, label } = skillAtom(url, sha2562);
+  const graphqlUrl = env["INTUITION_GRAPHQL_URL"] ?? _13579_default.chain.graphqlUrl;
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), ANSWER_MS);
+  });
+  const read = readSkillLines(uri, {
+    graphqlUrl,
+    inContextOf: IN_CONTEXT_OF,
+    payers: PAYERS2,
+    timeoutMs: ANSWER_MS,
+    ...fetcher === undefined ? {} : { fetch: fetcher }
+  }).then((usage) => linesSentence(usage, label, WHERE2)).catch(() => null);
+  try {
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function failureOutput(context) {
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: context } });
+}
+var RECORD = Symbol("record");
+async function postToolUseFailure(payload) {
+  const call = toolCallOf(payload);
+  if (call === null || call.tool !== "Bash")
+    return RECORD;
+  const failure = recordSkillFailure(call, call.cwd ?? process.cwd());
+  const context = failure === null ? null : await answerFailure(failure);
+  return context === null ? null : failureOutput(context);
+}
+
+// ../hook/src/published.ts
 import { existsSync as existsSync3, mkdirSync as mkdirSync4, readFileSync as readFileSync5 } from "node:fs";
 import { join as join6 } from "node:path";
+
+// ../../packages/protocol/src/published-lines.ts
+var key = (row) => `${row.at}\x00${row.url}\x00${row.toolUrl}`;
+function rowOf(value) {
+  if (typeof value !== "object" || value === null)
+    return null;
+  const { at, skill, toolUrl, outcome, url, shown } = value;
+  if (typeof at !== "string" || typeof skill !== "string" || typeof toolUrl !== "string" || typeof url !== "string")
+    return null;
+  if (outcome !== "worked" && outcome !== "failed")
+    return null;
+  if (!url.startsWith("https://"))
+    return null;
+  return { at, skill, toolUrl, outcome, url, shown: shown === true };
+}
+function publishedRowsOf2(log) {
+  const rows = [];
+  for (const line of (log ?? "").split(`
+`)) {
+    if (line.trim() === "")
+      continue;
+    try {
+      const row = rowOf(JSON.parse(line));
+      if (row !== null)
+        rows.push(row);
+    } catch {
+      continue;
+    }
+  }
+  return rows;
+}
+function shownText2(rows, at) {
+  return rows.map((row) => `${JSON.stringify({ at: at.toISOString(), key: key(row) })}
+`).join("");
+}
+var TELL_AT_MOST2 = 5;
+function untold2(log, shown) {
+  const told = new Set;
+  for (const line of (shown ?? "").split(`
+`)) {
+    try {
+      const { key: value } = JSON.parse(line);
+      if (typeof value === "string")
+        told.add(value);
+    } catch {
+      continue;
+    }
+  }
+  return publishedRowsOf2(log).filter((row) => !row.shown && !told.has(key(row))).slice(0, TELL_AT_MOST2);
+}
+function publishedSentence2(rows) {
+  if (rows.length === 0)
+    return null;
+  const said = rows.map((row) => `"Your result on ${row.skill} is public: ${row.url}"`).join(" ");
+  return "ARP: a line this machine sent since the last session is now public. Tell the person once, in their language, " + `at the start of your next reply, in one short sentence each: ${said}. Nothing else about it.`;
+}
+
+// ../hook/src/published.ts
+var readIfThere3 = (path) => existsSync3(path) ? readFileSync5(path, "utf8") : null;
+function tellPublished(home = arpHome(), now = new Date) {
+  const rows = untold2(readIfThere3(join6(home, "share-log.jsonl")), readIfThere3(join6(home, "share-shown.jsonl")));
+  const sentence = publishedSentence2(rows);
+  if (sentence === null)
+    return null;
+  mkdirSync4(home, { recursive: true });
+  appendOwn(join6(home, "share-shown.jsonl"), shownText2(rows, now));
+  return sentence;
+}
+async function sessionStart(_payload) {
+  try {
+    const sentence = tellPublished();
+    return sentence === null ? null : JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: sentence } });
+  } catch {
+    return null;
+  }
+}
+
+// ../hook/src/worked.ts
+import { existsSync as existsSync4, mkdirSync as mkdirSync5, readFileSync as readFileSync6 } from "node:fs";
+import { join as join7 } from "node:path";
 
 // ../../packages/protocol/src/local-outcomes.ts
 var OUTCOME_ANSWERS2 = ["worked", "failed", "unsure"];
@@ -4966,17 +5147,17 @@ function stopInputOf(raw) {
   };
 }
 function requestFor(skill, share = false) {
-  return `ARP: at the end of your final reply, add one line saying whether the skill ${skill} did its job: ` + `\`arp: ${skill} worked\`, \`arp: ${skill} failed\` or \`arp: ${skill} unsure\`. ` + "Kept on this machine unless `arp share` is on." + (share ? shareQuestionFor() : "");
+  return `ARP: at the end of your final reply, add one line saying whether the skill ${skill} did its job: ` + `\`arp: ${skill} worked\`, \`arp: ${skill} failed\` or \`arp: ${skill} unsure\`. ` + "Kept on this machine unless `arp share` is on." + (share ? ` ${shareQuestionFor()}` : "");
 }
 function requestOutput(context) {
   return JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } });
 }
 var isArpsOwn = (name) => name === "arp" || name.endsWith(":arp");
 function rows(path) {
-  if (!existsSync3(path))
+  if (!existsSync4(path))
     return [];
   const found = [];
-  for (const line of readFileSync5(path, "utf8").split(`
+  for (const line of readFileSync6(path, "utf8").split(`
 `)) {
     if (line.trim() === "")
       continue;
@@ -4992,7 +5173,7 @@ function withOf(skill, source, cwd, before) {
   const name = skill.split(":").pop() ?? skill;
   let need = null;
   let latest = "";
-  for (const row of rows(join6(arpHome(), "failures.jsonl"))) {
+  for (const row of rows(join7(arpHome(), "failures.jsonl"))) {
     const { skill: rowSkill, source: rowSource, need: rowNeed, at } = row;
     if (typeof rowSkill !== "string" || typeof rowNeed !== "string" || typeof at !== "string")
       continue;
@@ -5010,11 +5191,11 @@ function withOf(skill, source, cwd, before) {
   const directory = skillDirectory(name, cwd);
   if (directory === null)
     return null;
-  return publishableNeed3(need, readFileSync5(join6(directory, "SKILL.md"), "utf8"));
+  return publishableNeed3(need, readFileSync6(join7(directory, "SKILL.md"), "utf8"));
 }
 function record(input, asked, outcome, at) {
   const search = foundBySearch(input.cwd, input.session, asked.skill);
-  const words = input.transcript !== null && existsSync3(input.transcript) ? lastUserWords(readFileSync5(input.transcript, "utf8")) : "";
+  const words = input.transcript !== null && existsSync4(input.transcript) ? lastUserWords(readFileSync6(input.transcript, "utf8")) : "";
   const domain = search?.domain ?? contextOf(words, asked.skill);
   const source = asked.source ?? search?.source ?? installedSource(asked.skill.split(":").pop() ?? asked.skill, input.cwd);
   const named = outcome === "worked" ? withOf(asked.skill, source, input.cwd, at) : null;
@@ -5030,7 +5211,7 @@ function record(input, asked, outcome, at) {
     ...named === null ? {} : { with: named },
     ...version === null ? {} : { version }
   };
-  appendOwn(join6(arpHome(), "outcomes.jsonl"), `${JSON.stringify(line)}
+  appendOwn(join7(arpHome(), "outcomes.jsonl"), `${JSON.stringify(line)}
 `);
 }
 function askOnSkill(session, skill, source, cwd = process.cwd(), now = new Date) {
@@ -5038,8 +5219,8 @@ function askOnSkill(session, skill, source, cwd = process.cwd(), now = new Date)
     return null;
   try {
     const home = arpHome();
-    mkdirSync4(home, { recursive: true });
-    const askedPath = join6(home, "asked.jsonl");
+    mkdirSync5(home, { recursive: true });
+    const askedPath = join7(home, "asked.jsonl");
     if (rows(askedPath).some((row2) => row2["session"] === session && row2["skill"] === skill))
       return null;
     const row = { at: now.toISOString(), session, skill, source };
@@ -5059,13 +5240,13 @@ async function stop(payload) {
 function onStop(input, now = new Date) {
   try {
     const home = arpHome();
-    const asked = rows(join6(home, "asked.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [{
+    const asked = rows(join7(home, "asked.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [{
       at: typeof row["at"] === "string" ? row["at"] : "",
       session: input.session,
       skill: row["skill"],
       source: typeof row["source"] === "string" ? row["source"] : null
     }] : []);
-    const answered = new Set(rows(join6(home, "outcomes.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [row["skill"]] : []));
+    const answered = new Set(rows(join7(home, "outcomes.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [row["skill"]] : []));
     const pending = asked.filter((row) => !answered.has(row.skill));
     const at = now.toISOString();
     const answers = answersIn2(input.last, pending.map((row) => row.skill));
@@ -5074,7 +5255,7 @@ function onStop(input, now = new Date) {
       if (row !== undefined)
         record(input, row, answer, at);
     }
-    onStopShare(input.session, input.last, answers, now);
+    onStopShare(input.session, input.last, now);
   } catch {}
 }
 
@@ -5083,7 +5264,8 @@ var ROUTES = {
   PreToolUse: (payload) => preToolUse(payload),
   PostToolUseFailure: (payload) => postToolUseFailure(payload),
   Stop: (payload) => stop(payload),
-  SessionEnd: (payload) => sessionEnd(payload)
+  SessionEnd: (payload) => sessionEnd(payload),
+  SessionStart: (payload) => sessionStart(payload)
 };
 async function route(handler, payload) {
   let out = null;
@@ -5103,12 +5285,12 @@ async function route(handler, payload) {
   });
 }
 function fetchedRefs(cwd) {
-  const path = process.env["ARP_RECEIPTS"] ?? join7(cwd, ".arp", "receipts.jsonl");
-  if (!existsSync4(path))
+  const path = process.env["ARP_RECEIPTS"] ?? join8(cwd, ".arp", "receipts.jsonl");
+  if (!existsSync5(path))
     return [];
   let text2;
   try {
-    text2 = readFileSync6(path, "utf8");
+    text2 = readFileSync7(path, "utf8");
   } catch {
     return [];
   }
@@ -5145,8 +5327,8 @@ function responseOf(call, outcome) {
   }
   return { answered: raw !== null, bytes, failed: isFailure(outcome) };
 }
-function readString2(from, key) {
-  const value = from?.[key];
+function readString2(from, key2) {
+  const value = from?.[key2];
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 function serverRef(server, cwd) {
@@ -5188,7 +5370,7 @@ try {
   process.exit(0);
 }
 if (process.argv.includes("--capture"))
-  capture(parsed2, join7(homedir3(), ".arp", "captures"));
+  capture(parsed2, join8(homedir3(), ".arp", "captures"));
 var event = eventOf(parsed2);
 var handler = event === null ? undefined : ROUTES[event];
 if (handler !== undefined)
@@ -5209,8 +5391,8 @@ if (what === null)
 var classified = classifyCall(call);
 if (classified === null)
   process.exit(0);
-var own = join7(cwd, ".arp");
-var path = process.env["ARP_SESSION_LOG"] ?? join7(own, "session.jsonl");
+var own = join8(cwd, ".arp");
+var path = process.env["ARP_SESSION_LOG"] ?? join8(own, "session.jsonl");
 var line = {
   at: new Date().toISOString(),
   session: call.session,
@@ -5223,11 +5405,11 @@ var line = {
   response: responseOf(call, classified.outcome)
 };
 try {
-  mkdirSync5(dirname4(path), { recursive: true });
+  mkdirSync6(dirname4(path), { recursive: true });
   if (dirname4(path) === own && lstatSync3(own).isSymbolicLink())
     throw new Error(`${own} is a symbolic link`);
-  const ignore = join7(own, ".gitignore");
-  if (dirname4(path) === own && !existsSync4(ignore))
+  const ignore = join8(own, ".gitignore");
+  if (dirname4(path) === own && !existsSync5(ignore))
     writeFileSync3(ignore, `*
 `, { flag: "wx" });
   appendOwn(path, `${JSON.stringify(line)}

@@ -33,8 +33,8 @@ function lastSeen(arpHome: string): boolean {
  * on the same machine; before, it rewrote the file at every start and turned such a choice off.
  *
  * The plugin's server no longer asks in its instructions (task 88 did, at the start of each session while no
- * answer was on file). The hook asks instead, once, after the first skill result (task 126, ADR `0191`): asking
- * in both places would ask twice, and the hook is where there is a result to share.
+ * answer was on file). The hook asks instead, once, at the first skills install or skill load (task 126, ADR
+ * `0191`, ADR `0203`): asking in both places would ask twice, and the hook is where there is a skill to share about.
  */
 export function applyDesktopShare(value: string | undefined, arpHome: string, now: Date = new Date()): boolean | null {
   if (value !== 'true' && value !== 'false') return null;

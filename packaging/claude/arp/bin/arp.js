@@ -25617,6 +25617,48 @@ var init_sharing_state = __esm(() => {
   SHARING_HOWS = ["init", "command", "desktop", "asked-once", "asked-always", "asked-no"];
 });
 
+// ../../packages/protocol/dist/published-lines.js
+function linePageUrl(chainId, agentId, site = ARP_SITE) {
+  return `${site.replace(/\/+$/, "")}/agent/${chainId}/${encodeURIComponent(agentId)}`;
+}
+function toolNameOf(toolUrl) {
+  return skillRefFromUrl(toolUrl)?.skill ?? toolUrl.replace(/^https?:\/\//, "");
+}
+function publishedRowText(row) {
+  return `${JSON.stringify(row)}
+`;
+}
+function rowOf(value) {
+  if (typeof value !== "object" || value === null)
+    return null;
+  const { at, skill, toolUrl, outcome, url, shown } = value;
+  if (typeof at !== "string" || typeof skill !== "string" || typeof toolUrl !== "string" || typeof url !== "string")
+    return null;
+  if (outcome !== "worked" && outcome !== "failed")
+    return null;
+  if (!url.startsWith("https://"))
+    return null;
+  return { at, skill, toolUrl, outcome, url, shown: shown === true };
+}
+function publishedRowsOf(log) {
+  const rows = [];
+  for (const line of (log ?? "").split(`
+`)) {
+    if (line.trim() === "")
+      continue;
+    try {
+      const row = rowOf(JSON.parse(line));
+      if (row !== null)
+        rows.push(row);
+    } catch {
+      continue;
+    }
+  }
+  return rows;
+}
+var ARP_SITE = "https://arp.intuition.box";
+var init_published_lines = () => {};
+
 // ../../packages/protocol/dist/declare/usage-context.js
 function isUsageOutcome2(value) {
   return USAGE_OUTCOMES2.some((outcome) => outcome === value);
@@ -27725,6 +27767,7 @@ var init_dist2 = __esm(() => {
   init_skill_requires();
   init_domain_words();
   init_sharing_state();
+  init_published_lines();
   init_local_failures();
   init_local_outcomes();
   init_share_failures();
@@ -27758,9 +27801,11 @@ __export(exports_share, {
   withSendLock: () => withSendLock,
   setSharing: () => setSharing,
   sendShared: () => sendShared,
+  recordPublished: () => recordPublished,
   logSend: () => logSend,
   describe: () => describe,
-  decide: () => decide
+  decide: () => decide,
+  LINE_CHAIN_ID: () => LINE_CHAIN_ID
 });
 import { appendFileSync as appendFileSync2, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync3, rmSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { join as join3 } from "node:path";
@@ -27830,8 +27875,9 @@ function decide(env) {
     installed,
     alreadyShared
   });
+  const published = publishedRowsOf(read(join3(env.arpHome, "share-log.jsonl")));
   if (on || grants.length === 0)
-    return { ...all, on, choice, once: false, earlier };
+    return { ...all, on, choice, once: false, earlier, published };
   const once2 = decideShare({
     on: true,
     failures: parseLocalFailures(granted(failuresText, grants)),
@@ -27841,7 +27887,15 @@ function decide(env) {
   });
   const onceSkills = new Set(grants.map((grant) => nameOf(grant.skill)));
   const stillOff = all.keptLocal.filter((row) => !onceSkills.has(row.skill));
-  return { lines: once2.lines, keptLocal: [...once2.keptLocal, ...stillOff], on, choice, once: once2.lines.length > 0, earlier: 0 };
+  return {
+    lines: once2.lines,
+    keptLocal: [...once2.keptLocal, ...stillOff],
+    on,
+    choice,
+    once: once2.lines.length > 0,
+    earlier: 0,
+    published
+  };
 }
 function setSharing(env, on, how = "command", now = new Date) {
   mkdirSync2(env.arpHome, { recursive: true });
@@ -27884,25 +27938,41 @@ function logSend(env, result, now = new Date) {
   appendFileSync2(join3(env.arpHome, "share-log.jsonl"), `${JSON.stringify(row)}
 `);
 }
-async function sendShared(env, write) {
+function recordPublished(env, line, agentId, shown, now = new Date) {
+  const row = {
+    at: now.toISOString(),
+    skill: toolNameOf(line.toolUrl),
+    toolUrl: line.toolUrl,
+    outcome: line.outcome,
+    url: linePageUrl(LINE_CHAIN_ID, agentId),
+    shown
+  };
+  mkdirSync2(env.arpHome, { recursive: true });
+  appendFileSync2(join3(env.arpHome, "share-log.jsonl"), publishedRowText(row));
+  return row;
+}
+async function sendShared(env, write, shown = false) {
   const { on, once: once2, lines } = decide(env);
   if (!on && !once2)
-    return { sent: 0, failed: 0, firstError: null };
+    return { sent: 0, failed: 0, firstError: null, published: [] };
   let sent = 0;
   let failed = 0;
   let firstError = null;
+  const published = [];
   for (const line of lines) {
     try {
-      await write(line);
+      const written = await write(line);
       appendFileSync2(join3(env.arpHome, "shared-failures.jsonl"), `${JSON.stringify(line)}
 `);
+      if (written !== undefined)
+        published.push(recordPublished(env, line, written.agentId, shown));
       sent += 1;
     } catch (error) {
       failed += 1;
       firstError ??= error instanceof Error ? error.message : String(error);
     }
   }
-  return { sent, failed, firstError };
+  return { sent, failed, firstError, published };
 }
 function status(decision) {
   const state = decision.on ? "on" : "off";
@@ -27926,6 +27996,11 @@ function describe(decision) {
     for (const row of decision.keptLocal)
       out.push(`  ${row.skill}: ${WHY[row.why]}`);
   }
+  if (decision.published.length > 0) {
+    out.push("", "public, on the agent page that lists each:");
+    for (const row of decision.published.slice(-PUBLISHED_SHOWN))
+      out.push(`  ${row.at.slice(0, 10)}  ${row.skill}  ${row.outcome}  ${row.url}`);
+  }
   if (decision.earlier > 0) {
     out.push("", `kept before "always" was chosen, and staying here: ${decision.earlier} record(s). \`arp share on\` would show and include them`);
   }
@@ -27934,7 +28009,7 @@ function describe(decision) {
 `;
 }
 var read = (path) => existsSync2(path) ? readFileSync3(path, "utf8") : null, nameOf = (skill) => skill.split(":").pop() ?? skill, rowCount = (text) => text.split(`
-`).filter((row) => row.trim() !== "").length, LOCK = "share-send.lock", STALE_MS, WHY, HOW;
+`).filter((row) => row.trim() !== "").length, LOCK = "share-send.lock", STALE_MS, LINE_CHAIN_ID = 13579, WHY, HOW, PUBLISHED_SHOWN = 10;
 var init_share = __esm(() => {
   init_dist2();
   STALE_MS = 10 * 60 * 1000;
@@ -35625,6 +35700,7 @@ async function writeLine(config, agent, asked) {
     const answer = await post(config, "/line", receipt === null ? { request } : { request, receipt });
     if (answer.status === 200) {
       return {
+        agentId: state.agentId,
         toolUrl: String(listed.body["url"]),
         termId: answer.body["termId"],
         levels: answer.body["levels"],
@@ -43542,7 +43618,7 @@ async function readSkillLines(atomUri, config) {
 function counted(counts) {
   return [...counts.entries()].sort(([a, x], [b, y]) => y.size - x.size || a.localeCompare(b)).map(([name, wallets]) => `${name} (${wallets.size})`).join(", ");
 }
-function linesSentence(usage, label, where) {
+function linesSentence(usage, label, where, lead = "ARP, lines agents wrote on") {
   if (usage === null)
     return null;
   const parts = [];
@@ -43573,7 +43649,7 @@ function linesSentence(usage, label, where) {
   }
   if (parts.length === 0)
     return null;
-  return `ARP, lines agents wrote on ${label} (${where}): ${parts.join("; ")}.`;
+  return `${lead} ${label} (${where}): ${parts.join("; ")}.`;
 }
 var plural3 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
 var init_failure_lines = __esm(() => {
@@ -46416,7 +46492,8 @@ var init_edits = __esm(() => {
       { name: "PostToolUseFailure", matcher: "*", sync: true },
       { name: "PreToolUse", matcher: "Bash", sync: true, timeout: 15, if: "Bash(*skills*)" },
       { name: "Stop", sync: true, timeout: 10 },
-      { name: "SessionEnd", sync: true, timeout: 5 }
+      { name: "SessionEnd", sync: true, timeout: 5 },
+      { name: "SessionStart", sync: true, timeout: 5 }
     ],
     entry: (command, event) => ({
       type: "command",
@@ -47201,8 +47278,9 @@ usage
   arp hook           the runtime hook: one payload on stdin. Records what a session used in
                      .arp/session.jsonl, and a skill's failures in ~/.arp/failures.jsonl. On
                      Stop, asks once per skill whether it did its job: ~/.arp/outcomes.jsonl.
-                     While sharing is undecided, the first result also asks once whether to share
-                     it; with sharing on, SessionEnd starts arp share send --auto in the background
+                     While sharing is undecided, the first skills install or skill load asks once
+                     whether to share; with sharing on, SessionEnd starts arp share send --auto in
+                     the background, and the next SessionStart says where each line is public
   arp backfill       read old Claude Code transcripts into ~/.arp/failures.jsonl. Sends nothing
   arp share          say what would be public from ~/.arp/failures.jsonl and outcomes.jsonl,
                      and what stays here.
@@ -47269,9 +47347,7 @@ async function shareCommand(rest) {
     let done;
     try {
       const { writeLineHere: writeLineHere2 } = await Promise.resolve().then(() => (init_line2(), exports_line));
-      done = await share.withSendLock(env, () => share.sendShared(env, async (line) => {
-        await writeLineHere2(line);
-      }));
+      done = await share.withSendLock(env, () => share.sendShared(env, async (line) => ({ agentId: (await writeLineHere2(line)).agentId }), !auto));
     } catch (error) {
       if (!auto)
         throw error;
@@ -47289,6 +47365,9 @@ async function shareCommand(rest) {
       return EXIT2.ok;
     }
     process.stdout.write(`sent ${done.sent}, failed ${done.failed}
+`);
+    for (const row of done.published)
+      process.stdout.write(`public: ${row.skill} ${row.outcome}  ${row.url}
 `);
     if (done.firstError !== null)
       process.stderr.write(`${done.firstError}
@@ -47387,7 +47466,15 @@ async function run(argv) {
       }
       try {
         const written = await writeLineHere2(input);
-        process.stdout.write(`${JSON.stringify(written)}
+        let page = null;
+        try {
+          const { arpHome: arpHome3 } = await Promise.resolve().then(() => (init_node2(), exports_node));
+          const { homedir: homedir7 } = await import("node:os");
+          const { recordPublished: recordPublished2 } = await Promise.resolve().then(() => (init_share(), exports_share));
+          const env = { arpHome: arpHome3(process.env, homedir7()), home: homedir7(), cwd: process.cwd() };
+          page = recordPublished2(env, { toolUrl: written.toolUrl, outcome: input.outcome }, written.agentId, true).url;
+        } catch {}
+        process.stdout.write(`${JSON.stringify({ ...written, ...page === null ? {} : { page } })}
 `);
         return EXIT2.ok;
       } catch (error) {

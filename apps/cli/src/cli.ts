@@ -32,8 +32,9 @@ usage
   arp hook           the runtime hook: one payload on stdin. Records what a session used in
                      .arp/session.jsonl, and a skill's failures in ~/.arp/failures.jsonl. On
                      Stop, asks once per skill whether it did its job: ~/.arp/outcomes.jsonl.
-                     While sharing is undecided, the first result also asks once whether to share
-                     it; with sharing on, SessionEnd starts arp share send --auto in the background
+                     While sharing is undecided, the first skills install or skill load asks once
+                     whether to share; with sharing on, SessionEnd starts arp share send --auto in
+                     the background, and the next SessionStart says where each line is public
   arp backfill       read old Claude Code transcripts into ~/.arp/failures.jsonl. Sends nothing
   arp share          say what would be public from ~/.arp/failures.jsonl and outcomes.jsonl,
                      and what stays here.
@@ -116,9 +117,7 @@ async function shareCommand(rest: readonly string[]): Promise<number> {
     try {
       const { writeLineHere } = await import('@arp/mcp/line');
       done = await share.withSendLock(env, () =>
-        share.sendShared(env, async (line) => {
-          await writeLineHere(line);
-        }),
+        share.sendShared(env, async (line) => ({ agentId: (await writeLineHere(line)).agentId }), !auto),
       );
     } catch (error) {
       if (!auto) throw error;
@@ -134,6 +133,7 @@ async function shareCommand(rest: readonly string[]): Promise<number> {
       return EXIT.ok;
     }
     process.stdout.write(`sent ${done.sent}, failed ${done.failed}\n`);
+    for (const row of done.published) process.stdout.write(`public: ${row.skill} ${row.outcome}  ${row.url}\n`);
     if (done.firstError !== null) process.stderr.write(`${done.firstError}\n`);
     return done.failed === 0 ? EXIT.ok : 1;
   }
@@ -228,7 +228,18 @@ async function run(argv: readonly string[]): Promise<number> {
       }
       try {
         const written = await writeLineHere(input);
-        process.stdout.write(`${JSON.stringify(written)}\n`);
+        // Kept as shown: this output is where the person or the agent reads the page (task 147).
+        let page: string | null = null;
+        try {
+          const { arpHome } = await import('@arp-protocol/core/node');
+          const { homedir } = await import('node:os');
+          const { recordPublished } = await import('./share.ts');
+          const env = { arpHome: arpHome(process.env, homedir()), home: homedir(), cwd: process.cwd() };
+          page = recordPublished(env, { toolUrl: written.toolUrl, outcome: input.outcome }, written.agentId, true).url;
+        } catch {
+          // The line is written; a log that could not be kept does not undo it.
+        }
+        process.stdout.write(`${JSON.stringify({ ...written, ...(page === null ? {} : { page }) })}\n`);
         return EXIT.ok;
       } catch (error) {
         process.stderr.write(`arp line: ${error instanceof Error ? error.message : String(error)}\n`);

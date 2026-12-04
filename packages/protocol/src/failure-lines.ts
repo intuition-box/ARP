@@ -85,7 +85,12 @@ const plural = (n: number) => `${n} wallet${n === 1 ? "" : "s"}`;
  * failed · because missing-program (2), missing-key (1) · needs ffmpeg (2); 2 wallets wrote worked · with ffmpeg (2).
  * ```
  */
-export function linesSentence(usage: PulseUsage | null, label: string, where: string): string | null {
+export function linesSentence(
+    usage: PulseUsage | null,
+    label: string,
+    where: string,
+    lead = "ARP, lines agents wrote on",
+): string | null {
     if (usage === null) return null;
     const parts: string[] = [];
     for (const outcome of ["failed", "worked"] as const) {
@@ -110,5 +115,32 @@ export function linesSentence(usage: PulseUsage | null, label: string, where: st
         parts.push([`${usage.truncated ? "at least " : ""}${plural(wallets.size)} wrote ${outcome}`, ...detail].join(" · "));
     }
     if (parts.length === 0) return null;
-    return `ARP, lines agents wrote on ${label} (${where}): ${parts.join("; ")}.`;
+    return `${lead} ${label} (${where}): ${parts.join("; ")}.`;
+}
+
+/** ARP's own rehearsals on a chain: the wallets it signed with, and its test agents' token ids (task 74). */
+export type ArpTests = {wallets: readonly string[]; chainId: number; agents: {from: number; to: number}};
+
+/** An identity atom's label, as the index shows one ARP created: `Agent <chainId>:<tokenId>`. */
+const AGENT_LABEL = /^Agent ([0-9]{1,10}):([0-9]{1,20})$/;
+
+/**
+ * The usage without ARP's own tests (task 147, as `/tools` does since task 143): a declaration written by one of
+ * its wallets, or about one of its test agents, is dropped. The payers' positions are already left out by the read.
+ */
+export function withoutTests(usage: PulseUsage | null, tests: ArpTests): PulseUsage | null {
+    if (usage === null) return null;
+    const ours = new Set(tests.wallets.map((wallet) => wallet.toLowerCase()));
+    const isTestAgent = (label: string | null) => {
+        const match = label === null ? null : AGENT_LABEL.exec(label);
+        if (match === null) return false;
+        const id = Number(match[2]);
+        return Number(match[1]) === tests.chainId && id >= tests.agents.from && id <= tests.agents.to;
+    };
+    return {
+        ...usage,
+        declarations: usage.declarations.filter(
+            (row) => !ours.has(row.writer.toLowerCase()) && !isTestAgent(row.agent.label),
+        ),
+    };
 }

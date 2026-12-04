@@ -182,7 +182,7 @@ ARP/
 │   │                                  sponsored mode (`ARP_TOOLS=desktop` in the Desktop extension,
 │   │                                  `sponsored` from `arp init --sponsored`) holds a local agent
 │   │                                  key that signs `register()` and one approval (ADR 0110)
-│   ├── hook/                          the runtime hook — records locally; reads GitHub before a skills install (ADR 0167) and the index on a skill failure (ADR 0168); when a skill loads it asks for one closed line at the end of the reply, and on Stop it records that line, never continuing the turn (ADR 0169, 0179); undecided, it asks once whether to share, and with a yes starts `arp share send` detached at SessionEnd (ADR 0191)
+│   ├── hook/                          the runtime hook — records locally; reads GitHub and the index before a skills install (ADR 0167, 0203) and the index on a skill failure (ADR 0168); when a skill loads it asks for one closed line at the end of the reply, and on Stop it records that line, never continuing the turn (ADR 0169, 0179); undecided, it asks once whether to share, at the first install or skill load, and with a yes starts `arp share send` detached at SessionEnd (ADR 0191, 0203); at SessionStart it tells the agent, once, where a sent line is public
 │   ├── cli/                           `@arp-protocol/cli` — the MCP server and the hook in one
 │   │                                  binary; `bun run packages` writes `packaging/`. The hire node
 │   │                                  (`apps/node`), the web delegation flow and `ReceiptEnforcer`

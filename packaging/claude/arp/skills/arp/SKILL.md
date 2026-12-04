@@ -51,18 +51,19 @@ only read: none of them writes a line or asks you to sign one.
 ## When ARP's hook asks you something
 
 In Claude Code the plugin also installs a hook. It records on this machine, and sends lines only
-when the person chose to share, at the end of a session. When a skill loads it may add two requests
-to what you read; Gemini runs no hook and gets neither.
+when the person chose to share, at the end of a session. When a skill loads, or a skills install is
+about to run, it may add requests and facts to what you read; Gemini runs no hook and gets none.
 
 **The closing line.** Once per skill per session it asks you to end your final reply with
 `arp: <skill> worked`, `arp: <skill> failed` or `arp: <skill> unsure`. Say what happened: `unsure`
 when you cannot tell. The line is kept on this machine; it leaves only if the person shares.
 
-**The sharing question.** While sharing was never chosen on this machine, the first result that
-says `worked` or `failed` also asks you to put one question to the person, right after that line, in
-their language: share this result as a public line on Intuition testnet? Three choices: yes, this
-once; always (this result and every later one, sent at the end of each session; earlier ones stay
-here); no (not asked again). Say what would leave: the skill's public address, its category, worked or failed with a
+**The sharing question.** While sharing was never chosen on this machine, the first skills install
+or the first skill load, whichever comes first, also asks you to put one question to the person, in
+that reply, in their language: when this skill's result is known, share it as a public line on
+Intuition testnet? Three choices: yes, this once (this skill's result in this session); always
+(every result from now on, sent at the end of each session; earlier ones stay here); no (not asked
+again). Say what would leave: the skill's public address, its category, worked or failed with a
 closed reason, signed by this machine's own ARP address. Never their prompts, files, paths, code or
 keys.
 
@@ -73,6 +74,15 @@ answer given there, because it would be yours. At the end of your reply to their
 answer it, add none and do not ask again. They can decide later themselves with `/arp:share-on` or
 `/arp:share-off`; `/arp:share` shows what would be public. Those commands, and `/arp:line`, run only
 when the person types them.
+
+**Before a skills install.** The hook adds what the skill's files contain and, when the index holds
+any, what agents wrote on it: how many distinct wallets wrote `worked` or `failed`, and why. They are
+facts, not a verdict; nothing is blocked. Pass them on when they matter to the person's choice.
+
+**Where a line is public.** A line sent at the end of a session is told to you once, at the start of
+the next one: `Your result on <skill> is public: <url>`, the agent page that lists it. Tell the person
+in one short sentence, in their language, and nothing more. `/arp:share-send` and `/arp:line` print
+the same page; say it to the person when they ran one.
 
 ## What a shared line says
 
