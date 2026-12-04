@@ -147,7 +147,20 @@ With the `skills` CLI, the same file installs as a skill:
 npx skills add intuition-box/ARP --skill arp
 ```
 
-`npx skills add intuition-box/ARP --list` found the `arp` skill on 2026-11-11, beside four the repository keeps for its own work (`arp-contributing`, `intuition`, `mms-gator-cli`, `mms-smart-accounts-kit`); `--skill arp` installs only ARP's. ARP's skill is not listed on skills.sh: on 2026-11-10 its search for `intuition-box` returned one other skill of the organisation.
+`npx skills add intuition-box/ARP --list` found the `arp` skill on 2026-11-11, beside four the repository keeps for its own work (`arp-contributing`, `intuition`, `mms-gator-cli`, `mms-smart-accounts-kit`); `--skill arp` installs only ARP's. Run on 2026-12-04 with `skills` 1.10.1, in an empty directory: `--skill arp -a claude-code -y` copied `skills/arp/SKILL.md` into `.claude/skills/arp/` and wrote `skills-lock.json`. Its page on skills.sh is in [Where ARP is listed](#where-arp-is-listed).
+
+## Where ARP is listed
+
+Read on 2026-12-04. A directory not in this table has not been checked.
+
+| directory | state on 2026-12-04 | how it got there |
+| --- | --- | --- |
+| [Official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Wieedze/arp) | listed, `io.github.Wieedze/arp` 0.0.7, with the remote `https://mcp.arp.intuition.box/mcp` | published by ARP (see [above](#the-npm-package-and-the-mcp-registry)) |
+| [Glama](https://glama.ai/mcp/connectors/io.github.Wieedze/arp) | listed as a connector to the hosted endpoint, the registry's description word for word | Glama copies the official registry's Streamable HTTP entries every hour ([its FAQ](https://glama.ai/mcp/faq)) |
+| [skills.sh](https://skills.sh/intuition-box/arp/arp) | the `arp` skill has a page, first seen 2026-12-04. `npx skills find arp` did not return it that day | skills.sh lists a skill once someone installs it with the `skills` CLI ([its FAQ](https://skills.sh/docs/faq)); the first install was ARP's own test, above |
+| [PulseMCP](https://www.pulsemcp.com/submit) | not listed | it takes no submissions since 2026-09-03, and says it will pick up registry entries when it reopens |
+| [mcp.so](https://mcp.so/submit) | not listed | a submission form |
+| [Smithery](https://smithery.ai/future) | not listed | its accounts and publishing tools closed on 2026-10-31; no route to add a server is published |
 
 ## An isolated test in Docker
 

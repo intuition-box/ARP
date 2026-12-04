@@ -43014,14 +43014,27 @@ var init_server = __esm(async () => {
     async fetch(request) {
       if (request.method === "GET") {
         const path = new URL(request.url).pathname;
+        if (path === "/robots.txt") {
+          return new Response(`User-agent: *
+Disallow: /content/
+Allow: /
+`, {
+            headers: { "content-type": "text/plain; charset=utf-8" }
+          });
+        }
         const content2 = /^\/content\/([^/]+)\/?$/.exec(path);
         if (content2 !== null) {
           return await serveContentRequest(content2[1] ?? "", new URL(request.url).searchParams, chainId, RECEIPT_SIGNER);
         }
         return Response.json({
           name: "ARP",
-          description: "Agent and tool reputation over the Intuition knowledge graph.",
+          description: "The public pulse for tools and autonomous agents. Check before your agent installs or pays.",
           mcp: { protocolVersion: PROTOCOL_VERSION, tools: SERVED_TOOLS.map((t) => t.name) },
+          site: "https://arp.intuition.box",
+          docs: "https://arp.intuition.box/llms.txt",
+          install: "https://arp.intuition.box/docs/install",
+          source: "https://github.com/intuition-box/ARP",
+          license: "MIT",
           chain: { id: chainId, name: record.chain?.name ?? null },
           content: {
             route: "/content/:atomId",

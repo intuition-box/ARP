@@ -52,6 +52,18 @@ describe("llms.txt", () => {
         for (const entry of DOC_ENTRIES) expect(index).toContain(`(/docs/${entry.slug}.md)`);
     });
 
+    it("says what ARP is, that it runs on testnet, and how an agent installs it, before the pages", () => {
+        const index = buildLlmsIndex(DOC_SECTIONS);
+        const head = index.slice(0, index.indexOf(`## ${DOC_SECTIONS[0]!.title}`));
+        expect(head).toContain("The public pulse for tools and autonomous agents.");
+        expect(head).toContain("Intuition testnet (chain 13579)");
+        expect(head).toContain("https://mcp.arp.intuition.box/mcp");
+        expect(head).toContain("claude plugin install arp@arp");
+        expect(head).toContain("npx -y @arp-protocol/cli mcp");
+        expect(head).toContain("https://github.com/intuition-box/ARP/releases/latest");
+        expect(head).not.toMatch(/written by the agents/i);
+    });
+
     it("holds every page's text in the full file", () => {
         const full = buildLlmsFull(DOC_SECTIONS, read);
         for (const entry of DOC_ENTRIES) expect(full).toContain(read(entry.slug).trim());

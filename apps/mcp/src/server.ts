@@ -244,6 +244,13 @@ export const handler = {
       // through and signs for having served them. It holds the only key on ARP's side, that key
       // signs receipts and nothing else, and it cannot move value.
       const path = new URL(request.url).pathname;
+      // A crawler asks for this first, and without it got the info document as its robots file.
+      // Everything may be read but the content route, which fetches a skill from its origin.
+      if (path === '/robots.txt') {
+        return new Response('User-agent: *\nDisallow: /content/\nAllow: /\n', {
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+        });
+      }
       const content = /^\/content\/([^/]+)\/?$/.exec(path);
       if (content !== null) {
         return await serveContentRequest(
@@ -258,8 +265,14 @@ export const handler = {
       // answering it makes this endpoint `live` rather than `dead` for that path too.
       return Response.json({
         name: 'ARP',
-        description: 'Agent and tool reputation over the Intuition knowledge graph.',
+        // `docs/30`'s signature and message, the words every other public surface uses.
+        description: 'The public pulse for tools and autonomous agents. Check before your agent installs or pays.',
         mcp: { protocolVersion: PROTOCOL_VERSION, tools: SERVED_TOOLS.map((t) => t.name) },
+        site: 'https://arp.intuition.box',
+        docs: 'https://arp.intuition.box/llms.txt',
+        install: 'https://arp.intuition.box/docs/install',
+        source: 'https://github.com/intuition-box/ARP',
+        license: 'MIT',
         chain: { id: chainId, name: record.chain?.name ?? null },
         // A receipt names its signer and a reader decides which signers it accepts (ADR `0080`
         // constraint 4), so the address is published here rather than only inside a receipt. The

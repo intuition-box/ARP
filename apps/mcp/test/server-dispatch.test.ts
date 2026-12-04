@@ -144,11 +144,23 @@ describe("the dispatch, every tool served", () => {
         const server = await loadServer();
         const info = (await (await server.handler.fetch(new Request("http://127.0.0.1:3002/"))).json()) as Record<string, Record<string, unknown>>;
         expect(info["chain"]).toMatchObject({id: 13579});
+        expect(info).toMatchObject({
+            description: "The public pulse for tools and autonomous agents. Check before your agent installs or pays.",
+            docs: "https://arp.intuition.box/llms.txt",
+            license: "MIT",
+        });
         expect(info["content"]).toMatchObject({route: "/content/:atomId", signer: null, attests: "access, never use"});
         expect((info["content"]?.["catalogued_skills"] as number) > 0).toBe(true);
         const content = await server.handler.fetch(new Request("http://127.0.0.1:3002/content/0x12/"));
         expect(content.status).toBe(400);
         expect(((await content.json()) as {error: string}).error).toBe("bad-atom-id");
+    });
+
+    it("serves a robots file that keeps crawlers off the content route", async () => {
+        const server = await loadServer();
+        const robots = await server.handler.fetch(new Request("http://127.0.0.1:3002/robots.txt"));
+        expect(robots.headers.get("content-type")).toMatch(/^text\/plain/);
+        expect(await robots.text()).toBe("User-agent: *\nDisallow: /content/\nAllow: /\n");
     });
 });
 
