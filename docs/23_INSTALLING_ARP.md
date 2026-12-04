@@ -203,7 +203,9 @@ _Amended 2026-11-10 (task 102, ADR `0171`), re-read the same day._ Three rows ab
   named in the row above is the earlier route.
 - **skills.sh.** ARP's skill is not listed: a search for `intuition-box` returns one other skill,
   and `skills.sh/intuition-box/arp/arp` answers "arp isn't available in this repository"
-  (`curl -s 'https://skills.sh/api/search?q=intuition-box'`, 2026-11-10).
+  (`curl -s 'https://skills.sh/api/search?q=intuition-box'`, 2026-11-10). Since 2026-12-04 the
+  page exists, created by task 148's test install; the state is in `apps/web/public/docs/install.md`,
+  "Where ARP is listed".
 
 **Feeds, read beside a listing.** Three dated files under `/feeds/` on ARP's site, readable from any
 origin, each rebuilt by a script in `scripts/build/`: `x402-outcomes.json` (task 89),

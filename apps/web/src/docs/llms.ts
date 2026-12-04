@@ -1,11 +1,6 @@
 import type {DocSection} from "./manifest";
 
 /**
- * `/llms.txt` and `/llms-full.txt`, built from the same Markdown files the pages render, so an
- * agent and a person read one text. Pure: the caller supplies each page's Markdown, which is how
- * `vite.config.ts` uses it at build and in dev, and how the test uses it without a disk.
- */
-/**
  * What an agent reads first: what ARP is, the routes to install it, and where the pages are. The
  * signature and the message are `docs/30`'s; every route is `public/docs/install.md`'s, which holds
  * each one's tested state. The Desktop extension points at the latest release, so no version here
@@ -32,6 +27,11 @@ const LLMS_PREAMBLE: readonly string[] = [
     "",
 ];
 
+/**
+ * `/llms.txt` and `/llms-full.txt`, built from the same Markdown files the pages render, so an
+ * agent and a person read one text. Pure: the caller supplies each page's Markdown, which is how
+ * `vite.config.ts` uses it at build and in dev, and how the test uses it without a disk.
+ */
 export function buildLlmsIndex(sections: readonly DocSection[]): string {
     const lines = [...LLMS_PREAMBLE];
     for (const section of sections) {

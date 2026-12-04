@@ -1,8 +1,8 @@
 # Post-mortem index
 
-**Generated** 2026-11-12 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-04 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-137 entries, one per completed task. Written by `task-verifier` on a pass.
+138 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -143,3 +143,4 @@
 | [131](131-tools-hides-tests-per-edge.md) | `docs/tasks/143-tools-hides-tests-per-edge.md` | PASS (second pass; the first failed on the evidence-ladder tier, "observed" instead of "declared") | /tools hides ARP's own test identities per edge, as the atom page does |
 | [132](132-atom-page-excludes-sponsor-position.md) | `docs/tasks/144-atom-page-excludes-sponsor-position.md` | PASS (round 2) | a tool's page does not count the sponsor's opening position as a support |
 | [133](133-the-share-card-is-the-current-landing.md) | `docs/tasks/145-the-share-card-is-the-current-landing.md` | PASS (round 2) | The share card is the current landing |
+| [136](136-found-by-agents.md) | `docs/tasks/148-found-by-agents.md` | PASS | Found by agents |
