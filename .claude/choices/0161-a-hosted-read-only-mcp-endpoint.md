@@ -6,6 +6,11 @@
 
 > **Amended by ADR `0196`, 2026-11-11.** The CLI names one hosted URL from 0.0.6: the content server,
 > a separate process that serves no MCP and no search and signs receipts. This endpoint is unchanged.
+>
+> **Amended by ADR `0204`, 2026-12-04.** Condition 2 for one case: hosted, the endpoint writes counts
+> per UTC day to `ARP_STATS_FILE` and serves them at `GET /stats` (sessions, calls per served tool,
+> what a search came to). Every name counted is its own constant; no argument, word, IP, user agent or
+> session id is in them. It still logs no request, no body and no argument.
 
 ## Context
 

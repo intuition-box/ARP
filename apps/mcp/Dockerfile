@@ -3,7 +3,8 @@
 # The build context is the repository root: the server imports packages/protocol and reads
 # data/deployments and data/catalogue. apps/mcp/Dockerfile.dockerignore is an allowlist.
 #
-# The image holds no key and needs no volume. The server refuses to start in hosted mode unless it
+# The image holds no key. A volume on /data is optional: it keeps GET /stats's daily counts across a
+# redeploy (task 149, ADR 0204); without one they start again at every deploy. The server refuses to start in hosted mode unless it
 # serves ARP_TOOLS=read on ARP_TARGET=testnet, with no key in its environment and a public name in
 # ARP_PUBLIC_HOST (apps/mcp/src/hosted.ts). It logs no tool argument.
 #
@@ -17,14 +18,16 @@ WORKDIR /repo
 
 COPY . .
 # No build of packages/protocol: under bun, its `package.json` exports resolve to `src/` (task 124).
-RUN bun install --frozen-lockfile --ignore-scripts
+RUN bun install --frozen-lockfile --ignore-scripts \
+    && mkdir -p /data && chown node:node /data && chmod 700 /data
 
 ENV ARP_HOSTED=1 \
     ARP_TOOLS=read \
     ARP_TARGET=testnet \
     ARP_HOST=0.0.0.0 \
     PORT=3002 \
-    ARP_HOME=/home/node/.arp
+    ARP_HOME=/home/node/.arp \
+    ARP_STATS_FILE=/data/mcp-stats.json
 
 USER node
 # The search package, fetched once at build so the first search does not wait for it. Same directory

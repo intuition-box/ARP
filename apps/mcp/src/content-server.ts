@@ -1,6 +1,6 @@
 /**
- * ARP's hosted content server (task 131, ADR `0196`): `GET /content/:atomId` and an info document,
- * nothing else.
+ * ARP's hosted content server (task 131, ADR `0196`): `GET /content/:atomId`, an info document and,
+ * since task 149, `GET /stats`, its counts per UTC day (ADR `0204`). Nothing else.
  *
  * The content path is the one that signs a receipt for having served a skill (ADR `0080`), and the
  * sponsoring service pays for a declaration only against such a receipt. Until this file the only
@@ -17,13 +17,14 @@
  *
  * It imports `content.ts` and never `config.ts`, so none of the MCP server's settings or keys load.
  */
-import { loopbackHosts, readKeyFile, refuseForeignRequest, serveFetch } from '@arp-protocol/core/node';
+import { loopbackHosts, readKeyFile, refuseForeignRequest, serveFetch, type DailyCounts } from '@arp-protocol/core/node';
 import type { TypedDataSigner } from '@arp-protocol/core';
 import { privateKeyToAccount } from 'viem/accounts';
 
 import deployment13579 from '../../../data/deployments/13579.json';
 import { serveContentRequest } from './content.js';
 import { isBareHostName } from './hosted.js';
+import { contentCounts, countsResponse, flushOnExit, statsFile } from './stats.js';
 
 export const CONTENT_CHAIN_ID = deployment13579.chain.chainId;
 const DEFAULT_PORT = 3003;
@@ -61,9 +62,11 @@ export type ContentServerDeps = {
   port: number;
   signer: TypedDataSigner;
   serve?: typeof serveContentRequest;
+  /** Receipts signed and requests refused, per UTC day, for `GET /stats` (ADR `0204`). */
+  counts?: DailyCounts;
 };
 
-/** One request: its own host only, `GET` only, two routes. */
+/** One request: its own host only, `GET` only, three routes. */
 export async function contentServerFetch(request: Request, deps: ContentServerDeps): Promise<Response> {
   const refused = refuseForeignRequest(request, {
     hosts: [...loopbackHosts(deps.port), deps.host],
@@ -76,8 +79,11 @@ export async function contentServerFetch(request: Request, deps: ContentServerDe
   const url = new URL(request.url);
   const content = /^\/content\/([^/]+)\/?$/.exec(url.pathname);
   if (content !== null) {
-    return (deps.serve ?? serveContentRequest)(content[1] ?? '', url.searchParams, CONTENT_CHAIN_ID, deps.signer);
+    const response = await (deps.serve ?? serveContentRequest)(content[1] ?? '', url.searchParams, CONTENT_CHAIN_ID, deps.signer);
+    count(deps.counts, response);
+    return response;
   }
+  if (url.pathname === '/stats' && deps.counts !== undefined) return countsResponse('content', deps.counts, CONTENT_CHAIN_ID);
   if (url.pathname === '/') {
     return Response.json({
       name: 'ARP content server',
@@ -86,6 +92,15 @@ export async function contentServerFetch(request: Request, deps: ContentServerDe
     });
   }
   return Response.json({ error: 'not found: this server answers GET /content/:atomId only' }, { status: 404 });
+}
+
+/** What one content request came to. Its status and whether a receipt rode with it, nothing else. */
+function count(counts: DailyCounts | undefined, response: Response): void {
+  if (counts === undefined) return;
+  counts.add('requests');
+  if (response.status >= 500) counts.add('failed');
+  else if (response.status >= 400) counts.add('refused');
+  else if (response.headers.has('x-arp-receipt')) counts.add('receipts_signed');
 }
 
 export async function main(env: Env = process.env): Promise<void> {
@@ -103,12 +118,15 @@ export async function main(env: Env = process.env): Promise<void> {
     log(error instanceof Error ? error.message : 'the receipt key file could not be read');
     process.exit(1);
   }
+  const counts = contentCounts(statsFile(env));
+  flushOnExit(counts);
   await serveFetch({ port: config.port, hostname: env['ARP_HOST'] ?? '127.0.0.1', maxBodyBytes: 1024 }, (request) =>
-    contentServerFetch(request, { host: config.host, port: config.port, signer }),
+    contentServerFetch(request, { host: config.host, port: config.port, signer, counts }),
   );
   log(`ARP content server — ${config.host}, port ${config.port}, testnet ${CONTENT_CHAIN_ID}`);
   log(`  receipts:   signed by ${signer.address} (ADR 0080: receipts only, it cannot move value)`);
-  log(`  routes:     GET /content/:atomId, GET /. No MCP, no tool, no search.`);
+  log(`  routes:     GET /content/:atomId, GET /stats, GET /. No MCP, no tool, no search.`);
+  log(`  stats:      ${counts.kept === 'file' ? 'kept in a file' : 'in memory, lost on restart'} (ADR 0204)`);
 }
 
 if (import.meta.main) await main();

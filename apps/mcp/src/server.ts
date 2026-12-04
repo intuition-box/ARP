@@ -68,6 +68,7 @@ import { probe, recordReachable } from './handlers/reachability.js';
 import { findTools } from './handlers/find-tools.js';
 import { pulse } from './handlers/pulse.js';
 import { stopOpenSearches } from './search-run.js';
+import { countCall, countsResponse, flushOnExit, mcpCounts, statsFile } from './stats.js';
 
 const PROTOCOL_VERSION = '2025-06-18';
 
@@ -116,6 +117,9 @@ const SERVER_INSTRUCTIONS = [
 
 const SERVED_TOOLS = servedTools({ desktop: DESKTOP, readOnly: READ_ONLY });
 const SERVED_NAMES: ReadonlySet<string> = new Set(SERVED_TOOLS.map((t) => t.name));
+
+/** Hosted only: sessions, calls per tool and what a search came to, per UTC day, for `GET /stats` (ADR `0204`). */
+const COUNTS = HOSTED ? mcpCounts(statsFile()) : null;
 
 /**
  * What an agent is told at `initialize` when the server runs read-only, for operators who were
@@ -251,6 +255,7 @@ export const handler = {
           headers: { 'content-type': 'text/plain; charset=utf-8' },
         });
       }
+      if (COUNTS !== null && path === '/stats') return countsResponse('mcp', COUNTS, chainId);
       const content = /^\/content\/([^/]+)\/?$/.exec(path);
       if (content !== null) {
         return await serveContentRequest(
@@ -308,6 +313,7 @@ export const handler = {
 
     switch (body.method) {
       case 'initialize':
+        COUNTS?.add('sessions');
         recordClientCapabilities(body.params);
         // The Desktop extension's checkbox is its answer about sharing (task 88).
         if (DESKTOP) applyDesktopShare(process.env['ARP_SHARE'], arpHome());
@@ -323,8 +329,11 @@ export const handler = {
         return new Response(null, { status: 202 });
       case 'tools/list':
         return result(id, { tools: SERVED_TOOLS });
-      case 'tools/call':
-        return callTool(id, body.params);
+      case 'tools/call': {
+        const response = await callTool(id, body.params);
+        if (COUNTS !== null) await countCall(COUNTS, body.params, response);
+        return response;
+      }
       case 'ping':
         return result(id, {});
       default:
@@ -451,6 +460,7 @@ export async function main(
     process.exit(1);
   }
 
+  if (COUNTS !== null) flushOnExit(COUNTS);
   // 1 MiB. `Bun.serve` refused bodies over 128 MiB by default and `serveFetch` refuses none unless
   // told; a JSON-RPC call to this server is a few kilobytes.
   await serveFetch(
@@ -466,6 +476,7 @@ export async function main(
   log(`  content:    GET /content/:atomId`);
   if (HOSTED) {
     log(`  hosted:     answers ${publicHost() ?? '?'}; read-only, no key, no tool argument logged (ADR 0161)`);
+    log(`  stats:      GET /stats, ${COUNTS?.kept === 'file' ? 'kept in ARP_STATS_FILE' : 'in memory, lost on restart'} (ADR 0204)`);
   }
   log(
     `  receipts:   ${

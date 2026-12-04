@@ -68,6 +68,7 @@ import deployments from '../../../data/deployments/13579.json';
 import { assertSponsorChain, readKeyFile } from './key-file.ts';
 import { nullOnRevert } from './routes/context.ts';
 import { SponsorLedger } from './ledger.ts';
+import { sponsorCounts } from './routes/stats.ts';
 import { LineReceiptStore } from './line-receipts.ts';
 import { LineRequestStore } from './line-requests.ts';
 import { liveTerms, probeTerms } from './x402-terms-read.ts';
@@ -128,6 +129,7 @@ let LEDGER: string;
 let CATEGORY_LOG: string;
 let LINE_REQUESTS: string;
 let LINE_RECEIPTS: string;
+let STATS: string;
 let ledger: SponsorLedger;
 let lineRequests: LineRequestStore;
 let lineReceipts: LineReceiptStore;
@@ -141,6 +143,8 @@ try {
   // ADR `0192`: the content receipt behind each line backed by one, the one copy, served at GET /receipt.
   LINE_RECEIPTS = stateFile(process.env.SPONSOR_LINE_RECEIPTS, 'line-receipts.jsonl');
   lineReceipts = new LineReceiptStore(LINE_RECEIPTS);
+  // ADR `0204`: how each spending route answered, per day, for GET /stats. What was paid is the ledger's.
+  STATS = stateFile(process.env.SPONSOR_STATS, 'sponsor-stats.json');
 } catch (error) {
   fail(String(error instanceof Error ? error.message : error));
 }
@@ -305,8 +309,11 @@ const ZERO: Address = '0x0000000000000000000000000000000000000000';
 
 const CATEGORY_TREE = categoryTree(deployments.chain.graphqlUrl);
 
+const counts = sponsorCounts(STATS);
+
 const service = createSponsor({
   chainId: intuitionTestnet.id,
+  counts,
   wallet,
   reads: multiVaultReads({
     // The deployment record's string, which is checksummed there.
@@ -436,7 +443,12 @@ export async function main(): Promise<void> {
   // A container is stopped with SIGTERM, which runs no exit handler by default: exiting here
   // releases the ledger's lock. A send in flight stays pending in the ledger, and pending counts
   // as spent, so stopping mid-send pays nothing twice.
-  for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => process.exit(0));
+  // The day's answer counts are written first, so a redeploy loses none of them.
+  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+    process.once(signal, () => {
+      counts.flush();
+      process.exit(0);
+    });
   process.stderr.write(`sponsoring service on http://${LISTEN.hostname}:${PORT}\n`);
   if (LISTEN.hosts.length > loopbackHosts(PORT).length) {
     process.stderr.write(`  answers    ${LISTEN.hosts.at(-1)}, through its proxy\n`);
@@ -469,6 +481,7 @@ export async function main(): Promise<void> {
   process.stderr.write(`  ledger     ${LEDGER}\n`);
   process.stderr.write(`  requests   ${LINE_REQUESTS}\n`);
   process.stderr.write(`  receipts   ${LINE_RECEIPTS}\n`);
+  process.stderr.write(`  stats      ${STATS} (GET /stats, ADR 0204)\n`);
   process.stderr.write(`  x402 terms ${PROBE_URL === '' ? 'live read only (no ARP_PROBE_URL)' : `probe ${PROBE_URL}, then a live read`}\n`);
 }
 

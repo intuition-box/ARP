@@ -17,9 +17,10 @@
  *  | `POST /propose-category`| a new category, its parent edge and one skill's tag | `planCategory`'s rules, a daily cap |
  *  | `POST /line`    | one form B line, with the agent's position on each level | a registered agent's signature, daily caps |
  *
- *  Three routes read and spend nothing: `GET /`, `GET /receipt?hash=<hash>`, the content receipt behind a
- *  line (task 127, ADR `0192`), and `GET /line-request?payment=<label>`, the request an
- *  agent signed for an x402 line, kept for the feed (task 121, ADR `0188`).
+ *  Four routes read and spend nothing: `GET /`, `GET /receipt?hash=<hash>`, the content receipt behind a
+ *  line (task 127, ADR `0192`), `GET /line-request?payment=<label>`, the request an
+ *  agent signed for an x402 line, kept for the feed (task 121, ADR `0188`), and `GET /stats`, what was
+ *  paid and how each spending route answered, per UTC day (task 149, ADR `0204`).
  *
  *  `/mint-gas`, `/identity`, and the `uses` triple `/deposit` creates when it is missing, are ADR
  *  `0110`. `/list-tool` is ADR `0123`; it and `/propose-category` are the only routes a browser may
@@ -74,7 +75,7 @@ import type {
   X402TermsReading,
   X402TransferReads,
 } from '@arp-protocol/core';
-import { redactUrls, refuseForeignRequest } from '@arp-protocol/core/node';
+import { redactUrls, refuseForeignRequest, type DailyCounts } from '@arp-protocol/core/node';
 import { getAddress, isAddress, type Address, type Hex } from 'viem';
 
 import type { ToolResolution } from './github.ts';
@@ -92,6 +93,7 @@ import { mintGas } from './routes/mint-gas.ts';
 import { line, lineReceipt, lineRequest } from './routes/line.ts';
 import { listTool } from './routes/list-tool.ts';
 import { proposeCategory, type CategoryLogEntry } from './routes/propose-category.ts';
+import { countOutcome, isCountedRoute, sponsorCounts, sponsorStats } from './routes/stats.ts';
 
 /**
  * What a send came to. `unconfirmed` is a transaction that was broadcast and whose receipt did not
@@ -238,6 +240,11 @@ export type SponsorOptions = {
       live(endpoint: string): Promise<X402TermsReading | null>;
     } | null;
   } | null;
+  /**
+   * How each spending route answered, per UTC day, for `GET /stats` (task 149, ADR `0204`). Absent, the
+   * counts are kept in memory. What was paid is read from the ledger, not from here.
+   */
+  counts?: DailyCounts;
   /** Milliseconds. Injected so a test can move the day. */
   now?: () => number;
   /** Where a failed request's detail goes, redacted. `console.error` by default. */
@@ -248,6 +255,7 @@ export function createSponsor(options: SponsorOptions): {
   fetch(request: Request): Promise<Response>;
 } {
   const ctx = createContext(options);
+  const counts = options.counts ?? sponsorCounts(null, ctx.now);
   return {
     async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url);
@@ -277,6 +285,7 @@ export function createSponsor(options: SponsorOptions): {
         });
       }
       const response = await answer(request, url);
+      if (request.method === 'POST' && isCountedRoute(url.pathname)) await countOutcome(counts, url.pathname, response);
       if (cors !== null)
         for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
       return response;
@@ -287,11 +296,12 @@ export function createSponsor(options: SponsorOptions): {
     if (request.method === 'GET' && url.pathname === '/') return json(info(ctx));
     if (request.method === 'GET' && url.pathname === '/line-request') return lineRequest(ctx, url);
     if (request.method === 'GET' && url.pathname === '/receipt') return lineReceipt(ctx, url);
+    if (request.method === 'GET' && url.pathname === '/stats') return sponsorStats(ctx.ledger, counts, ctx.chainId, ctx.now());
     if (request.method !== 'POST')
       return json(
         {
           error:
-            'GET /, GET /line-request, GET /receipt, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
+            'GET /, GET /line-request, GET /receipt, GET /stats, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
         },
         404,
       );
@@ -308,7 +318,7 @@ export function createSponsor(options: SponsorOptions): {
       return json(
         {
           error:
-            'GET /, GET /line-request, GET /receipt, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
+            'GET /, GET /line-request, GET /receipt, GET /stats, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
         },
         404,
       );

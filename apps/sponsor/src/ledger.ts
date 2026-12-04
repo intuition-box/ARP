@@ -137,6 +137,29 @@ export class SponsorLedger {
     return spent(this.byKind.get(kind) ?? []).filter((r) => (r.key ?? '').startsWith(prefix));
   }
 
+  /**
+   * What was spent on one UTC day (`day`, as `utcDay` numbers it), per kind: `transactions`, one per row
+   * that is not reverted, and `writes`, the distinct keys with their `#<n>` transaction index removed, so
+   * one listing of three transactions is one write (task 149, ADR `0204`). A row with no key is its own write.
+   */
+  spentOn(day: number): Partial<Record<SponsorRecord['kind'], { transactions: number; writes: number }>> {
+    const out: Partial<Record<SponsorRecord['kind'], { transactions: number; writes: number }>> = {};
+    const stems = new Map<SponsorRecord['kind'], Set<string>>();
+    for (const [at, entry] of (this.byDay.get(day) ?? []).entries()) {
+      const { kind, key } = entry.record;
+      // A category request's nonce is a replay guard written with no transaction (`propose-category.ts`).
+      if (entry.status === 'reverted' || key?.startsWith('category-nonce:') === true) continue;
+      const seen = stems.get(kind) ?? new Set<string>();
+      stems.set(kind, seen);
+      seen.add(key === undefined ? `\u0000${at}` : key.replace(/#\d+$/, ''));
+      const counted = out[kind] ?? { transactions: 0, writes: 0 };
+      counted.transactions += 1;
+      counted.writes = seen.size;
+      out[kind] = counted;
+    }
+    return out;
+  }
+
   /** Reservations whose outcome is unknown, for the operator to reconcile against the chain. */
   pending(): readonly SponsorRecord[] {
     return this.entries.filter((e) => e.status === 'pending').map((e) => e.record);

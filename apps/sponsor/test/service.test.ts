@@ -52,6 +52,7 @@ import { SponsorLedger } from '../src/ledger.ts';
 import { LineReceiptStore } from '../src/line-receipts.ts';
 import { LineRequestStore } from '../src/line-requests.ts';
 import { nullOnRevert } from '../src/routes/context.ts';
+import { countOutcome, sponsorCounts } from '../src/routes/stats.ts';
 import {
   addressList,
   createSponsor,
@@ -3128,5 +3129,93 @@ describe('a route that does not exist', () => {
       expect(response.status).toBe(404);
       expect(((await response.json()) as { error: string }).error).toContain('POST /gas');
     }
+  });
+});
+
+describe('GET /stats (task 149, ADR 0204)', () => {
+  const DAY = 86_400_000;
+  const get = (service: ReturnType<typeof createSponsor>, path = '/stats') =>
+    service.fetch(new Request(`http://sponsor${path}`, { headers: { host: 'sponsor' } }));
+  type Stats = {
+    service: string;
+    chainId: number;
+    days: {
+      day: string;
+      paid: Record<string, { transactions: number; writes: number }>;
+      answered: Record<string, number>;
+    }[];
+  };
+
+  test('reads what was paid from the ledger, counts each spending route’s answers, and names nobody', async () => {
+    const ledger = new SponsorLedger(null);
+    const row = (kind: 'line' | 'list-tool' | 'mint-gas' | 'category', key: string | undefined, at = NOW) => ({
+      kind,
+      subject: AGENT.address,
+      value: MILLI,
+      at,
+      ...(key === undefined ? {} : { key }),
+    });
+    ledger.append(row('line', 'line:0x01'));
+    ledger.append(row('line', 'line:0x02'));
+    ledger.append(row('list-tool', 'https://github.com/a/b#0'));
+    ledger.append(row('list-tool', 'https://github.com/a/b#1'));
+    ledger.append(row('mint-gas', undefined));
+    ledger.append(row('mint-gas', undefined));
+    // A replay guard, no transaction: not a spend.
+    ledger.append({ ...row('category', 'category-nonce:0x99'), value: 0n });
+    // Reverted: the chain gave the value back.
+    ledger.reserve({ ...row('line', 'line:0x03'), key: 'line:0x03' });
+    ledger.settle('line', 'line:0x03', { status: 'reverted', hash: `0x${'01'.repeat(32)}` });
+    // Yesterday, and older than the window.
+    ledger.append(row('line', 'line:0x04', NOW - DAY));
+    ledger.append(row('line', 'line:0x05', NOW - 40 * DAY));
+
+    const service = sponsor(world(), { ledger });
+    // Not configured here, so each refuses with its rule; a body that is not JSON is a 400 without one.
+    await call(service, '/line', {});
+    await call(service, '/line', {});
+    await call(service, '/list-tool', { url: 'not a url' });
+    for (let i = 0; i < 2; i += 1) {
+      await service.fetch(
+        new Request('http://sponsor/gas', {
+          method: 'POST',
+          headers: { host: 'sponsor', 'content-type': 'application/json' },
+          body: '{',
+        }),
+      );
+    }
+    // Not spending routes: not counted.
+    await get(service, '/');
+    await get(service, '/nowhere');
+
+    const response = await get(service);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('public, max-age=300');
+    const text = await response.text();
+    const stats = JSON.parse(text) as Stats;
+    expect(stats.service).toBe('sponsor');
+    expect(stats.chainId).toBe(CHAIN);
+    expect(stats.days).toHaveLength(30);
+    const today = stats.days.at(-1)!;
+    expect(today.day).toBe(new Date(NOW).toISOString().slice(0, 10));
+    expect(today.paid).toEqual({
+      line: { transactions: 2, writes: 2 },
+      'list-tool': { transactions: 2, writes: 1 },
+      'mint-gas': { transactions: 2, writes: 2 },
+    });
+    expect(today.answered).toEqual({ 'line 503 config': 2, 'list-tool 503 config': 1, 'gas 400': 2 });
+    expect(stats.days.at(-2)?.paid).toEqual({ line: { transactions: 1, writes: 1 } });
+    expect(stats.days.at(0)?.paid).toEqual({});
+    for (const secret of [AGENT.address.slice(2).toLowerCase(), AGENT.address.slice(2), 'github.com', 'line:0x0', 'not a url']) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  test('a rule that is not one of the service’s own words is left out of the name', async () => {
+    const counts = sponsorCounts(null, () => NOW);
+    await countOutcome(counts, '/line', Response.json({ error: 'x', rule: 'Zebra Quokka' }, 422));
+    await countOutcome(counts, '/line', new Response('plain', { status: 502 }));
+    expect(counts.rows(1)[0]?.counts).toEqual({ 'line 422': 1, 'line 502': 1 });
+    expect(() => counts.add('line 200 zebra quokka')).toThrow('not a counted name');
   });
 });

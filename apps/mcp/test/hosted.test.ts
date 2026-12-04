@@ -267,6 +267,50 @@ describe("the hosted server", () => {
         expect(init.result.instructions).toContain("LOOK HERE FIRST");
         expect(init.result.instructions).not.toContain("SHARING");
     });
+
+    it("counts sessions, calls and searches in GET /stats, and keeps none of a caller's arguments there either (ADR 0204)", async () => {
+        const stats = async (base: string) => {
+            const response = await fetch(base.replace(/\/mcp$/, "/stats"));
+            return {response, text: await response.text()};
+        };
+        const before = JSON.parse((await stats(hosted!.base)).text) as {days: {counts: Record<string, number>}[]};
+        const today = (body: {days: {counts: Record<string, number>}[]}) => body.days.at(-1)?.counts ?? {};
+        const was = today(before);
+
+        await fetch(hosted!.base, {
+            method: "POST",
+            headers: {"content-type": "application/json"},
+            body: JSON.stringify({jsonrpc: "2.0", id: 1, method: "initialize", params: {protocolVersion: "2025-06-18", capabilities: {}, clientInfo: {name: WORDS}}}),
+        });
+        await callsWithWords(hosted!.base);
+        // A tool name the server does not serve is counted, and its name is not.
+        await call(hosted!.base, WORDS, {query: WORDS});
+
+        const {response, text} = await stats(hosted!.base);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+        const body = JSON.parse(text) as {service: string; kept: string; since: string; days: {day: string; counts: Record<string, number>}[]};
+        expect(body.service).toBe("mcp");
+        expect(body.kept).toBe("memory");
+        expect(body.days).toHaveLength(30);
+        const now = today(body);
+        expect(now["sessions"]).toBe((was["sessions"] ?? 0) + 1);
+        expect(now["calls.arp_pulse"]).toBe((was["calls.arp_pulse"] ?? 0) + 1);
+        expect(now["calls.arp_tool_reputation"]).toBe((was["calls.arp_tool_reputation"] ?? 0) + 1);
+        expect(now["calls.arp_agent_endpoints"]).toBe((was["calls.arp_agent_endpoints"] ?? 0) + 1);
+        expect(now["calls.unknown"]).toBe((was["calls.unknown"] ?? 0) + 1);
+        // The search is off in this test, so it did not run.
+        expect(now["pulse.failed"]).toBe((was["pulse.failed"] ?? 0) + 1);
+        expect(Object.keys(now).sort()).toEqual(
+            ["calls.arp_agent_endpoints", "calls.arp_pulse", "calls.arp_tool_reputation", "calls.unknown", "pulse.failed", "pulse.none", "pulse.results", "sessions"],
+        );
+        for (const word of [...WORDS.split(" "), ATOM.slice(2, 18)]) expect(text).not.toContain(word);
+
+        // A server that is not hosted counts nothing: /stats is its info document.
+        const localStats = JSON.parse((await stats(local!.base)).text) as Record<string, unknown>;
+        expect(localStats["days"]).toBeUndefined();
+        expect(localStats["name"]).toBe("ARP");
+    });
 });
 
 describe("a refused hosted setting", () => {

@@ -136,6 +136,7 @@ by the image.
 | `SPONSOR_LINE_REQUESTS` | no | where the request each x402 line was signed with is kept, served at `GET /line-request` for the x402 feed; default `/data/line-requests.jsonl`. Keep it on the volume: it is the only copy (ADR `0188`) |
 | `ARP_PROBE_URL` | no; **leave it unset for now** | ARP's probe (`apps/probe`), whose dated reading of an x402 endpoint's `402` checks a line's signed terms once the endpoint is dark. Unset, only a live read checks them (ADR `0189`). It needs the probe's x402 part, off for now ([later](#later-the-two-x402-switches)) |
 | `SPONSOR_ENDPOINT_CHECKS_PER_HOUR` | no | how many non-GitHub URLs `/list-tool` asks whether they are a tool, in an hour; default 60 (ADR `0163`) |
+| `SPONSOR_STATS` | no | where each spending route's answers are counted per day for `GET /stats`; default `/data/sponsor-stats.json`, on the volume already there (task 149, ADR `0204`). What was paid is read from the ledger, not from this file |
 
 Never set `ARP_ALLOW_PRIVATE_PROBE` here: it lets `/list-tool` connect to private addresses, which
 on a server means the server's own network.
@@ -179,7 +180,10 @@ on **testnet 13579**, holds **no key** and signs nothing. The installed plugin a
 a caller who chooses the URL sends words to it.
 
 It receives the caller's words, so it keeps none: no request, no body and no tool argument is logged or
-written, and a failed call's log line names the tool and the error's class only. Keep it that way in
+written, and a failed call's log line names the tool and the error's class only. What it does keep is
+counts, per UTC day, served at `GET /stats`: sessions opened, calls per tool, and whether a search
+found something. No argument, word, address, IP, user agent or session id goes into them (task 149,
+ADR `0204`). Keep it that way in
 Coolify too: the proxy's access log, when on, holds request lines (a path, never a body).
 
 ### Coolify settings
@@ -193,12 +197,12 @@ Coolify too: the proxy's access log, when on, holds request lines (a path, never
 | Ports exposes | `3002` |
 | Domain | `https://<ARP_PUBLIC_HOST>` |
 | Health check | path `/`, port `3002` (the image has its own `HEALTHCHECK`) |
-| Persistent storage | none. It keeps a day of GitHub file listings and the search package's cache in the container, and loses both on redeploy |
+| Persistent storage, volume | **recommended**: a volume mounted on **`/data`**, Source Path empty (a Docker volume, not a host directory). `mcp-stats.json` lives there: the counts `GET /stats` answers (task 149, ADR `0204`). Without it the endpoint runs as before and the counts start again at every redeploy, which `/stats` says in its `since`. The GitHub file listings and the search package's cache stay in the container and are lost on redeploy either way |
 
 ### Variables
 
 Set at run time. The image already sets `ARP_HOSTED=1`, `ARP_TOOLS=read`, `ARP_TARGET=testnet`,
-`ARP_HOST=0.0.0.0`, `PORT=3002` and `ARP_HOME=/home/node/.arp`; leave them. In hosted mode the server
+`ARP_HOST=0.0.0.0`, `PORT=3002`, `ARP_HOME=/home/node/.arp` and `ARP_STATS_FILE=/data/mcp-stats.json`; leave them. In hosted mode the server
 refuses to start with any other tool set or chain, or with `ARP_RECEIPT_KEY`, `ARP_AGENT_PRIVATE_KEY`
 or `ARP_ALLOW_PRIVATE_PROBE` set.
 
@@ -213,6 +217,8 @@ A caller connects to `https://<ARP_PUBLIC_HOST>/mcp` over HTTP. Check it once de
 curl -s https://<ARP_PUBLIC_HOST>/ | head -c 300
 curl -s https://<ARP_PUBLIC_HOST>/mcp -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -c 300
+curl -s https://<ARP_PUBLIC_HOST>/stats | head -c 300
+# the last prints {"service": "mcp", … "kept": "file", …}; "memory" means no file could be kept
 ```
 
 Locally, from the repository root:
@@ -225,8 +231,9 @@ curl -s http://127.0.0.1:3002/ -H 'Host: mcp.example.org' | head -c 300
 
 ## The content server
 
-`apps/mcp/src/content-server.ts` (task 131, ADR `0196`): `GET /content/:atomId` and `GET /`, nothing
-else. It fetches a skill from its origin, passes the bytes through and signs a receipt naming the
+`apps/mcp/src/content-server.ts` (task 131, ADR `0196`): `GET /content/:atomId`, `GET /` and, since
+task 149, `GET /stats` (receipts signed and requests refused, per UTC day, never which skill or which
+agent; ADR `0204`), nothing else. It fetches a skill from its origin, passes the bytes through and signs a receipt naming the
 agent that asked. The sponsoring service pays for a declaration only against such a receipt, so the
 sponsored setup's `arp_get_skill` and `arp_declare_used` need this server. No MCP, no tool, no search:
 it sees which skill an agent fetched and the agent's address, never a search's words. Testnet 13579
@@ -258,6 +265,7 @@ server signs, with `unknown-signer`.
 | Domain | `https://content.arp.intuition.box` (the `*.arp.intuition.box` wildcard already points at the server) |
 | Health check | **off** in Coolify. The image has its own `HEALTHCHECK` on `/` |
 | Persistent storage, file mount | destination `/run/secrets/receipt.key`, content: the key file's one line. Coolify strips a leading `0x`; the reader accepts the 64 hex characters either way |
+| Persistent storage, volume | **recommended**: a volume mounted on **`/data`**, Source Path empty. `content-stats.json` lives there, the counts `GET /stats` answers (ADR `0204`). Without it they start again at every redeploy |
 | Replicas | one |
 
 The mounted file must be readable by the container's user, uid 1000. Unless it is mode 600 and owned
@@ -267,7 +275,8 @@ and the server reads the copy, as the sponsor's does.
 ### Variables
 
 Set at run time, marked **Available at Runtime**, not at Buildtime. The image already sets
-`ARP_TARGET=testnet`, `ARP_HOST=0.0.0.0` and `PORT=3003`; leave them.
+`ARP_TARGET=testnet`, `ARP_HOST=0.0.0.0`, `PORT=3003` and `ARP_STATS_FILE=/data/content-stats.json`;
+leave them.
 
 | Variable | Required | What it is |
 | --- | --- | --- |
@@ -281,7 +290,9 @@ than `testnet`. Check it once deployed: `/` names the signer, and an MCP call is
 curl -s https://content.arp.intuition.box/
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://content.arp.intuition.box/mcp \
   -H 'content-type: application/json' -d '{}'
-# the first prints {"name":"ARP content server", … "signer":"0x…" …}; the second prints 405
+curl -s https://content.arp.intuition.box/stats | head -c 300
+# the first prints {"name":"ARP content server", … "signer":"0x…" …}; the second prints 405;
+# the third {"service": "content", … "kept": "file", …}
 ```
 
 Locally, with a throwaway key file:

@@ -71,5 +71,17 @@ describe("the content server's start", () => {
         const handler = serveFetch.mock.calls[0]?.[1] as unknown as (request: Request) => Promise<Response>; // the handler `main` passed
         const info = await handler(new Request("http://content.example.org/", {headers: {host: "content.example.org"}}));
         expect(await info.json()).toMatchObject({content: {signer: ADDRESS}});
+        const stats = await handler(new Request("http://content.example.org/stats", {headers: {host: "content.example.org"}}));
+        expect(await stats.json()).toMatchObject({service: "content", kept: "memory"});
+        expect(printed.join("")).toContain("in memory, lost on restart");
+    });
+
+    it("keeps its counts in ARP_STATS_FILE when one is given", async () => {
+        const file = join(mkdtempSync(join(tmpdir(), "arp-content-stats-")), "content-stats.json");
+        await main({...base(keyFile()), ARP_STATS_FILE: file});
+        const handler = serveFetch.mock.calls[0]?.[1] as unknown as (request: Request) => Promise<Response>; // the handler `main` passed
+        const stats = await handler(new Request("http://content.example.org/stats", {headers: {host: "content.example.org"}}));
+        expect(await stats.json()).toMatchObject({service: "content", kept: "file"});
+        expect(printed.join("")).toContain("kept in a file");
     });
 });

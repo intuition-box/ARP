@@ -37,3 +37,12 @@ export {
     type ResolveAll,
 } from "./pinned-ask.js";
 export {every, hostedListener, refuseOtherHost, type Listener, type Schedule} from "./hosted.js";
+export {
+    DailyCounts,
+    lastDays,
+    STATS_DAYS,
+    statsResponse,
+    utcDayName,
+    type DailyCountRow,
+    type DailyCountsOptions,
+} from "./daily-counts.js";

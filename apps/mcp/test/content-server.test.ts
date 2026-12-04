@@ -10,6 +10,7 @@ import {
   contentServerFetch,
   signerFromFile,
 } from '../src/content-server.js';
+import { contentCounts } from '../src/stats.js';
 
 /** A fixed test key, never funded: Hardhat's account 0, public knowledge. */
 const KEY = 'ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
@@ -92,5 +93,43 @@ describe('contentServerFetch', () => {
   it('answers its own name and loopback, and no other host', async () => {
     expect((await contentServerFetch(at('/', {}, `127.0.0.1:${PORT}`), deps)).status).toBe(200);
     expect((await contentServerFetch(at('/', {}, 'evil.example'), deps)).status).toBe(403);
+  });
+});
+
+describe('GET /stats on the content server (ADR 0204)', () => {
+  const AGENT = '0x1111111111111111111111111111111111111111';
+  const answers: Response[] = [];
+  const serve = vi.fn(async () => answers.shift() ?? new Response('none'));
+
+  it('counts receipts signed, refusals and failures, and names no atom, agent or nonce', async () => {
+    const counts = contentCounts(null);
+    const deps = { host: HOST, port: PORT, signer, serve, counts };
+    answers.push(
+      new Response('a', { headers: { 'x-arp-receipt': '{}' } }),
+      new Response('b', { headers: { 'x-arp-receipt': '{}' } }),
+      Response.json({ error: 'not-a-skill' }, { status: 404 }),
+      Response.json({ error: 'upstream' }, { status: 502 }),
+      new Response('unsigned'),
+    );
+    for (let i = 0; i < 5; i += 1) {
+      await contentServerFetch(at(`/content/0xfeedface${i}?nonce=0x99&to=${AGENT}`), deps);
+    }
+    // Not content requests: not counted.
+    await contentServerFetch(at('/'), deps);
+    await contentServerFetch(at('/mcp'), deps);
+
+    const response = await contentServerFetch(at('/stats'), deps);
+    expect(response.headers.get('cache-control')).toBe('public, max-age=300');
+    const text = await response.text();
+    const body = JSON.parse(text) as { service: string; kept: string; days: { counts: Record<string, number> }[] };
+    expect(body.service).toBe('content');
+    expect(body.kept).toBe('memory');
+    expect(body.days).toHaveLength(30);
+    expect(body.days.at(-1)?.counts).toEqual({ requests: 5, receipts_signed: 2, refused: 1, failed: 1 });
+    for (const secret of ['feedface', AGENT.slice(2), '0x99']) expect(text).not.toContain(secret);
+  });
+
+  it('has no /stats without counts', async () => {
+    expect((await contentServerFetch(at('/stats'), { host: HOST, port: PORT, signer, serve })).status).toBe(404);
   });
 });

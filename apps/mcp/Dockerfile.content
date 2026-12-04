@@ -2,7 +2,9 @@
 #   docker build -f apps/mcp/Dockerfile.content -t arp-content .
 # The build context is the repository root. apps/mcp/Dockerfile.content.dockerignore is an allowlist.
 #
-# It serves GET /content/:atomId and GET / and nothing else: no MCP, no tool, no search. It holds one
+# It serves GET /content/:atomId, GET /stats and GET / and nothing else: no MCP, no tool, no search.
+# A volume on /data is optional: it keeps GET /stats's daily counts across a redeploy (task 149,
+# ADR 0204); without one they start again at every deploy. It holds one
 # key, mounted as a file (ARP_RECEIPT_KEY_FILE), that signs content receipts and cannot move value
 # (ADR 0080). The key is never in the image or the environment. The server refuses to start without
 # ARP_TARGET=testnet, ARP_PUBLIC_HOST and a readable key file (apps/mcp/src/content-server.ts).
@@ -13,12 +15,14 @@ WORKDIR /repo
 COPY . .
 # No build of packages/protocol: under bun, its `package.json` exports resolve to `src/` (task 124).
 RUN bun install --frozen-lockfile --ignore-scripts \
-    && chmod 755 apps/mcp/content-entrypoint.sh
+    && chmod 755 apps/mcp/content-entrypoint.sh \
+    && mkdir -p /data && chown bun:bun /data && chmod 700 /data
 
 ENV ARP_TARGET=testnet \
     ARP_HOST=0.0.0.0 \
     PORT=3003 \
-    ARP_HOME=/tmp/arp
+    ARP_HOME=/tmp/arp \
+    ARP_STATS_FILE=/data/content-stats.json
 
 USER bun
 EXPOSE 3003

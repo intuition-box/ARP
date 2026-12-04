@@ -1,0 +1,61 @@
+{
+ "at": "2026-12-04T05:05:26.739Z",
+ "chain": 13579,
+ "window": {
+  "from": "2026-11-05",
+  "to": "2026-12-04",
+  "days": 30
+ },
+ "steps": [
+  {
+   "step": "sessions",
+   "count": null,
+   "who": "not split: no caller identifier is kept, so ARP's own tests are counted with everybody else's",
+   "source": "https://mcp.arp.intuition.box/stats",
+   "not_answered": "answered without days: /stats is not deployed there"
+  },
+  {
+   "step": "searches",
+   "count": null,
+   "with_results": null,
+   "none": null,
+   "failed": null,
+   "who": "not split: no caller identifier is kept, so ARP's own tests are counted with everybody else's",
+   "source": "https://mcp.arp.intuition.box/stats",
+   "not_answered": "answered without days: /stats is not deployed there"
+  },
+  {
+   "step": "content receipts",
+   "count": null,
+   "requests": null,
+   "who": "not split: no caller identifier is kept, so ARP's own tests are counted with everybody else's",
+   "source": "https://content.arp.intuition.box/stats",
+   "not_answered": "HTTP 404"
+  },
+  {
+   "step": "identities",
+   "minted": null,
+   "identity_atoms": null,
+   "who": "not split: no caller identifier is kept, so ARP's own tests are counted with everybody else's",
+   "source": "https://sponsor.arp.intuition.box/stats",
+   "not_answered": "HTTP 404"
+  },
+  {
+   "step": "lines",
+   "sponsored": null,
+   "on_chain": {
+    "window": {
+     "ours": 14,
+     "third_party": 0
+    },
+    "all_time": {
+     "ours": 14,
+     "third_party": 0
+    }
+   },
+   "who": "on chain: ARP's own when about one of its test agents (apps/web/src/data/arp-test-identities.json) or written by its wallets",
+   "source": "has outcome triples on testnet 13579, scripts/helpers/line-writers.ts"
+  }
+ ],
+ "sponsor_answers": null
+}
