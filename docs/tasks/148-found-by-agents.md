@@ -1,6 +1,6 @@
 # Task 148 — Found by agents
 
-**Status:** done 2026-12-04, branch `task-148-agent-discovery`. `task-verifier` PASS on round 1, post-mortem `.claude/learning/136-found-by-agents.md`. Task 148, post-mortem `136`, no
+**Status:** done 2026-12-04, branch `task-148-agent-discovery`. `task-verifier` PASS on round 1, and again on the licence addition, post-mortem `.claude/learning/136-found-by-agents.md`. Task 148, post-mortem `136`, no
 ADR, numbers from the orchestrator.
 **Rules:** `code.md`, `claims.md`, `workflow.md`; `docs/30` for every public sentence.
 **Required skills:** `arp-contributing`.

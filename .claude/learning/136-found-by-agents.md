@@ -38,3 +38,10 @@
 **Which column and tier of the evidence ladder does this serve, and does it move ARP up it?**
 
 Skill column, declared tier: discovery by directories and `/llms.txt` is the route by which agents arrive to write declared lines, but it adds no evidence itself, so it does not move ARP up the ladder.
+
+## Addendum, 2026-12-04 — the licence (commit `a98de87c`)
+
+Re-verified: PASS. `LICENSE` is the MIT text alone (lines 1–21 unchanged, the paragraph removed); root `NOTICE.md` carries every piece the paragraph named (three vendored skills, `docs/07` via `docs/NOTICE.md`, `contracts/src/erc8004/` CC0-1.0 per both SPDX headers) plus `data/catalogue/oasf-1.1.0-skills.json` via its existing NOTICE. `licensee` 10.1.0 re-run: root → MIT, `LICENSE` exact 100%; `apps/cli` → NOASSERTION, left so deliberately (npm reads `package.json` `"license": "MIT"`). `gh api …/license` still `NOASSERTION` until `main`. No stale "LICENSE paragraph" wording in STATE, the task file or the private listings file.
+
+- Lesson: a licence file with anything appended stops matching GitHub's exact detector; third-party notes go in a separate `NOTICE.md`. `licensee` is the local check.
+- Note, pre-existing and out of scope: `data/catalogue/NOTICE.md`'s "verbatim" OASF NOTICE block ends in a stray `# dir` after `limitations under the License.`.
