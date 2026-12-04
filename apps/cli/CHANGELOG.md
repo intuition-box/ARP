@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
-## Unreleased
+## 0.0.8 — unreleased
 
 - **Two more closed reasons for a failed call, on the buyer's side** (task 150, ADR `0205`). `arp line
   --reason timed-out`: you stopped waiting before any response arrived, with `--payment-tx` or without.
