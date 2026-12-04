@@ -19,8 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-Third-party material kept in this repository is not covered by this licence and
-keeps its own: see the NOTICE.md beside it (.claude/skills/mms-smart-accounts-kit,
-.claude/skills/mms-gator-cli, .claude/skills/intuition, docs/NOTICE.md for
-docs/07), and contracts/src/erc8004/, which is CC0-1.0 by its SPDX headers.

@@ -37,7 +37,7 @@ party: the user submits, this task prepares.
   words), and `GET /robots.txt` on it returned that JSON document.
 
 The steps and the text to paste, per directory, are in the private repository
-`Wieedze/ARP-business-dev`, `outreach/listings-2026-12.md` (commits `c2f5d2f`, `f85a306`).
+`Wieedze/ARP-business-dev`, `outreach/listings-2026-12.md` (commits `c2f5d2f`, `f85a306`, `72c87f8`).
 
 ## What changes
 
@@ -52,17 +52,39 @@ The steps and the text to paste, per directory, are in the private repository
   with its state and the page it was read from; the skills.sh sentence that said ARP is not listed
   is replaced.
 
+## The licence (added 2026-12-04, the user's brief item 5.2, through the orchestrator)
+
+GitHub showed the repository's licence as "Other": `gh api repos/intuition-box/ARP/license` returned
+`spdx_id: NOASSERTION`, because `LICENSE` ended with a paragraph on third-party material. A directory
+that reads the SPDX id shows no licence.
+
+- `LICENSE` is now the MIT text alone, its first 21 lines unchanged.
+- The paragraph moved to a root `NOTICE.md`, one row per piece, with nothing it said dropped: the
+  three vendored skills under `.claude/skills/`, `docs/07` through `docs/NOTICE.md`, and
+  `contracts/src/erc8004/` under CC0-1.0 by its SPDX headers. It gains one row the paragraph had
+  missed, `data/catalogue/oasf-1.1.0-skills.json` through `data/catalogue/NOTICE.md`, which existed.
+- The README's licence line points at `NOTICE.md`.
+- `apps/cli/LICENSE`, the copy that ships in the npm package, keeps the paragraph. npm reads
+  `package.json`'s `"license": "MIT"`, not the file, and GitHub does not read it either.
+
+How it was checked: GitHub detects licences with `licensee`, so `licensee` 10.1.0 was installed into
+a scratch `GEM_HOME` and run in the worktree. On the old `LICENSE`, `licensee detect LICENSE` gave
+`NOASSERTION`, MIT similarity 67.15%, which matches what GitHub shows. On the new tree, `licensee
+detect .` gave `License: MIT`, `LICENSE` matched at 100.00% by the exact matcher, and the README
+matched as a reference. GitHub reads the default branch, `main`, so it shows MIT once this reaches
+`main`.
+
 ## Do not do in this task
 
 - Submit, claim, post, or open an account anywhere.
-- Change the GitHub repository's description or the `LICENSE` file (both noted for the user in the
-  private file).
+- Change the GitHub repository's description (noted for the user in the private file).
 
 ## Checked
 
 - `apps/web`: `tsc -b`, `lint`, `check:tokens`, `test` (162 files, 1456 tests).
 - Root `bun run check`; root `bun run test`.
 - `bun run --cwd apps/cli packages --check`: `packaging/` matches this build.
+- `licensee detect .`: MIT, as above.
 
 ## Evidence ladder
 

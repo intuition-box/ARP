@@ -63,4 +63,4 @@ variable.
 ## License
 
 MIT, see [`LICENSE`](LICENSE). Third-party material kept in this repository keeps its own licence:
-see the `NOTICE.md` beside it.
+[`NOTICE.md`](NOTICE.md) lists each piece and where its licence is.
