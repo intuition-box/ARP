@@ -7599,9 +7599,128 @@ var init_hosted = __esm(() => {
   HOST_NAME = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 });
 
+// ../../packages/protocol/dist/node/daily-counts.js
+import { existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync3, renameSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { dirname as dirname2 } from "node:path";
+function utcDayName(ms) {
+  return new Date(Math.floor(ms / DAY_MS) * DAY_MS).toISOString().slice(0, 10);
+}
+function lastDays(now, days = STATS_DAYS) {
+  const today = Math.floor(now / DAY_MS);
+  return Array.from({ length: days }, (_, at) => utcDayName((today - days + 1 + at) * DAY_MS));
+}
+function isStored(value) {
+  if (typeof value !== "object" || value === null)
+    return false;
+  const { since, days } = value;
+  if (typeof since !== "string" || Number.isNaN(Date.parse(since)))
+    return false;
+  if (typeof days !== "object" || days === null)
+    return false;
+  return Object.values(days).every((row) => typeof row === "object" && row !== null && Object.values(row).every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0));
+}
+
+class DailyCounts {
+  options;
+  days = new Map;
+  now;
+  file;
+  writeDelayMs;
+  timer = null;
+  startedAt;
+  constructor(options) {
+    this.options = options;
+    this.now = options.now ?? Date.now;
+    this.file = options.file ?? null;
+    this.writeDelayMs = options.writeDelayMs ?? DEFAULT_WRITE_DELAY_MS;
+    this.startedAt = new Date(this.now()).toISOString();
+    if (this.file !== null && existsSync2(this.file))
+      this.load(this.file);
+  }
+  get since() {
+    return this.startedAt;
+  }
+  get kept() {
+    return this.file === null ? "memory" : "file";
+  }
+  add(name, by = 1) {
+    if (!this.options.isName(name))
+      throw new Error(`not a counted name: ${name.slice(0, 40)}`);
+    const day = utcDayName(this.now());
+    let row = this.days.get(day);
+    if (row === undefined) {
+      row = new Map;
+      this.days.set(day, row);
+    }
+    row.set(name, (row.get(name) ?? 0) + by);
+    this.schedule();
+  }
+  rows(days = STATS_DAYS) {
+    return lastDays(this.now(), days).map((day) => {
+      const counts = {};
+      for (const name of this.options.names ?? [])
+        counts[name] = 0;
+      for (const [name, n] of this.days.get(day) ?? [])
+        counts[name] = n;
+      return { day, counts };
+    });
+  }
+  flush() {
+    if (this.timer !== null)
+      clearTimeout(this.timer);
+    this.timer = null;
+    if (this.file === null)
+      return;
+    const keep = new Set(lastDays(this.now()));
+    for (const day of [...this.days.keys()])
+      if (!keep.has(day))
+        this.days.delete(day);
+    const stored = {
+      since: this.startedAt,
+      days: Object.fromEntries([...this.days].map(([day, row]) => [day, Object.fromEntries(row)]))
+    };
+    mkdirSync2(dirname2(this.file), { recursive: true });
+    writeFileSync2(`${this.file}.tmp`, `${JSON.stringify(stored)}
+`);
+    renameSync(`${this.file}.tmp`, this.file);
+  }
+  schedule() {
+    if (this.file === null || this.timer !== null)
+      return;
+    this.timer = setTimeout(() => this.flush(), this.writeDelayMs);
+    this.timer.unref?.();
+  }
+  load(file) {
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync3(file, "utf8"));
+    } catch {
+      parsed = null;
+    }
+    if (!isStored(parsed)) {
+      renameSync(file, `${file}.unreadable`);
+      return;
+    }
+    this.startedAt = parsed.since;
+    for (const [day, row] of Object.entries(parsed.days)) {
+      this.days.set(day, new Map(Object.entries(row).filter(([name]) => this.options.isName(name))));
+    }
+  }
+}
+function statsResponse(body) {
+  return new Response(`${JSON.stringify(body, null, 1)}
+`, {
+    headers: { "content-type": "application/json", "cache-control": "public, max-age=300" }
+  });
+}
+var STATS_DAYS = 30, DAY_MS = 86400000, DEFAULT_WRITE_DELAY_MS = 2000;
+var init_daily_counts = () => {};
+
 // ../../packages/protocol/dist/node/index.js
 var exports_node = {};
 __export(exports_node, {
+  utcDayName: () => utcDayName,
+  statsResponse: () => statsResponse,
   stateFile: () => stateFile,
   skillDirectoryDigest: () => skillDirectoryDigest,
   serveFetch: () => serveFetch,
@@ -7616,6 +7735,7 @@ __export(exports_node, {
   lockFile: () => lockFile,
   loadOrCreateKeyFile: () => loadOrCreateKeyFile,
   linesOf: () => linesOf,
+  lastDays: () => lastDays,
   jsonResponse: () => jsonResponse,
   hostedListener: () => hostedListener,
   every: () => every,
@@ -7623,10 +7743,12 @@ __export(exports_node, {
   bigintSafe: () => bigintSafe,
   arpHome: () => arpHome,
   appendJsonLine: () => appendJsonLine,
+  STATS_DAYS: () => STATS_DAYS,
   Refused: () => Refused,
   MovedStateError: () => MovedStateError,
   KeyFileError: () => KeyFileError,
   ERC8004_REGISTRY_REF: () => ERC8004_REGISTRY,
+  DailyCounts: () => DailyCounts,
   DEFAULT_SERVE_MAX_BODY_BYTES: () => DEFAULT_SERVE_MAX_BODY_BYTES,
   DEFAULT_REQUEST_TIMEOUT_MS: () => DEFAULT_REQUEST_TIMEOUT_MS
 });
@@ -7636,6 +7758,7 @@ var init_node2 = __esm(() => {
   init_skill_directory();
   init_pinned_ask();
   init_hosted();
+  init_daily_counts();
 });
 
 // ../../node_modules/.bun/abitype@1.2.3+e016764623ac6761/node_modules/abitype/dist/esm/version.js
@@ -27807,7 +27930,7 @@ __export(exports_share, {
   decide: () => decide,
   LINE_CHAIN_ID: () => LINE_CHAIN_ID
 });
-import { appendFileSync as appendFileSync2, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync3, rmSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { appendFileSync as appendFileSync2, existsSync as existsSync3, mkdirSync as mkdirSync3, readFileSync as readFileSync4, rmSync, writeFileSync as writeFileSync3 } from "node:fs";
 import { join as join3 } from "node:path";
 function shared(env) {
   const keys = new Set;
@@ -27898,15 +28021,15 @@ function decide(env) {
   };
 }
 function setSharing(env, on, how = "command", now = new Date) {
-  mkdirSync2(env.arpHome, { recursive: true });
-  writeFileSync2(join3(env.arpHome, "sharing.json"), sharingFileText(on, how, now));
+  mkdirSync3(env.arpHome, { recursive: true });
+  writeFileSync3(join3(env.arpHome, "sharing.json"), sharingFileText(on, how, now));
 }
 async function withSendLock(env, send3, now = Date.now) {
-  mkdirSync2(env.arpHome, { recursive: true });
+  mkdirSync3(env.arpHome, { recursive: true });
   const path = join3(env.arpHome, LOCK);
   const take = () => {
     try {
-      writeFileSync2(path, `${JSON.stringify({ pid: process.pid, at: new Date(now()).toISOString() })}
+      writeFileSync3(path, `${JSON.stringify({ pid: process.pid, at: new Date(now()).toISOString() })}
 `, { flag: "wx" });
       return true;
     } catch {
@@ -27916,7 +28039,7 @@ async function withSendLock(env, send3, now = Date.now) {
   if (!take()) {
     let at = 0;
     try {
-      at = Date.parse(JSON.parse(readFileSync3(path, "utf8")).at ?? "");
+      at = Date.parse(JSON.parse(readFileSync4(path, "utf8")).at ?? "");
     } catch {
       at = 0;
     }
@@ -27933,7 +28056,7 @@ async function withSendLock(env, send3, now = Date.now) {
   }
 }
 function logSend(env, result, now = new Date) {
-  mkdirSync2(env.arpHome, { recursive: true });
+  mkdirSync3(env.arpHome, { recursive: true });
   const row = { at: now.toISOString(), sent: result.sent, failed: result.failed, ...result.firstError === null ? {} : { error: result.firstError } };
   appendFileSync2(join3(env.arpHome, "share-log.jsonl"), `${JSON.stringify(row)}
 `);
@@ -27947,7 +28070,7 @@ function recordPublished(env, line, agentId, shown, now = new Date) {
     url: linePageUrl(LINE_CHAIN_ID, agentId),
     shown
   };
-  mkdirSync2(env.arpHome, { recursive: true });
+  mkdirSync3(env.arpHome, { recursive: true });
   appendFileSync2(join3(env.arpHome, "share-log.jsonl"), publishedRowText(row));
   return row;
 }
@@ -28008,7 +28131,7 @@ function describe(decision) {
 `)}
 `;
 }
-var read = (path) => existsSync2(path) ? readFileSync3(path, "utf8") : null, nameOf = (skill) => skill.split(":").pop() ?? skill, rowCount = (text) => text.split(`
+var read = (path) => existsSync3(path) ? readFileSync4(path, "utf8") : null, nameOf = (skill) => skill.split(":").pop() ?? skill, rowCount = (text) => text.split(`
 `).filter((row) => row.trim() !== "").length, LOCK = "share-send.lock", STALE_MS, LINE_CHAIN_ID = 13579, WHY, HOW, PUBLISHED_SHOWN = 10;
 var init_share = __esm(() => {
   init_dist2();
@@ -34498,8 +34621,8 @@ var init_data2 = __esm(() => {
 });
 
 // ../mcp/src/content.ts
-import { existsSync as existsSync3, writeFileSync as writeFileSync3 } from "node:fs";
-import { dirname as dirname2, join as join4 } from "node:path";
+import { existsSync as existsSync4, writeFileSync as writeFileSync4 } from "node:fs";
+import { dirname as dirname3, join as join4 } from "node:path";
 function catalogueFor(chainId) {
   const held = catalogues.get(chainId);
   if (held !== undefined)
@@ -34524,13 +34647,13 @@ function pinFor(chainId) {
   return (repo) => repos[repo]?.commit ?? null;
 }
 function ignoreOwnDirectory(keyPath) {
-  const ignore = join4(dirname2(keyPath), ".gitignore");
+  const ignore = join4(dirname3(keyPath), ".gitignore");
   try {
-    if (!existsSync3(ignore))
-      writeFileSync3(ignore, `*
+    if (!existsSync4(ignore))
+      writeFileSync4(ignore, `*
 `);
   } catch (error) {
-    console.error(`${ignore} cannot be written (${String(error)}): keep ${dirname2(keyPath)} out of any commit.`);
+    console.error(`${ignore} cannot be written (${String(error)}): keep ${dirname3(keyPath)} out of any commit.`);
   }
 }
 function receiptSigner() {
@@ -34543,7 +34666,7 @@ function receiptSigner() {
     const given = fromEnv ?? "";
     key = given.startsWith("0x") ? given : `0x${given}`;
     console.error("ARP_RECEIPT_KEY is set. A receipt key should be able to sign receipts and nothing else " + "(ADR 0080): do not give this process a key that holds funds. Unset it to have one " + "generated instead.");
-  } else if (existsSync3(path)) {
+  } else if (existsSync4(path)) {
     key = loadOrCreateKeyFile(path).key;
     ignoreOwnDirectory(path);
   } else {
@@ -35425,8 +35548,8 @@ async function submitCategory(request, deps) {
 }
 
 // ../mcp/src/desktop/skill-gate.ts
-import { existsSync as existsSync4, mkdirSync as mkdirSync3, readFileSync as readFileSync4, writeFileSync as writeFileSync4, appendFileSync as appendFileSync3 } from "node:fs";
-import { dirname as dirname3, join as join6 } from "node:path";
+import { existsSync as existsSync5, mkdirSync as mkdirSync4, readFileSync as readFileSync5, writeFileSync as writeFileSync5, appendFileSync as appendFileSync3 } from "node:fs";
+import { dirname as dirname4, join as join6 } from "node:path";
 function installPrompt(receipt, files, installPath, context) {
   const ref = skillRefFromUrl(receipt.receipt.url);
   const prompt = renderSkillPrompt(reviewSkill({
@@ -35448,19 +35571,19 @@ function installFiles(skillsDir, skill, files) {
   const dir = join6(skillsDir, skill);
   const clash = files.find((file) => {
     const path = join6(dir, file.path);
-    return existsSync4(path) && !Buffer.from(readFileSync4(path)).equals(Buffer.from(file.bytes));
+    return existsSync5(path) && !Buffer.from(readFileSync5(path)).equals(Buffer.from(file.bytes));
   });
   if (clash !== undefined) {
     throw new Error(`${join6(dir, clash.path)} already exists with different contents; nothing was installed. ` + `Remove ${dir} to install this skill there.`);
   }
   for (const file of files) {
-    mkdirSync3(dirname3(join6(dir, file.path)), { recursive: true });
-    writeFileSync4(join6(dir, file.path), file.bytes);
+    mkdirSync4(dirname4(join6(dir, file.path)), { recursive: true });
+    writeFileSync5(join6(dir, file.path), file.bytes);
   }
   return join6(dir, "SKILL.md");
 }
 function recordInstall(projectReceipts, skill, receipt) {
-  mkdirSync3(dirname3(projectReceipts), { recursive: true });
+  mkdirSync4(dirname4(projectReceipts), { recursive: true });
   const at = new Date(receipt.receipt.servedAt * 1000).toISOString();
   appendFileSync3(projectReceipts, `${JSON.stringify({ skill, atom: receipt.receipt.atom, url: receipt.receipt.url, at, receipt })}
 `);
@@ -35472,7 +35595,7 @@ var init_skill_gate = __esm(() => {
 });
 
 // ../mcp/src/desktop/loop.ts
-import { appendFileSync as appendFileSync4, existsSync as existsSync5, mkdirSync as mkdirSync4, readFileSync as readFileSync5, writeFileSync as writeFileSync5 } from "node:fs";
+import { appendFileSync as appendFileSync4, existsSync as existsSync6, mkdirSync as mkdirSync5, readFileSync as readFileSync6, writeFileSync as writeFileSync6 } from "node:fs";
 import { join as join7 } from "node:path";
 async function json(response) {
   return await response.json().catch(() => ({}));
@@ -35498,26 +35621,26 @@ async function post(config, path, body) {
 }
 function readAgent(config) {
   const file = join7(config.stateDir, "agent.json");
-  return existsSync5(file) ? JSON.parse(readFileSync5(file, "utf8")) : null;
+  return existsSync6(file) ? JSON.parse(readFileSync6(file, "utf8")) : null;
 }
 function writeAgent(config, state) {
-  mkdirSync4(config.stateDir, { recursive: true, mode: 448 });
-  writeFileSync5(join7(config.stateDir, "agent.json"), `${JSON.stringify(state)}
+  mkdirSync5(config.stateDir, { recursive: true, mode: 448 });
+  writeFileSync6(join7(config.stateDir, "agent.json"), `${JSON.stringify(state)}
 `, { mode: 384 });
 }
 function receiptFor(config, atom) {
   const file = join7(config.stateDir, "receipts.jsonl");
-  if (!existsSync5(file))
+  if (!existsSync6(file))
     return null;
-  const lines = readFileSync5(file, "utf8").split(`
+  const lines = readFileSync6(file, "utf8").split(`
 `).filter((line) => line.trim() !== "").map((line) => JSON.parse(line));
   return lines.reverse().find((line) => line.atom.toLowerCase() === atom.toLowerCase()) ?? null;
 }
 function receiptOver(config, atom, digest, agent) {
   const file = join7(config.stateDir, "receipts.jsonl");
-  if (!existsSync5(file))
+  if (!existsSync6(file))
     return null;
-  const rows = readFileSync5(file, "utf8").split(`
+  const rows = readFileSync6(file, "utf8").split(`
 `).filter((line) => line.trim() !== "");
   for (const row of rows.reverse()) {
     let line;
@@ -35564,7 +35687,7 @@ async function getSkill(config, agent, atom) {
   if (skillMd === undefined)
     throw new Error("the skill came without its SKILL.md");
   const ref = skillRefFromUrl(signed.receipt.url);
-  mkdirSync4(config.stateDir, { recursive: true, mode: 448 });
+  mkdirSync5(config.stateDir, { recursive: true, mode: 448 });
   const line = { atom: signed.receipt.atom, url: signed.receipt.url, skill: ref?.skill ?? null, receipt: signed };
   appendFileSync4(join7(config.stateDir, "receipts.jsonl"), `${JSON.stringify(line)}
 `);
@@ -36133,10 +36256,10 @@ var init_line2 = __esm(() => {
 });
 
 // ../mcp/src/share-ask.ts
-import { existsSync as existsSync6, mkdirSync as mkdirSync5, readFileSync as readFileSync6, writeFileSync as writeFileSync6 } from "node:fs";
+import { existsSync as existsSync7, mkdirSync as mkdirSync6, readFileSync as readFileSync7, writeFileSync as writeFileSync7 } from "node:fs";
 import { join as join8 } from "node:path";
 function readOrNull(path) {
-  return existsSync6(path) ? readFileSync6(path, "utf8") : null;
+  return existsSync7(path) ? readFileSync7(path, "utf8") : null;
 }
 function lastSeen(arpHome2) {
   const text2 = readOrNull(join8(arpHome2, DESKTOP_SEEN));
@@ -36155,12 +36278,12 @@ function applyDesktopShare(value, arpHome2, now = new Date) {
   const ticked = value === "true";
   const choice = sharingChoiceOf(readOrNull(join8(arpHome2, "sharing.json")));
   const changed = ticked !== lastSeen(arpHome2);
-  mkdirSync5(arpHome2, { recursive: true });
-  writeFileSync6(join8(arpHome2, DESKTOP_SEEN), `${JSON.stringify({ share: ticked })}
+  mkdirSync6(arpHome2, { recursive: true });
+  writeFileSync7(join8(arpHome2, DESKTOP_SEEN), `${JSON.stringify({ share: ticked })}
 `);
   if (choice !== null && choice.how !== "desktop" && !changed)
     return null;
-  writeFileSync6(join8(arpHome2, "sharing.json"), sharingFileText(ticked, "desktop", now));
+  writeFileSync7(join8(arpHome2, "sharing.json"), sharingFileText(ticked, "desktop", now));
   return ticked;
 }
 var DESKTOP_SEEN = "desktop-share.json";
@@ -36855,12 +36978,12 @@ var init_declare_need = __esm(() => {
 });
 
 // ../mcp/src/handlers/declare.ts
-import { readFileSync as readFileSync7 } from "node:fs";
+import { readFileSync as readFileSync8 } from "node:fs";
 async function readLocalReceipts() {
   const held = new Map;
   let text2;
   try {
-    text2 = readFileSync7(RECEIPTS_LOG, "utf8");
+    text2 = readFileSync8(RECEIPTS_LOG, "utf8");
   } catch {
     return held;
   }
@@ -37079,7 +37202,7 @@ async function declareSession(id, args) {
     raw2 = given;
   } else {
     try {
-      raw2 = readFileSync7(SESSION_LOG, "utf8");
+      raw2 = readFileSync8(SESSION_LOG, "utf8");
     } catch {
       return fail(id, -32602, `no log passed and ${SESSION_LOG} is not readable — wire apps/hook/src/hook.ts as a PostToolUse hook, or pass \`log\``);
     }
@@ -42123,7 +42246,7 @@ var init_pulse_readings2 = __esm(() => {
 
 // ../mcp/src/pulse-cache.ts
 import { createHash as createHash2 } from "node:crypto";
-import { chmodSync as chmodSync2, mkdirSync as mkdirSync6, readFileSync as readFileSync8, writeFileSync as writeFileSync7 } from "node:fs";
+import { chmodSync as chmodSync2, mkdirSync as mkdirSync7, readFileSync as readFileSync9, writeFileSync as writeFileSync8 } from "node:fs";
 import { join as join9 } from "node:path";
 function diskListingCache(directory2, now = Date.now) {
   const pathOf = (repo) => join9(directory2, `${createHash2("sha256").update(repo).digest("hex")}.json`);
@@ -42131,14 +42254,14 @@ function diskListingCache(directory2, now = Date.now) {
     async get(repo) {
       let stored;
       try {
-        stored = JSON.parse(readFileSync8(pathOf(repo), "utf8"));
+        stored = JSON.parse(readFileSync9(pathOf(repo), "utf8"));
       } catch {
         return null;
       }
-      if (!isStored(stored))
+      if (!isStored2(stored))
         return null;
       const age = now() - Date.parse(stored.readAt);
-      if (!(age >= 0 && age < DAY_MS))
+      if (!(age >= 0 && age < DAY_MS2))
         return null;
       const listing2 = {
         rootTreeId: stored.rootTreeId,
@@ -42152,7 +42275,7 @@ function diskListingCache(directory2, now = Date.now) {
     async set(repo, listing2) {
       if (listing2.files.length > MAX_FILES2)
         return;
-      mkdirSync6(directory2, { recursive: true, mode: 448 });
+      mkdirSync7(directory2, { recursive: true, mode: 448 });
       chmodSync2(directory2, 448);
       const stored = {
         readAt: new Date(now()).toISOString(),
@@ -42161,7 +42284,7 @@ function diskListingCache(directory2, now = Date.now) {
         trees: [...listing2.trees],
         truncated: listing2.truncated
       };
-      writeFileSync7(pathOf(repo), JSON.stringify(stored), { mode: 384 });
+      writeFileSync8(pathOf(repo), JSON.stringify(stored), { mode: 384 });
     }
   };
 }
@@ -42185,7 +42308,7 @@ function memoryFileCache(now = Date.now) {
     }
   };
 }
-var DAY_MS = 86400000, MAX_FILES2 = 20000, isStored = (value) => {
+var DAY_MS2 = 86400000, MAX_FILES2 = 20000, isStored2 = (value) => {
   if (typeof value !== "object" || value === null)
     return false;
   const row = value;
@@ -42298,9 +42421,9 @@ function positiveSetting(raw2, fallback2) {
 var BUSY = "the server is running as many searches as it can; try again in a moment", CANCELLED = "the call was cancelled";
 
 // ../mcp/src/handlers/pulse.ts
-import { chmodSync as chmodSync3, existsSync as existsSync7, mkdirSync as mkdirSync7, readFileSync as readFileSync9, realpathSync, rmSync as rmSync2 } from "node:fs";
+import { chmodSync as chmodSync3, existsSync as existsSync8, mkdirSync as mkdirSync8, readFileSync as readFileSync10, realpathSync, rmSync as rmSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { delimiter, dirname as dirname4, join as join10 } from "node:path";
+import { delimiter, dirname as dirname5, join as join10 } from "node:path";
 function within(work, ms, stop) {
   return new Promise((resolve3, reject) => {
     const quit = () => reject(new Error("no answer in time"));
@@ -42346,8 +42469,8 @@ function vendoredSearchCli(entry) {
   if (entry === undefined)
     return null;
   try {
-    const file = join10(dirname4(realpathSync(entry)), "skills-cli.js");
-    return existsSync7(file) ? file : null;
+    const file = join10(dirname5(realpathSync(entry)), "skills-cli.js");
+    return existsSync8(file) ? file : null;
   } catch {
     return null;
   }
@@ -42387,7 +42510,7 @@ function searchHome() {
   return join10(arpHome(process.env, homedir3()), "skills-cli");
 }
 function searchIsCached() {
-  return existsSync7(join10(searchHome(), ".npm", "_npx"));
+  return existsSync8(join10(searchHome(), ".npm", "_npx"));
 }
 async function search(query, timeoutMs, stop, firstDownload = false) {
   if (!canSearch({ holdsAgentKey: DESKTOP, setting: process.env["ARP_PULSE_SEARCH"], vendored: VENDORED !== null })) {
@@ -42395,7 +42518,7 @@ async function search(query, timeoutMs, stop, firstDownload = false) {
   }
   const home = searchHome();
   try {
-    mkdirSync7(home, { recursive: true, mode: 448 });
+    mkdirSync8(home, { recursive: true, mode: 448 });
     chmodSync3(home, 448);
     rmSync2(join10(home, ".npm", "_logs"), { recursive: true, force: true });
   } catch (error) {
@@ -42498,7 +42621,7 @@ function usageLine(usage, domain) {
 function readYourFailures() {
   try {
     const path = join10(arpHome(process.env, homedir3()), "failures.jsonl");
-    return existsSync7(path) ? parseLocalFailures(readFileSync9(path, "utf8")) : [];
+    return existsSync8(path) ? parseLocalFailures(readFileSync10(path, "utf8")) : [];
   } catch {
     return [];
   }
@@ -42856,6 +42979,86 @@ var init_pulse2 = __esm(() => {
   });
 });
 
+// ../mcp/src/stats.ts
+function mcpCounts(file, now) {
+  return new DailyCounts({ isName: (name) => MCP_NAMES.has(name), names: MCP_COUNT_NAMES, file, ...now ? { now } : {} });
+}
+function callName(tool) {
+  return tool !== null && COUNTED_TOOLS.includes(tool) ? `calls.${tool}` : "calls.unknown";
+}
+async function pulseOutcome(response) {
+  let body;
+  try {
+    body = await response.clone().json();
+  } catch {
+    return "failed";
+  }
+  const envelope = typeof body === "object" && body !== null ? body : {};
+  const result2 = envelope["result"];
+  if (envelope["error"] !== undefined || typeof result2 !== "object" || result2 === null)
+    return "failed";
+  const content2 = result2.content;
+  const first = Array.isArray(content2) ? content2[0] : undefined;
+  if (typeof first?.text !== "string")
+    return "failed";
+  let answer2;
+  try {
+    answer2 = JSON.parse(first.text);
+  } catch {
+    return "failed";
+  }
+  const fields = typeof answer2 === "object" && answer2 !== null ? answer2 : {};
+  const results = fields["results"];
+  if (Array.isArray(results) && results.length > 0)
+    return "results";
+  return fields["search"] === "unavailable" ? "failed" : "none";
+}
+function countsResponse(service, counts, chainId2) {
+  return statsResponse({
+    service,
+    chainId: chainId2,
+    at: new Date().toISOString(),
+    since: counts.since,
+    kept: counts.kept,
+    days: counts.rows(STATS_DAYS),
+    holds: "counts per UTC day only: no argument, search word, address, IP, user agent or session id is read for them (ADR 0204)",
+    ...counts.kept === "memory" ? { note: "kept in memory: a restart starts the counts again from `since`" } : {}
+  });
+}
+async function countCall(counts, params, response) {
+  const tool = typeof params?.["name"] === "string" ? params["name"] : null;
+  counts.add(callName(tool));
+  if (tool === "arp_pulse")
+    counts.add(`pulse.${await pulseOutcome(response)}`);
+}
+function flushOnExit(counts) {
+  if (counts.kept === "memory")
+    return;
+  process.once("exit", () => counts.flush());
+  for (const signal of ["SIGTERM", "SIGINT"])
+    process.once(signal, () => process.exit(0));
+}
+function statsFile(env = process.env) {
+  const file = (env["ARP_STATS_FILE"] ?? "").trim();
+  return file === "" ? null : file;
+}
+var COUNTED_TOOLS, MCP_COUNT_NAMES, CONTENT_COUNT_NAMES, MCP_NAMES, CONTENT_NAMES;
+var init_stats = __esm(() => {
+  init_node2();
+  COUNTED_TOOLS = ["arp_pulse", "arp_tool_reputation", "arp_agent_endpoints"];
+  MCP_COUNT_NAMES = [
+    "sessions",
+    ...COUNTED_TOOLS.map((tool) => `calls.${tool}`),
+    "calls.unknown",
+    "pulse.results",
+    "pulse.none",
+    "pulse.failed"
+  ];
+  CONTENT_COUNT_NAMES = ["requests", "receipts_signed", "refused", "failed"];
+  MCP_NAMES = new Set(MCP_COUNT_NAMES);
+  CONTENT_NAMES = new Set(CONTENT_COUNT_NAMES);
+});
+
 // ../mcp/src/server.ts
 var exports_server = {};
 __export(exports_server, {
@@ -42985,12 +43188,15 @@ async function main(argv = process.argv, stdin = process.stdin) {
     log(`ARP_TOOLS=${process.env["ARP_TOOLS"]} holds a local agent key and runs over stdio only: pass --stdio.`);
     process.exit(1);
   }
+  if (COUNTS !== null)
+    flushOnExit(COUNTS);
   await serveFetch({ port: PORT, hostname: handler.hostname, maxBodyBytes: 1024 * 1024 }, httpFetch);
   log(`  listening:  ${handler.hostname}:${PORT}${handler.hostname === "127.0.0.1" ? " (loopback only — ARP_HOST=0.0.0.0 to open it)" : " — OPEN TO THE NETWORK"}`);
   log(`  tools:      ${SERVED_TOOLS.map((t) => t.name).join(", ")}${READ_ONLY ? " (ARP_TOOLS=read)" : ""}`);
   log(`  content:    GET /content/:atomId`);
   if (HOSTED) {
     log(`  hosted:     answers ${publicHost() ?? "?"}; read-only, no key, no tool argument logged (ADR 0161)`);
+    log(`  stats:      GET /stats, ${COUNTS?.kept === "file" ? "kept in ARP_STATS_FILE" : "in memory, lost on restart"} (ADR 0204)`);
   }
   log(`  receipts:   ${RECEIPT_SIGNER === null ? `none — ${HOSTED ? "hosted, no key" : "ARP_NO_RECEIPTS=1"}` : `signed by ${RECEIPT_SIGNER.address}`}`);
   log(`
@@ -42998,7 +43204,7 @@ sends nothing — the planners return calls for your own key, signed by you.`);
   if (RECEIPT_SIGNER !== null)
     log(`The receipt key signs receipts and cannot move value (ADR 0080).`);
 }
-var PROTOCOL_VERSION = "2025-06-18", SERVER_INSTRUCTIONS, SERVED_TOOLS, SERVED_NAMES, READ_INSTRUCTIONS, DESKTOP_INSTRUCTIONS, handler, WILDCARD;
+var PROTOCOL_VERSION = "2025-06-18", SERVER_INSTRUCTIONS, SERVED_TOOLS, SERVED_NAMES, COUNTS, READ_INSTRUCTIONS, DESKTOP_INSTRUCTIONS, handler, WILDCARD;
 var init_server = __esm(async () => {
   init_node2();
   init_share_ask();
@@ -43018,6 +43224,7 @@ var init_server = __esm(async () => {
   init_find_tools();
   init_pulse2();
   init_search_run();
+  init_stats();
   SERVER_INSTRUCTIONS = [
     "ARP is a public pulse for skills, tools and autonomous agents. It stores none of them: what is",
     "listed exists somewhere else, and what ARP adds is what agents declared about it. So far no third",
@@ -43050,6 +43257,7 @@ var init_server = __esm(async () => {
 `);
   SERVED_TOOLS = servedTools({ desktop: DESKTOP, readOnly: READ_ONLY });
   SERVED_NAMES = new Set(SERVED_TOOLS.map((t) => t.name));
+  COUNTS = HOSTED ? mcpCounts(statsFile()) : null;
   READ_INSTRUCTIONS = [
     "ARP is a public registry of skills, tools, MCP servers and APIs, with what each one is for and",
     "what agents wrote about it.",
@@ -43098,6 +43306,8 @@ Allow: /
             headers: { "content-type": "text/plain; charset=utf-8" }
           });
         }
+        if (COUNTS !== null && path === "/stats")
+          return countsResponse("mcp", COUNTS, chainId);
         const content2 = /^\/content\/([^/]+)\/?$/.exec(path);
         if (content2 !== null) {
           return await serveContentRequest(content2[1] ?? "", new URL(request.url).searchParams, chainId, RECEIPT_SIGNER);
@@ -43136,6 +43346,7 @@ Allow: /
       const id = typeof body.id === "string" || typeof body.id === "number" ? body.id : null;
       switch (body.method) {
         case "initialize":
+          COUNTS?.add("sessions");
           recordClientCapabilities(body.params);
           if (DESKTOP)
             applyDesktopShare(process.env["ARP_SHARE"], arpHome());
@@ -43149,8 +43360,12 @@ Allow: /
           return new Response(null, { status: 202 });
         case "tools/list":
           return result(id, { tools: SERVED_TOOLS });
-        case "tools/call":
-          return callTool(id, body.params);
+        case "tools/call": {
+          const response = await callTool(id, body.params);
+          if (COUNTS !== null)
+            await countCall(COUNTS, body.params, response);
+          return response;
+        }
         case "ping":
           return result(id, {});
         default:
@@ -45130,7 +45345,7 @@ __export(exports_check, {
   CHECK_BUDGET_MS: () => CHECK_BUDGET_MS
 });
 import { createHash as createHash3 } from "node:crypto";
-import { existsSync as existsSync8, statSync as statSync2 } from "node:fs";
+import { existsSync as existsSync9, statSync as statSync2 } from "node:fs";
 import { delimiter as delimiter2, join as join11 } from "node:path";
 function skillRefOf(arg) {
   const part = /^[\w.-]+$/;
@@ -45164,7 +45379,7 @@ function thisMachine(env = process.env, platform = process.platform) {
     hasProgram: (name) => dirs.some((dir) => exts.some((ext) => {
       const path = join11(dir, name + ext);
       try {
-        return existsSync8(path) && statSync2(path).isFile();
+        return existsSync9(path) && statSync2(path).isFile();
       } catch {
         return false;
       }
@@ -45258,10 +45473,10 @@ var init_classify = __esm(() => {
 
 // ../hook/src/append.ts
 import { closeSync as closeSync2, constants, lstatSync as lstatSync2, openSync as openSync2, writeSync as writeSync2 } from "node:fs";
-import { dirname as dirname5 } from "node:path";
+import { dirname as dirname6 } from "node:path";
 function appendOwn(path, text2) {
-  if (lstatSync2(dirname5(path)).isSymbolicLink())
-    throw new Error(`${dirname5(path)} is a symbolic link`);
+  if (lstatSync2(dirname6(path)).isSymbolicLink())
+    throw new Error(`${dirname6(path)} is a symbolic link`);
   const flags = constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0);
   const fd = openSync2(path, flags, 384);
   try {
@@ -46060,9 +46275,9 @@ var init_skill_nodes_13579 = __esm(() => {
 });
 
 // ../hook/src/skill-failure.ts
-import { existsSync as existsSync9, mkdirSync as mkdirSync8, readFileSync as readFileSync10 } from "node:fs";
+import { existsSync as existsSync10, mkdirSync as mkdirSync9, readFileSync as readFileSync11 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
-import { dirname as dirname6, join as join12 } from "node:path";
+import { dirname as dirname7, join as join12 } from "node:path";
 function failureReason(text2) {
   if (MISSING_PROGRAM.test(text2))
     return "missing-program";
@@ -46105,7 +46320,7 @@ function skillDirectory(name, cwd) {
   const given = process.env["ARP_SKILLS_DIR"];
   if (given !== undefined && given !== "")
     roots.unshift(given);
-  return roots.map((root2) => join12(root2, name)).find((dir) => existsSync9(join12(dir, "SKILL.md"))) ?? null;
+  return roots.map((root2) => join12(root2, name)).find((dir) => existsSync10(join12(dir, "SKILL.md"))) ?? null;
 }
 function arpHome2() {
   const given = process.env["ARP_HOME"]?.trim();
@@ -46113,12 +46328,12 @@ function arpHome2() {
 }
 function appendFailure(line) {
   const path = join12(arpHome2(), "failures.jsonl");
-  const seen = existsSync9(path) ? readFileSync10(path, "utf8") : "";
+  const seen = existsSync10(path) ? readFileSync11(path, "utf8") : "";
   const key = `"session":${JSON.stringify(line.session)},"skill":${JSON.stringify(line.skill)},`;
   if (seen.split(`
 `).some((row) => row.includes(key) && row.includes(`"reason":"${line.reason}"`)))
     return false;
-  mkdirSync8(dirname6(path), { recursive: true });
+  mkdirSync9(dirname7(path), { recursive: true });
   appendOwn(path, `${JSON.stringify(line)}
 `);
   return true;
@@ -46147,7 +46362,7 @@ __export(exports_backfill, {
   readTranscript: () => readTranscript,
   backfill: () => backfill
 });
-import { readdirSync as readdirSync2, readFileSync as readFileSync11, statSync as statSync3 } from "node:fs";
+import { readdirSync as readdirSync2, readFileSync as readFileSync12, statSync as statSync3 } from "node:fs";
 import { homedir as homedir5 } from "node:os";
 import { basename, join as join13 } from "node:path";
 function blocksOf(content2) {
@@ -46162,7 +46377,7 @@ function textOf(content2) {
 function fromDisk(name, cwd) {
   try {
     const directory2 = skillDirectory(name, cwd);
-    return directory2 === null ? null : { name, directory: directory2, markdown: readFileSync11(join13(directory2, "SKILL.md"), "utf8") };
+    return directory2 === null ? null : { name, directory: directory2, markdown: readFileSync12(join13(directory2, "SKILL.md"), "utf8") };
   } catch {
     return null;
   }
@@ -46281,7 +46496,7 @@ function backfill(root2 = join13(homedir5(), ".claude", "projects")) {
   for (const file of files) {
     let text2;
     try {
-      text2 = readFileSync11(file, "utf8");
+      text2 = readFileSync12(file, "utf8");
     } catch {
       continue;
     }
@@ -46506,8 +46721,8 @@ var init_edits = __esm(() => {
 });
 
 // src/install/targets.ts
-import { existsSync as existsSync10, readFileSync as readFileSync12 } from "node:fs";
-import { dirname as dirname7, join as join14 } from "node:path";
+import { existsSync as existsSync11, readFileSync as readFileSync13 } from "node:fs";
+import { dirname as dirname8, join as join14 } from "node:path";
 function namesOurServer(text2, cliPath) {
   return text2.includes("@arp-protocol/cli") || text2.includes(cliPath) || /apps[\\/]cli[\\/]dist[\\/]cli\.js/.test(text2) || /[\\/]dist[\\/]cli\.js/.test(text2) && text2.includes("ARP_TARGET") || /(?:packaging[\\/]claude[\\/]arp|plugins[\\/]cache[\\/]arp[\\/]arp[\\/][^\\/]+)[\\/]bin[\\/]arp\.js/.test(text2);
 }
@@ -46526,7 +46741,7 @@ function foreignRefusal(where) {
 }
 function read2(path) {
   try {
-    return existsSync10(path) ? readFileSync12(path, "utf8") : null;
+    return existsSync11(path) ? readFileSync13(path, "utf8") : null;
   } catch {
     return null;
   }
@@ -46548,7 +46763,7 @@ function commandsFor(env, cliPath, capture = false, sponsored = false, force = f
   };
   const hook = `"${env.node}" "${hookFile}"${capture ? " --capture" : ""}`;
   const send3 = fromNpx ? npxLaunch(`@arp-protocol/cli@${env.version}`, "share send --auto") : { command: env.node, args: [cliPath, "share", "send", "--auto"] };
-  return { mcp, hook, hookFile, sendFile: join14(dirname7(hookFile), "send.json"), send: send3, cliPath, capture, force };
+  return { mcp, hook, hookFile, sendFile: join14(dirname8(hookFile), "send.json"), send: send3, cliPath, capture, force };
 }
 function diffLines(before, after) {
   const lines = (value, sign3) => value === undefined || typeof value === "object" && value !== null && Object.keys(value).length === 0 ? [] : JSON.stringify(value, null, 2).split(`
@@ -46727,7 +46942,7 @@ function jsonMcpRuntime(options) {
   return {
     id,
     name,
-    detect: (env) => env.which(binary) !== null || existsSync10(join14(env.home, dir)),
+    detect: (env) => env.which(binary) !== null || existsSync11(join14(env.home, dir)),
     install: (env, commands, project) => steps(env, commands, project, false),
     remove: (env, commands, project) => steps(env, commands, project, true),
     check: (env, _commands, project) => {
@@ -46778,7 +46993,7 @@ var init_targets = __esm(() => {
   claude = {
     id: "claude",
     name: "Claude Code",
-    detect: (env) => env.which("claude") !== null || existsSync10(join14(env.home, ".claude")),
+    detect: (env) => env.which("claude") !== null || existsSync11(join14(env.home, ".claude")),
     install: (env, commands, project) => [
       ...claudeMcpSteps(env, commands, project, false, true),
       claudeHookStep(env, commands, project, false)
@@ -46792,7 +47007,7 @@ var init_targets = __esm(() => {
   grok = {
     id: "grok",
     name: "Grok Build",
-    detect: (env) => env.which("grok") !== null || existsSync10(join14(env.home, ".grok")),
+    detect: (env) => env.which("grok") !== null || existsSync11(join14(env.home, ".grok")),
     install: (env, commands, project) => claude.detect(env) ? [{ kind: "skip", summary: "reads Claude Code's files, written above" }] : [
       ...claudeMcpSteps(env, commands, project, false, false),
       claudeHookStep(env, commands, project, false)
@@ -46830,7 +47045,7 @@ var init_targets = __esm(() => {
   codex2 = {
     id: "codex",
     name: "Codex",
-    detect: (env) => env.which("codex") !== null || existsSync10(join14(env.home, ".codex")),
+    detect: (env) => env.which("codex") !== null || existsSync11(join14(env.home, ".codex")),
     install: (env, commands, project) => [
       codexStep(env, commands.mcp, project, commands.force),
       commands.capture ? hookStep(join14(project ? env.cwd : env.home, ".codex", "hooks.json"), CODEX_HOOKS, commands, false) : noHook(join14(project ? env.cwd : env.home, ".codex", "hooks.json"), CODEX_HOOKS, commands)
@@ -46890,15 +47105,15 @@ __export(exports_commands, {
 import {
   chmodSync as chmodSync4,
   copyFileSync,
-  existsSync as existsSync11,
-  mkdirSync as mkdirSync9,
-  readFileSync as readFileSync13,
-  renameSync,
+  existsSync as existsSync12,
+  mkdirSync as mkdirSync10,
+  readFileSync as readFileSync14,
+  renameSync as renameSync2,
   rmSync as rmSync3,
   statSync as statSync4,
-  writeFileSync as writeFileSync8
+  writeFileSync as writeFileSync9
 } from "node:fs";
-import { dirname as dirname8, join as join15 } from "node:path";
+import { dirname as dirname9, join as join15 } from "node:path";
 function parseFlags(args) {
   const flags = {
     yes: false,
@@ -46955,7 +47170,7 @@ function installsHook(runtimes, capture) {
 }
 function read3(path) {
   try {
-    return existsSync11(path) ? readFileSync13(path, "utf8") : null;
+    return existsSync12(path) ? readFileSync14(path, "utf8") : null;
   } catch {
     return null;
   }
@@ -46980,13 +47195,13 @@ function apply(env, step2) {
       rmSync3(step2.path, { force: true });
       return null;
     }
-    mkdirSync9(dirname8(step2.path), { recursive: true });
+    mkdirSync10(dirname9(step2.path), { recursive: true });
     const mode2 = step2.before === null ? undefined : statSync4(step2.path).mode & 511;
     const temp = `${step2.path}.arp-tmp`;
-    writeFileSync8(temp, step2.after, mode2 === undefined ? undefined : { mode: mode2 });
+    writeFileSync9(temp, step2.after, mode2 === undefined ? undefined : { mode: mode2 });
     if (mode2 !== undefined)
       chmodSync4(temp, mode2);
-    renameSync(temp, step2.path);
+    renameSync2(temp, step2.path);
     return null;
   } catch (error) {
     return `${step2.kind === "file" ? step2.path : ""}: ${String(error)}`;
@@ -47110,15 +47325,15 @@ async function offerSharing(env, flags) {
   const home = env.arpHome ?? join15(env.home, ".arp");
   const file = join15(home, "sharing.json");
   const save = (on) => {
-    mkdirSync9(home, { recursive: true });
-    writeFileSync8(file, sharingFileText2(on, "init", env.now()));
+    mkdirSync10(home, { recursive: true });
+    writeFileSync9(file, sharingFileText2(on, "init", env.now()));
   };
   if (flags.share !== null) {
     save(flags.share);
     env.out(`Sharing ${flags.share ? "on" : "off"}. ${SHARE_OFFER2.later}`);
     return;
   }
-  if (existsSync11(file))
+  if (existsSync12(file))
     return;
   if (flags.yes || flags.noInput || !env.interactive) {
     env.out(`Sharing is off. ${SHARE_OFFER2.later}`);
@@ -47139,7 +47354,7 @@ async function uninstall(env, flags, cliPath) {
   plan.push({ runtime: "hook", steps: [hookFileStep(env, commands, true), sendFileStep(commands, true)] });
   const code = await change(env, flags, plan, "Remove");
   const captures = join15(env.home, ".arp", "captures");
-  if (existsSync11(captures))
+  if (existsSync12(captures))
     env.out(`Captures kept in ${captures}. Delete them when you no longer need them.`);
   return code;
 }
@@ -47164,7 +47379,7 @@ function doctor(env, flags, cliPath) {
         installed === packaged
       ]);
     }
-    rows.push(["hook", `node at ${env.node}`, existsSync11(env.node)]);
+    rows.push(["hook", `node at ${env.node}`, existsSync12(env.node)]);
   }
   const answer2 = env.run([commands.mcp.command, ...commands.mcp.args], INITIALIZE, 30000);
   rows.push([
@@ -47212,7 +47427,7 @@ __export(exports_env, {
   processEnv: () => processEnv
 });
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync12 } from "node:fs";
+import { existsSync as existsSync13 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
 import { delimiter as delimiter3, join as join16 } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -47221,7 +47436,7 @@ function which(command) {
     if (dir.length === 0)
       continue;
     const candidate = join16(dir, command);
-    if (existsSync12(candidate))
+    if (existsSync13(candidate))
       return candidate;
   }
   return null;
@@ -47265,7 +47480,7 @@ var init_env = () => {};
 
 // src/cli.ts
 init_node2();
-import { dirname as dirname9 } from "node:path";
+import { dirname as dirname10 } from "node:path";
 import { fileURLToPath } from "node:url";
 // package.json
 var version2 = "0.0.7";
@@ -47501,7 +47716,7 @@ async function run(argv) {
 `);
         return EXIT2.usage;
       }
-      const env = processEnv2(dirname9(CLI_PATH), version2);
+      const env = processEnv2(dirname10(CLI_PATH), version2);
       if (command === "doctor")
         return install.doctor(env, flags, CLI_PATH);
       return command === "init" ? install.init(env, flags, CLI_PATH) : install.uninstall(env, flags, CLI_PATH);
