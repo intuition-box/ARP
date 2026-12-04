@@ -45,6 +45,8 @@ export type EdgeRow = {
     opposition: string | null;
     /** What the declarer wrote the use was for and how it went, when a page reads lines (task 95). */
     line?: string | null;
+    /** When the line's edge was written, where a page reads lines (task 146). */
+    declaredAt?: string | null;
 };
 
 export type GroupView = {

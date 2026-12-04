@@ -85,6 +85,32 @@ describe("ClaimList's group", () => {
         expect(screen.getByRole("heading", {name: "0xabc…def"}).className).toContain("font-mono");
         expect(screen.getByRole("link", {name: "0x123…456"}).className).toContain("font-mono");
     });
+
+    it("gives each row its edge's anchor, marks the one the link names, and prints a line and its day", () => {
+        render(
+            <MemoryRouter>
+                <Group
+                    group={group({
+                        inverse: "what it used",
+                        rows: [
+                            row({tripleId: "0xAB", line: "documents · task done", declaredAt: "2026-12-01T10:00:00Z"}),
+                            row({tripleId: "0xCD", subjectAtomId: "0xother", name: "other", label: "other"}),
+                        ],
+                    })}
+                    subject="Bot"
+                    modules={{}}
+                    target="line-0xab"
+                />
+            </MemoryRouter>,
+        );
+        const [named, other] = screen.getAllByRole("listitem");
+        expect(named).toHaveAttribute("id", "line-0xab");
+        expect(named).toHaveAttribute("aria-current", "true");
+        expect(named).toHaveTextContent("documents · task done");
+        expect(named).toHaveTextContent("1 Dec 2026");
+        expect(other).toHaveAttribute("id", "line-0xcd");
+        expect(other).not.toHaveAttribute("aria-current");
+    });
 });
 
 describe("ClaimList's empty state", () => {

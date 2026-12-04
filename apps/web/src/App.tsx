@@ -45,6 +45,10 @@ const ToolCatalog = lazy(() =>
 );
 /** The docs: Markdown, and Mermaid only when a page draws a diagram (task 72). */
 const DocsPage = lazy(() => import("./pages/DocsPage").then((module) => ({default: module.DocsPage})));
+/** Check a line (task 146): it reads the agent's lines, like the agent page. */
+const LineCheckPage = lazy(() =>
+    import("./pages/LineCheckPage").then((module) => ({default: module.LineCheckPage})),
+);
 /** The three paths opened from scene 4 of `/` (task 53). */
 const StartPage = lazy(() =>
     import("./pages/StartPage").then((module) => ({default: module.StartPage})),
@@ -167,6 +171,19 @@ function App() {
                             </Suspense>
                         }
                     />
+                    {/* Has this agent written a line: a yes or a no a person or a quest operator can
+                        link to (task 146). The agent or the wallet is in the path. */}
+                    {["/check", "/check/:chainId/:tokenId", "/check/wallet/:address"].map((path) => (
+                        <Route
+                            key={path}
+                            path={path}
+                            element={
+                                <Suspense fallback={<RouteFallback label="the check" />}>
+                                    <LineCheckPage />
+                                </Suspense>
+                            }
+                        />
+                    ))}
                     {["/docs", "/docs/:slug"].map((path) => (
                         <Route
                             key={path}

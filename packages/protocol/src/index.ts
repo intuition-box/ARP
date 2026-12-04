@@ -745,7 +745,7 @@ export {
     type PulseUsage,
     type PulseUsageConfig,
 } from "./pulse-usage.js";
-export {getAgentLines, type AgentLines, type AgentUsedLine} from "./agent-lines.js";
+export {getAgentLines, getWalletLineAgents, type AgentLines, type AgentUsedLine, type WalletLineAgents} from "./agent-lines.js";
 export {
     atomIsCanonicalFor,
     findAgentsInDomains,

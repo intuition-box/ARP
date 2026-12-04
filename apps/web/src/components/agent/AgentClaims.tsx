@@ -3,6 +3,7 @@ import {INTUITION_USES_TERM_ID} from "@arp-protocol/core";
 import {useAgentLines} from "../../hooks/use-agent-lines";
 import {useAtomStanding} from "../../hooks/use-atom-standing";
 import {useDeclaredModules} from "../../hooks/use-declared-modules";
+import {useHashTarget} from "../../hooks/use-hash-target";
 import {fieldGroups} from "../../services/agent-lines";
 import {ClaimField} from "../atom/ClaimField";
 import {Empty, Group} from "../atom/ClaimList";
@@ -37,6 +38,9 @@ export function AgentClaims({atomId, name}: {atomId: string; name: string}) {
         (sum, group) => sum + (group.direction === "out" ? group.rows.length : 0),
         0,
     );
+    // The lines the agent wrote, as rows too, so each one has an anchor a link can name (task 146).
+    const written = field.filter((group) => group.direction === "out");
+    const target = useHashTarget(view !== undefined && lines !== undefined);
 
     return (
         <>
@@ -63,6 +67,17 @@ export function AgentClaims({atomId, name}: {atomId: string; name: string}) {
                             reserveLine
                         />
                     </div>
+                    {/* The field's outgoing ring as rows, relabelled so they read as members: one
+                        anchor per line a link can name (task 146). */}
+                    {written.map((group) => (
+                        <Group
+                            key={group.predicateAtomId}
+                            group={{...group, inverse: "what it used"}}
+                            subject={name}
+                            modules={{}}
+                            target={target}
+                        />
+                    ))}
                     {/* The list keeps the graph's own groups: its rows spell the whole sentence
                         ("X uses this agent"), so "uses" here is the incoming edge, unlike the
                         field's outgoing ring. Relabelled groups would switch it to member mode. */}
@@ -72,6 +87,7 @@ export function AgentClaims({atomId, name}: {atomId: string; name: string}) {
                             group={group}
                             subject={name}
                             modules={modules.data ?? {}}
+                            target={target}
                         />
                     ))}
                 </>

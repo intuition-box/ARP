@@ -19,6 +19,7 @@ import {
     ATTESTED_TOOL_USAGE_QUERY,
     TOOL_USAGE_QUERY,
     TOOL_WALLETS_QUERY,
+    WALLET_USES_SUBJECTS_QUERY,
 } from "../../packages/graphql/src/index.ts";
 import {SAME_AS, USES, VERSION} from "../../packages/protocol/src/sources/intuition/terms.ts";
 
@@ -41,6 +42,8 @@ const queries: [string, string, Record<string, unknown>][] = [
     ],
     ["ATOM_STANDING_QUERY", ATOM_STANDING_QUERY, {atomId: TOOL, curveId: "1", limit: 5, attestor: [SPONSOR.toLowerCase()], exclude: [SPONSOR]}],
     ["DECLARED_MODULES_FOR_QUERY", DECLARED_MODULES_FOR_QUERY, {subjects: [TOOL], predicate: USES, limit: 5}],
+    // Task 146's wallet read, asked with the sponsor, which holds a position on every sponsored line on 13579.
+    ["WALLET_USES_SUBJECTS_QUERY", WALLET_USES_SUBJECTS_QUERY, {uses: USES, account: SPONSOR.toLowerCase(), limit: 5}],
 ];
 
 for (const chain of [deployment1155.chain, deployment13579.chain]) {

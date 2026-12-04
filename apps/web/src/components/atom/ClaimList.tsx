@@ -1,7 +1,9 @@
 import {Link} from "react-router-dom";
 
 import {useSkillFacts} from "../../hooks/use-skill-facts";
+import {formatDay} from "../../lib/atom-page";
 import {linkClass} from "../../lib/control-class";
+import {lineAnchor} from "../../services/agent-lines";
 
 import type {GroupView} from "../../services/atom-standing-view";
 import {StakerCount} from "../agent/StakerCount";
@@ -54,11 +56,14 @@ export function Group({
     group,
     subject,
     modules,
+    target = null,
 }: {
     group: GroupView;
     subject: string;
     /** Each claimant's declared tool ids, keyed by its atom id. Empty while the read is in flight. */
     modules: Record<string, string[]>;
+    /** The row the URL's fragment names, drawn as selected (task 146). */
+    target?: string | null;
 }) {
     const {factFor} = useSkillFacts();
     return (
@@ -79,9 +84,14 @@ export function Group({
             </div>
             <ul>
                 {group.rows.map((row) => (
+                    // Each row has its edge's id, so a link can point at one line (task 146).
                     <li
                         key={row.tripleId}
-                        className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-[color:var(--color-rule)] py-3"
+                        id={lineAnchor(row.tripleId)}
+                        aria-current={target === lineAnchor(row.tripleId) ? "true" : undefined}
+                        className={`flex scroll-mt-24 flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-[color:var(--color-rule)] py-3 ${
+                            target === lineAnchor(row.tripleId) ? "bg-[color:var(--color-raised)]" : ""
+                        }`}
                     >
                         {/* The **whole sentence**, not just its subject. A row used to read
                             "Agent 13579:3" under a heading "uses", leaving the reader to assemble
@@ -159,6 +169,15 @@ export function Group({
                             )}
                         </p>
                         <span className="flex items-center gap-4">
+                            {/* What the declarer wrote on the use and the day, where the page reads lines. */}
+                            {row.line === undefined || row.line === null ? null : (
+                                <span className="font-mono text-[length:var(--text-body-sm)]">{row.line}</span>
+                            )}
+                            {row.declaredAt === undefined || row.declaredAt === null ? null : (
+                                <span className="font-mono text-[length:var(--text-body-sm)] whitespace-nowrap tabular-nums text-[color:var(--color-silver)]">
+                                    {formatDay(row.declaredAt.slice(0, 10))}
+                                </span>
+                            )}
                             {row.backing === null ? null : (
                                 <Backing amount={row.backing} positions={row.positions} />
                             )}

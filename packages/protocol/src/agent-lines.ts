@@ -4,6 +4,7 @@ import {
     defaultFetch,
     isRecord,
     PULSE_SUBJECT_USES_QUERY,
+    WALLET_USES_SUBJECTS_QUERY,
     readRecord,
     readString,
 } from "@arp-protocol/graphql";
@@ -79,4 +80,40 @@ export async function getAgentLines(
         }
     }
     return {usedBy, used, truncated};
+}
+
+/** The agents whose `uses` edges a wallet created or holds a position on, most recent edge first. */
+export type WalletLineAgents = {
+    agents: {atomId: string; label: string | null}[];
+    /** The read stopped at its limit: the list is a floor. */
+    truncated: boolean;
+};
+
+/**
+ * The agents a wallet stands behind a line of (task 146), so a reader who knows only the agent's wallet can find
+ * its lines. A line is written by the sponsoring service in the agent's name and the agent holds a position on it
+ * (ADR `0144`), so the wallet is matched as the creator or as a holder. The lines themselves are read per agent
+ * with {@link getAgentLines}.
+ */
+export async function getWalletLineAgents(
+    wallet: string,
+    config: Pick<PulseUsageConfig, "graphqlUrl" | "fetch" | "timeoutMs" | "transport">,
+): Promise<WalletLineAgents> {
+    const transport =
+        config.transport ??
+        createGraphqlTransport({
+            url: config.graphqlUrl,
+            fetch: config.fetch ?? defaultFetch(),
+            timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        });
+    const data = await transport.request(WALLET_USES_SUBJECTS_QUERY, {uses: USES, account: wallet.toLowerCase(), limit: LIMIT});
+    const rows = Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
+    const agents = new Map<string, {atomId: string; label: string | null}>();
+    for (const row of rows) {
+        const subject = readRecord(row, "subject");
+        const atomId = subject === null ? null : readString(subject, "term_id");
+        if (subject === null || atomId === null || agents.has(atomId.toLowerCase())) continue;
+        agents.set(atomId.toLowerCase(), {atomId, label: readString(subject, "label")});
+    }
+    return {agents: [...agents.values()], truncated: rows.length >= LIMIT};
 }

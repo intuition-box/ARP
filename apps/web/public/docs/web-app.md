@@ -15,6 +15,7 @@ flowchart TB
     atom["/atom/:atomId a skill, a repository, a tag or any entry"]
     agent["/agent/:chainId/:tokenId one agent"]
     pulse["/pulse/:owner/:repo/:skill"]
+    check["/check/:chainId/:tokenId"]
     docs["/docs"]
 
     home -- "Get started" --> start
@@ -26,6 +27,7 @@ flowchart TB
     atom --> pulse
     activity --> atom
     activity --> agent
+    check -- "a line" --> agent
 ```
 
 The header has the same links on every page: **Agents**, **Tools**, **Activity** and **Search** on the left, **Get started**, the network switch and the wallet on the right. **Docs** opens these pages.
@@ -72,6 +74,10 @@ Every agent the graph holds, as ERC-8004 identities. It opens on **Reachable**: 
 ### `/agent/:chainId/:tokenId` — one agent
 
 Everything known about one ERC-8004 agent, and what could not be established. The agent's own words and a tab per source sit on the left; its identity is in a card on the right. Each tab says whether the signature on that source's document checks out, and a mismatch is shown in the one alarm colour the site uses. Below: the support behind the agent, the declaration card (the page's writes: declare, support, withdraw), and the agent's relations. See [Agents and nodes](/docs/agents-and-nodes) for what the addresses an agent publishes mean.
+
+### `/check` — Check a line
+
+Whether an agent has written at least one [line](/docs/lines): **Yes** or **No**, with the network and the minute it was checked, on a page whose address names the agent (`/check/13579/47`) or a wallet (`/check/wallet/0x…`), so the answer is a link. Each line lists its skill, its outcome and its day, and links to its row on the agent page (`/agent/13579/47#line-0x…`) and to the skill's page. A use written with no outcome is listed and not counted. ARP's own test agents and wallets read as **ARP test agent** or **ARP test wallet** and never count.
 
 ### `/activity`
 

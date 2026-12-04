@@ -48,7 +48,7 @@ vi.mock("../../atom/ClaimField", () => ({
 }));
 vi.mock("../../atom/ClaimList", () => ({
     Group: (props: {group: GroupView; modules: Record<string, string[]>}) => (
-        <p data-testid="group">{`${props.group.label} (${Object.keys(props.modules).length} known)`}</p>
+        <p data-testid="group">{`${props.group.inverse ?? props.group.label} (${Object.keys(props.modules).length} known)`}</p>
     ),
     Empty: (props: {atomId: string}) => <p>{`nothing points at ${props.atomId}`}</p>,
 }));
@@ -366,6 +366,7 @@ describe("AgentClaims", () => {
                     nameIsId: false,
                     positions: 2,
                     parts: [{domain: "video", outcome: "worked"}],
+                    declaredAt: "2026-11-12T08:54:05+00:00",
                 },
             ],
             contexts: ["video"],
@@ -378,7 +379,11 @@ describe("AgentClaims", () => {
         expect(screen.getByTestId("field")).toHaveTextContent(
             "field of Bot: uses=1,uses=1; 2 edges, truncated",
         );
-        expect(screen.getByTestId("group")).toHaveTextContent("uses (1 known)");
+        // What it used comes first, as rows a link can name (task 146), then the graph's own groups.
+        expect(screen.getAllByTestId("group").map((group) => group.textContent)).toEqual([
+            "what it used (0 known)",
+            "uses (1 known)",
+        ]);
         expect(hooks.useDeclaredModules).toHaveBeenCalledWith(["0xcaller"]);
     });
 

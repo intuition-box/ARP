@@ -206,3 +206,21 @@ export const ENDPOINT_SUBJECTS_QUERY = `query EndpointSubjects($hasEndpoint: Str
         }
     }
 }`;
+
+/**
+ * The subjects of the `uses` edges a wallet created or holds a position on (task 146): the agents whose lines
+ * that wallet stands behind. `_ilike` because the index stores an address checksummed and a reader types it in
+ * any case; an address has no `%` or `_`, so it matches as an equality.
+ */
+export const WALLET_USES_SUBJECTS_QUERY = `query WalletUsesSubjects($uses: String!, $account: String!, $limit: Int!) {
+    triples(
+        where: {predicate_id: {_eq: $uses}, _or: [{creator_id: {_ilike: $account}}, {positions: {account_id: {_ilike: $account}}}]}
+        order_by: {created_at: desc}
+        limit: $limit
+    ) {
+        subject {
+            term_id
+            label
+        }
+    }
+}`;

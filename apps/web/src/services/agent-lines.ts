@@ -31,6 +31,8 @@ export type AgentLineRow = {
     /** Wallets holding a position on the edge, as the index returned them. */
     positions: number;
     parts: AgentLinePart[];
+    /** When the edge was written, as the index dates it: the earliest its declarers carry. */
+    declaredAt: string | null;
 };
 
 export type AgentLinesView = {
@@ -85,7 +87,11 @@ function rowsByEdge(
             positions: (declaration.holders ?? []).filter((holder) => !paying.has(holder.toLowerCase()))
                 .length,
             parts: [],
+            declaredAt: null,
         };
+        if (declaration.declaredAt !== null && (row.declaredAt === null || declaration.declaredAt < row.declaredAt)) {
+            row.declaredAt = declaration.declaredAt;
+        }
         for (const part of partsOf(declaration)) {
             if (!row.parts.some((p) => p.domain === part.domain && p.outcome === part.outcome)) {
                 row.parts.push(part);
@@ -125,6 +131,14 @@ export function buildAgentLinesView(
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .map(([domain]) => domain);
     return {usedBy, used, contexts, truncated: lines.truncated};
+}
+
+/**
+ * The id of a line's row on the agent page, so a link can point at one line (task 146). Keyed on the edge, which
+ * is the line's own id on the graph.
+ */
+export function lineAnchor(tripleId: string): string {
+    return `line-${tripleId.toLowerCase()}`;
 }
 
 /** What the loupe's card prints under the figure: `presentation · task done`, several joined. */
@@ -183,6 +197,7 @@ export function fieldGroups(
             positions: backing === null ? 0 : row.positions,
             opposition: null,
             line: lineText(row.parts),
+            declaredAt: row.declaredAt,
         };
     });
     return [

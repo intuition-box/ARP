@@ -2,7 +2,7 @@ import type {AgentLines, PulseDeclaration, PulseUsage} from "@arp-protocol/core"
 import {describe, expect, it} from "vitest";
 
 import type {ClaimView, GroupView} from "../atom-standing-view";
-import {buildAgentLinesView, fieldGroups, lineText} from "../agent-lines";
+import {buildAgentLinesView, fieldGroups, lineAnchor, lineText} from "../agent-lines";
 
 const USES = "0xUSES";
 
@@ -231,5 +231,28 @@ describe("fieldGroups", () => {
         expect(fieldGroups([usesGroup], [], undefined, USES)).toEqual([
             {...usesGroup, inverse: "used by", rows: [{...usesGroup.rows[0], line: null}]},
         ]);
+    });
+});
+
+describe("a line's date and anchor (task 146)", () => {
+    it("dates an edge by the earliest of its declarers, a holder with no date aside", () => {
+        const tool = {atomId: "0xtool", label: "pdf"};
+        const me = {atomId: "0xA", label: "me"};
+        const view = buildAgentLinesView(
+            lines(
+                [],
+                [
+                    {tool, declaration: declaration(me, {tripleId: "0xe", declaredAt: null})},
+                    {tool, declaration: declaration(me, {tripleId: "0xe", writer: "0xB", declaredAt: "2026-12-02T00:00:00Z"})},
+                    {tool, declaration: declaration(me, {tripleId: "0xe", writer: "0xC", declaredAt: "2026-12-01T00:00:00Z"})},
+                ],
+            ),
+            new Set(),
+        );
+        expect(view.used[0]?.declaredAt).toBe("2026-12-01T00:00:00Z");
+    });
+
+    it("names a row by its edge, in lower case", () => {
+        expect(lineAnchor("0xABc")).toBe("line-0xabc");
     });
 });
