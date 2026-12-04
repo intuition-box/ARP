@@ -1,6 +1,6 @@
 # Task 151 — the signal-generator spec, completed for the adapter's author
 
-**Status:** written 2026-12-04, from `dev` `009a587e`. Task 151, post-mortem `139`, allocated by the
+**Status:** done 2026-12-04, task-verifier PASS round 2, post-mortem `.claude/learning/139-the-signal-generator-spec-completed.md`; on `dev`.
 orchestrator. No ADR (below).
 **Rules:** `claims.md` (every figure has its command, every query re-run), `workflow.md`,
 `portability.md`; `docs/30` for what may be said about a score.
