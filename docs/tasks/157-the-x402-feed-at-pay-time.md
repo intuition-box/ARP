@@ -1,6 +1,6 @@
 # Task 157 — The x402 feed, read at pay time
 
-**Status:** in progress on `task/157-x402-at-pay-time` (from `origin/dev` `d0542846`).
+**Status:** complete 2026-12-05 on `task/157-x402-at-pay-time` (from `origin/dev` `d0542846`), verified by `task-verifier` (PASS on the second run), post-mortem `.claude/learning/145-the-x402-feed-at-pay-time.md`. Not run live in Claude Code.
 **ADR:** `0209`.
 **Post-mortem:** `145`.
 **Rules:** `code.md`, `security.md` (no new signing site: the hook reads a public file and signs nothing),

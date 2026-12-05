@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-05 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-197 decisions. Newest last. `choices/README.md` says when to write one.
+198 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -247,3 +247,4 @@ Read these before relying on them.
 | [0205](0205-two-buyer-side-reasons-never-count-against-the-endpoint.md) | 2026-12-04 | Accepted | Two buyer-side reasons, `timed-out` and `proof-only`, never count against the endpoint |
 | [0206](0206-the-x402-path-for-a-stranger.md) | 2026-12-05 | Accepted | The x402 path for a stranger: a paid call proposes its line, and the sponsoring service keeps the feed |
 | [0207](0207-agent-12-is-shown.md) | 2026-12-05 | Accepted | Agent 13579:12 is shown; the measurements of outsiders still count it as ARP's |
+| [0209](0209-the-x402-feed-at-pay-time.md) | 2026-12-05 | Accepted | The x402 feed, read by the hook at pay time |
