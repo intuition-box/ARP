@@ -1,6 +1,8 @@
 # Task 158 — Refused attempts in the x402 feed
 
-**Status:** in progress on `task/158-x402-refused` (from `origin/dev` `ef20ef4b`).
+**Status:** complete 2026-12-05 on `task/158-x402-refused` (from `origin/dev` `ef20ef4b`; code `8dc97084`, docs
+`1319ca77`). `ui-reviewer` PASS, `task-verifier` PASS, post-mortem `.claude/learning/146-refused-attempts-in-the-x402-feed.md`.
+Open: `arp_pulse`'s score weighs a `payment-refused` line as a failure (latent, ADR `0210`), the user's decision.
 **ADR:** `0210`.
 **Post-mortem:** `146`.
 **Rules:** `code.md`, `security.md` (the line request's signing site, and the signing table's row for lines),

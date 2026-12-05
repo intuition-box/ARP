@@ -717,6 +717,7 @@ async function refusedFromChain(
         }
         if (rows.length < pageSize) break;
     }
+    // Each pass climbs one level: the outcome, then the context when there is one, then `uses`.
     await fetchLevels(found.map((level) => level.subjectId));
     await fetchLevels([...levels.values()].map((level) => level.subjectId));
     await fetchLevels([...levels.values()].map((level) => level.subjectId));

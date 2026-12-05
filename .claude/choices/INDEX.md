@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-05 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-199 decisions. Newest last. `choices/README.md` says when to write one.
+200 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -249,3 +249,4 @@ Read these before relying on them.
 | [0207](0207-agent-12-is-shown.md) | 2026-12-05 | Accepted | Agent 13579:12 is shown; the measurements of outsiders still count it as ARP's |
 | [0208](0208-the-x402-feed-counts-by-payee-on-one-network.md) | 2026-12-05 | Accepted | The x402 feed counts by payee, on one network |
 | [0209](0209-the-x402-feed-at-pay-time.md) | 2026-12-05 | Accepted | The x402 feed, read by the hook at pay time |
+| [0210](0210-refused-attempts-in-the-x402-feed.md) | 2026-12-05 | Accepted | Refused x402 attempts: a line with no payment, listed apart in the feed |
