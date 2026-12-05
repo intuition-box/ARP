@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-05 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-146 entries, one per completed task. Written by `task-verifier` on a pass.
+147 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -152,3 +152,4 @@
 | [140](140-lines-from-outside.md) | `docs/tasks/152-lines-from-outside.md` | PASS | Lines from outside, measured |
 | [141](141-the-tool-descriptions-directories-score.md) | `docs/tasks/153-the-tool-descriptions-directories-score.md` | PASS | the tool descriptions directories score |
 | [142](142-the-x402-path-for-a-stranger.md) | `docs/tasks/154-the-x402-path-for-a-stranger.md` | PASS | The x402 path, end to end, for someone who isn't us |
+| [143](143-show-agent-12.md) | `docs/tasks/155-show-agent-12.md` | PASS | Agent 13579:12 is shown |
