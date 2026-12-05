@@ -202,6 +202,16 @@ describe('init', () => {
       hooks: [{ type: 'command', if: 'Bash(*skills*)', timeout: 15 }],
     });
     expect(at(hooks, 'PreToolUse', 0, 'hooks', 0, 'async')).toBeUndefined();
+    expect(at(hooks, 'PreToolUse', 0, 'hooks', 0, 'command')).not.toContain('--at-pay');
+    // What ARP's x402 feed holds on an endpoint, before the call (task 157): a URL in a command, or any MCP call.
+    expect(at(hooks, 'PreToolUse', 1)).toEqual({
+      matcher: 'Bash',
+      hooks: [{ type: 'command', command: expect.stringMatching(/hook\.js.* --at-pay$/), if: 'Bash(*http*)', timeout: 5 }],
+    });
+    expect(at(hooks, 'PreToolUse', 2)).toEqual({
+      matcher: '^mcp__',
+      hooks: [{ type: 'command', command: expect.stringMatching(/hook\.js.* --at-pay$/), timeout: 5 }],
+    });
     // Waited on too, so a skill's failure can be answered (ADR `0168`); bounded by the runtime's timeout.
     expect(at(hooks, 'PostToolUseFailure', 0, 'hooks', 0)).toEqual({ type: 'command', command: expect.any(String), timeout: 10 });
     // Stop records the answer and prints nothing (task 109); waited on so `claude -p` does not cancel it.

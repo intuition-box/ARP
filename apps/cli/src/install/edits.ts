@@ -78,6 +78,10 @@ export type HookEvent = {
    * the docs say a call they cannot parse runs the hook regardless.
    */
   if?: string;
+  /** Appended to the command, so two rows of one event can run two different paths of the hook. */
+  args?: string;
+  /** How `init` names the row when it is waited on, when the matcher alone does not say. */
+  label?: string;
 };
 
 /**
@@ -90,6 +94,7 @@ export type HookEvent = {
  * | `PostToolUse` on `Skill`, waited on | the recording, and once per skill per session a request for one closed line at the end of the final reply (task 109, ADR `0179`) |
  * | the same `PostToolUseFailure` row, waited on | a skill's failure is also answered with that skill's lines; the hook bounds its read at 3 s (task 99, ADR `0168`) |
  * | `PreToolUse` on `Bash`, waited on | a skills install, read before it runs (task 98, ADR `0167`) |
+ * | `PreToolUse` on `Bash` naming a URL and on `^mcp__`, waited on, `--at-pay` | what ARP's x402 feed holds on an endpoint the call names, matched locally from a cached copy of the whole feed (task 157, ADR `0209`) |
  * | `Stop`, waited on | reads that line into `outcomes.jsonl`; prints nothing, so it never continues the turn (task 100, ADR `0179`); and the answer to the one sharing question (task 126, ADR `0191`) |
  * | `SessionEnd`, waited on | with sharing on, or agreed once that session, starts `arp share send --auto` detached and returns (task 126, ADR `0191`) |
  * | `SessionStart`, waited on | lines sent since the last session, told once to the agent so it tells the person where they are public (task 147, ADR `0203`); reads two local files, no request |
@@ -106,6 +111,12 @@ export type HookEvent = {
  * entry is all the docs allow; the hook itself says nothing for any other command. Only those
  * commands wait for Node to start; every other `Bash` call does not run the hook at all. Fifteen
  * seconds is the hook's six of GitHub plus Node's start, with room.
+ *
+ * The two `--at-pay` rows (task 157, ADR `0209`): `Bash(*http*)` starts Node only for a command that names a URL, and
+ * every MCP call waits for Node's start; the hook reads the feed only when the arguments hold an http(s) URL, from its
+ * cache when it is under ten minutes old, and gives up at 3 s. The flag keeps the two `Bash` rows apart: a command
+ * that matches both runs the install path once and the x402 path once, never one twice. Five seconds is the 3 s
+ * budget plus Node's start.
  */
 export const CLAUDE_HOOKS: HookSpec = {
   shape: 'nested',
@@ -116,6 +127,9 @@ export const CLAUDE_HOOKS: HookSpec = {
     { name: 'PostToolUse', matcher: '^mcp__', sync: true, timeout: 5 },
     { name: 'PostToolUseFailure', matcher: '*', sync: true },
     { name: 'PreToolUse', matcher: 'Bash', sync: true, timeout: 15, if: 'Bash(*skills*)' },
+    // What ARP's x402 feed holds on an endpoint the call names, before it runs (task 157, ADR `0209`).
+    { name: 'PreToolUse', matcher: 'Bash', sync: true, timeout: 5, if: 'Bash(*http*)', args: '--at-pay', label: 'Bash calls naming a URL' },
+    { name: 'PreToolUse', matcher: '^mcp__', sync: true, timeout: 5, args: '--at-pay' },
     { name: 'Stop', sync: true, timeout: 10 },
     // Only starts `arp share send --auto` detached, when sharing is on (task 126): waited on so it runs before
     // the runtime exits, and it returns at once.
@@ -125,7 +139,7 @@ export const CLAUDE_HOOKS: HookSpec = {
   ],
   entry: (command, event) => ({
     type: 'command',
-    command,
+    command: event.args === undefined ? command : `${command} ${event.args}`,
     ...(event.if === undefined ? {} : { if: event.if }),
     ...(event.sync === true ? {} : { async: true }),
     timeout: event.timeout ?? 10,
