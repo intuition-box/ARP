@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
-## Unreleased
+## 0.0.9 — not yet published
 
 - **A paid x402 call becomes a line you agree to, with no payment field typed** (task 154, ADR `0206`). The hook
   keeps every x402 call an MCP tool or a shell command made in `~/.arp/x402-calls.jsonl` (the URL with its values
