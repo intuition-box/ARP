@@ -1,6 +1,6 @@
 # Task 154 — The x402 path, end to end, for someone who isn't us
 
-**Status:** in progress on `task/154-x402-path`, from `origin/dev` `313978ba`.
+**Status:** complete 2026-12-05 on `task/154-x402-path` (from `origin/dev` `313978ba`), verified by `task-verifier`, post-mortem `.claude/learning/142-the-x402-path-for-a-stranger.md`. C (wallet link) skipped and G (`by_payee`) not done, ADR `0206`. **Acceptance 1, the timed clean-machine run with a real payment, was not run**: it is the user's.
 **ADR:** `0206` (one ADR for the decisions below).
 **Post-mortem:** `142`.
 **Rules:** `code.md`, `security.md` (no new signing site, below), `claims.md`, `portability.md`, `ui.md`,

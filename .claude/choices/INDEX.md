@@ -1,8 +1,8 @@
 # ADR index
 
-**Generated** 2026-12-04 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-05 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-195 decisions. Newest last. `choices/README.md` says when to write one.
+196 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -245,3 +245,4 @@ Read these before relying on them.
 | [0203](0203-ask-to-share-at-the-first-install.md) | 2026-12-04 | Accepted | Ask whether to share at the first install or skill load, and tell the person where a line is public |
 | [0204](0204-what-the-hosted-services-count.md) | 2026-12-04 | Accepted | What the hosted services count, and what they never count |
 | [0205](0205-two-buyer-side-reasons-never-count-against-the-endpoint.md) | 2026-12-04 | Accepted | Two buyer-side reasons, `timed-out` and `proof-only`, never count against the endpoint |
+| [0206](0206-the-x402-path-for-a-stranger.md) | 2026-12-05 | Accepted | The x402 path for a stranger: a paid call proposes its line, and the sponsoring service keeps the feed |

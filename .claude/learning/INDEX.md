@@ -1,8 +1,8 @@
 # Post-mortem index
 
-**Generated** 2026-12-04 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-05 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-145 entries, one per completed task. Written by `task-verifier` on a pass.
+146 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -151,3 +151,4 @@
 | [139](139-the-signal-generator-spec-completed.md) | `docs/tasks/151-the-signal-generator-spec-completed.md` | PASS (round 2) | The signal-generator spec, completed for the adapter's author |
 | [140](140-lines-from-outside.md) | `docs/tasks/152-lines-from-outside.md` | PASS | Lines from outside, measured |
 | [141](141-the-tool-descriptions-directories-score.md) | `docs/tasks/153-the-tool-descriptions-directories-score.md` | PASS | the tool descriptions directories score |
+| [142](142-the-x402-path-for-a-stranger.md) | `docs/tasks/154-the-x402-path-for-a-stranger.md` | PASS | The x402 path, end to end, for someone who isn't us |
