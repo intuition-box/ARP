@@ -3,7 +3,10 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
-## Unreleased
+## 0.0.10 — not yet published
+
+- **A refused x402 payment is not held against the endpoint in `arp_pulse`'s score** (task 159, ADR `0211`,
+  `pulse-score-5`). The x402 feed already counted it apart.
 
 - **What ARP's x402 feed holds, at the moment of paying** (task 157, ADR `0209`). Before an MCP call, or a shell
   command that names a URL, the hook matches every URL in its arguments against ARP's x402 outcomes feed and, when
@@ -28,7 +31,7 @@
   and the hook's sentence at pay time says how many there are. The hook never blocks a call. Needs ARP's sponsoring
   service redeployed: an older one refuses the word as a malformed reason.
 
-## 0.0.9 — not yet published
+## 0.0.9 — published 2026-12-05
 
 - **A paid x402 call becomes a line you agree to, with no payment field typed** (task 154, ADR `0206`). The hook
   keeps every x402 call an MCP tool or a shell command made in `~/.arp/x402-calls.jsonl` (the URL with its values
