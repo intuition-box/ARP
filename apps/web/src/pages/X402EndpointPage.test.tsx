@@ -29,7 +29,7 @@ const record = (over: Record<string, unknown> = {}) => ({
     ...over,
 });
 const FEED = {
-    schema: "arp.x402-outcomes/5",
+    schema: "arp.x402-outcomes/6",
     generated_at: "2026-12-05T09:00:00.000Z",
     records: [
         record(),
@@ -38,6 +38,8 @@ const FEED = {
         {endpoint_canonical: ENDPOINT, outcome: "maybe"},
     ],
     by_endpoint: {[ENDPOINT]: {records: 2, worked: 1, failed: 1, no_delivery: 1, buyer_side: 0, payers: 1, unchecked: 1}},
+    by_payee_network: "eip155:8453",
+    by_payee: {"0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea": {records: 1, worked: 1, failed: 0, no_delivery: 0, buyer_side: 0, payers: 1, unchecked: 1, endpoints: [ENDPOINT]}},
     verified_by: ["0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9"],
 };
 
@@ -61,6 +63,8 @@ describe("X402EndpointPage (task 154)", () => {
         expect(rows[1]?.textContent).toContain("0.001 USDC");
         expect(within(rows[1] as HTMLElement).getByRole("link", {name: `Payment transaction ${TX}`}).getAttribute("href")).toBe(`https://basescan.org/tx/${TX}`);
         expect(within(rows[1] as HTMLElement).getByRole("link", {name: /The line/}).getAttribute("href")).toBe(`/check/wallet/${record().writer}`);
+        // Task 156: the address the payment went to, linked to everything paid to it.
+        expect(within(rows[1] as HTMLElement).getByRole("link", {name: `Everything paid to ${record().pay_to}`}).getAttribute("href")).toBe(`/x402?payee=${record().pay_to}`);
         const counts = screen.getByRole("region", {name: "Counts"});
         expect(counts.textContent).toContain("paying wallets1");
         expect(counts.textContent).toContain("payee not checked1");
@@ -70,7 +74,7 @@ describe("X402EndpointPage (task 154)", () => {
     });
 
     it("says there is no record yet, and how one appears", async () => {
-        serve({...FEED, records: [], by_endpoint: {}, verified_by: undefined});
+        serve({...FEED, records: [], by_endpoint: {}, by_payee: {}, verified_by: undefined});
         at(`?u=${encodeURIComponent("https://nobody.example.com/x")}`);
         expect(await screen.findByRole("heading", {name: "No record yet"})).toBeTruthy();
         expect(screen.getByRole("link", {name: /Pay an endpoint/}).getAttribute("href")).toBe("/start/x402");
