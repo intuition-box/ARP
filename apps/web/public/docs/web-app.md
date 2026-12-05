@@ -17,6 +17,7 @@ flowchart TB
     pulse["/pulse/:owner/:repo/:skill"]
     check["/check/:chainId/:tokenId"]
     x402["/x402?u= one x402 endpoint"]
+    payee["/x402?payee= one x402 payee"]
     docs["/docs"]
 
     home -- "Get started" --> start
@@ -31,6 +32,8 @@ flowchart TB
     check -- "a line" --> agent
     agent -- "x402 records" --> x402
     atom -- "last purchase" --> x402
+    x402 -- "paid to" --> payee
+    payee -- "endpoints" --> x402
 ```
 
 The header has the same links on every page: **Agents**, **Tools**, **Activity** and **Search** on the left, **Get started**, the network switch and the wallet on the right. **Docs** opens these pages.
@@ -84,7 +87,11 @@ Whether an agent has written at least one [line](/docs/lines): **Yes** or **No**
 
 ### `/x402?u=<endpoint>` — one x402 endpoint
 
-What [the x402 outcomes feed](/docs/x402-feed) holds about one endpoint, keyed by its URL with values removed: how many paid calls a line was written about, worked, failed, no delivery, failures on the buyer's side, the paying wallets, and the payee check with its source and date. Then the latest records, each with its amount, its payer, its transaction on the paying chain, and its line among the writer's lines (`/check/wallet/0x…`). A link says what a record does not prove. An agent's line about a paid endpoint links here, and so does an endpoint's **Last purchase** card. With no record, it says how one appears.
+What [the x402 outcomes feed](/docs/x402-feed) holds about one endpoint, keyed by its URL with values removed: how many paid calls a line was written about, worked, failed, no delivery, failures on the buyer's side, the paying wallets, and the payee check with its source and date. Then the latest records, each with its amount, its payer, its transaction on the paying chain, its line among the writer's lines (`/check/wallet/0x…`), and the address it paid, linked to that payee's page when the feed counts it. A link says what a record does not prove. An agent's line about a paid endpoint links here, and so does an endpoint's **Last purchase** card. With no record, it says how one appears.
+
+### `/x402?payee=<address>` — one x402 payee
+
+The same feed by the address the payments went to, the feed's `by_payee`, on one network (Base): the payee's counts, by the same rules as an endpoint's, the endpoints whose own `402` named this address as their payee (each with its own counts, linked to its page), and the latest records paid to it, each with its transaction, its line, its endpoint and its payee check with the date. The address links to the block explorer. A value that is not an address says what the page takes; an address the feed holds nothing for says how a record appears.
 
 ### `/activity`
 
