@@ -124,11 +124,55 @@ ARP's probe reads only the endpoints in its own catalogue, and is not hosted yet
 }
 ```
 
-`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `signed_request` and `signed_by_payer` are below.
+`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `by_payee` and `by_payee_network` ([below](#by-payee)), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `signed_request` and `signed_by_payer` are below.
 
-The schema is `arp.x402-outcomes/5`. `verified_by` was added on 2026-12-05 without a new version: it is one more top-level field, and a reader that does not know it reads the rest unchanged. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. The files published here were built before it and still say `/4`; the next build writes `/5`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
+The schema is `arp.x402-outcomes/6`. Version 6 (2026-12-05) added `by_payee` and `by_payee_network`; no other field changed, so a reader of version 5 reads the rest unchanged. `verified_by` was added on 2026-12-05 to version 5 without a new version: it is one more top-level field. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
 
 `payers` in `by_endpoint` counts distinct paying addresses per `endpoint_canonical`. A writer who pays one endpoint from two addresses counts twice, and nothing in the feed can tell that apart from two writers.
+
+## By payee
+
+`by_payee` holds the same records by the address they paid, the `pay_to` of each transfer, for a reader that keys on the payee rather than on a URL: one seller can serve several endpoints to one address.
+
+```json
+"by_payee_network": "eip155:8453",
+"by_payee": {
+  "0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea": {
+    "records": 1, "worked": 1, "failed": 0, "no_delivery": 0, "buyer_side": 0, "payers": 1, "unchecked": 0,
+    "endpoints": ["https://api.onesource.io/api/chain/block-number"]
+  }
+}
+```
+
+- **The key is the address, checksummed** (EIP-55), whatever case the transfer's log gave.
+- **One network.** `by_payee` counts only the records on `by_payee_network`: Base (`eip155:8453`) in this feed, Base Sepolia (`eip155:84532`) in [the test feed](#the-test-feed). One address on two chains is two accounts, so a payment on another network is never added under it.
+- **The same counting rules as `by_endpoint`.** A record counts only when its `payee_check` is not `unchecked`; the others are in `unchecked` alone. A failure on the buyer's side is in `buyer_side`, never in `failed`. So the two aggregates add up to the same totals over one network.
+- **`endpoints`** lists the `endpoint_canonical` of the counted records, sorted: the endpoints whose own `402`, read by the probe or live, named this address as their payee. An endpoint seen only in an `unchecked` record is not listed: nothing confirmed that it pays to this address.
+
+This site shows one payee at [`/x402?payee=0x…`](/docs/web-app), and an endpoint's page links each record's payee there.
+
+## One payee, one endpoint, with curl and jq
+
+What the feed holds about one payee: its counts, then each record paid to it on `by_payee_network`.
+
+```sh
+FEED=https://arp.intuition.box/feeds/x402-outcomes.json
+PAYEE=0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea
+curl -s "$FEED" | jq -c --arg p "$PAYEE" '. as $f | $f.by_payee[$p], ($f.records[]
+  | select(.network == $f.by_payee_network and (.pay_to | ascii_downcase) == ($p | ascii_downcase))
+  | {endpoint_canonical, outcome, reason, settlement_tx, payee_check, paid_at})'
+```
+
+What the feed holds about one endpoint, keyed by its canonical URL:
+
+```sh
+ENDPOINT=https://api.onesource.io/api/chain/block-number
+curl -s "$FEED" | jq -c --arg e "$ENDPOINT" '.by_endpoint[$e], (.records[]
+  | select(.endpoint_canonical == $e)
+  | {pay_to, outcome, reason, settlement_tx, payee_check, paid_at})'
+```
+
+Both were run on 2026-12-05 against the file `scripts/build/build-x402-feed.ts` wrote that day, which holds one record: the first prints its counts (`records` 1, `worked` 1, `endpoints` the OneSource URL) and the record, `worked`, `payee_check` `live`, paid 2026-12-04; the second prints the same record under OneSource's URL, with its `pay_to`. The address above served schema 5 that day, which has no `by_payee` and no `by_payee_network`: run against it, the second command printed the same, and the first printed `null` and no record. It answers as above once the sponsoring service behind it is redeployed.
 
 ## When a line becomes a record
 

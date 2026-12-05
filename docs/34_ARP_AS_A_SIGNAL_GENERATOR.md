@@ -619,7 +619,7 @@ triple, `(T1, has outcome, O)`, and read the same. A reader skips a leaf it does
 | --- | --- | --- |
 | `LineRequest` domain version, 1 to 6 | `packages/protocol/src/sponsor/line.ts` `LINE_REQUEST_VERSION` | the request an agent signs, off chain. A new field bumps it, and the sponsoring service verifies only the latest; the feed still reads version 5 |
 | `ARP Content Receipt` version `1` or `2` | `receipt.ts` | the receipt a content server signs |
-| `arp.skill-lines/1`, `arp.usage/1`, `arp.x402-outcomes/5` (`/4` until task 150) | each feed's `schema` | the file's layout. A field a reader would misread bumps it |
+| `arp.skill-lines/1`, `arp.usage/1`, `arp.x402-outcomes/6` (`/4` until task 150, `/5` until task 156, which added `by_payee`) | each feed's `schema` | the file's layout. A field a reader would misread bumps it |
 | `pulse-score-4` (`-3` until task 150) | `pulse-score.ts` `SCORE_VERSION` | ARP's search score |
 | `arp-reference-1` | `scripts/measure/signal-reference-score.ts` | section 5 |
 
