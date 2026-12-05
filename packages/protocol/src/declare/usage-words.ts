@@ -23,7 +23,8 @@ export const HAS_OUTCOME_LABEL = "has outcome";
  *   and **never with a payment**: nothing was paid, so nothing backs it but the agent's word.
  *
  * `timed-out` and `proof-only` are the buyer's side of a call ({@link BUYER_SIDE_REASONS}) and never count against the
- * tool. `payment-refused` is in neither set: the x402 feed counts it apart, in `refused` (ADR `0210`).
+ * tool. `payment-refused` is in neither set: the x402 feed counts it apart, in `refused` (ADR `0210`), and `arp_pulse`'s
+ * score gives it no weight (ADR `0211`).
  */
 export const USAGE_REASONS = [
     "missing-key",

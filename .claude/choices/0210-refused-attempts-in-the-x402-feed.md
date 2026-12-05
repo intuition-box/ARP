@@ -87,6 +87,7 @@ is the existing sharing choice (ADR `0191`, `0203`), and "always" covers it.
   This is **latent**: no such line exists on 13579 (the word's atom
   `0x5bc9f094e84d782c92d7b3c630390110254ef5f911b482d5ec0ac82f834a954c` did not exist, read 2026-12-05). Excluding
   it is a score change and a `SCORE_VERSION` bump, which this task was told not to make: the user's decision.
+  **Decided 2026-12-05, task 159, ADR `0211`:** excluded, `pulse-score-5`.
 - **Deploy order.** The sponsoring service must be redeployed before a client sends the word: an older one refuses
   `payment-refused` as a malformed reason, and serves no `GET /line-request?line=`.
 

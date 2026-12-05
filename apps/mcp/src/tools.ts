@@ -349,7 +349,7 @@ export const TOOLS = [
             'answered, nothing usable. `timed-out`: you stopped waiting before any response. `proof-only`: the ' +
             'payment\'s proof came back, the result did not. Those two are your side of the call and never ' +
             'count against the tool. `payment-refused`: an x402 payment was refused before it settled; ARP\'s x402 ' +
-            'feed counts it apart, never as a failure.',
+            'feed counts it apart and the score never counts it.',
         },
         needs: {
           type: 'string',

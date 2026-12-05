@@ -6,7 +6,7 @@
  *  domains are near one another, is read from testnet 13579 the way `arp_pulse` reads it.
  *
  *  It is **a reference, not ARP's verdict**: ARP's own score (`packages/protocol/src/pulse-score.ts`,
- *  `pulse-score-4`) is per search, starts from the search's order, and is never attached to a subject. This
+ *  `pulse-score-5`) is per search, starts from the search's order, and is never attached to a subject. This
  *  is that same formula with the search's order replaced by a neutral prior of 0.5, so a reader holding only
  *  the feed gets a number per skill, and per skill and domain. The weights, the 3-wallet threshold and the
  *  per-wallet rule are `pulse-score.ts`'s own functions, imported, not retyped.

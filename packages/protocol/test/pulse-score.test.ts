@@ -57,7 +57,7 @@ describe("scoreSkill", () => {
             const {score, version} = scoreSkill({rank: 3, total: 10, worked, failed});
             expect(score).toBeGreaterThanOrEqual(0);
             expect(score).toBeLessThanOrEqual(1);
-            expect(version).toBe("pulse-score-4");
+            expect(version).toBe("pulse-score-5");
         }
     });
 
@@ -124,6 +124,12 @@ describe("lineWeight", () => {
         expect(lineWeight(failed("timed-out", "no-delivery"), video())).toBe(1);
     });
 
+    it("never counts a refused payment against the tool, and keeps another reason given with it (ADR 0211)", () => {
+        expect(lineWeight(failed("payment-refused"), video())).toBe(0);
+        expect(lineWeight(failed("payment-refused"), {domain: null, near: new Set(), canProvide: new Set()})).toBe(0);
+        expect(lineWeight(failed("payment-refused", "no-delivery"), video())).toBe(1);
+    });
+
     it("gives a proof no more weight than a declaration today", () => {
         expect(lineWeight({...worked, domain: "video", proven: true}, video())).toBe(1);
     });
@@ -168,6 +174,11 @@ describe("signalOf", () => {
 
     it("leaves three wallets' timed-out lines out of the score, as failures that do not apply", () => {
         const read = usage(...["0xA", "0xB", "0xC"].map((wallet) => line(wallet, ["video"], ["failed"], ["timed-out"])));
+        expect(signalOf(read, video())).toMatchObject({failed: 0, failuresThatDoNotApply: 3, heard: none});
+    });
+
+    it("leaves three wallets' refused payments out of the score, as failures that do not apply", () => {
+        const read = usage(...["0xA", "0xB", "0xC"].map((wallet) => line(wallet, ["video"], ["failed"], ["payment-refused"])));
         expect(signalOf(read, video())).toMatchObject({failed: 0, failuresThatDoNotApply: 3, heard: none});
     });
 

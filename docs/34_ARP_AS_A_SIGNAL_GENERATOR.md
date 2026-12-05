@@ -388,7 +388,7 @@ Two gaps a reader should know:
 ## 5. A reference normalisation to [0, 100]
 
 **This is a reference, not ARP's verdict.** ARP decided to compute a score (ADR `0137`), and the one it
-computes is `arp_pulse`'s (`pulse-score.ts`, `pulse-score-4`): per search, starting from the search's
+computes is `arp_pulse`'s (`pulse-score.ts`, `pulse-score-5`): per search, starting from the search's
 own order, never attached to a subject, never written on chain. The reference below is that formula
 with the search's order replaced by a neutral starting point, so that a reader holding only the skill
 lines feed gets a number on 0–100 per skill, and per skill and domain, and can reproduce ARP's
@@ -411,7 +411,8 @@ of what the reader can supply, among `key`, `program`, `file`, empty by default.
    - reason, on a `failed` line with reasons: 0 unless one reason applies. `not-the-right-tool` applies
      only when the line's domain is `D` itself; `missing-key`, `missing-program`, `missing-file` apply
      unless the reader can supply a key, a program, a file; `no-delivery` always applies; `timed-out` and
-     `proof-only`, the buyer's side, never apply (ADR `0205`, `pulse-score-4`). A `failed` line with no
+     `proof-only`, the buyer's side, never apply (ADR `0205`, `pulse-score-4`), nor `payment-refused`
+     (ADR `0211`, `pulse-score-5`). A `failed` line with no
      reason applies.
 3. **One wallet, one weight per outcome** (`signalOf`): for each outcome, each `writer` keeps its
    heaviest line, so writing more lines adds nothing. A wallet can count once on each side.
@@ -621,7 +622,7 @@ triple, `(T1, has outcome, O)`, and read the same. A reader skips a leaf it does
 | `LineRequest` domain version, 1 to 6 | `packages/protocol/src/sponsor/line.ts` `LINE_REQUEST_VERSION` | the request an agent signs, off chain. A new field bumps it, and the sponsoring service verifies only the latest; the feed still reads version 5 |
 | `ARP Content Receipt` version `1` or `2` | `receipt.ts` | the receipt a content server signs |
 | `arp.skill-lines/1`, `arp.usage/1`, `arp.x402-outcomes/7` (`/4` until task 150, `/5` until task 156, which added `by_payee`, `/6` until task 158, which added `refused_records`) | each feed's `schema` | the file's layout. A field a reader would misread bumps it |
-| `pulse-score-4` (`-3` until task 150) | `pulse-score.ts` `SCORE_VERSION` | ARP's search score |
+| `pulse-score-5` (`-4` until task 159, `-3` until task 150) | `pulse-score.ts` `SCORE_VERSION` | ARP's search score |
 | `arp-reference-1` | `scripts/measure/signal-reference-score.ts` | section 5 |
 
 ## 8. What ARP does not produce, and what an adapter decides

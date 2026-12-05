@@ -30150,7 +30150,7 @@ function lineWeight(line, context, weights = SIGNAL_WEIGHTS) {
     return 0;
   if (line.outcome === "failed" && line.reasons.length > 0) {
     const applies = line.reasons.some((reason) => {
-      if (BUYER_SIDE_REASONS.has(reason))
+      if (BUYER_SIDE_REASONS.has(reason) || reason === PAYMENT_REFUSED)
         return false;
       if (reason === "not-the-right-tool")
         return exact;
@@ -30209,9 +30209,10 @@ function scoreSkill(input) {
     version: SCORE_VERSION
   };
 }
-var SCORE_VERSION = "pulse-score-4", PRIOR_TOP = 0.8, PRIOR_BOTTOM = 0.2, WALLETS_TO_MOVE = 3, NEEDS, SIGNAL_WEIGHTS;
+var SCORE_VERSION = "pulse-score-5", PRIOR_TOP = 0.8, PRIOR_BOTTOM = 0.2, WALLETS_TO_MOVE = 3, NEEDS, SIGNAL_WEIGHTS;
 var init_pulse_score = __esm(() => {
   init_usage_context();
+  init_usage_words();
   NEEDS = {
     "missing-key": "key",
     "missing-program": "program",
@@ -42737,7 +42738,7 @@ var init_tools = __esm(() => {
           reason: {
             type: "string",
             enum: ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only", "payment-refused"],
-            description: "Optional, with `outcome: failed`. Why it failed; one more paid triple per tool. An agent that can " + "supply what was missing is not told this failure concerns it. `no-delivery`: paid, the seller " + "answered, nothing usable. `timed-out`: you stopped waiting before any response. `proof-only`: the " + "payment's proof came back, the result did not. Those two are your side of the call and never " + "count against the tool. `payment-refused`: an x402 payment was refused before it settled; ARP's x402 " + "feed counts it apart, never as a failure."
+            description: "Optional, with `outcome: failed`. Why it failed; one more paid triple per tool. An agent that can " + "supply what was missing is not told this failure concerns it. `no-delivery`: paid, the seller " + "answered, nothing usable. `timed-out`: you stopped waiting before any response. `proof-only`: the " + "payment's proof came back, the result did not. Those two are your side of the call and never " + "count against the tool. `payment-refused`: an x402 payment was refused before it settled; ARP's x402 " + "feed counts it apart and the score never counts it."
           },
           needs: {
             type: "string",

@@ -1,4 +1,5 @@
 import {BUYER_SIDE_REASONS, type UsageOutcome, type UsageReason} from "./declare/usage-context.js";
+import {PAYMENT_REFUSED} from "./declare/usage-words.js";
 import type {PulseUsage} from "./pulse-usage.js";
 
 /**
@@ -19,7 +20,7 @@ import type {PulseUsage} from "./pulse-usage.js";
  *
  * It says how a skill ranks for this search, today, from these signals. It does not say the skill works.
  */
-export const SCORE_VERSION = "pulse-score-4";
+export const SCORE_VERSION = "pulse-score-5";
 const PRIOR_TOP = 0.8;
 const PRIOR_BOTTOM = 0.2;
 
@@ -74,7 +75,9 @@ export type WeighedLine = {domain: string | null; outcome: UsageOutcome; reasons
  * - **Domain**: the same one in full, one above or below at `near`, any other not at all.
  * - **Reason**: a failure for lack of something this person can supply does not concern them. `not-the-right-tool`
  *   counts only in the domain it names. A failure on the buyer's side of the call, `timed-out` or `proof-only`,
- *   concerns nobody's choice of the tool and never counts (ADR `0205`). A failure with no reason counts, as nothing excuses it.
+ *   concerns nobody's choice of the tool and never counts (ADR `0205`). Nor does `payment-refused`: nothing was paid,
+ *   so it is the agent's word about its own payment, not about the tool (ADR `0211`). A failure with no reason counts,
+ *   as nothing excuses it.
  * - **Proof**: a verified receipt multiplies it by `proven`, 1 today. It says two keys talked, not that they are two people.
  */
 export function lineWeight(line: WeighedLine, context: SignalContext, weights = SIGNAL_WEIGHTS): number {
@@ -83,7 +86,7 @@ export function lineWeight(line: WeighedLine, context: SignalContext, weights = 
     if (!exact && !near) return 0;
     if (line.outcome === "failed" && line.reasons.length > 0) {
         const applies = line.reasons.some((reason) => {
-            if (BUYER_SIDE_REASONS.has(reason)) return false;
+            if (BUYER_SIDE_REASONS.has(reason) || reason === PAYMENT_REFUSED) return false;
             if (reason === "not-the-right-tool") return exact;
             const need = NEEDS[reason];
             return need === undefined || !context.canProvide.has(need);
