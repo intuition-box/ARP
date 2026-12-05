@@ -1,7 +1,7 @@
 {
   "test": true,
-  "schema": "arp.x402-outcomes/5",
-  "generated_at": "2026-12-04T09:14:15.871Z",
+  "schema": "arp.x402-outcomes/6",
+  "generated_at": "2026-12-05T14:28:53.122Z",
   "trace": {
     "chain": "eip155:13579",
     "graphql": "https://testnet.intuition.sh/v1/graphql"
@@ -9,7 +9,7 @@
   "networks": [
     "eip155:84532"
   ],
-  "note": "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. It proves the payment and who made it, not what the endpoint delivered. by_endpoint counts a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.",
+  "note": "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.",
   "records": [
     {
       "endpoint": "https://seller.arp.intuition.box/x402-demo/no-delivery",
@@ -141,12 +141,32 @@
       "unchecked": 0
     }
   },
+  "by_payee_network": "eip155:84532",
+  "by_payee": {
+    "0x000000000000000000000000000000000000dEaD": {
+      "records": 1,
+      "worked": 0,
+      "failed": 1,
+      "no_delivery": 1,
+      "buyer_side": 0,
+      "payers": 1,
+      "unchecked": 0,
+      "endpoints": [
+        "https://seller.arp.intuition.box/x402-demo/no-delivery"
+      ]
+    }
+  },
   "skipped": {
-    "count": 2,
+    "count": 3,
     "reasons": {
+      "network eip155:8453 is not read": 1,
       "the endpoint is a loopback or private address": 2
     }
   },
   "truncated": false,
-  "signed_requests_from": "https://sponsor.arp.intuition.box/line-request"
+  "signed_requests_from": "https://sponsor.arp.intuition.box/line-request",
+  "verified_by": [
+    "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+    "0xE596096F4176b682E300d73963e7B04B383C1AA1"
+  ]
 }

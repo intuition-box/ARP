@@ -106,6 +106,8 @@ const feed = await buildX402Feed({
     // ADR `0206`: only the lines ARP's sponsoring service verified, which are the payment levels it created. Its
     // address now and its address before 2026-11-09 (ADR `0149`), from this repo's deployment record.
     verifiers: [deployment.arp.sponsor, deployment.arp.sponsorV1],
+    // ADR `0208`: `by_payee` counts one network. Base in the main feed; Base Sepolia, the test feed's only one, there.
+    ...(test ? {payeeNetwork: "eip155:84532"} : {}),
     generatedAt: new Date().toISOString(),
 });
 

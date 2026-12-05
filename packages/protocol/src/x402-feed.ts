@@ -75,8 +75,16 @@ import type {PayeeSource, X402Terms} from "./x402-terms.js";
  * still public there, and not in this feed. `reason` is the signed request's when one is kept and the writer
  * stands behind it on chain: the chain hangs every reason and every payment of one outcome on that outcome, so
  * two paid lines sharing an outcome cannot be told apart there. Added fields, so the schema stays 5.
+ *
+ * **The same records, by payee** (task 156, ADR `0208`): `by_payee` is keyed by the checksummed `pay_to`, over the
+ * records of one network, `by_payee_network` (Base `eip155:8453` in the main feed): an address is one account per
+ * chain, so two chains are never added under it. It counts as `by_endpoint` does, and lists the canonical endpoints
+ * whose own reading named that address as their payee. Schema 6: a new aggregate a reader checking the schema meets.
  */
-export const X402_FEED_SCHEMA = "arp.x402-outcomes/5";
+export const X402_FEED_SCHEMA = "arp.x402-outcomes/6";
+
+/** The network `by_payee` counts in the main feed (ADR `0208`): Base, the one the main feed reads by default. */
+export const X402_PAYEE_NETWORK = "eip155:8453";
 
 export type X402FeedRecord = {
     /**
@@ -174,6 +182,15 @@ export type X402EndpointSummary = {
     unchecked: number;
 };
 
+/**
+ * One payee's records (ADR `0208`), counted as {@link X402EndpointSummary} is: over the records whose `payee_check` is
+ * not `unchecked`, those in `unchecked` alone.
+ */
+export type X402PayeeSummary = X402EndpointSummary & {
+    /** The canonical endpoints of the counted records, sorted: each one's own reading named this address as its payee. */
+    endpoints: string[];
+};
+
 export type X402Feed = {
     schema: typeof X402_FEED_SCHEMA;
     generated_at: string;
@@ -184,6 +201,10 @@ export type X402Feed = {
     records: X402FeedRecord[];
     /** Keyed by `endpoint_canonical`, so every spelling of one endpoint counts once, old lines included. */
     by_endpoint: Record<string, X402EndpointSummary>;
+    /** The network `by_payee` counts, CAIP-2 (ADR `0208`). */
+    by_payee_network: string;
+    /** Keyed by the checksummed `pay_to`, over the records on `by_payee_network` only. */
+    by_payee: Record<string, X402PayeeSummary>;
     /** Lines that name a payment and are left out, by why. */
     skipped: {count: number; reasons: Record<string, number>};
     /** The read hit a limit, so the feed may miss lines. */
@@ -224,6 +245,8 @@ export type X402FeedConfig = {
      * Absent, every creator counts, as before task 154.
      */
     verifiers?: readonly string[];
+    /** The network `by_payee` counts (ADR `0208`): {@link X402_PAYEE_NETWORK} when absent. */
+    payeeNetwork?: string;
     /** ISO 8601. Passed in, so two builds of one graph differ only here. */
     generatedAt: string;
     pageSize?: number;
@@ -232,7 +255,7 @@ export type X402FeedConfig = {
 
 export const X402_FEED_NOTE =
     "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " +
-    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint counts a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.";
+    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.";
 
 type Level = {
     termId: string;
@@ -570,6 +593,7 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         truncated,
         signedRequestsFrom: config.signedRequests?.source ?? null,
         verifiedBy: config.verifiers ?? null,
+        ...(config.payeeNetwork === undefined ? {} : {payeeNetwork: config.payeeNetwork}),
     });
 }
 
@@ -654,10 +678,38 @@ export async function x402FeedRecordOf(
 
 /** `by_endpoint`, over records already kept (ADR `0189`, `0205`). */
 export function x402EndpointSummaries(records: readonly X402FeedRecord[]): Record<string, X402EndpointSummary> {
-    const byEndpoint: Record<string, X402EndpointSummary> = {};
-    const payersOf = new Map<string, Set<string>>();
+    const groups = summariesBy(records, (record) => record.endpoint_canonical);
+    return Object.fromEntries([...groups].map(([endpoint, {summary}]) => [endpoint, summary]));
+}
+
+/**
+ * `by_payee`, over records already kept (ADR `0208`): those on `network` only, keyed by the checksummed `pay_to`, counted
+ * by the same rules as `by_endpoint`. An address is one account per chain, so a payment on another network is never
+ * added under it.
+ */
+export function x402PayeeSummaries(records: readonly X402FeedRecord[], network: string): Record<string, X402PayeeSummary> {
+    const groups = summariesBy(
+        records.filter((record) => record.network === network),
+        (record) => getAddress(record.pay_to),
+    );
+    return Object.fromEntries([...groups].map(([payee, {summary, endpoints}]) => [payee, {...summary, endpoints: [...endpoints].sort()}]));
+}
+
+/** One summary per key, sorted by key: the counting rules of ADR `0189` and `0205`, shared by both aggregates. */
+function summariesBy(
+    records: readonly X402FeedRecord[],
+    keyOf: (record: X402FeedRecord) => string,
+): Map<string, {summary: X402EndpointSummary; endpoints: Set<string>}> {
+    const groups = new Map<string, {summary: X402EndpointSummary; endpoints: Set<string>; payers: Set<string>}>();
     for (const record of records) {
-        const summary = (byEndpoint[record.endpoint_canonical] ??= {records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0});
+        const at = keyOf(record);
+        const group = groups.get(at) ?? {
+            summary: {records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0},
+            endpoints: new Set<string>(),
+            payers: new Set<string>(),
+        };
+        groups.set(at, group);
+        const {summary} = group;
         // A payment no reading names as the endpoint's is not counted as one to the endpoint (ADR `0189`).
         if (record.payee_check === "unchecked") {
             summary.unchecked += 1;
@@ -667,10 +719,11 @@ export function x402EndpointSummaries(records: readonly X402FeedRecord[]): Recor
         if (buyerSide(record)) summary.buyer_side += 1;
         else summary[record.outcome] += 1;
         if (record.reason?.split(",").includes("no-delivery") === true) summary.no_delivery += 1;
-        payersOf.set(record.endpoint_canonical, (payersOf.get(record.endpoint_canonical) ?? new Set()).add(key(record.payer)));
-        summary.payers = payersOf.get(record.endpoint_canonical)?.size ?? 0;
+        group.payers.add(key(record.payer));
+        summary.payers = group.payers.size;
+        group.endpoints.add(record.endpoint_canonical);
     }
-    return Object.fromEntries(Object.entries(byEndpoint).sort(([a], [b]) => a.localeCompare(b)));
+    return new Map([...groups].sort(([a], [b]) => a.localeCompare(b)).map(([at, {summary, endpoints}]) => [at, {summary, endpoints}]));
 }
 
 /**
@@ -686,6 +739,8 @@ export function assembleX402Feed(params: {
     truncated?: boolean;
     signedRequestsFrom: string | null;
     verifiedBy: readonly string[] | null;
+    /** The network `by_payee` counts: {@link X402_PAYEE_NETWORK} unless a feed names its own, as the test feed does. */
+    payeeNetwork?: string;
 }): X402Feed {
     const records = [...params.records].sort((a, b) => a.written_at.localeCompare(b.written_at) || a.line_id.localeCompare(b.line_id));
     const skipped = params.skipped ?? {};
@@ -697,6 +752,8 @@ export function assembleX402Feed(params: {
         note: X402_FEED_NOTE,
         records,
         by_endpoint: x402EndpointSummaries(records),
+        by_payee_network: params.payeeNetwork ?? X402_PAYEE_NETWORK,
+        by_payee: x402PayeeSummaries(records, params.payeeNetwork ?? X402_PAYEE_NETWORK),
         skipped: {
             count: Object.values(skipped).reduce((sum, n) => sum + n, 0),
             reasons: Object.fromEntries(Object.entries(skipped).sort(([a], [b]) => a.localeCompare(b))),

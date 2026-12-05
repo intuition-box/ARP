@@ -182,6 +182,10 @@ describe("the sponsoring service's feed and a rebuild from the chain (task 154, 
             const chain = await rebuilt(chainLine(0, signed.request), signed);
             expect(chain.records).toEqual(service.records);
             expect(chain.by_endpoint).toEqual(service.by_endpoint);
+            // Task 156, ADR 0208: and the same aggregate by payee.
+            expect(chain.by_payee).toEqual(service.by_payee);
+            expect(Object.keys(chain.by_payee)).toEqual([getAddress(PAY_TO)]);
+            expect(chain.by_payee[getAddress(PAY_TO)]?.endpoints).toEqual([ENDPOINT]);
             expect(chain.verified_by).toEqual(service.verified_by);
             expect(record).toMatchObject({endpoint: CALLED, endpoint_canonical: ENDPOINT, payer: AGENT.address, signed_by_payer: true, payee_check: "live"});
         });
