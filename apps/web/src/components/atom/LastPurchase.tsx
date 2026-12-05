@@ -1,3 +1,5 @@
+import {Link} from "react-router-dom";
+
 import {Hint} from "../brand/Hint";
 import {hasLastPurchaseSource, useLastPurchase} from "../../hooks/use-last-purchase";
 import {formatDay} from "../../lib/atom-page";
@@ -10,6 +12,7 @@ import {
     type LastPurchaseView,
 } from "../../services/last-purchase";
 import {truncateMiddle} from "../../services/trust-format";
+import {x402CanonicalOf, x402EndpointPath} from "../../services/x402-endpoint";
 
 const steel = "text-[color:var(--color-steel)]";
 
@@ -35,11 +38,14 @@ export function LastPurchase({label}: {label: string | null}) {
               ? {status: "pending"}
               : {status: "read", answer: query.data},
     );
-    return <LastPurchaseCard view={view} />;
+    return <LastPurchaseCard view={view} records={x402CanonicalOf(endpoint)} />;
 }
 
-/** The card itself, apart from the read, so a test can hand it each state. */
-export function LastPurchaseCard({view}: {view: LastPurchaseView}) {
+/**
+ * The card itself, apart from the read, so a test can hand it each state. `records`: the endpoint as ARP's x402 feed
+ * keys it, for the link to the lines agents wrote about paying it (task 154), shown in every state.
+ */
+export function LastPurchaseCard({view, records = null}: {view: LastPurchaseView; records?: string | null}) {
     const said = [view.verdict, view.reason, view.delisted ? "delisted" : null]
         .filter((part) => part !== null)
         .join(" · ");
@@ -88,6 +94,13 @@ export function LastPurchaseCard({view}: {view: LastPurchaseView}) {
                     {`${NOHUMANS_SOURCE.licence} ↗`}
                 </a>
             </p>
+            {records === null ? null : (
+                <p className="mt-3 font-mono text-[length:var(--text-body-sm)]">
+                    <Link to={x402EndpointPath(records)} className={linkClass}>
+                        ARP&rsquo;s paid-call records →
+                    </Link>
+                </p>
+            )}
         </section>
     );
 }

@@ -190,6 +190,16 @@ test('line --x402 fills the line from a paid call this machine kept, and says wh
   expect(existsSync(join(dir, '.arp', 'agent-key'))).toBe(false);
 });
 
+test('address prints the agent address, the same each time, and never the key (task 154)', () => {
+  const env = { ARP_HOME: join(dir, '.arp') };
+  const first = arp(['address'], '', env);
+  expect(first.code).toBe(0);
+  expect(first.out.trim()).toMatch(/^0x[0-9a-fA-F]{40}$/);
+  expect(arp(['address'], '', env).out).toBe(first.out);
+  const key = readFileSync(join(dir, '.arp', 'agent-key'), 'utf8').trim();
+  expect(first.out).not.toContain(key.slice(2, 20));
+});
+
 test("the sponsoring service's default is fixed when the bundle is built, never read at run time (task 105)", () => {
   const chunks = join(import.meta.dir, '..', 'dist', 'chunks');
   const bundle = [CLI, ...readdirSync(chunks).map((file) => join(chunks, file))]

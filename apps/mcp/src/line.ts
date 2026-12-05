@@ -37,7 +37,7 @@ import type { Hex } from 'viem';
 
 import { chainId, domainWalk } from './config.js';
 import { domainWords } from './domain-words.js';
-import type { AgentSender } from './desktop/agent-key.js';
+import { agentKeyPath, loadOrCreateAgentKey, type AgentSender } from './desktop/agent-key.js';
 import { agentFor, loopConfig } from './desktop/handlers.js';
 import { sponsorApproval, writeLine, type LineInput, type LineTerms, type LoopConfig, type WrittenLine } from './desktop/loop.js';
 
@@ -341,4 +341,13 @@ export async function writeLineHere(input: LineInput): Promise<WrittenLine & { p
     },
     input,
   );
+}
+
+/**
+ * `arp address`: the address of this machine's agent key, the one that writes its lines (task 154). An x402 payment
+ * from it is accepted as the line writer's own. Created on first use like every other use of the key; the key itself
+ * is never printed.
+ */
+export function agentAddressHere(path: string = agentKeyPath()): string {
+  return loadOrCreateAgentKey(path).address;
 }

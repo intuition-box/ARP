@@ -4,7 +4,9 @@ import {useAgentLines} from "../../hooks/use-agent-lines";
 import {useAtomStanding} from "../../hooks/use-atom-standing";
 import {useDeclaredModules} from "../../hooks/use-declared-modules";
 import {useHashTarget} from "../../hooks/use-hash-target";
+import {useX402Feed} from "../../hooks/use-x402-feed";
 import {fieldGroups} from "../../services/agent-lines";
+import {x402CanonicalOf, x402EndpointPath, x402EndpointsOf} from "../../services/x402-endpoint";
 import {ClaimField} from "../atom/ClaimField";
 import {Empty, Group} from "../atom/ClaimList";
 
@@ -41,6 +43,13 @@ export function AgentClaims({atomId, name}: {atomId: string; name: string}) {
     // The lines the agent wrote, as rows too, so each one has an anchor a link can name (task 146).
     const written = field.filter((group) => group.direction === "out");
     const target = useHashTarget(view !== undefined && lines !== undefined);
+    // A line about a paid endpoint links to that endpoint's records in ARP's x402 feed (task 154).
+    const feed = useX402Feed(written.length > 0);
+    const paidEndpoints = x402EndpointsOf(feed.data);
+    const paidRecords = (label: string | null) => {
+        const canonical = x402CanonicalOf(label);
+        return canonical !== null && paidEndpoints.has(canonical) ? x402EndpointPath(canonical) : null;
+    };
 
     return (
         <>
@@ -76,6 +85,7 @@ export function AgentClaims({atomId, name}: {atomId: string; name: string}) {
                             subject={name}
                             modules={{}}
                             target={target}
+                            paidRecords={paidRecords}
                         />
                     ))}
                     {/* The list keeps the graph's own groups: its rows spell the whole sentence

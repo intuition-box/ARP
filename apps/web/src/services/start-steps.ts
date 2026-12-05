@@ -43,6 +43,11 @@ const CLI = "npx -y @arp-protocol/cli";
 // No "Free for now" step: it read as a selling point the user does not want to push yet
 // (2026-11-03, task 62). The Claude path still carries no chain word (task 45).
 
+/** The endpoint the x402 path suggests trying: OneSource, 0.001 USDC (the user's decision 5, 2026-12-05). */
+export const X402_TRY_ENDPOINT = "https://api.onesource.io/api/chain/block-number";
+
+export const X402_PROMPT = `Pay ${X402_TRY_ENDPOINT} once with my x402 client and tell me what came back.`;
+
 export function stepsFor(profile: StartProfile, signals: StartSignals): StartStep[] {
     // With no local feed configured nothing can see a step done, so none shows "to do" forever:
     // the hosted site has no feed (task 74).
@@ -50,6 +55,10 @@ export function stepsFor(profile: StartProfile, signals: StartSignals): StartSte
     const live = signals.feed === "live";
     const has = (source: ActivityEvent["source"]) =>
         signals.events.some((event) => event.source === source);
+    // A call the hook saw settle an x402 payment (task 154).
+    const paid = signals.events.some(
+        (event) => event.source === "session" && (event.outcome === "paid_worked" || event.outcome === "paid_proof_only" || event.outcome === "paid_no_delivery"),
+    );
 
     switch (profile) {
         case "claude":
@@ -91,6 +100,47 @@ export function stepsFor(profile: StartProfile, signals: StartSignals): StartSte
                     title: "Check what is installed, and that the server answers",
                     done: null,
                     commands: [`${CLI} doctor`],
+                },
+            ];
+        case "x402":
+            // Task 154: one real payment, the line the agent proposes, and the record it becomes. The live parts are
+            // read by the page: the address's USDC on Base, and the feed (`X402Steps`).
+            return [
+                {
+                    id: "x402-install",
+                    title: "Add ARP to Claude Code",
+                    done: observed(live),
+                    commands: [
+                        "claude plugin marketplace add intuition-box/ARP",
+                        "claude plugin install arp@arp",
+                    ],
+                    hint: "Needs Node 22. The hook keeps each paid x402 call on your machine and proposes its line.",
+                },
+                {
+                    id: "x402-fund",
+                    title: "Put about 1 USDC on Base on your agent's address",
+                    done: null,
+                    commands: [`${CLI} address`],
+                    hint: "The line is accepted when the payment comes from the address that writes it. That key holds real funds once you send them: keep the amount small.",
+                },
+                {
+                    id: "x402-pay",
+                    title: "Pay one endpoint once, from that address, with your x402 client",
+                    done: observed(paid),
+                    prompt: X402_PROMPT,
+                    hint: `${X402_TRY_ENDPOINT} costs 0.001 USDC. ARP pays nothing for you: your x402 client signs the payment with the agent key, ~/.arp/agent-key.`,
+                },
+                {
+                    id: "x402-yes",
+                    title: "Say yes to the line it proposes",
+                    // The answer is in the local files the CLI reads, not in the feed this page reads.
+                    done: null,
+                    hint: "It shows what would be public first, the paying wallet included. Sharing \"always\" sends it at the end of the session; \"once\" sends that line alone.",
+                },
+                {
+                    id: "x402-watch",
+                    title: "Watch it reach the feed",
+                    done: null,
                 },
             ];
         case "tool":

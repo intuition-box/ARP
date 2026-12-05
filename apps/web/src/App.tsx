@@ -49,6 +49,10 @@ const DocsPage = lazy(() => import("./pages/DocsPage").then((module) => ({defaul
 const LineCheckPage = lazy(() =>
     import("./pages/LineCheckPage").then((module) => ({default: module.LineCheckPage})),
 );
+/** One x402 endpoint, from ARP's outcomes feed (task 154). */
+const X402EndpointPage = lazy(() =>
+    import("./pages/X402EndpointPage").then((module) => ({default: module.X402EndpointPage})),
+);
 /** The three paths opened from scene 4 of `/` (task 53). */
 const StartPage = lazy(() =>
     import("./pages/StartPage").then((module) => ({default: module.StartPage})),
@@ -184,6 +188,15 @@ function App() {
                             }
                         />
                     ))}
+                    {/* One x402 endpoint's records, from the feed the sponsoring service keeps (task 154). */}
+                    <Route
+                        path="/x402"
+                        element={
+                            <Suspense fallback={<RouteFallback label="x402 endpoint" />}>
+                                <X402EndpointPage />
+                            </Suspense>
+                        }
+                    />
                     {["/docs", "/docs/:slug"].map((path) => (
                         <Route
                             key={path}

@@ -44,6 +44,22 @@ const show = (g: GroupView, modules: Record<string, string[]> = {}) =>
     );
 
 describe("ClaimList's group", () => {
+    it("links a line about a paid endpoint to its records, and no other (task 154)", () => {
+        render(
+            <MemoryRouter>
+                <Group
+                    group={group({rows: [row({tripleId: "0x1", name: "weather", label: "https://api.example.com/w"}), row({tripleId: "0x2"})]})}
+                    subject="agent"
+                    modules={{}}
+                    paidRecords={(label) => (label === "https://api.example.com/w" ? "/x402?u=w" : null)}
+                />
+            </MemoryRouter>,
+        );
+        const links = screen.getAllByRole("link", {name: /Paid-call records/});
+        expect(links).toHaveLength(1);
+        expect(links[0]).toHaveAttribute("href", "/x402?u=w");
+    });
+
     it("reads each row as the whole sentence, with what stands for and against it", () => {
         show(
             group({

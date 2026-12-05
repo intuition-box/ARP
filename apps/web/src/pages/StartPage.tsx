@@ -12,10 +12,11 @@ import {BackLink} from "../components/brand/BackLink";
 import {Hint} from "../components/brand/Hint";
 import {PageLoading} from "../components/brand/PageLoading";
 import {StepCommands} from "../components/onboarding/StepCommands";
+import {X402Fund, X402Watch} from "../components/onboarding/X402Steps";
 import {ChooseCategory} from "../components/tool/ChooseCategory";
 import {useAgentActivity} from "../hooks/use-agent-activity";
 import {controlClass, linkClass} from "../lib/control-class";
-import {START_PATHS, isStartProfile, rememberProfile} from "../lib/start-paths";
+import {ALL_START_PATHS, isStartProfile, rememberProfile} from "../lib/start-paths";
 import type {AgentFeed} from "../services/agent-feed";
 import {useListTool} from "../hooks/use-list-tool";
 import {listToolMessage} from "../services/list-tool";
@@ -52,7 +53,9 @@ export function StartPage({feed}: {feed?: AgentFeed} = {}) {
     const {profile} = useParams();
     const [searchParams] = useSearchParams();
     const activity = useAgentActivity(feed);
-    const path = START_PATHS.find((candidate) => candidate.profile === profile);
+    const path = ALL_START_PATHS.find((candidate) => candidate.profile === profile);
+    // The x402 path's address, typed once, read by two of its steps (task 154).
+    const [x402Address, setX402Address] = useState("");
     const hasId = path?.profile === "agent" && searchParams.get(HAVE_PARAM) === "yes";
     const withWallet = searchParams.get(WITH_PARAM) === "wallet";
     // A form opened from this page takes the focus, since the link that opened it is gone. Decided
@@ -99,7 +102,10 @@ export function StartPage({feed}: {feed?: AgentFeed} = {}) {
                 <>
                     <ol className="flex flex-col border-t border-[color:var(--color-rule-strong)]">
                         {steps.map((step, index) => (
-                            <StepRow key={step.id} step={step} n={index + 1} />
+                            <StepRow key={step.id} step={step} n={index + 1}>
+                                {step.id === "x402-fund" && <X402Fund address={x402Address} onAddress={setX402Address} />}
+                                {step.id === "x402-watch" && <X402Watch address={x402Address} />}
+                            </StepRow>
                         ))}
                     </ol>
                     {path.profile === "agent" && !withWallet && (
@@ -229,7 +235,8 @@ function WalletLink({children}: {children: ReactNode}) {
     );
 }
 
-function StepRow({step, n}: {step: StartStep; n: number}) {
+/** `children`: what a step reads live, under its commands (the x402 path's address and feed, task 154). */
+function StepRow({step, n, children}: {step: StartStep; n: number; children?: ReactNode}) {
     return (
         <li className="grid grid-cols-[2rem_1fr_auto] items-baseline gap-x-4 border-b border-[color:var(--color-rule)] py-5">
             <span className="font-mono text-[length:var(--text-label)] text-[color:var(--color-steel)]">
@@ -248,6 +255,7 @@ function StepRow({step, n}: {step: StartStep; n: number}) {
                         “{step.prompt}”
                     </p>
                 )}
+                {children}
                 {step.id === "find" && <FindTool />}
                 {step.id === "add" && <AddTool />}
                 {step.link !== undefined && (

@@ -1,4 +1,5 @@
 import {render, screen} from "@testing-library/react";
+import {MemoryRouter} from "react-router-dom";
 import {describe, expect, it} from "vitest";
 
 import {LastPurchaseCard} from "../LastPurchase";
@@ -53,5 +54,18 @@ describe("LastPurchaseCard", () => {
         expect(
             screen.getByRole("region", {name: "Last purchase, checked by nohumans.directory"}),
         ).toBeInTheDocument();
+    });
+
+    it("links ARP's own paid-call records of the endpoint, in every state (task 154)", () => {
+        const endpoint = "https://api.example.com/x";
+        render(
+            <MemoryRouter>
+                <LastPurchaseCard view={pending} records={endpoint} />
+            </MemoryRouter>,
+        );
+        expect(screen.getByRole("link", {name: /paid-call records/})).toHaveAttribute(
+            "href",
+            `/x402?u=${encodeURIComponent(endpoint)}`,
+        );
     });
 });

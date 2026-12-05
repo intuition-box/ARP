@@ -54,6 +54,8 @@ usage
                      missing, or that you added; written only if the skill's SKILL.md names it
                      --x402 <tx>  a paid x402 call the hook kept on this machine: every field
                      filled from it, the outcome from the agent's word; the paying wallet is public
+  arp address        this machine's agent address, which writes its lines. Pay an x402 endpoint
+                     from it and the line about the payment is accepted as yours. Never the key
   arp init           add the MCP server and the hook to every runtime found here
   arp uninstall      remove them, and only them
   arp doctor         check what is installed and that the server answers
@@ -280,6 +282,12 @@ async function run(argv: readonly string[]): Promise<number> {
         process.stderr.write(`arp line: ${error instanceof Error ? error.message : String(error)}\n`);
         return 1;
       }
+    }
+    case 'address': {
+      // This machine's agent address: an x402 payment from it is the line writer's own (task 154).
+      const { agentAddressHere } = await import('@arp/mcp/line');
+      process.stdout.write(`${agentAddressHere()}\n`);
+      return EXIT.ok;
     }
     case 'backfill': {
       const { backfill } = await import('@arp/hook/backfill');

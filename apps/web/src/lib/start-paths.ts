@@ -5,7 +5,7 @@
  * A tile carries a title and what to have at hand, nothing else: `rules/ui.md` forbids an
  * explanatory sentence inside a card.
  */
-export type StartProfile = "claude" | "agent" | "tool";
+export type StartProfile = "claude" | "agent" | "tool" | "x402";
 
 export type StartPath = {
     profile: StartProfile;
@@ -20,12 +20,21 @@ export const START_PATHS: readonly StartPath[] = [
     {profile: "tool", title: "I published a tool or a skill", atHand: "its URL", primary: false},
 ];
 
+/**
+ * The x402 path (task 154): for a developer who already pays x402 endpoints. Not a tile on the home page, which keeps
+ * the three launch profiles; it is linked from an endpoint's page and from the docs.
+ */
+export const X402_PATH: StartPath = {profile: "x402", title: "I pay x402 endpoints", atHand: "USDC on Base", primary: false};
+
+/** Every path a `/start/<profile>` address can name. */
+export const ALL_START_PATHS: readonly StartPath[] = [...START_PATHS, X402_PATH];
+
 export function startPathTo(profile: StartProfile): string {
     return `/start/${profile}`;
 }
 
 export function isStartProfile(value: unknown): value is StartProfile {
-    return START_PATHS.some((path) => path.profile === value);
+    return ALL_START_PATHS.some((path) => path.profile === value);
 }
 
 const STORAGE_KEY = "arp.start-profile";

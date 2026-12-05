@@ -1,8 +1,13 @@
-import {render, screen} from "@testing-library/react";
+import {render as rtlRender, screen} from "@testing-library/react";
+import type {ReactElement} from "react";
+import {MemoryRouter} from "react-router-dom";
 import {beforeEach, describe, expect, it, vi} from "vitest";
 
 import {NOHUMANS_SOURCE, type LastPurchaseAnswer} from "../../../services/last-purchase";
 import {LastPurchase, LastPurchaseCard} from "../LastPurchase";
+
+/** The card links ARP's own records of the endpoint (task 154), so it renders inside a router. */
+const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 
 /** The read is the hook's; the card's states come from what the hook answers. */
 const state = vi.hoisted(() => ({

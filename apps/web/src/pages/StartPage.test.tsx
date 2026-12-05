@@ -289,4 +289,36 @@ describe("the start page", () => {
         fireEvent.click(no);
         expect(await screen.findByText("Add ARP to your runtime")).toBeTruthy();
     });
+
+    it("walks the x402 path: the address's USDC on Base, then its record in the feed (task 154)", async () => {
+        const address = "0x56BC52C2A0B863C39dBcBE9aC853f301D79bec42";
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (input: string | URL) =>
+                String(input).includes("base.org")
+                    ? Response.json({result: `0x${(1_000_000).toString(16)}`})
+                    : Response.json({
+                          records: [
+                              {
+                                  payer: address,
+                                  endpoint_canonical: "https://api.onesource.io/api/chain/block-number",
+                                  paid_at: "2026-12-04T10:14:10.000Z",
+                                  outcome: "worked",
+                              },
+                          ],
+                      }),
+            ),
+        );
+        renderWithProviders(<StartPage feed={feedWith([]).feed} />, at("x402"));
+        expect(await screen.findByRole("heading", {name: "I pay x402 endpoints"})).toBeTruthy();
+        expect(screen.getByText(/feed is read for it/)).toBeTruthy();
+        fireEvent.change(screen.getByLabelText("Agent address"), {target: {value: "0x12"}});
+        expect(screen.getByText(/Not an address/)).toBeTruthy();
+        fireEvent.change(screen.getByLabelText("Agent address"), {target: {value: address}});
+        expect(await screen.findByText("1 USDC on Base, read now")).toBeTruthy();
+        expect((await screen.findByRole("link", {name: /endpoint.s records/})).getAttribute("href")).toBe(
+            `/x402?u=${encodeURIComponent("https://api.onesource.io/api/chain/block-number")}`,
+        );
+        vi.unstubAllGlobals();
+    });
 });

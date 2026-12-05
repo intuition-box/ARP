@@ -57,6 +57,7 @@ export function Group({
     subject,
     modules,
     target = null,
+    paidRecords = null,
 }: {
     group: GroupView;
     subject: string;
@@ -64,6 +65,8 @@ export function Group({
     modules: Record<string, string[]>;
     /** The row the URL's fragment names, drawn as selected (task 146). */
     target?: string | null;
+    /** A row's link to its x402 endpoint's records, when ARP's x402 feed holds the endpoint (task 154). */
+    paidRecords?: ((label: string | null) => string | null) | null;
 }) {
     const {factFor} = useSkillFacts();
     return (
@@ -173,6 +176,7 @@ export function Group({
                             {row.line === undefined || row.line === null ? null : (
                                 <span className="font-mono text-[length:var(--text-body-sm)]">{row.line}</span>
                             )}
+                            <PaidRecordsLink href={paidRecords?.(row.label) ?? null} name={row.name} />
                             {row.declaredAt === undefined || row.declaredAt === null ? null : (
                                 <span className="font-mono text-[length:var(--text-body-sm)] whitespace-nowrap tabular-nums text-[color:var(--color-silver)]">
                                     {formatDay(row.declaredAt.slice(0, 10))}
@@ -191,6 +195,16 @@ export function Group({
                 ))}
             </ul>
         </section>
+    );
+}
+
+/** The link from a line to its x402 endpoint's records, or nothing when the feed does not hold the endpoint. */
+function PaidRecordsLink({href, name}: {href: string | null; name: string}) {
+    if (href === null) return null;
+    return (
+        <Link to={href} className={`font-mono text-[length:var(--text-body-sm)] ${linkClass}`} aria-label={`Paid-call records of ${name}`}>
+            x402 records
+        </Link>
     );
 }
 
