@@ -1,0 +1,31 @@
+{
+  "measuredAt": "2026-12-05T14:44:41.805Z",
+  "node": "v22.21.1",
+  "platform": "linux",
+  "results": [
+    {
+      "name": "no flag, an MCP call (the install path, which answers nothing)",
+      "runs": 25,
+      "medianMs": 41.9,
+      "minMs": 36.6,
+      "maxMs": 53.2,
+      "answered": false
+    },
+    {
+      "name": "--at-pay, no URL in the arguments",
+      "runs": 25,
+      "medianMs": 53.1,
+      "minMs": 41.7,
+      "maxMs": 80.7,
+      "answered": false
+    },
+    {
+      "name": "--at-pay, a URL the feed holds, cached feed",
+      "runs": 25,
+      "medianMs": 49.5,
+      "minMs": 39.2,
+      "maxMs": 64.2,
+      "answered": true
+    }
+  ]
+}
