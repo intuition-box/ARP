@@ -158,6 +158,7 @@ Objects:
 | `no-delivery` | `0x3a48b603931eeb02ec51b55272c943755308013b98c44f4255e413963e9f78b7` | 2 |
 | `timed-out` (task 150, read 2026-12-04) | `0xc0fd291b863bdef32131faedfb0371f1f9589b1b109beec0097a2ac12badf680` | **does not exist yet** |
 | `proof-only` (task 150, read 2026-12-04) | `0x72a0d526209e6f957a45a9e8d4d9751cfe9fc9b338658885ae2dc51147bb9813` | **does not exist yet** |
+| `payment-refused` (task 158, read 2026-12-05) | `0x5bc9f094e84d782c92d7b3c630390110254ef5f911b482d5ec0ac82f834a954c` | **does not exist yet** |
 | `tool` (the tree's root) | `0xd6cc02f562e37deba5f949487a3d29fead3f71934d43b41b4fb2fe10c062ca3e` | 36 |
 | `Skill` | `0xba57c5daf6c9b8b7821406db1bff01427b385a4a041f2ddd5cf004e80949610c` | 7 (5 on 1155) |
 | `MCP Server` | `0xb52bb294a1cbf67a3fccc6bc8423e0758a11acfeb60caf6a0465ffca9ec3ae79` | 73 (68 on 1155) |
@@ -184,7 +185,7 @@ On a graph that deletes nothing, free text fragments for ever, so every word is 
 | Part | Values |
 | --- | --- |
 | Outcome | `worked`: the agent used the subject for what it is for, and its task finished with it. Not that the result is right: ARP gives no verdict (ADR `0049`, `0164`). `failed` |
-| Reason, after `failed` | `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool`, `no-delivery` (paid, the seller answered, nothing usable; written with `paid with`), and since task 150 `timed-out` and `proof-only`, the buyer's side, never counted against the subject (ADR `0205`) |
+| Reason, after `failed` | `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool`, `no-delivery` (paid, the seller answered, nothing usable; written with `paid with`), and since task 150 `timed-out` and `proof-only`, the buyer's side, never counted against the subject (ADR `0205`); since task 158 `payment-refused`, an x402 payment refused before it settled, written with no payment and listed apart in the x402 feed (ADR `0210`) |
 | Name, after `needs` or `with` | a program, `^[a-z0-9][a-z0-9._+-]{0,39}$`, or an environment variable's name, `^[A-Z][A-Z0-9_]{2,63}$`, never a value, and only a name the skill's own SKILL.md holds (`declare/line-need.ts`, ADR `0166`) |
 | Domain | a node of ARP's domain tree |
 
@@ -619,7 +620,7 @@ triple, `(T1, has outcome, O)`, and read the same. A reader skips a leaf it does
 | --- | --- | --- |
 | `LineRequest` domain version, 1 to 6 | `packages/protocol/src/sponsor/line.ts` `LINE_REQUEST_VERSION` | the request an agent signs, off chain. A new field bumps it, and the sponsoring service verifies only the latest; the feed still reads version 5 |
 | `ARP Content Receipt` version `1` or `2` | `receipt.ts` | the receipt a content server signs |
-| `arp.skill-lines/1`, `arp.usage/1`, `arp.x402-outcomes/6` (`/4` until task 150, `/5` until task 156, which added `by_payee`) | each feed's `schema` | the file's layout. A field a reader would misread bumps it |
+| `arp.skill-lines/1`, `arp.usage/1`, `arp.x402-outcomes/7` (`/4` until task 150, `/5` until task 156, which added `by_payee`, `/6` until task 158, which added `refused_records`) | each feed's `schema` | the file's layout. A field a reader would misread bumps it |
 | `pulse-score-4` (`-3` until task 150) | `pulse-score.ts` `SCORE_VERSION` | ARP's search score |
 | `arp-reference-1` | `scripts/measure/signal-reference-score.ts` | section 5 |
 

@@ -206,6 +206,11 @@ What each part is worth to you as a reader:
   person: `https://arp.intuition.box/x402?u=<endpoint>`. With the plugin installed, a paid x402 call is
   kept on the machine and its line proposed under the person's sharing choice; `arp line --x402 <tx>`
   writes it by hand, and `arp address` prints the address a payment must come from.
+- **A refused x402 payment** is a line with no payment: `(T3 failed, because, payment-refused)`, about
+  the URL called with its values removed, the `402`'s terms in the signed request when the call showed
+  them. It proves nothing settled and nothing was tried; it is the agent's word. The feed lists it apart
+  in `refused_records` and counts it in `refused`, never in `failed`. The hook keeps one under the tool
+  call's id and proposes its line under the same sharing choice; `arp line --x402 <call id>` writes it.
 - **The closed words** (`has outcome`, `because`, `needs`, `with`, the outcomes and reasons) **are plain
   strings**, so anybody's triple with the same word has the same id. Key on the
   structure, a `has outcome` whose subject is a `uses` line, never on a predicate alone.

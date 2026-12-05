@@ -6068,6 +6068,11 @@ var init_local_state = __esm(() => {
 function isVersionDigest(value) {
   return typeof value === "string" && DIGEST.test(value);
 }
+function versionAtomLabel(digest) {
+  if (!isVersionDigest(digest))
+    throw new Error(`${digest} is not a sha256 digest, 0x and 64 lower-case hex`);
+  return `${VERSION_LABEL_PREFIX}${digest.slice(2)}`;
+}
 function digestOfVersionLabel(label) {
   const match = label === null || label === undefined ? null : LABEL.exec(label);
   return match === null ? null : `0x${match[1]}`;
@@ -6076,7 +6081,7 @@ function manifestOfHashes(files) {
   return [...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map((file) => `${file.sha256}  ${file.path}
 `).join("");
 }
-var DIGEST, LABEL;
+var VERSION_LABEL_PREFIX = "sha256:", DIGEST, LABEL;
 var init_skill_version = __esm(() => {
   DIGEST = /^0x[0-9a-f]{64}$/;
   LABEL = /^sha256:([0-9a-f]{64})$/;
@@ -6271,6 +6276,32 @@ function readCount(source, key) {
   const parsed = typeof value === "number" ? value : typeof value === "string" && /^\d+$/.test(value) ? Number(value) : null;
   return parsed !== null && Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
+function readPath(source, path) {
+  let cursor = source;
+  for (const segment of path) {
+    if (!isRecord(cursor))
+      return null;
+    cursor = cursor[segment];
+  }
+  return cursor ?? null;
+}
+function omitPath(source, path) {
+  const segments = path.split(".");
+  const last = segments.pop();
+  if (last === undefined || !isRecord(source))
+    return null;
+  const clone = structuredClone(source);
+  let cursor = clone;
+  for (const segment of segments) {
+    if (!isRecord(cursor))
+      return null;
+    cursor = cursor[segment];
+  }
+  if (!isRecord(cursor) || !(last in cursor))
+    return null;
+  delete cursor[last];
+  return clone;
+}
 
 // ../../packages/graphql/dist/client.js
 function createGraphqlTransport(config) {
@@ -6449,7 +6480,21 @@ var VAULT_SIDE = `
       total_shares
       current_share_price
       position_count
-    }`, EDGE_SIDE, ATOM_STANDING_QUERY, LISTED_CAPABILITIES_FOR_QUERY;
+    }`, EDGE_SIDE, ATOM_STANDING_QUERY, AGENT_REF_FOR_ATOM_QUERY = `query AgentRefForAtom($atomId: String!) {
+  out: triples(
+    where: {subject_id: {_eq: $atomId}, predicate: {label: {_eq: "same as"}}}
+    limit: 10
+  ) { object { label } }
+  back: triples(
+    where: {object_id: {_eq: $atomId}, predicate: {label: {_eq: "same as"}}}
+    limit: 10
+  ) { subject { label } }
+}`, DECLARED_MODULES_FOR_QUERY = `query DeclaredModulesFor($subjects: [String!], $predicate: String!, $limit: Int!) {
+  triples(
+    where: {subject_id: {_in: $subjects}, predicate_id: {_eq: $predicate}}
+    limit: $limit
+  ) { subject { term_id } object { term_id } object_term { triple { predicate_id subject { term_id } object { label } } } }
+}`, LISTED_CAPABILITIES_FOR_QUERY;
 var init_atom_standing = __esm(() => {
   init_agent();
   EDGE_SIDE = `${VAULT_SIDE}
@@ -6574,6 +6619,78 @@ var OUR_HIERARCHY_QUERY = `query($pid: String!, $who: [String!]!, $curveId: nume
     }
   }
 }`;
+
+// ../../packages/graphql/dist/queries/same-as-subjects.js
+var SAME_AS_SUBJECTS_QUERY = `
+query SameAsSubjects($sameAs: String!, $labels: [String!]!) {
+  triples(where: {predicate_id: {_eq: $sameAs}, object: {label: {_in: $labels}}}, limit: 500) {
+    subject_id
+  }
+}`;
+
+// ../../packages/graphql/dist/queries/recent.js
+var RECENT_QUERY = `
+query RecentDeclarations($uses: String!, $sameAs: String!, $limit: Int!) {
+  triples(
+    where: {
+      predicate_id: {_eq: $uses}
+      subject: {as_subject_triples: {predicate_id: {_eq: $sameAs}}}
+    }
+    order_by: {created_at: desc}
+    limit: $limit
+  ) {
+    term_id
+    created_at
+    transaction_hash
+    subject { term_id label }
+    object { term_id label }
+    object_term { triple { predicate_id subject { term_id label } object { label } } }
+    term {
+      total_assets
+      vaults(where: {curve_id: {_eq: $curveId}}, limit: 1) { position_count }
+    }
+  }
+}`, RECENT_STAKES_QUERY = `
+query RecentStakes($uses: String!, $sameAs: String!, $limit: Int!) {
+  deposits(
+    where: {
+      term: {
+        type: {_eq: "Triple"}
+        triple: {predicate_id: {_eq: $uses}, subject: {as_subject_triples: {predicate_id: {_eq: $sameAs}}}}
+      }
+      assets_after_fees: {_gt: "0"}
+    }
+    order_by: {created_at: desc}
+    limit: $limit
+  ) {
+    id
+    created_at
+    transaction_hash
+    assets_after_fees
+    sender_id
+    receiver_id
+    term { triple { term_id subject { term_id label } object { term_id label } } }
+  }
+  redemptions(
+    where: {
+      term: {
+        type: {_eq: "Triple"}
+        triple: {predicate_id: {_eq: $uses}, subject: {as_subject_triples: {predicate_id: {_eq: $sameAs}}}}
+      }
+    }
+    order_by: {created_at: desc}
+    limit: $limit
+  ) {
+    id
+    created_at
+    transaction_hash
+    assets
+    sender_id
+    receiver_id
+    term { triple { term_id subject { term_id label } object { term_id label } } }
+  }
+}`;
+
 // ../../packages/graphql/dist/queries/registered-tools.js
 var REGISTERED_TOOLS_QUERY = `
 query RegisteredTools($description: String!, $uses: String!, $sameAs: String!, $curveId: numeric!, $limit: Int!, $offset: Int!) {
@@ -6598,6 +6715,101 @@ query RegisteredTools($description: String!, $uses: String!, $sameAs: String!, $
     ) { aggregate { count } }
   }
 }`;
+
+// ../../packages/graphql/dist/queries/term-shape.js
+function backerBreadthQuery(count) {
+  const indexes = Array.from({ length: count }, (_, index) => index);
+  const fields = indexes.map((index) => `a${index}: positions_aggregate(where: {account_id: {_eq: $a${index}}}) { aggregate { count(columns: term_id, distinct: true) } }`).join(`
+  `);
+  const params = indexes.map((index) => `$a${index}: String!`).join(", ");
+  return `query BackerBreadth(${params}) {
+  ${fields}
+}`;
+}
+function termActivityQuery(table) {
+  return `query TermActivity($termId: String!, $curveId: numeric!, $limit: Int!) {
+  rows: ${table}(
+    where: {term_id: {_eq: $termId}, curve_id: {_eq: $curveId}}
+    order_by: {bucket: desc}
+    limit: $limit
+  ) { bucket count volume }
+}`;
+}
+var SHAPE_QUERY = `
+query TermShape($termId: String!, $curveId: numeric!, $limit: Int!) {
+  agg: positions_aggregate(where: {term_id: {_eq: $termId}, curve_id: {_eq: $curveId}}) {
+    aggregate { count sum { shares } }
+  }
+  first: positions(
+    where: {term_id: {_eq: $termId}, curve_id: {_eq: $curveId}}
+    order_by: {created_at: asc}
+    limit: 1
+  ) { created_at }
+  last: positions(
+    where: {term_id: {_eq: $termId}, curve_id: {_eq: $curveId}}
+    order_by: {created_at: desc}
+    limit: 1
+  ) { created_at }
+  backers: positions(
+    where: {term_id: {_eq: $termId}, curve_id: {_eq: $curveId}}
+    order_by: {shares: desc}
+    limit: $limit
+  ) { account_id shares }
+}`, HOLDINGS_QUERY = `
+query AccountHoldings($account: String!, $curveId: numeric!) {
+  held: positions_aggregate(where: {account_id: {_eq: $account}, curve_id: {_eq: $curveId}}) {
+    aggregate { count(columns: term_id, distinct: true) sum { shares } }
+  }
+  deposited: deposits_aggregate(where: {receiver_id: {_eq: $account}, curve_id: {_eq: $curveId}}) {
+    aggregate { sum { assets_after_fees } }
+  }
+  redeemed: redemptions_aggregate(where: {receiver_id: {_eq: $account}, curve_id: {_eq: $curveId}}) {
+    aggregate { sum { assets } }
+  }
+  onAtoms: deposits_aggregate(
+    where: {receiver_id: {_eq: $account}, curve_id: {_eq: $curveId}, vault_type: {_eq: "Atom"}}
+  ) { aggregate { count } }
+  onTriples: deposits_aggregate(
+    where: {receiver_id: {_eq: $account}, curve_id: {_eq: $curveId}, vault_type: {_eq: "Triple"}}
+  ) { aggregate { count } }
+}`, ACCOUNT_ACTIVITY_QUERY = `
+query AccountActivity($account: String!, $curveId: numeric!, $limit: Int!) {
+  deposits(
+    where: {receiver_id: {_eq: $account}, curve_id: {_eq: $curveId}}
+    order_by: {created_at: desc}
+    limit: $limit
+  ) { created_at assets_after_fees }
+  redemptions(
+    where: {receiver_id: {_eq: $account}, curve_id: {_eq: $curveId}}
+    order_by: {created_at: desc}
+    limit: $limit
+  ) { created_at assets }
+  allDeposited: deposits_aggregate(where: {receiver_id: {_eq: $account}, curve_id: {_eq: $curveId}}) {
+    aggregate { sum { assets_after_fees } }
+  }
+  allRedeemed: redemptions_aggregate(where: {receiver_id: {_eq: $account}, curve_id: {_eq: $curveId}}) {
+    aggregate { sum { assets } }
+  }
+}`, TERM_VALUE_QUERY = `query TermValue($termId: String!, $curveId: numeric!, $limit: Int!) {
+  signals(
+    where: {term_id: {_eq: $termId}, curve_id: {_eq: $curveId}}
+    order_by: {created_at: asc}
+    limit: $limit
+  ) { created_at delta deposit_id redemption_id }
+}`, TERM_BACKERS_QUERY = `query TermBackers($termId: String!, $curveId: numeric!, $limit: Int!) {
+  positions(
+    where: {term_id: {_eq: $termId}, curve_id: {_eq: $curveId}}
+    order_by: {shares: desc}
+    limit: $limit
+  ) {
+    shares
+    created_at
+    total_deposit_assets_after_total_fees
+    total_redeem_assets_for_receiver
+    account { id label atom_id }
+  }
+}`;
+
 // ../../packages/graphql/dist/queries/tool-atom.js
 var BY_URL_QUERY = `
 query ToolAtomByUrl($url: String!) {
@@ -6652,6 +6864,21 @@ query SponsoredWallets($uses: String!, $sponsor: String!, $limit: Int!) {
     distinct_on: [term_id, receiver_id]
     limit: $limit
   ) { term_id receiver_id }
+}`, TOOL_WALLETS_QUERY = `
+query ToolWallets($uses: String!, $version: String!, $sameAs: String!, $atomId: String!, $sponsor: String!, $limit: Int!) {
+  deposits(
+    where: {
+      sender_id: {_eq: $sponsor}
+      receiver_id: {_neq: $sponsor}
+      term: {triple: {
+        predicate_id: {_eq: $uses}
+        _or: [{object_id: {_eq: $atomId}}, {object_term: {triple: {subject_id: {_eq: $atomId}, predicate_id: {_eq: $version}}}}]
+        subject: {as_subject_triples: {predicate_id: {_eq: $sameAs}}}
+      }}
+    }
+    order_by: {created_at: asc}
+    limit: $limit
+  ) { receiver_id assets_after_fees }
 }`;
 var init_tool_listing = __esm(() => {
   TOOL_LISTING_QUERY = toolListingQuery(false);
@@ -6700,6 +6927,25 @@ var PULSE_USES_QUERY = `query PulseUses($tools: [String!]!, $uses: String!, $lim
         }
         positions(where: {shares: {_gt: "0"}}) {
             account_id
+        }
+    }
+}`, PULSE_SUBJECT_USES_QUERY = `query PulseSubjectUses($subject: String!, $uses: String!, $limit: Int!) {
+    triples(where: {subject_id: {_eq: $subject}, predicate_id: {_eq: $uses}}, limit: $limit) {
+        object {
+            term_id
+            label
+        }
+        object_term {
+            triple {
+                predicate_id
+                subject {
+                    term_id
+                    label
+                }
+                object {
+                    label
+                }
+            }
         }
     }
 }`, PULSE_QUALIFIERS_QUERY = `query PulseQualifiers($edges: [String!]!, $predicates: [String!]!, $writers: [String!]!, $limit: Int!) {
@@ -6798,6 +7044,17 @@ var PULSE_USES_QUERY = `query PulseUses($tools: [String!]!, $uses: String!, $lim
             label
         }
     }
+}`, WALLET_USES_SUBJECTS_QUERY = `query WalletUsesSubjects($uses: String!, $account: String!, $limit: Int!) {
+    triples(
+        where: {predicate_id: {_eq: $uses}, _or: [{creator_id: {_ilike: $account}}, {positions: {account_id: {_ilike: $account}}}]}
+        order_by: {created_at: desc}
+        limit: $limit
+    ) {
+        subject {
+            term_id
+            label
+        }
+    }
 }`;
 
 // ../../packages/graphql/dist/queries/tool-usage.js
@@ -6876,7 +7133,7 @@ var LEVEL = `term_id
         }
         positions(where: {shares: {_gt: "0"}}) {
             account_id
-        }`, X402_PAYMENT_LEVELS_QUERY, X402_LEVELS_BY_ID_QUERY, X402_REASONS_QUERY;
+        }`, X402_PAYMENT_LEVELS_QUERY, X402_LEVELS_BY_ID_QUERY, X402_REASONS_QUERY, X402_REFUSED_LEVELS_QUERY;
 var init_x402_feed = __esm(() => {
   X402_PAYMENT_LEVELS_QUERY = `query X402PaymentLevels($paidWith: String!, $limit: Int!, $offset: Int!) {
     triples(where: {predicate_id: {_eq: $paidWith}}, order_by: {term_id: asc}, limit: $limit, offset: $offset) {
@@ -6890,6 +7147,11 @@ var init_x402_feed = __esm(() => {
 }`;
   X402_REASONS_QUERY = `query X402Reasons($ids: [String!]!, $because: String!, $limit: Int!) {
     triples(where: {subject_id: {_in: $ids}, predicate_id: {_eq: $because}}, order_by: {term_id: asc}, limit: $limit) {
+        ${LEVEL}
+    }
+}`;
+  X402_REFUSED_LEVELS_QUERY = `query X402RefusedLevels($because: String!, $refused: String!, $limit: Int!, $offset: Int!) {
+    triples(where: {predicate_id: {_eq: $because}, object_id: {_eq: $refused}}, order_by: {term_id: asc}, limit: $limit, offset: $offset) {
         ${LEVEL}
     }
 }`;
@@ -20562,6 +20824,7 @@ var init__esm = __esm(() => {
   init_contract();
   init_transaction();
   init_decodeEventLog();
+  init_decodeFunctionData();
   init_encodeFunctionData();
   init_getAddress();
   init_isAddress();
@@ -20931,8 +21194,16 @@ function isTransactionAbsent(error) {
     return false;
   return error.walk((cause) => cause instanceof TransactionNotFoundError || cause instanceof TransactionReceiptNotFoundError) !== null;
 }
+var ChainUnreadableError;
 var init_chain_errors = __esm(() => {
   init__esm();
+  ChainUnreadableError = class ChainUnreadableError extends Error {
+    constructor(what, cause) {
+      super(`could not read ${what}: ${cause instanceof Error ? cause.message.split(`
+`)[0] : String(cause)}`, { cause });
+      this.name = "ChainUnreadableError";
+    }
+  };
 });
 
 // ../../packages/protocol/dist/sources/erc8004-registry/index.js
@@ -21050,7 +21321,7 @@ var init_erc8004_registry = __esm(() => {
 });
 
 // ../../packages/protocol/dist/sources/intuition/terms.js
-var SAME_AS = "0xbeebfb7d177cbd96ffc239d2196c72ec346efe81f39dc595773f13d83506f5f0", HAS_TYPE = "0xa632a94306ab1d56911cff8c06473659a7caa2dfec6de3921bc23ec8ebf96ced", IMPLEMENT = "0xfa02609bfde5a9a7ba18fa8afc1c42bc643edfaf7d44e3ce9e50835290d03324", ERC8004 = "0x595ba5059b23a9aa4d64deff324ff3d957866715d5b7b8015eebc9009bab78b2", VERSION = "0x9622ec9e9e8265253328648119d02f85234737b991cf34ac9416b163b6e10230", AVAILABLE_ON = "0xa974ce85010776bb6eb81e4492bdb8712f127aa75ae737f02cbe80e72409f7d3", USE = "0x9ddda4ac2477ec6908e9561ab31ccd767bf3642e0ed0531fd61d447badd896ab", COMPATIBLE_WITH = "0xaf3ca6cd6db1cc57c5ae68b1177ba1fd426488bd781494166ab8cb0ed28a6ea3", HAS_TAG = "0x7ec36d201c842dc787b45cb5bb753bea4cf849be3908fb1b0a7d067c3c3cc1f5", HAS_CATEGORY = "0x96c20ddd7f83034666e200aa976cbe2249946bf76a7c66333212be82f284ad4b", IS_A_SUB_DOMAIN_OF = "0x9c2e2f2018dbfaa74fd3fd86cd54a62b16e771936f5d342e3751db8d0c046f80", HAS_TRUST_PROVIDER = "0xdc3c5639b39f9b6553b75b37c47fa4810961392b28956234ba9f401a98f43888", HAS_TRUST_ASSESSMENT = "0x7f455fb041f766c3f24552db4c943888c6778c2475d4f2d434b84ad03298457c", USES = "0x5c0bde1cc696456c0268248c4656acdf9621fdb39e605bc99b0a83dc8ff6e800", TRUST_PREDICATE_IDS, CAPABILITY_PREDICATE_IDS;
+var SAME_AS = "0xbeebfb7d177cbd96ffc239d2196c72ec346efe81f39dc595773f13d83506f5f0", HAS_TYPE = "0xa632a94306ab1d56911cff8c06473659a7caa2dfec6de3921bc23ec8ebf96ced", IMPLEMENT = "0xfa02609bfde5a9a7ba18fa8afc1c42bc643edfaf7d44e3ce9e50835290d03324", ERC8004 = "0x595ba5059b23a9aa4d64deff324ff3d957866715d5b7b8015eebc9009bab78b2", AI_AGENT = "0x800342c0ded1c288e69f39a2dc96d8cff9b242e9f573193e6e0a849e5315d3e9", MCP_SERVER_TYPE = "0xb52bb294a1cbf67a3fccc6bc8423e0758a11acfeb60caf6a0465ffca9ec3ae79", SKILL_TYPE = "0xba57c5daf6c9b8b7821406db1bff01427b385a4a041f2ddd5cf004e80949610c", VERSION = "0x9622ec9e9e8265253328648119d02f85234737b991cf34ac9416b163b6e10230", AVAILABLE_ON = "0xa974ce85010776bb6eb81e4492bdb8712f127aa75ae737f02cbe80e72409f7d3", USE = "0x9ddda4ac2477ec6908e9561ab31ccd767bf3642e0ed0531fd61d447badd896ab", COMPATIBLE_WITH = "0xaf3ca6cd6db1cc57c5ae68b1177ba1fd426488bd781494166ab8cb0ed28a6ea3", HAS_TAG = "0x7ec36d201c842dc787b45cb5bb753bea4cf849be3908fb1b0a7d067c3c3cc1f5", HAS_CATEGORY = "0x96c20ddd7f83034666e200aa976cbe2249946bf76a7c66333212be82f284ad4b", IS_A_SUB_DOMAIN_OF = "0x9c2e2f2018dbfaa74fd3fd86cd54a62b16e771936f5d342e3751db8d0c046f80", HAS_TRUST_PROVIDER = "0xdc3c5639b39f9b6553b75b37c47fa4810961392b28956234ba9f401a98f43888", HAS_TRUST_ASSESSMENT = "0x7f455fb041f766c3f24552db4c943888c6778c2475d4f2d434b84ad03298457c", USES = "0x5c0bde1cc696456c0268248c4656acdf9621fdb39e605bc99b0a83dc8ff6e800", TRUST_PREDICATE_IDS, CAPABILITY_PREDICATE_IDS;
 var init_terms = __esm(() => {
   TRUST_PREDICATE_IDS = [HAS_TRUST_PROVIDER, HAS_TRUST_ASSESSMENT];
   CAPABILITY_PREDICATE_IDS = [
@@ -21429,7 +21700,7 @@ function cohortWhere(name) {
     subject: { _or: [{ label: { _ilike: pattern } }, { value: { thing: { name: { _ilike: pattern } } } }] }
   };
 }
-var DEFAULT_CURVE_ID = "1", DEFAULT_LIST_TIMEOUT_MS = 30000;
+var INTUITION_MAINNET_GRAPHQL = "https://mainnet.intuition.sh/v1/graphql", INTUITION_TESTNET_GRAPHQL = "https://testnet.intuition.sh/v1/graphql", DEFAULT_CURVE_ID = "1", DEFAULT_LIST_TIMEOUT_MS = 30000;
 var init_intuition = __esm(() => {
   init_caip();
   init_dist();
@@ -21451,6 +21722,236 @@ var init_client2 = __esm(() => {
   init_dist();
   init_erc8004_registry();
   init_intuition();
+});
+
+// ../../packages/protocol/dist/assessment.js
+function narrowEvidence(entries) {
+  return entries.filter(isRecord).map((entry) => ({
+    type: readString(entry, "type"),
+    url: readString(entry, "url"),
+    sha256: readString(entry, "sha256")
+  }));
+}
+function narrowDimensions(source) {
+  if (!isRecord(source))
+    return null;
+  const dimensions = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value === "number" && Number.isFinite(value))
+      dimensions[key] = value;
+  }
+  return Object.keys(dimensions).length > 0 ? dimensions : null;
+}
+function narrowSignature(source) {
+  if (!isRecord(source))
+    return null;
+  const signerRaw = readString(source, "signer");
+  const signer = signerRaw !== null && isAddress(signerRaw) ? getAddress(signerRaw) : null;
+  const valueRaw = readString(source, "value");
+  const value = valueRaw !== null && isHex(valueRaw) ? valueRaw : null;
+  const eip712Raw = readRecord(source, "eip712");
+  let eip712 = null;
+  if (eip712Raw !== null) {
+    const domain = readRecord(eip712Raw, "domain");
+    const typesRaw = readRecord(eip712Raw, "types");
+    const primaryType = readString(eip712Raw, "primaryType");
+    if (domain !== null && typesRaw !== null && primaryType !== null) {
+      const types = {};
+      for (const [typeName, members] of Object.entries(typesRaw)) {
+        if (!Array.isArray(members))
+          continue;
+        types[typeName] = members.filter(isRecord).flatMap((member) => {
+          const name = readString(member, "name");
+          const type = readString(member, "type");
+          return name !== null && type !== null ? [{ name, type }] : [];
+        });
+      }
+      eip712 = { domain, types, primaryType };
+    }
+  }
+  const payloadRaw = readRecord(source, "payload");
+  const payload = payloadRaw === null ? null : {
+    canonicalization: readString(payloadRaw, "canonicalization"),
+    hash: readString(payloadRaw, "hash"),
+    excludes: readArray(payloadRaw, "excludes").filter((entry) => typeof entry === "string")
+  };
+  return { alg: readString(source, "alg"), signer, value, eip712, payload };
+}
+function narrowAssessmentDocument(raw) {
+  const agentRaw = readRecord(raw, "agent");
+  const tokenIdRaw = agentRaw === null ? null : agentRaw["tokenId"];
+  const providerRaw = readRecord(raw, "provider");
+  const assessment = readRecord(raw, "assessment");
+  return {
+    agent: agentRaw === null ? null : {
+      chainId: readNumber(agentRaw, "chainId"),
+      tokenId: typeof tokenIdRaw === "string" || typeof tokenIdRaw === "number" ? String(tokenIdRaw) : null,
+      registry: readString(agentRaw, "registry")
+    },
+    provider: providerRaw === null ? null : {
+      id: readString(providerRaw, "id"),
+      name: readString(providerRaw, "name"),
+      url: readString(providerRaw, "url")
+    },
+    score: readNumber(assessment, "score"),
+    scoreScale: readString(assessment, "scoreScale"),
+    riskLevel: readString(assessment, "riskLevel"),
+    lastUpdated: readString(assessment, "lastUpdated"),
+    dimensions: narrowDimensions(readPath(assessment, ["dimensions"])),
+    evidence: narrowEvidence(readArray(assessment, "evidence")),
+    freshness: readRecord(assessment, "freshness") === null ? null : {
+      validUntil: readString(readRecord(assessment, "freshness"), "validUntil"),
+      refreshIntervalSeconds: readNumber(readRecord(assessment, "freshness"), "refreshIntervalSeconds")
+    },
+    signature: narrowSignature(readPath(assessment, ["signature"])),
+    raw
+  };
+}
+async function fetchAssessment(claim, options = {}) {
+  const url = claim.resolverUrl;
+  if (url === null || url.length === 0) {
+    return { status: "error", url: null, error: { kind: "no-resolver-url" } };
+  }
+  const fetchImpl = options.fetch ?? defaultFetch();
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  let response;
+  let body;
+  try {
+    const answer = await guardedFetchText(fetchImpl, url, { method: "GET", headers: { accept: "application/json" } }, {
+      timeoutMs,
+      ...options.maxBodyBytes === undefined ? {} : { maxBytes: options.maxBodyBytes },
+      ...options.allowPrivate === true ? { allowPrivate: true } : {},
+      ...options.resolveHost === undefined ? {} : { resolveHost: options.resolveHost }
+    });
+    if (answer.status === "refused") {
+      return {
+        status: "error",
+        url,
+        error: { kind: "network", message: `not fetched: ${answer.reason}` }
+      };
+    }
+    ({ response, text: body } = answer);
+  } catch (error) {
+    if (error instanceof HttpError && error.kind === "timeout") {
+      return { status: "error", url, error: { kind: "timeout", timeoutMs } };
+    }
+    if (error instanceof HttpError && error.kind === "too-large") {
+      return { status: "error", url, error: { kind: "malformed", message: error.message } };
+    }
+    return {
+      status: "error",
+      url,
+      error: {
+        kind: "network",
+        message: error instanceof Error ? error.message : String(error)
+      }
+    };
+  }
+  if (!response.ok) {
+    return {
+      status: "error",
+      url,
+      error: { kind: "http", status: response.status, statusText: response.statusText }
+    };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch (error) {
+    const contentType = response.headers.get("content-type");
+    const looksLikeMarkup = /^\s*</.test(body);
+    if (looksLikeMarkup) {
+      return {
+        status: "error",
+        url,
+        error: {
+          kind: "not-json",
+          contentType,
+          excerpt: body.slice(0, EXCERPT_LENGTH)
+        }
+      };
+    }
+    return {
+      status: "error",
+      url,
+      error: {
+        kind: "malformed",
+        message: error instanceof Error ? error.message : String(error)
+      }
+    };
+  }
+  if (!isRecord(parsed)) {
+    return {
+      status: "error",
+      url,
+      error: { kind: "malformed", message: "document root is not a JSON object" }
+    };
+  }
+  return {
+    status: "ok",
+    url,
+    httpStatus: response.status,
+    document: narrowAssessmentDocument(parsed)
+  };
+}
+var EXCERPT_LENGTH = 200;
+var init_assessment = __esm(() => {
+  init__esm();
+  init_dist();
+  init_probe();
+});
+
+// ../../packages/protocol/dist/freshness.js
+function parseInstant(value) {
+  if (value === null)
+    return null;
+  const millis = Date.parse(value);
+  return Number.isNaN(millis) ? null : millis;
+}
+function assessFreshness(document, now = new Date) {
+  const assessment = readPath(document, ["assessment"]);
+  if (!isRecord(assessment)) {
+    return { status: "unknown", reason: "document has no assessment object" };
+  }
+  const freshness = readPath(assessment, ["freshness"]);
+  if (!isRecord(freshness)) {
+    return { status: "unknown", reason: "assessment declares no freshness window" };
+  }
+  const validUntilRaw = readString(freshness, "validUntil");
+  if (validUntilRaw === null) {
+    return { status: "unknown", reason: "freshness declares no validUntil" };
+  }
+  const validUntil = parseInstant(validUntilRaw);
+  if (validUntil === null) {
+    return {
+      status: "unknown",
+      reason: `validUntil is not a parsable instant: ${validUntilRaw}`
+    };
+  }
+  const lastUpdated = readString(assessment, "lastUpdated");
+  const lastUpdatedAt = parseInstant(lastUpdated);
+  const nowMillis = now.getTime();
+  const ageSeconds = lastUpdatedAt === null ? null : Math.floor((nowMillis - lastUpdatedAt) / 1000);
+  const deltaSeconds = Math.floor((validUntil - nowMillis) / 1000);
+  if (deltaSeconds >= 0) {
+    return {
+      status: "fresh",
+      validUntil: validUntilRaw,
+      lastUpdated,
+      ageSeconds,
+      secondsRemaining: deltaSeconds
+    };
+  }
+  return {
+    status: "stale",
+    validUntil: validUntilRaw,
+    lastUpdated,
+    ageSeconds,
+    secondsStale: -deltaSeconds
+  };
+}
+var init_freshness = __esm(() => {
+  init_dist();
 });
 
 // ../../packages/protocol/dist/canonicalize.js
@@ -21519,6 +22020,230 @@ var init_canonicalize = __esm(() => {
   };
 });
 
+// ../../packages/protocol/dist/signature.js
+function isConfirmedForProvider(strategy, document) {
+  const providerId = readString(readPath(document, ["provider"]), "id");
+  return providerId !== null && strategy.confirmedProviderIds.includes(providerId);
+}
+function hasExactFields(fields, expected) {
+  if (fields.length !== expected.length)
+    return false;
+  return expected.every((name, index2) => fields[index2]?.name === name);
+}
+function agentCaip19From(document, lowercaseRegistry) {
+  const agent = readPath(document, ["agent"]);
+  if (!isRecord(agent))
+    return null;
+  const chainId = agent["chainId"];
+  const registry = readString(agent, "registry");
+  const tokenId = agent["tokenId"];
+  if (typeof chainId !== "number" || registry === null)
+    return null;
+  if (typeof tokenId !== "string" && typeof tokenId !== "number")
+    return null;
+  const address = lowercaseRegistry ? registry.toLowerCase() : registry;
+  return `eip155:${chainId}/erc721:${address}/${String(tokenId)}`;
+}
+function feedbackAssessmentStrategy(config) {
+  return {
+    id: config.id,
+    confirmedProviderIds: config.confirmedProviderIds,
+    build({ document, contentHash, fields }) {
+      if (!hasExactFields(fields, FEEDBACK_FIELDS))
+        return null;
+      const provider = readString(readPath(document, ["provider"]), config.providerField);
+      const agent = agentCaip19From(document, config.lowercaseRegistry === true);
+      if (provider === null || agent === null)
+        return null;
+      return { provider, agent, contentHash };
+    }
+  };
+}
+function narrowEip712(signature) {
+  const eip712 = readPath(signature, ["eip712"]);
+  if (!isRecord(eip712))
+    return null;
+  const domain = eip712["domain"];
+  const types = eip712["types"];
+  const primaryType = readString(eip712, "primaryType");
+  if (!isRecord(domain) || !isRecord(types) || primaryType === null)
+    return null;
+  const narrowedTypes = {};
+  for (const [typeName, members] of Object.entries(types)) {
+    if (!Array.isArray(members))
+      return null;
+    const narrowedMembers = [];
+    for (const member of members) {
+      const name = readString(member, "name");
+      const type = readString(member, "type");
+      if (name === null || type === null)
+        return null;
+      narrowedMembers.push({ name, type });
+    }
+    narrowedTypes[typeName] = narrowedMembers;
+  }
+  const fields = narrowedTypes[primaryType];
+  if (fields === undefined)
+    return null;
+  return { domain, types: narrowedTypes, primaryType, fields };
+}
+function isSignedExclusionSet(excludes) {
+  return excludes.length === SIGNED_EXCLUSIONS.length && excludes.every((entry, index2) => entry === SIGNED_EXCLUSIONS[index2]);
+}
+function computeContentHash(document, excludes) {
+  let payload = document;
+  for (const path of excludes) {
+    const pruned = omitPath(payload, path);
+    if (pruned === null)
+      return null;
+    payload = pruned;
+  }
+  try {
+    return keccak256(canonicalBytesRfc8785(payload));
+  } catch (error) {
+    if (error instanceof CanonicalizationError)
+      return null;
+    throw error;
+  }
+}
+function unverified(reason, declaredSigner, attempts = []) {
+  return { status: "unverified", reason, declaredSigner, attempts };
+}
+async function verifyAssessmentSignature(document, options = {}) {
+  const signature = readPath(document, ["assessment", "signature"]);
+  if (!isRecord(signature)) {
+    return unverified(ABSENT_SIGNATURE_REASON, null);
+  }
+  const declaredSignerRaw = readString(signature, "signer");
+  const declaredSigner = declaredSignerRaw !== null && isAddress(declaredSignerRaw) ? getAddress(declaredSignerRaw) : null;
+  const alg = readString(signature, "alg");
+  if (alg !== "EIP-712") {
+    return unverified(`unsupported signature alg: ${alg ?? "absent"}`, declaredSigner);
+  }
+  if (declaredSigner === null) {
+    return unverified("signature declares no valid signer address", null);
+  }
+  const value = readString(signature, "value");
+  if (value === null || !isHex(value)) {
+    return unverified("signature value is not hex", declaredSigner);
+  }
+  const eip712 = narrowEip712(signature);
+  if (eip712 === null) {
+    return unverified("signature.eip712 is missing domain, types or primaryType", declaredSigner);
+  }
+  const payload = readPath(signature, ["payload"]);
+  const canonicalization = readString(payload, "canonicalization");
+  if (canonicalization !== null && canonicalization !== "RFC8785") {
+    return unverified(`unsupported canonicalization: ${canonicalization}`, declaredSigner);
+  }
+  const hashAlgorithm = readString(payload, "hash");
+  if (hashAlgorithm !== null && hashAlgorithm !== "keccak256") {
+    return unverified(`unsupported payload hash: ${hashAlgorithm}`, declaredSigner);
+  }
+  const excludesRaw = readArray(payload, "excludes");
+  if (!isSignedExclusionSet(excludesRaw)) {
+    return unverified(`unsupported payload excludes: only ${JSON.stringify(SIGNED_EXCLUSIONS)} is accepted`, declaredSigner);
+  }
+  const contentHash = computeContentHash(document, SIGNED_EXCLUSIONS);
+  if (contentHash === null) {
+    return unverified("could not reconstruct the signed payload: a declared exclusion path is absent or the document is not canonicalisable", declaredSigner);
+  }
+  const strategies = options.strategies ?? DEFAULT_SIGNATURE_STRATEGIES;
+  const attempts = [];
+  let confirmedApplied = null;
+  for (const strategy of strategies) {
+    const confirmedForProvider = isConfirmedForProvider(strategy, document);
+    const message = strategy.build({ document, contentHash, fields: eip712.fields });
+    if (message === null) {
+      attempts.push({
+        strategyId: strategy.id,
+        confirmedForProvider,
+        recovered: null,
+        error: "strategy does not apply to this document shape"
+      });
+      continue;
+    }
+    let recovered;
+    try {
+      recovered = await recoverTypedDataAddress2({
+        domain: eip712.domain,
+        types: eip712.types,
+        primaryType: eip712.primaryType,
+        message,
+        signature: value
+      });
+    } catch (error) {
+      attempts.push({
+        strategyId: strategy.id,
+        confirmedForProvider,
+        recovered: null,
+        error: error instanceof Error ? error.message : String(error)
+      });
+      continue;
+    }
+    attempts.push({ strategyId: strategy.id, confirmedForProvider, recovered });
+    if (recovered === declaredSigner) {
+      return {
+        status: "self-signed",
+        declaredSigner,
+        recovered,
+        strategyId: strategy.id,
+        contentHash
+      };
+    }
+    if (confirmedForProvider && confirmedApplied === null) {
+      confirmedApplied = { strategyId: strategy.id, recovered };
+    }
+  }
+  if (confirmedApplied !== null) {
+    return {
+      status: "mismatch",
+      declaredSigner,
+      recovered: confirmedApplied.recovered,
+      strategyId: confirmedApplied.strategyId,
+      contentHash,
+      attempts
+    };
+  }
+  const providerId = readString(readPath(document, ["provider"]), "id");
+  return unverified(`could not reconstruct the signed payload: no strategy is confirmed for provider ${providerId === null ? "(document declares no provider.id)" : `"${providerId}"`}`, declaredSigner, attempts);
+}
+var FEEDBACK_FIELDS, providerIdCaip19Strategy, providerIdCaip19LowercaseStrategy, providerNameCaip19Strategy, providerUrlCaip19Strategy, DEFAULT_SIGNATURE_STRATEGIES, SIGNED_EXCLUSIONS, ABSENT_SIGNATURE_REASON = "no signature block at assessment.signature";
+var init_signature2 = __esm(() => {
+  init__esm();
+  init_canonicalize();
+  init_dist();
+  FEEDBACK_FIELDS = ["provider", "agent", "contentHash"];
+  providerIdCaip19Strategy = feedbackAssessmentStrategy({
+    id: "provider-id-caip19",
+    confirmedProviderIds: ["deep3-labs"],
+    providerField: "id"
+  });
+  providerIdCaip19LowercaseStrategy = feedbackAssessmentStrategy({
+    id: "provider-id-caip19-lowercase-registry",
+    confirmedProviderIds: [],
+    providerField: "id",
+    lowercaseRegistry: true
+  });
+  providerNameCaip19Strategy = feedbackAssessmentStrategy({
+    id: "provider-name-caip19",
+    confirmedProviderIds: [],
+    providerField: "name"
+  });
+  providerUrlCaip19Strategy = feedbackAssessmentStrategy({
+    id: "provider-url-caip19",
+    confirmedProviderIds: [],
+    providerField: "url"
+  });
+  DEFAULT_SIGNATURE_STRATEGIES = [
+    providerIdCaip19Strategy,
+    providerIdCaip19LowercaseStrategy,
+    providerNameCaip19Strategy,
+    providerUrlCaip19Strategy
+  ];
+  SIGNED_EXCLUSIONS = ["assessment.signature"];
+});
+
 // ../../packages/protocol/dist/profile.js
 async function gather(client, step2, run) {
   const entries = [];
@@ -21544,15 +22269,134 @@ function throwIfTotalFailure(gathered, step2) {
     throw new AllSourcesFailedError(step2, gathered.errors);
   }
 }
+function marketCapableSources(client) {
+  return client.sources.filter((source) => typeof source.getMarkets === "function").map((source) => source.id);
+}
 async function resolveAgent(client, ref) {
   const resolved = resolveRef(ref);
   const gathered = await gather(client, "resolveAgent", (source) => source.resolveAgent(resolved));
   throwIfTotalFailure(gathered, "resolveAgent");
   return gathered.entries.map((entry) => entry.value).find((value) => value !== null) ?? null;
 }
-var AllSourcesFailedError;
+async function getAssessments(client, ref) {
+  const resolved = resolveRef(ref);
+  const gathered = await gather(client, "getAssessments", (source) => source.getAssessments(resolved));
+  throwIfTotalFailure(gathered, "getAssessments");
+  return gathered.entries.flatMap((entry) => entry.value);
+}
+async function getCapabilities2(client, ref) {
+  const resolved = resolveRef(ref);
+  const gathered = await gather(client, "getCapabilities", (source) => source.getCapabilities(resolved));
+  throwIfTotalFailure(gathered, "getCapabilities");
+  return gathered.entries.map((entry) => entry.value);
+}
+async function getMarkets(client, ref) {
+  const resolved = resolveRef(ref);
+  const gathered = await gather(client, "getMarkets", (source) => source.getMarkets === undefined ? null : source.getMarkets(resolved));
+  throwIfTotalFailure(gathered, "getMarkets");
+  return gathered.entries.flatMap((entry) => entry.value);
+}
+function conflictsBetween(identities) {
+  const fields = [
+    { field: "metadata.name", read: (identity) => identity.metadata.name },
+    { field: "metadata.url", read: (identity) => identity.metadata.url },
+    { field: "registrationFile", read: (identity) => identity.registrationFile },
+    { field: "owner", read: (identity) => identity.owner }
+  ];
+  const conflicts = [];
+  for (const { field, read } of fields) {
+    const answers = identities.map((identity) => ({ sourceId: identity.provenance.sourceId, value: read(identity) })).filter((entry) => entry.value !== null);
+    const distinct = new Set(answers.map((entry) => entry.value));
+    if (distinct.size > 1) {
+      conflicts.push({
+        field,
+        entries: answers,
+        note: "sources disagree; both answers kept, no winner picked"
+      });
+    }
+  }
+  return conflicts;
+}
+function documentAgentMismatch(agent, ref) {
+  const expected = toCaip19(ref);
+  if (agent === null || agent.chainId === null || agent.registry === null || agent.tokenId === null) {
+    return `${DOCUMENT_AGENT_MISMATCH_REASON}: it names no complete agent, expected ${expected}`;
+  }
+  const sameRegistry = isAddress(agent.registry) && getAddress(agent.registry) === ref.registry;
+  const sameToken = /^\d+$/.test(agent.tokenId) && BigInt(agent.tokenId) === BigInt(ref.tokenId);
+  if (agent.chainId === ref.chainId && sameRegistry && sameToken)
+    return null;
+  return `${DOCUMENT_AGENT_MISMATCH_REASON}: it names eip155:${agent.chainId}/erc721:${agent.registry}/${agent.tokenId}, expected ${expected}`;
+}
+async function getAgentProfile(client, ref, options = {}) {
+  const resolved = resolveRef(ref);
+  const sourceErrors = [];
+  const identityResults = await gather(client, "resolveAgent", (source) => source.resolveAgent(resolved));
+  sourceErrors.push(...identityResults.errors);
+  const identities = identityResults.entries.flatMap((entry) => entry.value === null ? [] : [entry.value]);
+  const claimResults = await gather(client, "getAssessments", (source) => source.getAssessments(resolved));
+  sourceErrors.push(...claimResults.errors);
+  const claims = claimResults.entries.flatMap((entry) => entry.value);
+  const capabilityResults = await gather(client, "getCapabilities", (source) => source.getCapabilities(resolved));
+  sourceErrors.push(...capabilityResults.errors);
+  const marketResults = await gather(client, "getMarkets", (source) => source.getMarkets === undefined ? null : source.getMarkets(resolved));
+  sourceErrors.push(...marketResults.errors);
+  const markets = marketResults.entries.flatMap((entry) => entry.value);
+  const marketsByHandle = new Map;
+  for (const market of markets) {
+    marketsByHandle.set(`${market.provenance.sourceId}:${market.claimHandle}`, market);
+  }
+  const assessments = [];
+  for (const claim of claims) {
+    const fetch2 = options.skipResolverFetch === true ? {
+      status: "error",
+      url: claim.resolverUrl,
+      error: { kind: "skipped" }
+    } : await fetchAssessment(claim, {
+      fetch: client.fetch,
+      timeoutMs: client.timeoutMs
+    });
+    const raw = fetch2.status === "ok" ? fetch2.document.raw : null;
+    const aboutOther = fetch2.status === "ok" ? documentAgentMismatch(fetch2.document.agent, resolved) : null;
+    assessments.push({
+      claim,
+      fetch: fetch2,
+      signature: raw === null ? {
+        status: "unverified",
+        reason: "no document to verify",
+        declaredSigner: null,
+        attempts: []
+      } : aboutOther !== null ? {
+        status: "unverified",
+        reason: aboutOther,
+        declaredSigner: null,
+        attempts: []
+      } : await verifyAssessmentSignature(raw),
+      freshness: raw === null ? { status: "unknown", reason: "no document to check" } : assessFreshness(raw, options.now),
+      market: claim.sourceHandle === null ? null : marketsByHandle.get(`${claim.provenance.sourceId}:${claim.sourceHandle}`) ?? null
+    });
+  }
+  return {
+    ref: resolved,
+    caip19: toCaip19(resolved),
+    identity: identities[0] ?? null,
+    identities,
+    assessments,
+    capabilities: capabilityResults.entries.map((entry) => entry.value),
+    markets,
+    conflicts: conflictsBetween(identities),
+    sourceErrors,
+    sourcesConsulted: client.sources.map((source) => source.id),
+    marketCapableSources: marketCapableSources(client)
+  };
+}
+var AllSourcesFailedError, DOCUMENT_AGENT_MISMATCH_REASON = "document is about a different agent";
 var init_profile = __esm(() => {
+  init__esm();
+  init_assessment();
   init_caip();
+  init_freshness();
+  init_signature2();
   AllSourcesFailedError = class AllSourcesFailedError extends Error {
     step;
     errors;
@@ -21622,331 +22466,6 @@ var init_listing = __esm(() => {
       this.timedOut = causes.length > 0 && causes.every(isTimeoutError);
     }
   };
-});
-
-// ../../packages/protocol/dist/receipt.js
-function contentReceiptDomain(chainId, version5 = "1") {
-  return { name: "ARP Content Receipt", version: version5, chainId };
-}
-function contentRequestDomain(chainId) {
-  return { name: "ARP Content Request", version: "1", chainId };
-}
-function contentRequestTypedData(atom, nonce, chainId) {
-  return {
-    domain: contentRequestDomain(chainId),
-    types: CONTENT_REQUEST_TYPES,
-    primaryType: "ContentRequest",
-    message: { atom, nonce }
-  };
-}
-async function recoverContentRequester(atom, nonce, chainId, signature) {
-  if (!isHex(signature) || signature.length < 132)
-    return null;
-  try {
-    return await recoverTypedDataAddress2({
-      ...contentRequestTypedData(atom, nonce, chainId),
-      signature
-    });
-  } catch {
-    return null;
-  }
-}
-function contentDigest(bytes) {
-  return sha2563(bytes);
-}
-function contentReceiptTypedData(receipt, chainId) {
-  const message = {
-    atom: receipt.atom,
-    url: receipt.url,
-    path: receipt.path,
-    digest: receipt.digest,
-    to: receipt.to ?? UNAUTHENTICATED,
-    servedAt: BigInt(receipt.servedAt),
-    nonce: receipt.nonce
-  };
-  if (receipt.commit === undefined) {
-    return {
-      domain: contentReceiptDomain(chainId, "1"),
-      types: CONTENT_RECEIPT_TYPES,
-      primaryType: "ContentReceipt",
-      message
-    };
-  }
-  return {
-    domain: contentReceiptDomain(chainId, "2"),
-    types: CONTENT_RECEIPT_TYPES_V2,
-    primaryType: "ContentReceipt",
-    message: { ...message, commit: receipt.commit }
-  };
-}
-async function signContentReceipt(receipt, chainId, signer) {
-  const data = contentReceiptTypedData(receipt, chainId);
-  return {
-    receipt,
-    chainId,
-    node: getAddress(signer.address),
-    signature: await signer.signTypedData(data)
-  };
-}
-function malformed(reason) {
-  return { status: "malformed", reason };
-}
-async function verifyContentReceipt(signed) {
-  const { receipt, chainId, node, signature } = signed;
-  if (!isAddress(node))
-    return malformed("node is not an address");
-  if (!isHex(signature))
-    return malformed("signature is not hex");
-  if (!isHex(receipt.atom) || receipt.atom.length !== 66)
-    return malformed("atom is not bytes32");
-  if (!isHex(receipt.digest) || receipt.digest.length !== 66) {
-    return malformed("digest is not bytes32");
-  }
-  if (!isHex(receipt.nonce) || receipt.nonce.length !== 66)
-    return malformed("nonce is not bytes32");
-  if (receipt.to !== null && !isAddress(receipt.to))
-    return malformed("to is not an address");
-  if (!Number.isInteger(receipt.servedAt) || receipt.servedAt < 0) {
-    return malformed("servedAt is not a unix timestamp");
-  }
-  if (!Number.isInteger(chainId) || chainId <= 0)
-    return malformed("chainId is not a chain id");
-  if (receipt.commit !== undefined && !/^[0-9a-f]{40}$/.test(receipt.commit)) {
-    return malformed("commit is not a 40-character git sha");
-  }
-  const declared = getAddress(node);
-  let recovered;
-  try {
-    recovered = await recoverTypedDataAddress2({
-      ...contentReceiptTypedData(receipt, chainId),
-      signature
-    });
-  } catch (error) {
-    return malformed(error instanceof Error ? error.message : String(error));
-  }
-  if (recovered !== declared)
-    return { status: "mismatch", declared, recovered };
-  return {
-    status: "valid",
-    signer: recovered,
-    namesNobody: receipt.to === null || getAddress(receipt.to) === UNAUTHENTICATED
-  };
-}
-function corroborationOf(receipt, signer, receiver, accepted = []) {
-  const served = receipt.to === null ? UNAUTHENTICATED : getAddress(receipt.to);
-  if (served === UNAUTHENTICATED)
-    return { status: "names-nobody" };
-  const holder = getAddress(receiver);
-  if (served !== holder)
-    return { status: "other-caller", servedTo: served };
-  const who = getAddress(signer);
-  if (who === holder)
-    return { status: "self-signed", signer: holder };
-  if (accepted.some((address) => isAddress(address) && getAddress(address) === who)) {
-    return { status: "second-party", signer: who };
-  }
-  return { status: "unknown-signer", signer: who };
-}
-function receiptMatchesContent(receipt, bytes) {
-  return contentDigest(bytes) === receipt.digest.toLowerCase();
-}
-var CONTENT_RECEIPT_TYPES, CONTENT_RECEIPT_TYPES_V2, CONTENT_REQUEST_TYPES, UNAUTHENTICATED = "0x0000000000000000000000000000000000000000";
-var init_receipt = __esm(() => {
-  init__esm();
-  CONTENT_RECEIPT_TYPES = {
-    ContentReceipt: [
-      { name: "atom", type: "bytes32" },
-      { name: "url", type: "string" },
-      { name: "path", type: "string" },
-      { name: "digest", type: "bytes32" },
-      { name: "to", type: "address" },
-      { name: "servedAt", type: "uint256" },
-      { name: "nonce", type: "bytes32" }
-    ]
-  };
-  CONTENT_RECEIPT_TYPES_V2 = {
-    ContentReceipt: [...CONTENT_RECEIPT_TYPES.ContentReceipt, { name: "commit", type: "string" }]
-  };
-  CONTENT_REQUEST_TYPES = {
-    ContentRequest: [
-      { name: "atom", type: "bytes32" },
-      { name: "nonce", type: "bytes32" }
-    ]
-  };
-});
-
-// ../../packages/protocol/dist/line-evidence.js
-function contentReceiptHash(receipt, chainId) {
-  return hashTypedData(contentReceiptTypedData(receipt, chainId)).toLowerCase();
-}
-var HAS_EVIDENCE_LABEL = "has evidence";
-var init_line_evidence = __esm(() => {
-  init__esm();
-  init_receipt();
-});
-
-// ../../packages/protocol/dist/verify/declaration.js
-function classifyEndpoint(raw) {
-  if (typeof raw !== "string" || raw.trim().length === 0) {
-    return {
-      status: "not-checkable",
-      code: "empty",
-      declared: typeof raw === "string" ? raw : ""
-    };
-  }
-  const declared = raw.trim();
-  if (TEMPLATE.test(declared)) {
-    const placeholder = TEMPLATE.exec(declared)?.[0] ?? "{?}";
-    return { status: "not-checkable", code: "templated", declared, placeholder };
-  }
-  if (!/^https?:\/\//i.test(declared)) {
-    return { status: "not-checkable", code: "non-http-identifier", declared };
-  }
-  let url;
-  try {
-    url = new URL(declared);
-  } catch {
-    return { status: "not-checkable", code: "unparseable-url", declared };
-  }
-  return { status: "probeable", url: url.toString(), declared };
-}
-function normaliseName(value) {
-  const name = typeof value === "string" ? value.trim() : null;
-  return name && name.length > 0 ? name : null;
-}
-function readCapabilities(entry) {
-  const raw = entry["capabilities"];
-  if (!Array.isArray(raw))
-    return [];
-  return raw.filter((value) => typeof value === "string" && value.length > 0);
-}
-function entriesUnder(document, spelling) {
-  if (spelling === "registrations[].endpoints") {
-    const registrations = document["registrations"];
-    if (!Array.isArray(registrations))
-      return [];
-    return registrations.flatMap((registration) => {
-      if (!isRecord(registration))
-        return [];
-      const nested = registration["endpoints"];
-      return Array.isArray(nested) ? nested : [];
-    });
-  }
-  const raw = document[spelling];
-  return Array.isArray(raw) ? raw : [];
-}
-function readDeclaredEndpoints(document) {
-  if (!isRecord(document))
-    return [];
-  const out = [];
-  for (const spelling of SPELLINGS) {
-    for (const entry of entriesUnder(document, spelling)) {
-      if (!isRecord(entry))
-        continue;
-      const name = normaliseName(entry["name"]);
-      out.push({
-        declaredUnder: spelling,
-        name,
-        protocol: name ? KNOWN_PROTOCOLS[name.toLowerCase()] ?? null : null,
-        version: readString(entry, "version"),
-        capabilities: readCapabilities(entry),
-        classification: classifyEndpoint(entry["endpoint"])
-      });
-    }
-  }
-  return out;
-}
-function partitionByCheckability(endpoints) {
-  const probeable = [];
-  const notCheckable = [];
-  for (const endpoint of endpoints) {
-    if (endpoint.classification.status === "probeable")
-      probeable.push(endpoint);
-    else
-      notCheckable.push(endpoint);
-  }
-  return { probeable, notCheckable };
-}
-var SPELLINGS, KNOWN_PROTOCOLS, TEMPLATE;
-var init_declaration = __esm(() => {
-  init_dist();
-  SPELLINGS = [
-    "endpoints",
-    "services",
-    "registrations[].endpoints"
-  ];
-  KNOWN_PROTOCOLS = {
-    mcp: "mcp",
-    a2a: "a2a"
-  };
-  TEMPLATE = /\{[A-Za-z_][A-Za-z0-9_]*\}/;
-});
-
-// ../../packages/protocol/dist/tool-usage.js
-function sumPositions(side) {
-  return side.positionCount ?? 0;
-}
-async function getToolUsage(toolAtomId, config) {
-  const transport = config.transport ?? createGraphqlTransport({
-    url: config.graphqlUrl,
-    fetch: config.fetch ?? defaultFetch(),
-    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  });
-  const attestor = config.attestedBy?.toLowerCase();
-  const data = await transport.request(attestor === undefined ? TOOL_USAGE_QUERY : ATTESTED_TOOL_USAGE_QUERY, {
-    toolId: toolAtomId,
-    uses: USES,
-    curveId: config.curveId === undefined ? DEFAULT_CURVE_ID : String(config.curveId),
-    ...attestor === undefined ? {} : { attestor },
-    version: VERSION
-  });
-  const toolRows = Array.isArray(data["tool"]) ? data["tool"] : [];
-  const tool = toolRows.length > 0 && isRecord(toolRows[0]) ? toolRows[0] : null;
-  const rows = Array.isArray(data["triples"]) ? data["triples"] : [];
-  const edges = [];
-  for (const row of rows) {
-    if (!isRecord(row))
-      continue;
-    const tripleId = readString(row, "term_id");
-    const subject = readRecord(row, "subject");
-    const agentAtomId = subject === null ? null : readString(subject, "term_id");
-    if (tripleId === null || agentAtomId === null)
-      continue;
-    edges.push({
-      tripleId,
-      agent: {
-        atomId: agentAtomId,
-        label: readString(subject, "label"),
-        type: readString(subject, "type")
-      },
-      support: mapMarketSide(row["term"]),
-      oppose: mapMarketSide(row["counter_term"])
-    });
-  }
-  return {
-    toolAtomId,
-    label: tool === null ? null : readString(tool, "label"),
-    pinnedUri: tool === null ? null : readString(tool, "data"),
-    edges,
-    totals: {
-      supportAssets: edges.reduce((t, e) => t + (e.support.totalAssets ?? 0n), 0n),
-      opposeAssets: edges.reduce((t, e) => t + (e.oppose.totalAssets ?? 0n), 0n),
-      supportPositions: edges.reduce((t, e) => t + sumPositions(e.support), 0),
-      opposePositions: edges.reduce((t, e) => t + sumPositions(e.oppose), 0)
-    },
-    provenance: {
-      sourceId: "intuition",
-      kind: "claim",
-      origin: toolAtomId,
-      note: `${edges.length} incoming \`uses\` edges` + (attestor === undefined ? "" : `, attested by ${attestor}`)
-    }
-  };
-}
-var init_tool_usage2 = __esm(() => {
-  init_dist();
-  init_map();
-  init_terms();
-  init_intuition();
 });
 
 // ../../packages/protocol/dist/declare/multivault.js
@@ -22333,6 +22852,1536 @@ var init_multivault = __esm(() => {
   };
 });
 
+// ../../packages/protocol/dist/declare/versioned-use.js
+async function planVersionedUse(params) {
+  const { reads } = params;
+  const label = versionAtomLabel(params.digest);
+  const data = stringToHex(label);
+  const digestAtomId = await reads.atomId(data);
+  const versionTripleId = await reads.tripleId(params.tool, VERSION, digestAtomId);
+  const [atomOn, tripleOn, atomCost, tripleCost, minDeposit] = await Promise.all([
+    reads.termExists(digestAtomId),
+    reads.termExists(versionTripleId),
+    reads.atomCost(),
+    reads.tripleCost(),
+    reads.minDeposit()
+  ]);
+  const calls = [];
+  if (!atomOn) {
+    const value = atomCost + minDeposit;
+    calls.push({ kind: "create-atom", chainId: reads.chainId, to: reads.address, value, data: encodeCreateAtom(data, value), why: `the version ${label}` });
+  }
+  if (!tripleOn) {
+    const value = tripleCost + minDeposit;
+    calls.push({
+      kind: "create-triple",
+      chainId: reads.chainId,
+      to: reads.address,
+      value,
+      data: encodeCreateTriple(params.tool, VERSION, digestAtomId, value),
+      why: `the skill has version ${label}`
+    });
+  }
+  return { digestAtomId, versionTripleId, calls, totalValue: calls.reduce((sum, call2) => sum + call2.value, 0n) };
+}
+var init_versioned_use = __esm(() => {
+  init__esm();
+  init_skill_version();
+  init_terms();
+  init_multivault();
+});
+
+// ../../packages/protocol/dist/receipt.js
+function contentReceiptDomain(chainId, version5 = "1") {
+  return { name: "ARP Content Receipt", version: version5, chainId };
+}
+function contentRequestDomain(chainId) {
+  return { name: "ARP Content Request", version: "1", chainId };
+}
+function contentRequestTypedData(atom, nonce, chainId) {
+  return {
+    domain: contentRequestDomain(chainId),
+    types: CONTENT_REQUEST_TYPES,
+    primaryType: "ContentRequest",
+    message: { atom, nonce }
+  };
+}
+async function recoverContentRequester(atom, nonce, chainId, signature) {
+  if (!isHex(signature) || signature.length < 132)
+    return null;
+  try {
+    return await recoverTypedDataAddress2({
+      ...contentRequestTypedData(atom, nonce, chainId),
+      signature
+    });
+  } catch {
+    return null;
+  }
+}
+function contentDigest(bytes) {
+  return sha2563(bytes);
+}
+function contentReceiptTypedData(receipt, chainId) {
+  const message = {
+    atom: receipt.atom,
+    url: receipt.url,
+    path: receipt.path,
+    digest: receipt.digest,
+    to: receipt.to ?? UNAUTHENTICATED,
+    servedAt: BigInt(receipt.servedAt),
+    nonce: receipt.nonce
+  };
+  if (receipt.commit === undefined) {
+    return {
+      domain: contentReceiptDomain(chainId, "1"),
+      types: CONTENT_RECEIPT_TYPES,
+      primaryType: "ContentReceipt",
+      message
+    };
+  }
+  return {
+    domain: contentReceiptDomain(chainId, "2"),
+    types: CONTENT_RECEIPT_TYPES_V2,
+    primaryType: "ContentReceipt",
+    message: { ...message, commit: receipt.commit }
+  };
+}
+async function signContentReceipt(receipt, chainId, signer) {
+  const data = contentReceiptTypedData(receipt, chainId);
+  return {
+    receipt,
+    chainId,
+    node: getAddress(signer.address),
+    signature: await signer.signTypedData(data)
+  };
+}
+function malformed(reason) {
+  return { status: "malformed", reason };
+}
+async function verifyContentReceipt(signed) {
+  const { receipt, chainId, node, signature } = signed;
+  if (!isAddress(node))
+    return malformed("node is not an address");
+  if (!isHex(signature))
+    return malformed("signature is not hex");
+  if (!isHex(receipt.atom) || receipt.atom.length !== 66)
+    return malformed("atom is not bytes32");
+  if (!isHex(receipt.digest) || receipt.digest.length !== 66) {
+    return malformed("digest is not bytes32");
+  }
+  if (!isHex(receipt.nonce) || receipt.nonce.length !== 66)
+    return malformed("nonce is not bytes32");
+  if (receipt.to !== null && !isAddress(receipt.to))
+    return malformed("to is not an address");
+  if (!Number.isInteger(receipt.servedAt) || receipt.servedAt < 0) {
+    return malformed("servedAt is not a unix timestamp");
+  }
+  if (!Number.isInteger(chainId) || chainId <= 0)
+    return malformed("chainId is not a chain id");
+  if (receipt.commit !== undefined && !/^[0-9a-f]{40}$/.test(receipt.commit)) {
+    return malformed("commit is not a 40-character git sha");
+  }
+  const declared = getAddress(node);
+  let recovered;
+  try {
+    recovered = await recoverTypedDataAddress2({
+      ...contentReceiptTypedData(receipt, chainId),
+      signature
+    });
+  } catch (error) {
+    return malformed(error instanceof Error ? error.message : String(error));
+  }
+  if (recovered !== declared)
+    return { status: "mismatch", declared, recovered };
+  return {
+    status: "valid",
+    signer: recovered,
+    namesNobody: receipt.to === null || getAddress(receipt.to) === UNAUTHENTICATED
+  };
+}
+function corroborationOf(receipt, signer, receiver, accepted = []) {
+  const served = receipt.to === null ? UNAUTHENTICATED : getAddress(receipt.to);
+  if (served === UNAUTHENTICATED)
+    return { status: "names-nobody" };
+  const holder = getAddress(receiver);
+  if (served !== holder)
+    return { status: "other-caller", servedTo: served };
+  const who = getAddress(signer);
+  if (who === holder)
+    return { status: "self-signed", signer: holder };
+  if (accepted.some((address) => isAddress(address) && getAddress(address) === who)) {
+    return { status: "second-party", signer: who };
+  }
+  return { status: "unknown-signer", signer: who };
+}
+function receiptMatchesContent(receipt, bytes) {
+  return contentDigest(bytes) === receipt.digest.toLowerCase();
+}
+var CONTENT_RECEIPT_TYPES, CONTENT_RECEIPT_TYPES_V2, CONTENT_REQUEST_TYPES, UNAUTHENTICATED = "0x0000000000000000000000000000000000000000";
+var init_receipt = __esm(() => {
+  init__esm();
+  CONTENT_RECEIPT_TYPES = {
+    ContentReceipt: [
+      { name: "atom", type: "bytes32" },
+      { name: "url", type: "string" },
+      { name: "path", type: "string" },
+      { name: "digest", type: "bytes32" },
+      { name: "to", type: "address" },
+      { name: "servedAt", type: "uint256" },
+      { name: "nonce", type: "bytes32" }
+    ]
+  };
+  CONTENT_RECEIPT_TYPES_V2 = {
+    ContentReceipt: [...CONTENT_RECEIPT_TYPES.ContentReceipt, { name: "commit", type: "string" }]
+  };
+  CONTENT_REQUEST_TYPES = {
+    ContentRequest: [
+      { name: "atom", type: "bytes32" },
+      { name: "nonce", type: "bytes32" }
+    ]
+  };
+});
+
+// ../../packages/protocol/dist/line-evidence.js
+function contentReceiptHash(receipt, chainId) {
+  return hashTypedData(contentReceiptTypedData(receipt, chainId)).toLowerCase();
+}
+function receiptEvidenceLabel(hash3) {
+  if (!HASH.test(hash3))
+    throw new Error(`${hash3} is not a receipt hash, 0x and 64 lower-case hex`);
+  return `${CONTENT_RECEIPT_EVIDENCE_PREFIX}${hash3}`;
+}
+function receiptHashOfEvidenceLabel(label) {
+  const match = label === null || label === undefined ? null : LABEL2.exec(label);
+  return match === null ? null : match[1];
+}
+function isReceiptHash(value) {
+  return typeof value === "string" && HASH.test(value);
+}
+async function checkReceiptEvidence(params) {
+  const refused = (reason) => ({ status: "refused", reason });
+  const signed = params.signed;
+  if (typeof signed !== "object" || signed === null)
+    return refused("no receipt beside the request");
+  const { receipt, chainId, node, signature } = signed;
+  if (typeof receipt !== "object" || receipt === null)
+    return refused("no receipt beside the request");
+  if (typeof chainId !== "number" || typeof node !== "string" || !isAddress(node) || typeof signature !== "string" || !isHex(signature)) {
+    return refused("the receipt is malformed");
+  }
+  if (!isVersionDigest(params.version))
+    return refused("evidence needs the line's version");
+  const whole = { receipt, chainId, node, signature };
+  const verdict = await verifyContentReceipt(whole);
+  if (verdict.status !== "valid")
+    return refused(`the receipt is ${verdict.status}`);
+  let hash3;
+  try {
+    hash3 = contentReceiptHash(receipt, chainId);
+  } catch {
+    return refused("the receipt is malformed");
+  }
+  if (hash3 !== params.hash.toLowerCase())
+    return refused("the receipt is not the one the request names");
+  if (chainId !== params.chainId)
+    return refused(`the receipt is for chain ${chainId}, the line for ${params.chainId}`);
+  const read = corroborationOf(receipt, verdict.signer, params.agent, params.accepted);
+  if (read.status !== "second-party")
+    return refused(`the receipt is ${read.status}`);
+  if (receipt.atom.toLowerCase() !== params.tool.toLowerCase())
+    return refused("the receipt names another tool");
+  if (receipt.digest.toLowerCase() !== params.version.toLowerCase()) {
+    return refused("the receipt's digest is not the line's version: it was over other files");
+  }
+  return { status: "accepted", hash: hash3, signer: getAddress(verdict.signer) };
+}
+var HAS_EVIDENCE_LABEL = "has evidence", CONTENT_RECEIPT_EVIDENCE_PREFIX = "content-receipt:", HASH, LABEL2;
+var init_line_evidence = __esm(() => {
+  init__esm();
+  init_receipt();
+  init_skill_version();
+  HASH = /^0x[0-9a-f]{64}$/;
+  LABEL2 = /^content-receipt:(0x[0-9a-f]{64})$/;
+});
+
+// ../../packages/protocol/dist/verify/declaration.js
+function classifyEndpoint(raw) {
+  if (typeof raw !== "string" || raw.trim().length === 0) {
+    return {
+      status: "not-checkable",
+      code: "empty",
+      declared: typeof raw === "string" ? raw : ""
+    };
+  }
+  const declared = raw.trim();
+  if (TEMPLATE.test(declared)) {
+    const placeholder = TEMPLATE.exec(declared)?.[0] ?? "{?}";
+    return { status: "not-checkable", code: "templated", declared, placeholder };
+  }
+  if (!/^https?:\/\//i.test(declared)) {
+    return { status: "not-checkable", code: "non-http-identifier", declared };
+  }
+  let url;
+  try {
+    url = new URL(declared);
+  } catch {
+    return { status: "not-checkable", code: "unparseable-url", declared };
+  }
+  return { status: "probeable", url: url.toString(), declared };
+}
+function normaliseName(value) {
+  const name = typeof value === "string" ? value.trim() : null;
+  return name && name.length > 0 ? name : null;
+}
+function readCapabilities(entry) {
+  const raw = entry["capabilities"];
+  if (!Array.isArray(raw))
+    return [];
+  return raw.filter((value) => typeof value === "string" && value.length > 0);
+}
+function entriesUnder(document, spelling) {
+  if (spelling === "registrations[].endpoints") {
+    const registrations = document["registrations"];
+    if (!Array.isArray(registrations))
+      return [];
+    return registrations.flatMap((registration) => {
+      if (!isRecord(registration))
+        return [];
+      const nested = registration["endpoints"];
+      return Array.isArray(nested) ? nested : [];
+    });
+  }
+  const raw = document[spelling];
+  return Array.isArray(raw) ? raw : [];
+}
+function readDeclaredEndpoints(document) {
+  if (!isRecord(document))
+    return [];
+  const out = [];
+  for (const spelling of SPELLINGS) {
+    for (const entry of entriesUnder(document, spelling)) {
+      if (!isRecord(entry))
+        continue;
+      const name = normaliseName(entry["name"]);
+      out.push({
+        declaredUnder: spelling,
+        name,
+        protocol: name ? KNOWN_PROTOCOLS[name.toLowerCase()] ?? null : null,
+        version: readString(entry, "version"),
+        capabilities: readCapabilities(entry),
+        classification: classifyEndpoint(entry["endpoint"])
+      });
+    }
+  }
+  return out;
+}
+function partitionByCheckability(endpoints) {
+  const probeable = [];
+  const notCheckable = [];
+  for (const endpoint of endpoints) {
+    if (endpoint.classification.status === "probeable")
+      probeable.push(endpoint);
+    else
+      notCheckable.push(endpoint);
+  }
+  return { probeable, notCheckable };
+}
+var SPELLINGS, KNOWN_PROTOCOLS, TEMPLATE;
+var init_declaration = __esm(() => {
+  init_dist();
+  SPELLINGS = [
+    "endpoints",
+    "services",
+    "registrations[].endpoints"
+  ];
+  KNOWN_PROTOCOLS = {
+    mcp: "mcp",
+    a2a: "a2a"
+  };
+  TEMPLATE = /\{[A-Za-z_][A-Za-z0-9_]*\}/;
+});
+
+// ../../packages/protocol/dist/verify/host-limiter.js
+class HostLimiter {
+  minGapMs;
+  defaultBackOffMs;
+  now;
+  sleep;
+  nextFreeAt = new Map;
+  queue = new Map;
+  constructor(options = {}) {
+    this.minGapMs = options.minGapMs ?? DEFAULT_MIN_GAP_MS;
+    this.defaultBackOffMs = options.defaultBackOffMs ?? DEFAULT_BACK_OFF_MS;
+    this.now = options.now ?? (() => Date.now());
+    this.sleep = options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  }
+  async run(url, task) {
+    const host = hostOf(url);
+    const previous = this.queue.get(host) ?? Promise.resolve();
+    let release;
+    const mine = new Promise((resolve2) => {
+      release = resolve2;
+    });
+    this.queue.set(host, previous.then(() => mine));
+    await previous;
+    const waitMs = (this.nextFreeAt.get(host) ?? 0) - this.now();
+    if (waitMs > 0)
+      await this.sleep(waitMs);
+    try {
+      return await task();
+    } finally {
+      this.nextFreeAt.set(host, this.now() + this.minGapMs);
+      release();
+    }
+  }
+  backOff(url, retryAfter) {
+    const host = hostOf(url);
+    const until = this.now() + this.parseRetryAfter(retryAfter);
+    this.nextFreeAt.set(host, Math.max(this.nextFreeAt.get(host) ?? 0, until));
+  }
+  nextFreeFor(url) {
+    return this.nextFreeAt.get(hostOf(url)) ?? 0;
+  }
+  parseRetryAfter(value) {
+    if (!value)
+      return this.defaultBackOffMs;
+    const seconds = Number(value.trim());
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.min(seconds * 1000, MAX_BACK_OFF_MS);
+    }
+    const date = Date.parse(value);
+    if (!Number.isNaN(date)) {
+      return Math.min(Math.max(date - this.now(), 0), MAX_BACK_OFF_MS);
+    }
+    return this.defaultBackOffMs;
+  }
+}
+function hostOf(url) {
+  try {
+    return new URL(url).host.toLowerCase();
+  } catch {
+    return `unparseable:${url}`;
+  }
+}
+var DEFAULT_MIN_GAP_MS = 250, DEFAULT_BACK_OFF_MS = 60000, MAX_BACK_OFF_MS;
+var init_host_limiter = __esm(() => {
+  MAX_BACK_OFF_MS = 10 * 60000;
+});
+
+// ../../packages/protocol/dist/verify/subject.js
+function asAgentIdentityAtom(atomId, resolvedFromCaip19) {
+  if (!CAIP19_ERC721.test(resolvedFromCaip19)) {
+    throw new NoAgentIdentityError(resolvedFromCaip19);
+  }
+  return atomId;
+}
+var NoAgentIdentityError;
+var init_subject = __esm(() => {
+  init_identifiers();
+  NoAgentIdentityError = class NoAgentIdentityError extends Error {
+    operatingAccount;
+    constructor(operatingAccount) {
+      super(`this agent has no ERC-8004 identity atom, only the operating account ` + `${operatingAccount}. A \`uses\` edge must carry the registration-derived atom ` + `(ADR 0032); mint the agent into the canonical registry first (ADR 0027). ` + `Writing the edge on the account would be permanent and unreadable.`);
+      this.name = "NoAgentIdentityError";
+      this.operatingAccount = operatingAccount;
+    }
+  };
+});
+
+// ../../packages/protocol/dist/tool-usage.js
+function sumPositions(side) {
+  return side.positionCount ?? 0;
+}
+async function getToolUsage(toolAtomId, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const attestor = config.attestedBy?.toLowerCase();
+  const data = await transport.request(attestor === undefined ? TOOL_USAGE_QUERY : ATTESTED_TOOL_USAGE_QUERY, {
+    toolId: toolAtomId,
+    uses: USES,
+    curveId: config.curveId === undefined ? DEFAULT_CURVE_ID : String(config.curveId),
+    ...attestor === undefined ? {} : { attestor },
+    version: VERSION
+  });
+  const toolRows = Array.isArray(data["tool"]) ? data["tool"] : [];
+  const tool = toolRows.length > 0 && isRecord(toolRows[0]) ? toolRows[0] : null;
+  const rows = Array.isArray(data["triples"]) ? data["triples"] : [];
+  const edges = [];
+  for (const row of rows) {
+    if (!isRecord(row))
+      continue;
+    const tripleId = readString(row, "term_id");
+    const subject = readRecord(row, "subject");
+    const agentAtomId = subject === null ? null : readString(subject, "term_id");
+    if (tripleId === null || agentAtomId === null)
+      continue;
+    edges.push({
+      tripleId,
+      agent: {
+        atomId: agentAtomId,
+        label: readString(subject, "label"),
+        type: readString(subject, "type")
+      },
+      support: mapMarketSide(row["term"]),
+      oppose: mapMarketSide(row["counter_term"])
+    });
+  }
+  return {
+    toolAtomId,
+    label: tool === null ? null : readString(tool, "label"),
+    pinnedUri: tool === null ? null : readString(tool, "data"),
+    edges,
+    totals: {
+      supportAssets: edges.reduce((t, e) => t + (e.support.totalAssets ?? 0n), 0n),
+      opposeAssets: edges.reduce((t, e) => t + (e.oppose.totalAssets ?? 0n), 0n),
+      supportPositions: edges.reduce((t, e) => t + sumPositions(e.support), 0),
+      opposePositions: edges.reduce((t, e) => t + sumPositions(e.oppose), 0)
+    },
+    provenance: {
+      sourceId: "intuition",
+      kind: "claim",
+      origin: toolAtomId,
+      note: `${edges.length} incoming \`uses\` edges` + (attestor === undefined ? "" : `, attested by ${attestor}`)
+    }
+  };
+}
+var init_tool_usage2 = __esm(() => {
+  init_dist();
+  init_map();
+  init_terms();
+  init_intuition();
+});
+
+// ../../packages/protocol/dist/registration-file.js
+function clean2(value) {
+  const trimmed = (value ?? "").trim();
+  return trimmed === "" ? null : trimmed;
+}
+function buildRegistrationFile(input) {
+  const name = clean2(input.name);
+  if (name === null) {
+    throw new TypeError("A registration file needs a name; an unnamed identity reads as absent.");
+  }
+  const services = [];
+  const web = clean2(input.webEndpoint);
+  if (web !== null)
+    services.push({ name: "web", endpoint: web });
+  for (const service of input.services ?? []) {
+    const endpoint = clean2(service.endpoint);
+    const label = clean2(service.name);
+    if (endpoint !== null && label !== null)
+      services.push({ name: label, endpoint });
+  }
+  return {
+    type: REGISTRATION_V1_TYPE,
+    name,
+    description: clean2(input.description),
+    image: clean2(input.image),
+    services,
+    registrations: [
+      {
+        agentId: input.agentId ?? null,
+        agentRegistry: `eip155:${input.chainId}:${input.registry}`
+      }
+    ],
+    active: true,
+    x402Support: false,
+    supportedTrust: ["reputation"]
+  };
+}
+function serialiseRegistrationFile(file) {
+  const out = { type: file.type, name: file.name };
+  if (file.description !== null)
+    out["description"] = file.description;
+  if (file.image !== null)
+    out["image"] = file.image;
+  out["services"] = file.services;
+  out["registrations"] = file.registrations;
+  out["active"] = file.active;
+  out["x402Support"] = file.x402Support;
+  out["supportedTrust"] = file.supportedTrust;
+  return JSON.stringify(out);
+}
+function toRegistrationDataUri(file) {
+  const json = serialiseRegistrationFile(file);
+  const bytes = new TextEncoder().encode(json);
+  let binary = "";
+  for (const byte of bytes)
+    binary += String.fromCharCode(byte);
+  return `data:application/json;base64,${btoa(binary)}`;
+}
+function toRegistrationUrl(url) {
+  const trimmed = url.trim();
+  if (trimmed === "")
+    throw new TypeError("A hosted registration file needs a URL.");
+  return trimmed;
+}
+function registrationUriBytes(uri) {
+  return new TextEncoder().encode(uri).length;
+}
+var REGISTRATION_V1_TYPE = "https://eips.ethereum.org/EIPS/eip-8004#registration-v1";
+
+// ../../packages/protocol/dist/declare/line-need.js
+function needKindOf(name) {
+  if (PROGRAM_NAME.test(name))
+    return "program";
+  if (KEY_NAME.test(name))
+    return "key";
+  return null;
+}
+function needKindOfReason(reason) {
+  if (reason === "missing-program")
+    return "program";
+  if (reason === "missing-key")
+    return "key";
+  return null;
+}
+function namedInSkill(name, markdown) {
+  const kind = needKindOf(name);
+  if (kind === null)
+    return false;
+  const pattern = new RegExp(`(?<![A-Za-z0-9_+.-])${escaped(name)}(?![A-Za-z0-9_+-])(?!\\.[A-Za-z0-9])`, kind === "program" ? "i" : "");
+  return pattern.test(markdown);
+}
+function publishableNeed(name, markdown, kind) {
+  const shape2 = needKindOf(name);
+  if (shape2 === null || kind !== undefined && shape2 !== kind)
+    return null;
+  return namedInSkill(name, markdown) ? name : null;
+}
+function needShapeProblem(params) {
+  const { need, outcome, reason } = params;
+  if (need === "")
+    return null;
+  const shape2 = needKindOf(need);
+  if (shape2 === null)
+    return "a need is a program name (ffmpeg) or an environment variable's name (OPENAI_API_KEY)";
+  if (outcome === "worked")
+    return reason === "" ? null : "a worked line has no reason";
+  const wanted = needKindOfReason(reason);
+  if (wanted === null)
+    return "a need follows a missing-program or missing-key failure";
+  return shape2 === wanted ? null : `${reason} names ${wanted === "program" ? "a program" : "an environment variable"}`;
+}
+var NEEDS_LABEL = "needs", WITH_LABEL = "with", PROGRAM_NAME, KEY_NAME, escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+var init_line_need = __esm(() => {
+  PROGRAM_NAME = /^[a-z0-9][a-z0-9._+-]{0,39}$/;
+  KEY_NAME = /^[A-Z][A-Z0-9_]{2,63}$/;
+});
+
+// ../../packages/protocol/dist/declare/usage-words.js
+var USAGE_OUTCOMES, HAS_OUTCOME_LABEL = "has outcome", USAGE_REASONS, BECAUSE_LABEL = "because", BUYER_SIDE_REASONS, PAYMENT_REFUSED = "payment-refused", PAID_REASONS;
+var init_usage_words = __esm(() => {
+  USAGE_OUTCOMES = ["worked", "failed"];
+  USAGE_REASONS = [
+    "missing-key",
+    "missing-program",
+    "missing-file",
+    "not-the-right-tool",
+    "no-delivery",
+    "timed-out",
+    "proof-only",
+    "payment-refused"
+  ];
+  BUYER_SIDE_REASONS = new Set(["timed-out", "proof-only"]);
+  PAID_REASONS = new Set(["no-delivery", "proof-only"]);
+});
+
+// ../../packages/protocol/dist/pulse-usage.js
+async function findToolAtoms(uris, config) {
+  const out = new Map;
+  if (uris.length === 0)
+    return out;
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const data = await transport.request(PULSE_ATOMS_QUERY, { uris: [...uris], limit: uris.length });
+  const rows = Array.isArray(data["atoms"]) ? data["atoms"].filter(isRecord) : [];
+  for (const row of rows) {
+    const id = readString(row, "term_id");
+    const uri = readString(row, "data");
+    if (id !== null && uri !== null)
+      out.set(uri, id);
+  }
+  return out;
+}
+async function findDeclaredTools(domains, config) {
+  if (domains.length === 0)
+    return [];
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const edges = rowsOf(await transport.request(PULSE_DOMAIN_EDGES_QUERY, { domains: [...domains], predicate: config.inContextOf, limit: DEFAULT_LIMIT })).map((row) => readString(row, "subject_id")).filter((id) => id !== null);
+  if (edges.length === 0)
+    return [];
+  const rows = rowsOf(await transport.request(PULSE_EDGE_TOOLS_QUERY, { edges, uses: USES, limit: DEFAULT_LIMIT }));
+  const out = new Map;
+  for (const row of rows) {
+    const object = readRecord(row, "object") ?? versionedSubject(row);
+    const atomId = object === null ? null : readString(object, "term_id");
+    if (object === null || atomId === null || out.has(atomId))
+      continue;
+    const label = readString(object, "label");
+    const uri = readString(object, "data");
+    const fromLabel = label !== null && label.includes("?skill=") ? `https://${label.replace(/^https?:\/\//, "")}` : null;
+    const url = fromLabel ?? (uri === null || config.readThing === undefined ? null : await config.readThing(uri));
+    if (url !== null)
+      out.set(atomId, { atomId, url });
+  }
+  return [...out.values()];
+}
+async function readThingUrl(uri, fetcher = defaultFetch()) {
+  if (!uri.startsWith("ipfs://"))
+    return null;
+  try {
+    const body = await readIpfsJson(uri, fetcher, DEFAULT_TIMEOUT_MS);
+    const url = isRecord(body) ? readString(body, "url") : null;
+    return url !== null && url.includes("?skill=") ? url : null;
+  } catch {
+    return null;
+  }
+}
+function workedInDomain(usage, domain) {
+  const rows = (usage?.declarations ?? []).filter((row) => row.lines.some((line) => line.domain === domain && line.outcome === "worked"));
+  return new Set(rows.map((row) => row.writer.toLowerCase())).size;
+}
+async function readEdgeWriters(edges, config) {
+  const out = new Map;
+  if (edges.length === 0)
+    return out;
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const rows = rowsOf(await transport.request(PULSE_EDGE_WRITERS_QUERY, { edges: [...edges], limit: edges.length }));
+  for (const row of rows) {
+    const id = readString(row, "term_id");
+    const writer = readString(row, "creator_id");
+    if (id !== null && writer !== null)
+      out.set(id.toLowerCase(), writer);
+  }
+  return out;
+}
+async function getPulseUsage(toolAtomIds, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const limit = Math.min(config.limit ?? DEFAULT_LIMIT, DEFAULT_LIMIT);
+  const key = (id) => id.toLowerCase();
+  const empty = () => ({
+    declarations: [],
+    agents: 0,
+    wallets: 0,
+    byDomain: {},
+    byOutcome: {},
+    byReason: {},
+    byNeed: {},
+    byWith: {},
+    byOthers: [],
+    truncated: false
+  });
+  const out = new Map(toolAtomIds.map((id) => [key(id), empty()]));
+  if (toolAtomIds.length === 0)
+    return out;
+  const edgeRows = rowsOf(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES, version: config.version, limit }));
+  const wanted = new Set(toolAtomIds.map(key));
+  const edges = new Map;
+  const NESTED_CAP = 100;
+  let truncated = edgeRows.length >= limit;
+  for (const row of edgeRows) {
+    const tripleId = readString(row, "term_id");
+    const versioned = versionOf(row, config.version);
+    const tool = versioned?.tool ?? readString(row, "object_id");
+    if (versioned === null && config.version !== undefined && !wanted.has(key(tool ?? "")))
+      continue;
+    const writer = readString(row, "creator_id");
+    const subject = readRecord(row, "subject");
+    const atomId = subject === null ? null : readString(subject, "term_id");
+    if (tripleId === null || tool === null || writer === null || subject === null || atomId === null)
+      continue;
+    const edgeHolders = (Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : []).map((holder) => readString(holder, "account_id")).filter((account) => account !== null);
+    const declaration = (wallet, declaredAt) => ({
+      tripleId,
+      ...versioned === null ? {} : { version: versioned.digest },
+      agent: { atomId, label: readString(subject, "label") },
+      writer: wallet,
+      holders: edgeHolders,
+      declaredAt,
+      domains: [],
+      outcomes: [],
+      lines: []
+    });
+    const declarers = new Map([[key(writer), declaration(writer, readString(row, "created_at"))]]);
+    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
+    if (holders.length >= NESTED_CAP)
+      truncated = true;
+    for (const holder of holders) {
+      const wallet = readString(holder, "account_id");
+      if (wallet !== null && !declarers.has(key(wallet)))
+        declarers.set(key(wallet), declaration(wallet, null));
+    }
+    edges.set(key(tripleId), { tool: key(tool), declarers });
+  }
+  const payers = new Set(config.payers.map(key));
+  const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
+  const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
+  const pass = (rows) => {
+    truncated = truncated || rows.length >= limit;
+    return rows;
+  };
+  const standing = (row, edge, below) => {
+    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
+    if (holders.length >= NESTED_CAP)
+      truncated = true;
+    const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
+    return new Set(wallets.filter((wallet) => wallet !== null).map(key).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
+  };
+  const parts = (row) => {
+    const object = readRecord(row, "object");
+    return {
+      termId: readString(row, "term_id"),
+      subjectId: readString(row, "subject_id"),
+      predicateId: readString(row, "predicate_id"),
+      writer: readString(row, "creator_id"),
+      value: object === null ? null : readString(object, "label")
+    };
+  };
+  const isOutcome = (value) => USAGE_OUTCOMES.some((word) => word === value);
+  const isReason = (value) => USAGE_REASONS.some((word) => word === value);
+  const contexts = new Map;
+  const outcomes = new Map;
+  const others = (edge, row, predicate) => out.get(edge.tool)?.byOthers.push({
+    tripleId: row.termId ?? "",
+    writer: row.writer ?? "",
+    predicate,
+    value: row.value ?? ""
+  });
+  const onEdge = pass(await qualifiers([...edges.keys()], [config.inContextOf, config.hasOutcome]));
+  for (const row of onEdge) {
+    const line = parts(row);
+    const edge = line.subjectId === null ? undefined : edges.get(key(line.subjectId));
+    if (edge === undefined || line.predicateId === null || line.writer === null || line.value === null || line.termId === null)
+      continue;
+    const isOutcomeLine = key(line.predicateId) === key(config.hasOutcome);
+    if (isOutcomeLine && !isOutcome(line.value))
+      continue;
+    const wallets = standing(row, edge);
+    if (wallets.size === 0) {
+      others(edge, line, isOutcomeLine ? "outcome" : "context");
+    } else if (isOutcomeLine && isOutcome(line.value)) {
+      outcomes.set(key(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
+    } else {
+      contexts.set(key(line.termId), { edge, domain: line.value, wallets });
+    }
+  }
+  const onContext = pass(await qualifiers([...contexts.keys()], [config.hasOutcome]));
+  for (const row of onContext) {
+    const line = parts(row);
+    const context = line.subjectId === null ? undefined : contexts.get(key(line.subjectId));
+    if (context === undefined || line.value === null || line.termId === null || !isOutcome(line.value))
+      continue;
+    const wallets = standing(row, context.edge, context.wallets);
+    if (wallets.size === 0) {
+      others(context.edge, line, "outcome");
+    } else {
+      outcomes.set(key(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
+    }
+  }
+  const reading = (predicate) => predicate !== undefined;
+  const failures = [...outcomes.entries()].filter(([, found]) => found.outcome === "failed").map(([id]) => id);
+  const worked = [...outcomes.entries()].filter(([, found]) => found.outcome === "worked").map(([id]) => id);
+  const withId = config.with;
+  const onOutcome = pass(await qualifiers(reading(withId) ? [...failures, ...worked] : failures, [config.because, ...reading(withId) ? [withId] : []]));
+  const reasonTerms = new Map;
+  const addName = (found, wallets, name) => {
+    for (const wallet of wallets) {
+      const given = found.named.get(wallet) ?? [];
+      if (!given.includes(name))
+        given.push(name);
+      found.named.set(wallet, given);
+    }
+  };
+  for (const row of onOutcome) {
+    const line = parts(row);
+    const found = line.subjectId === null ? undefined : outcomes.get(key(line.subjectId));
+    if (found === undefined || line.value === null || line.predicateId === null)
+      continue;
+    if (withId !== undefined && key(line.predicateId) === key(withId)) {
+      if (found.outcome !== "worked" || needKindOf(line.value) === null)
+        continue;
+      const wallets2 = standing(row, found.edge, found.wallets);
+      if (wallets2.size === 0)
+        others(found.edge, line, "with");
+      addName(found, wallets2, line.value);
+      continue;
+    }
+    if (found.outcome !== "failed" || !isReason(line.value))
+      continue;
+    const wallets = standing(row, found.edge, found.wallets);
+    if (wallets.size === 0)
+      others(found.edge, line, "reason");
+    for (const wallet of wallets) {
+      const given = found.reasons.get(wallet) ?? [];
+      if (!given.includes(line.value))
+        given.push(line.value);
+      found.reasons.set(wallet, given);
+    }
+    if (line.termId !== null && wallets.size > 0 && needKindOfReason(line.value) !== null) {
+      reasonTerms.set(key(line.termId), { found, reason: line.value, wallets });
+    }
+  }
+  const needsId = config.needs;
+  if (reading(needsId)) {
+    const onReason = pass(await qualifiers([...reasonTerms.keys()], [needsId]));
+    for (const row of onReason) {
+      const line = parts(row);
+      const reason = line.subjectId === null ? undefined : reasonTerms.get(key(line.subjectId));
+      if (reason === undefined || line.value === null)
+        continue;
+      const kind = needKindOf(line.value);
+      if (kind === null || kind !== needKindOfReason(reason.reason))
+        continue;
+      const wallets = standing(row, reason.found.edge, reason.wallets);
+      if (wallets.size === 0)
+        others(reason.found.edge, line, "needs");
+      addName(reason.found, wallets, line.value);
+    }
+  }
+  for (const { edge, domain, wallets } of contexts.values()) {
+    for (const wallet of wallets)
+      edge.declarers.get(wallet)?.domains.push(domain);
+  }
+  const ordered = [...outcomes.values()].sort((a, b) => Number(b.form === "nested") - Number(a.form === "nested"));
+  for (const found of ordered) {
+    for (const wallet of found.wallets) {
+      const declaration = found.edge.declarers.get(wallet);
+      if (declaration === undefined)
+        continue;
+      const reasons = found.reasons.get(wallet) ?? [];
+      const named = found.named.get(wallet) ?? [];
+      const field = found.outcome === "failed" ? "needs" : "with";
+      if (!declaration.outcomes.includes(found.outcome))
+        declaration.outcomes.push(found.outcome);
+      const domains = found.form === "nested" ? [found.domain] : declaration.domains.length > 0 ? declaration.domains : [null];
+      for (const domain of domains) {
+        const same = declaration.lines.find((line) => line.domain === domain && line.outcome === found.outcome);
+        if (same === undefined) {
+          declaration.lines.push({ domain, outcome: found.outcome, reasons, form: found.form, ...named.length === 0 ? {} : { [field]: named } });
+        } else {
+          same.reasons = [...new Set([...same.reasons, ...reasons])];
+          if (named.length > 0)
+            same[field] = [...new Set([...same[field] ?? [], ...named])];
+        }
+      }
+    }
+  }
+  for (const { tool, declarers } of edges.values()) {
+    const rows = [...declarers.values()].filter((row, at) => at === 0 || row.domains.length > 0 || row.lines.length > 0);
+    out.get(tool)?.declarations.push(...rows);
+  }
+  for (const usage of out.values()) {
+    usage.truncated = truncated;
+    usage.agents = new Set(usage.declarations.map((declaration) => key(declaration.agent.atomId))).size;
+    usage.wallets = new Set(usage.declarations.map((declaration) => key(declaration.writer)).filter((wallet) => !payers.has(wallet))).size;
+    for (const declaration of usage.declarations) {
+      for (const domain of declaration.domains)
+        usage.byDomain[domain] = (usage.byDomain[domain] ?? 0) + 1;
+      for (const outcome of declaration.outcomes)
+        usage.byOutcome[outcome] = (usage.byOutcome[outcome] ?? 0) + 1;
+      for (const reason of new Set(declaration.lines.flatMap((line) => line.reasons))) {
+        usage.byReason[reason] = (usage.byReason[reason] ?? 0) + 1;
+      }
+      const byNeed = usage.byNeed ??= {};
+      for (const name of new Set(declaration.lines.flatMap((line) => line.needs ?? [])))
+        byNeed[name] = (byNeed[name] ?? 0) + 1;
+      const byWith = usage.byWith ??= {};
+      for (const name of new Set(declaration.lines.flatMap((line) => line.with ?? [])))
+        byWith[name] = (byWith[name] ?? 0) + 1;
+    }
+    if (config.version !== undefined) {
+      const wallets = new Map;
+      for (const declaration of usage.declarations) {
+        if (declaration.version === undefined || payers.has(key(declaration.writer)))
+          continue;
+        const seen = wallets.get(declaration.version) ?? new Set;
+        seen.add(key(declaration.writer));
+        wallets.set(declaration.version, seen);
+      }
+      usage.byVersion = Object.fromEntries([...wallets].map(([digest, seen]) => [digest, seen.size]));
+    }
+  }
+  return out;
+}
+function versionedSubject(row) {
+  const term = readRecord(row, "object_term");
+  const triple = term === null ? null : readRecord(term, "triple");
+  if (triple === null || readString(triple, "predicate_id")?.toLowerCase() !== VERSION)
+    return null;
+  const object = readRecord(triple, "object");
+  if (digestOfVersionLabel(object === null ? null : readString(object, "label")) === null)
+    return null;
+  return readRecord(triple, "subject");
+}
+function versionOf(row, version5) {
+  if (version5 === undefined)
+    return null;
+  const term = readRecord(row, "object_term");
+  const triple = term === null ? null : readRecord(term, "triple");
+  if (triple === null)
+    return null;
+  const predicate = readString(triple, "predicate_id");
+  const tool = readString(triple, "subject_id");
+  const object = readRecord(triple, "object");
+  const digest = digestOfVersionLabel(object === null ? null : readString(object, "label"));
+  if (predicate === null || predicate.toLowerCase() !== version5.toLowerCase() || tool === null || digest === null)
+    return null;
+  return { tool, digest };
+}
+function usageOnVersion(usage, digest, payers = []) {
+  const paying = new Set(payers.map((payer) => payer.toLowerCase()));
+  const declarations = usage.declarations.filter((declaration) => declaration.version === digest.toLowerCase());
+  const writers = new Set(declarations.map((declaration) => declaration.writer.toLowerCase()).filter((wallet) => !paying.has(wallet)));
+  const count = (pick) => {
+    const counts = {};
+    for (const declaration of declarations)
+      for (const word of new Set(pick(declaration)))
+        counts[word] = (counts[word] ?? 0) + 1;
+    return counts;
+  };
+  return {
+    ...usage,
+    declarations,
+    agents: new Set(declarations.map((declaration) => declaration.agent.atomId.toLowerCase())).size,
+    wallets: writers.size,
+    byDomain: count((declaration) => declaration.domains),
+    byOutcome: count((declaration) => declaration.outcomes),
+    byReason: count((declaration) => declaration.lines.flatMap((line) => line.reasons)),
+    byNeed: count((declaration) => declaration.lines.flatMap((line) => line.needs ?? [])),
+    byWith: count((declaration) => declaration.lines.flatMap((line) => line.with ?? [])),
+    byVersion: { [digest.toLowerCase()]: writers.size },
+    byOthers: []
+  };
+}
+var DEFAULT_LIMIT = 250, rowsOf = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
+var init_pulse_usage = __esm(() => {
+  init_dist();
+  init_line_need();
+  init_usage_words();
+  init_skill_version();
+  init_terms();
+  init_probe();
+});
+
+// ../../packages/protocol/dist/recent.js
+async function getRecentDeclarations(config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const query = RECENT_QUERY.replace("query RecentDeclarations($uses: String!, $sameAs: String!, $limit: Int!)", "query RecentDeclarations($uses: String!, $sameAs: String!, $limit: Int!, $curveId: numeric!)");
+  const data = await transport.request(query, {
+    uses: USES,
+    sameAs: SAME_AS,
+    limit: config.limit ?? 8,
+    curveId: config.curveId === undefined ? DEFAULT_CURVE_ID : String(config.curveId)
+  });
+  const rows = Array.isArray(data["triples"]) ? data["triples"] : [];
+  const out = [];
+  for (const row of rows) {
+    if (!isRecord(row))
+      continue;
+    const tripleId = readString(row, "term_id");
+    const at = readString(row, "created_at");
+    const subject = readRecord(row, "subject");
+    const object = readRecord(row, "object") ?? versionedSubject(row);
+    const subjectId = subject === null ? null : readString(subject, "term_id");
+    const objectId = object === null ? null : readString(object, "term_id");
+    if (tripleId === null || at === null || subjectId === null || objectId === null)
+      continue;
+    const term = readRecord(row, "term");
+    const rawVaults = term === null ? null : term["vaults"];
+    const vaults = Array.isArray(rawVaults) ? rawVaults : [];
+    const positions = readNumber(vaults[0] ?? null, "position_count") ?? 0;
+    out.push({
+      tripleId,
+      at,
+      txHash: readString(row, "transaction_hash"),
+      subject: { atomId: subjectId, label: readString(subject, "label") },
+      object: { atomId: objectId, label: readString(object, "label") },
+      assets: positions > 0 ? readBigInt(term, "total_assets") : null,
+      positions
+    });
+  }
+  return out;
+}
+async function getRecentStakes(config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const data = await transport.request(RECENT_STAKES_QUERY, {
+    uses: USES,
+    sameAs: SAME_AS,
+    limit: config.limit ?? 20
+  });
+  const out = [
+    ...readStakes(data["deposits"], "deposit", "assets_after_fees"),
+    ...readStakes(data["redemptions"], "redeem", "assets")
+  ];
+  return out.sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
+}
+function readStakes(rows, kind, assetsField) {
+  if (!Array.isArray(rows))
+    return [];
+  const out = [];
+  for (const row of rows) {
+    if (!isRecord(row))
+      continue;
+    const id = readString(row, "id");
+    const at = readString(row, "created_at");
+    const triple = readRecord(readRecord(row, "term"), "triple");
+    const tripleId = triple === null ? null : readString(triple, "term_id");
+    const subject = readRecord(triple, "subject");
+    const object = readRecord(triple, "object");
+    const subjectId = subject === null ? null : readString(subject, "term_id");
+    const objectId = object === null ? null : readString(object, "term_id");
+    if (id === null || at === null || tripleId === null || subjectId === null || objectId === null)
+      continue;
+    out.push({
+      id,
+      kind,
+      at,
+      txHash: readString(row, "transaction_hash"),
+      tripleId,
+      subject: { atomId: subjectId, label: readString(subject, "label") },
+      object: { atomId: objectId, label: readString(object, "label") },
+      account: readString(row, "sender_id"),
+      receiver: readString(row, "receiver_id"),
+      assets: readBigInt(row, assetsField)
+    });
+  }
+  return out;
+}
+var init_recent = __esm(() => {
+  init_dist();
+  init_pulse_usage();
+  init_terms();
+  init_intuition();
+});
+
+// ../../packages/protocol/dist/tool-listing.js
+function hostedAtFrom(object) {
+  const value = object["value"];
+  const thing = isRecord(value) ? value["thing"] : null;
+  const url = isRecord(thing) ? readString(thing, "url") : null;
+  if (url === null)
+    return null;
+  const trimmed = url.trim();
+  return trimmed.length === 0 || trimmed === "null" ? null : trimmed;
+}
+function sideOf(term) {
+  if (!isRecord(term))
+    return { assets: 0n, positions: 0 };
+  const vaults = Array.isArray(term["vaults"]) ? term["vaults"] : [];
+  const vault = vaults.length > 0 && isRecord(vaults[0]) ? vaults[0] : null;
+  return {
+    assets: readBigInt(vault, "total_assets") ?? readBigInt(term, "total_assets") ?? 0n,
+    positions: vault === null ? 0 : readNumber(vault, "position_count") ?? 0
+  };
+}
+function sponsorFilterOf(sponsor) {
+  if (sponsor === undefined || sponsor === null)
+    return null;
+  const trimmed = sponsor.trim();
+  if (!ADDRESS.test(trimmed))
+    throw new Error(`sponsor is not an address: ${sponsor}`);
+  return trimmed;
+}
+function countOf(term, key) {
+  if (!isRecord(term))
+    return 0;
+  const aggregate = term[key];
+  const inner = isRecord(aggregate) ? aggregate["aggregate"] : null;
+  return isRecord(inner) ? readNumber(inner, "count") ?? 0 : 0;
+}
+function depositsOf(term) {
+  const all = countOf(term, "deposits");
+  const sponsored = Math.min(countOf(term, "sponsored"), all);
+  return { sponsored, declared: all - sponsored };
+}
+function walletsByEdge(rows) {
+  const byEdge = new Map;
+  for (const row of rows) {
+    if (!isRecord(row))
+      continue;
+    const term = readString(row, "term_id");
+    const wallet = readString(row, "receiver_id");
+    if (term === null || wallet === null)
+      continue;
+    byEdge.set(term, (byEdge.get(term) ?? new Set).add(wallet.toLowerCase()));
+  }
+  return byEdge;
+}
+async function listTools2(config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const curveId = config.curveId ?? Number(DEFAULT_CURVE_ID);
+  const edgeLimit = Math.min(config.edgeLimit ?? DEFAULT_EDGE_LIMIT, INTUITION_MAX_PAGE);
+  const sponsor = sponsorFilterOf(config.sponsor);
+  const base2 = { uses: USES, sameAs: SAME_AS, curveId: String(curveId), limit: edgeLimit };
+  const [data, walletRead] = await Promise.all([
+    sponsor === null ? transport.request(TOOL_LISTING_QUERY, base2) : transport.request(TOOL_LISTING_SPONSORED_QUERY, { ...base2, sponsor }),
+    sponsor === null ? Promise.resolve({}) : transport.request(SPONSORED_WALLETS_QUERY, {
+      uses: USES,
+      sponsor: getAddress(sponsor.toLowerCase()),
+      limit: INTUITION_MAX_PAGE
+    }).catch(() => null)
+  ]);
+  const walletRows = walletRead !== null && Array.isArray(walletRead["deposits"]) ? walletRead["deposits"] : null;
+  const readsWallets = sponsor !== null && walletRows !== null && walletRows.length < INTUITION_MAX_PAGE;
+  const edgeWallets = walletsByEdge(walletRows ?? []);
+  const rows = Array.isArray(data["triples"]) ? data["triples"] : [];
+  const excluded = config.excludeSubjects ?? new Set;
+  const byAtom = new Map;
+  const walletsByAtom = new Map;
+  for (const row of rows) {
+    if (!isRecord(row))
+      continue;
+    const object = isRecord(row["object"]) ? row["object"] : versionedSubject(row);
+    if (!isRecord(object))
+      continue;
+    const atomId = readString(object, "term_id");
+    if (atomId === null)
+      continue;
+    const declarer = readString(row, "subject_id");
+    if (declarer !== null && excluded.has(declarer.toLowerCase()))
+      continue;
+    const support = sideOf(row["term"]);
+    const oppose = sideOf(row["counter_term"]);
+    const deposits = depositsOf(row["term"]);
+    const wallets = walletsByAtom.get(atomId) ?? new Set;
+    const edgeId = readString(row, "term_id");
+    for (const wallet of edgeId === null ? [] : edgeWallets.get(edgeId) ?? []) {
+      wallets.add(wallet);
+    }
+    walletsByAtom.set(atomId, wallets);
+    const existing = byAtom.get(atomId);
+    if (existing === undefined) {
+      byAtom.set(atomId, {
+        atomId,
+        label: readString(object, "label"),
+        uri: readString(object, "data"),
+        hostedAt: hostedAtFrom(object),
+        type: readString(object, "type"),
+        edgeCount: 1,
+        declarers: declarer === null ? [] : [declarer],
+        pricedEdges: support.positions > 0 ? 1 : 0,
+        sponsoredDeposits: deposits.sponsored,
+        sponsoredWallets: readsWallets ? wallets.size : null,
+        declaredDeposits: deposits.declared,
+        supportAssetsSum: support.assets,
+        opposeAssetsSum: oppose.assets
+      });
+      continue;
+    }
+    existing.edgeCount += 1;
+    if (declarer !== null && !existing.declarers.includes(declarer)) {
+      existing.declarers.push(declarer);
+    }
+    if (support.positions > 0)
+      existing.pricedEdges += 1;
+    existing.sponsoredDeposits += deposits.sponsored;
+    existing.sponsoredWallets = readsWallets ? wallets.size : null;
+    existing.declaredDeposits += deposits.declared;
+    existing.supportAssetsSum += support.assets;
+    existing.opposeAssetsSum += oppose.assets;
+  }
+  const order = config.order ?? "priced-edges";
+  const tools = [...byAtom.values()].sort((a, b) => {
+    if (order === "declarations")
+      return b.edgeCount - a.edgeCount;
+    if (order === "conviction") {
+      if (a.supportAssetsSum === b.supportAssetsSum)
+        return b.pricedEdges - a.pricedEdges;
+      return a.supportAssetsSum < b.supportAssetsSum ? 1 : -1;
+    }
+    if (a.pricedEdges !== b.pricedEdges)
+      return b.pricedEdges - a.pricedEdges;
+    if (a.supportAssetsSum === b.supportAssetsSum)
+      return b.edgeCount - a.edgeCount;
+    return a.supportAssetsSum < b.supportAssetsSum ? 1 : -1;
+  });
+  return { curveId, edgesRead: rows.length, truncated: rows.length >= edgeLimit, sponsor, tools };
+}
+async function getToolWallets(atomId, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const data = await transport.request(TOOL_WALLETS_QUERY, {
+    uses: USES,
+    version: VERSION,
+    sameAs: SAME_AS,
+    atomId,
+    sponsor: getAddress(config.sponsor.trim().toLowerCase()),
+    limit: INTUITION_MAX_PAGE
+  });
+  const byWallet = new Map;
+  for (const deposit of Array.isArray(data["deposits"]) ? data["deposits"] : []) {
+    if (!isRecord(deposit))
+      continue;
+    const account = readString(deposit, "receiver_id");
+    const assets = readBigInt(deposit, "assets_after_fees");
+    if (account === null || assets === null)
+      continue;
+    const key = account.toLowerCase();
+    const seen = byWallet.get(key) ?? { account, deposits: 0, assets: 0n };
+    byWallet.set(key, { ...seen, deposits: seen.deposits + 1, assets: seen.assets + assets });
+  }
+  return [...byWallet.values()].sort((a, b) => a.assets === b.assets ? 0 : a.assets < b.assets ? 1 : -1);
+}
+var INTUITION_MAX_PAGE = 250, DEFAULT_EDGE_LIMIT, ADDRESS;
+var init_tool_listing2 = __esm(() => {
+  init_dist();
+  init__esm();
+  init_pulse_usage();
+  init_terms();
+  init_intuition();
+  DEFAULT_EDGE_LIMIT = INTUITION_MAX_PAGE;
+  ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+});
+
+// ../../packages/protocol/dist/atom-standing.js
+function atomUrl(atom) {
+  if (atom === null)
+    return null;
+  const thing = readRecord(readRecord(atom, "value"), "thing");
+  const url = thing === null ? null : readString(thing, "url");
+  return url === null || url.trim() === "" ? null : url;
+}
+function heldByAttestor(term) {
+  if (!isRecord(term))
+    return false;
+  const vaults = Array.isArray(term["vaults"]) ? term["vaults"] : [];
+  return vaults.some((vault) => {
+    if (!isRecord(vault))
+      return false;
+    const positions = vault["positions"];
+    return Array.isArray(positions) && positions.length > 0;
+  });
+}
+function edgeSideOf(term) {
+  const side = mapMarketSide(term);
+  const vaults = isRecord(term) && Array.isArray(term["vaults"]) ? term["vaults"] : [];
+  const vault = vaults.length > 0 && isRecord(vaults[0]) ? vaults[0] : null;
+  const kept = readRecord(readRecord(vault, "kept"), "aggregate");
+  const count = kept === null ? null : readNumber(kept, "count");
+  return count === null ? side : { ...side, positionCount: count };
+}
+async function getAtomStanding(atomId, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const limit = Math.min(config.limit ?? MAX_PAGE, MAX_PAGE);
+  const data = await transport.request(ATOM_STANDING_QUERY, {
+    atomId,
+    curveId: config.curveId === undefined ? DEFAULT_CURVE_ID : String(config.curveId),
+    limit,
+    attestor: config.attestor === undefined ? ["0x0000000000000000000000000000000000000000"] : typeof config.attestor === "string" ? [config.attestor] : [...config.attestor],
+    exclude: config.excludeHolders === undefined || config.excludeHolders.length === 0 ? [NOBODY] : config.excludeHolders.map((account) => getAddress(account.trim().toLowerCase()))
+  });
+  const atomRows = Array.isArray(data["atom"]) ? data["atom"] : [];
+  const atom = atomRows.length > 0 && isRecord(atomRows[0]) ? atomRows[0] : null;
+  const claimRows = Array.isArray(data["claims"]) ? data["claims"] : [];
+  const claims = [];
+  for (const row of claimRows) {
+    if (!isRecord(row))
+      continue;
+    const tripleId = readString(row, "term_id");
+    const predicate = readRecord(row, "predicate");
+    const predicateId = predicate === null ? null : readString(predicate, "term_id");
+    const object = readRecord(row, "object") ?? versionedSubject(row);
+    const objectId = object === null ? null : readString(object, "term_id");
+    if (tripleId === null || predicateId === null || objectId === null)
+      continue;
+    claims.push({
+      tripleId,
+      predicate: { atomId: predicateId, label: readString(predicate, "label") },
+      object: {
+        atomId: objectId,
+        label: readString(object, "label"),
+        type: readString(object, "type")
+      },
+      support: mapMarketSide(row["term"]),
+      attestorBacked: heldByAttestor(row["term"])
+    });
+  }
+  const rows = Array.isArray(data["triples"]) ? data["triples"] : [];
+  const byPredicate = new Map;
+  for (const row of rows) {
+    if (!isRecord(row))
+      continue;
+    const tripleId = readString(row, "term_id");
+    const predicate = readRecord(row, "predicate");
+    const predicateId = predicate === null ? null : readString(predicate, "term_id");
+    const subject = readRecord(row, "subject");
+    const subjectId = subject === null ? null : readString(subject, "term_id");
+    if (tripleId === null || predicateId === null || subjectId === null)
+      continue;
+    const support = edgeSideOf(row["term"]);
+    const edge = {
+      tripleId,
+      subject: {
+        atomId: subjectId,
+        label: readString(subject, "label"),
+        type: readString(subject, "type")
+      },
+      support,
+      oppose: edgeSideOf(row["counter_term"])
+    };
+    const existing = byPredicate.get(predicateId);
+    if (existing === undefined) {
+      byPredicate.set(predicateId, {
+        predicate: { atomId: predicateId, label: readString(predicate, "label") },
+        edges: [edge],
+        assets: support.totalAssets ?? 0n,
+        positions: support.positionCount ?? 0
+      });
+    } else {
+      existing.edges.push(edge);
+      existing.assets += support.totalAssets ?? 0n;
+      existing.positions += support.positionCount ?? 0;
+    }
+  }
+  const groups = [...byPredicate.values()];
+  return {
+    atomId,
+    label: atom === null ? null : readString(atom, "label"),
+    claims,
+    type: atom === null ? null : readString(atom, "type"),
+    pinnedUri: atom === null ? null : readString(atom, "data"),
+    url: atomUrl(atom),
+    market: atom === null ? null : mapMarketSide(atom["term"]),
+    exists: atom !== null,
+    groups,
+    edgeCount: groups.reduce((total, group) => total + group.edges.length, 0),
+    truncated: rows.length >= limit,
+    provenance: provenance3("claim", atomId)
+  };
+}
+async function resolveAgentRefForAtom(atomId, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const data = await transport.request(AGENT_REF_FOR_ATOM_QUERY, { atomId });
+  const labels = [];
+  for (const [key, side] of [
+    ["out", "object"],
+    ["back", "subject"]
+  ]) {
+    const rows = Array.isArray(data[key]) ? data[key] : [];
+    for (const row of rows) {
+      if (!isRecord(row))
+        continue;
+      const other = readRecord(row, side);
+      const label = other === null ? null : readString(other, "label");
+      if (label !== null)
+        labels.push(label);
+    }
+  }
+  for (const label of labels) {
+    const ref = parseCaip19(label);
+    if (ref !== null)
+      return { chainId: ref.chainId, tokenId: ref.tokenId };
+  }
+  return null;
+}
+async function getDeclaredModulesFor(subjectIds, config) {
+  if (subjectIds.length === 0)
+    return {};
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const data = await transport.request(DECLARED_MODULES_FOR_QUERY, {
+    subjects: [...new Set(subjectIds)],
+    predicate: config.predicateId ?? USES,
+    limit: 250
+  });
+  const rows = Array.isArray(data["triples"]) ? data["triples"] : [];
+  const modules = {};
+  for (const row of rows) {
+    if (!isRecord(row))
+      continue;
+    const subject = readRecord(row, "subject");
+    const object = readRecord(row, "object") ?? versionedSubject(row);
+    const subjectId = subject === null ? null : readString(subject, "term_id");
+    const objectId = object === null ? null : readString(object, "term_id");
+    if (subjectId === null || objectId === null)
+      continue;
+    const list = modules[subjectId] ??= [];
+    if (!list.includes(objectId))
+      list.push(objectId);
+  }
+  return modules;
+}
+async function getListedCapabilitiesFor(subjectId, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const data = await transport.request(LISTED_CAPABILITIES_FOR_QUERY, {
+    subject: subjectId,
+    predicates: [...CAPABILITY_PREDICATE_IDS]
+  });
+  const atoms = Array.isArray(data["atoms"]) ? data["atoms"] : [];
+  const atom = atoms[0];
+  const rows = isRecord(atom) && Array.isArray(atom["capabilities"]) ? atom["capabilities"] : [];
+  const ids = [];
+  for (const row of rows) {
+    const object = isRecord(row) ? readRecord(row, "object") : null;
+    const objectId = object === null ? null : readString(object, "term_id");
+    if (objectId !== null && !ids.includes(objectId))
+      ids.push(objectId);
+  }
+  return ids;
+}
+var MAX_PAGE, provenance3, NOBODY = "0x0000000000000000000000000000000000000000";
+var init_atom_standing2 = __esm(() => {
+  init_dist();
+  init__esm();
+  init_caip();
+  init_pulse_usage();
+  init_terms();
+  init_map();
+  init_intuition();
+  init_tool_listing2();
+  MAX_PAGE = INTUITION_MAX_PAGE;
+  provenance3 = provenanceFor("intuition");
+});
+
 // ../../packages/protocol/dist/declare/market.js
 async function prepareMarketPosition(params) {
   const [defaultCurveId, minDeposit, exists] = await Promise.all([
@@ -22483,6 +24532,14 @@ function canonicalAgentThing(chainId, tokenId, registration) {
     url: normalize(registration?.webEndpoint) ?? `https://8004scan.io/agents/${chainId}/${tokenId}`
   };
 }
+function canonicalCaipThing(caip19) {
+  return {
+    name: caip19,
+    description: "CAIP-style external identifier atom for linking an Intuition atom to an ERC-8004 registry identity.",
+    image: "",
+    url: ""
+  };
+}
 function thingUri(thing) {
   return thingUriOfDigest(toBytes2(sha2563(toBytes2(thingDocument(thing)))));
 }
@@ -22583,6 +24640,13 @@ function redactEndpointUrl(url) {
   const names = (match[4] ?? "").split("&").filter((part) => part.indexOf("=") > 0).map((part) => reduce(part.slice(0, part.indexOf("="))));
   const query = names.length === 0 ? "" : `?${names.map((name) => `${name}=`).join("&")}`;
   return `${scheme}${authority}${path}${query}`;
+}
+function isRedactedEndpointUrl(url) {
+  try {
+    return redactEndpointUrl(url) === url;
+  } catch {
+    return false;
+  }
 }
 var REDACTED_SEGMENT = ":id", EndpointNotRedactableError, PARTS, PERSONAL, reduce = (segment) => segment !== "" && looksPersonal(segment) ? REDACTED_SEGMENT : segment;
 var init_endpoint_redaction = __esm(() => {
@@ -22951,26 +25015,6 @@ var init_plan = __esm(() => {
   };
 });
 
-// ../../packages/protocol/dist/verify/subject.js
-function asAgentIdentityAtom(atomId, resolvedFromCaip19) {
-  if (!CAIP19_ERC721.test(resolvedFromCaip19)) {
-    throw new NoAgentIdentityError(resolvedFromCaip19);
-  }
-  return atomId;
-}
-var NoAgentIdentityError;
-var init_subject = __esm(() => {
-  init_identifiers();
-  NoAgentIdentityError = class NoAgentIdentityError extends Error {
-    operatingAccount;
-    constructor(operatingAccount) {
-      super(`this agent has no ERC-8004 identity atom, only the operating account ` + `${operatingAccount}. A \`uses\` edge must carry the registration-derived atom ` + `(ADR 0032); mint the agent into the canonical registry first (ADR 0027). ` + `Writing the edge on the account would be permanent and unreadable.`);
-      this.name = "NoAgentIdentityError";
-      this.operatingAccount = operatingAccount;
-    }
-  };
-});
-
 // ../../packages/protocol/dist/declare/resolve-subject.js
 async function resolveDeclarationSubject(params) {
   const ref = resolveRef(params.agent);
@@ -23008,6 +25052,213 @@ var init_resolve_subject = __esm(() => {
   init_subject();
 });
 
+// ../../packages/protocol/dist/declare/identity-plan.js
+async function prepareIdentityAtom(params) {
+  const caip19 = toCaip19(params.agent);
+  const ref = CAIP19_ERC721.exec(caip19);
+  const chainId = ref?.[1];
+  const tokenId = ref?.[3];
+  if (chainId === undefined || tokenId === undefined) {
+    throw new Error(`toCaip19 produced an unparseable id: ${caip19}`);
+  }
+  const things = {
+    identity: canonicalAgentThing(Number(chainId), tokenId, params.registration),
+    caip: canonicalCaipThing(caip19)
+  };
+  const uris = {
+    identity: thingUri(things.identity),
+    caip: thingUri(things.caip)
+  };
+  const [identityAtom, caipAtom] = await Promise.all([
+    params.reads.atomId(atomDataForUri(uris.identity)),
+    params.reads.atomId(atomDataForUri(uris.caip))
+  ]);
+  const [tripleId, typeTripleId, implementTripleId] = await Promise.all([
+    params.reads.tripleId(identityAtom, SAME_AS, caipAtom),
+    params.reads.tripleId(identityAtom, HAS_TYPE, AI_AGENT),
+    params.reads.tripleId(identityAtom, IMPLEMENT, ERC8004)
+  ]);
+  const [identityExists, caipExists, tripleExists, typeExists, implementExists, atomCost, tripleCost, minDeposit] = await Promise.all([
+    params.reads.termExists(identityAtom),
+    params.reads.termExists(caipAtom),
+    params.reads.termExists(tripleId),
+    params.reads.termExists(typeTripleId),
+    params.reads.termExists(implementTripleId),
+    params.reads.atomCost(),
+    params.reads.tripleCost(),
+    params.reads.minDeposit()
+  ]);
+  const birthDeposit = params.birthDeposit ?? minDeposit;
+  const atomAssets = atomCost + birthDeposit;
+  const tripleAssets = tripleCost + birthDeposit;
+  const preview = async (what, termId, assets) => {
+    const read = what === "atom" ? await params.reads.previewAtomCreate(termId, assets) : await params.reads.previewTripleCreate(termId, assets);
+    if (read.shares === 0n && params.birthDeposit !== 0n) {
+      throw new IdentityTermHasNoPositionError(what, termId, assets);
+    }
+    return { shares: read.shares, assetsAfterFees: read.assetsAfterFees };
+  };
+  const chainId_ = params.reads.chainId;
+  const calls = [];
+  if (!identityExists) {
+    calls.push({
+      kind: "create-atom",
+      chainId: chainId_,
+      to: params.reads.address,
+      value: atomAssets,
+      data: encodeCreateAtom(atomDataForUri(uris.identity), atomAssets),
+      why: `the agent's public identity, from the canonical recipe (${things.identity.name})`,
+      preview: await preview("atom", identityAtom, atomAssets)
+    });
+  }
+  if (!caipExists) {
+    calls.push({
+      kind: "create-atom",
+      chainId: chainId_,
+      to: params.reads.address,
+      value: atomAssets,
+      data: encodeCreateAtom(atomDataForUri(uris.caip), atomAssets),
+      why: `the agent's CAIP-19 identifier, made public (${caip19})`,
+      preview: await preview("atom", caipAtom, atomAssets)
+    });
+  }
+  if (!tripleExists) {
+    calls.push({
+      kind: "create-triple",
+      chainId: chainId_,
+      to: params.reads.address,
+      value: tripleAssets,
+      data: encodeCreateTriple(identityAtom, SAME_AS, caipAtom, tripleAssets),
+      why: "identity --same as--> CAIP-19 identifier, the link resolution reads",
+      preview: await preview("triple", tripleId, tripleAssets)
+    });
+  }
+  if (!typeExists) {
+    calls.push({
+      kind: "create-triple",
+      chainId: chainId_,
+      to: params.reads.address,
+      value: tripleAssets,
+      data: encodeCreateTriple(identityAtom, HAS_TYPE, AI_AGENT, tripleAssets),
+      why: "identity --has type--> AIAgent, Intuition's stated minimum",
+      preview: await preview("triple", typeTripleId, tripleAssets)
+    });
+  }
+  if (!implementExists) {
+    calls.push({
+      kind: "create-triple",
+      chainId: chainId_,
+      to: params.reads.address,
+      value: tripleAssets,
+      data: encodeCreateTriple(identityAtom, IMPLEMENT, ERC8004, tripleAssets),
+      why: "identity --implement--> ERC-8004, which is what COHORT_QUERY filters on",
+      preview: await preview("triple", implementTripleId, tripleAssets)
+    });
+  }
+  return {
+    caip19,
+    identityAtom,
+    caipAtom,
+    tripleId,
+    typeTripleId,
+    implementTripleId,
+    existing: {
+      identityAtom: identityExists,
+      caipAtom: caipExists,
+      triple: tripleExists,
+      typeTriple: typeExists,
+      implementTriple: implementExists
+    },
+    things,
+    documents: {
+      identity: thingDocument(things.identity),
+      caip: thingDocument(things.caip)
+    },
+    uris,
+    calls,
+    totalValue: calls.reduce((sum, call2) => sum + call2.value, 0n),
+    chainId: chainId_
+  };
+}
+var IdentityTermHasNoPositionError;
+var init_identity_plan = __esm(() => {
+  init_caip();
+  init_terms();
+  init_agent_atom();
+  init_multivault();
+  init_identifiers();
+  IdentityTermHasNoPositionError = class IdentityTermHasNoPositionError extends Error {
+    termId;
+    constructor(what, termId, assets) {
+      super(`creating the ${what} ${termId} with ${assets} wei would buy 0 shares, so the term ` + `would be born with no position — on the chain, and not a market (ADR 0053). The ` + `creation fee comes out of \`assets\`; raise it above the fee by at least this ` + `chain's \`minDeposit\`. Pass \`birthDeposit: 0n\` if that is what you want.`);
+      this.name = "IdentityTermHasNoPositionError";
+      this.termId = termId;
+    }
+  };
+});
+
+// ../../packages/protocol/dist/sponsor/plan.js
+async function planSponsoredDeposit(params) {
+  const { termId, amount, reads } = params;
+  const receiver = getAddress(params.receiver);
+  if (!await reads.termExists(termId))
+    throw new SponsoredTermMissingError(termId);
+  const [curveId, minDeposit] = await Promise.all([
+    params.curveId ?? reads.defaultCurveId(),
+    reads.minDeposit()
+  ]);
+  if (amount < minDeposit)
+    throw new SponsoredBelowMinDepositError(amount, minDeposit);
+  const preview = await reads.previewDeposit(termId, curveId, amount);
+  if (preview.shares === 0n)
+    throw new SponsoredZeroSharesError(termId);
+  const minShares = preview.shares * SPONSORED_MIN_SHARES_BPS / 10000n;
+  return {
+    curveId,
+    expectedShares: preview.shares,
+    call: {
+      kind: "deposit",
+      chainId: reads.chainId,
+      to: reads.address,
+      value: amount,
+      data: encodeDeposit(receiver, termId, curveId, minShares),
+      why: `sponsored support of ${amount} wei on ${termId}, held by ${receiver}`,
+      preview
+    }
+  };
+}
+var SponsoredTermMissingError, SponsoredBelowMinDepositError, SponsoredZeroSharesError, SPONSORED_MIN_SHARES_BPS = 9900n;
+var init_plan2 = __esm(() => {
+  init__esm();
+  init_multivault();
+  SponsoredTermMissingError = class SponsoredTermMissingError extends Error {
+    termId;
+    constructor(termId) {
+      super(`term ${termId} does not exist on this chain; create it before asking for a deposit`);
+      this.termId = termId;
+      this.name = "SponsoredTermMissingError";
+    }
+  };
+  SponsoredBelowMinDepositError = class SponsoredBelowMinDepositError extends Error {
+    amount;
+    minDeposit;
+    constructor(amount, minDeposit) {
+      super(`a sponsored deposit of ${amount} wei is under this chain's minDeposit ${minDeposit}`);
+      this.amount = amount;
+      this.minDeposit = minDeposit;
+      this.name = "SponsoredBelowMinDepositError";
+    }
+  };
+  SponsoredZeroSharesError = class SponsoredZeroSharesError extends Error {
+    termId;
+    constructor(termId) {
+      super(`a deposit on ${termId} would mint zero shares`);
+      this.termId = termId;
+      this.name = "SponsoredZeroSharesError";
+    }
+  };
+});
+
 // ../../packages/protocol/dist/declare/label.js
 function normaliseCategoryLabel(raw) {
   return raw.normalize("NFKC").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
@@ -23017,7 +25268,157 @@ function normaliseCategoryLabel(raw) {
 function isCategoryIn(tree) {
   return async (label) => tree.pathToRoot(label).found;
 }
-var init_category = () => {};
+function checkCategoryLabel(label, compounds) {
+  if (label.length === 0)
+    return { status: "refused", rule: "empty", detail: "the label is empty" };
+  if (/[-_]/.test(label)) {
+    return {
+      status: "refused",
+      rule: "hyphen",
+      detail: `"${label}": never a hyphen or an underscore; write a compound with a space`
+    };
+  }
+  if (!/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(label)) {
+    return {
+      status: "refused",
+      rule: "charset",
+      detail: `"${label}": letters a to z, digits and single spaces only`
+    };
+  }
+  if (label.includes(" ") && !compounds.get(label)?.trim()) {
+    return {
+      status: "refused",
+      rule: "compound",
+      detail: `"${label}": one word unless a listed compound says why no single word fits`
+    };
+  }
+  return null;
+}
+async function planCategory(proposal, deps) {
+  const label = normaliseCategoryLabel(proposal.label);
+  if (!await deps.reads.termExists(proposal.subjectId)) {
+    return { status: "refused", rule: "skill", detail: "the skill to tag is not on chain" };
+  }
+  if (deps.isTool !== undefined && !await deps.isTool(proposal.subjectId)) {
+    return { status: "refused", rule: "skill", detail: "the subject is not a skill or a tool" };
+  }
+  const existing = await deps.isCategory(label);
+  let parent = null;
+  if (!existing) {
+    const refused = checkCategoryLabel(label, deps.compounds);
+    if (refused !== null)
+      return refused;
+    if (proposal.reason.trim().length === 0) {
+      return { status: "refused", rule: "reason", detail: "say why no existing category fits" };
+    }
+    if (deps.isKnown !== undefined && await deps.isKnown(label)) {
+      return {
+        status: "refused",
+        rule: "exists",
+        detail: `"${label}" is already in the tree but does not reach tool`
+      };
+    }
+    parent = normaliseCategoryLabel(proposal.parent);
+    if (!await deps.isCategory(parent)) {
+      return {
+        status: "refused",
+        rule: "parent",
+        detail: `"${parent}" is not a category under tool`
+      };
+    }
+  }
+  const { reads } = deps;
+  const [atomCost, tripleCost, stake] = await Promise.all([
+    reads.atomCost(),
+    reads.tripleCost(),
+    reads.minDeposit()
+  ]);
+  const atomAssets = atomCost + stake;
+  const tripleAssets = tripleCost + stake;
+  const categoryData = stringToHex(label);
+  const categoryId = await reads.atomId(categoryData);
+  const parentId = parent === null ? null : await reads.atomId(stringToHex(parent));
+  const [subDomainTripleId, tagTripleId] = await Promise.all([
+    parentId === null ? Promise.resolve(null) : reads.tripleId(categoryId, IS_A_SUB_DOMAIN_OF, parentId),
+    reads.tripleId(proposal.subjectId, HAS_TAG, categoryId)
+  ]);
+  const [atomOn, edgeOn, tagOn] = await Promise.all([
+    existing ? Promise.resolve(true) : reads.termExists(categoryId),
+    subDomainTripleId === null ? Promise.resolve(true) : reads.termExists(subDomainTripleId),
+    reads.termExists(tagTripleId)
+  ]);
+  const calls = [];
+  if (!atomOn) {
+    calls.push({
+      kind: "create-atom",
+      chainId: reads.chainId,
+      to: reads.address,
+      value: atomAssets,
+      data: encodeCreateAtom(categoryData, atomAssets),
+      why: `the category "${label}"`
+    });
+  }
+  if (!edgeOn && parentId !== null && subDomainTripleId !== null) {
+    calls.push({
+      kind: "create-triple",
+      chainId: reads.chainId,
+      to: reads.address,
+      value: tripleAssets,
+      data: encodeCreateTriple(categoryId, IS_A_SUB_DOMAIN_OF, parentId, tripleAssets),
+      why: `"${label}" is a sub-domain of "${parent}"`
+    });
+  }
+  if (!tagOn) {
+    calls.push({
+      kind: "create-triple",
+      chainId: reads.chainId,
+      to: reads.address,
+      value: tripleAssets,
+      data: encodeCreateTriple(proposal.subjectId, HAS_TAG, categoryId, tripleAssets),
+      why: `the skill has tag "${label}"`
+    });
+  }
+  const backing = deps.backing;
+  if (backing !== undefined) {
+    const curveId = await reads.defaultCurveId();
+    const toBack = [];
+    if (edgeOn && subDomainTripleId !== null)
+      toBack.push(subDomainTripleId);
+    if (tagOn)
+      toBack.push(tagTripleId);
+    for (const termId of toBack) {
+      const held = await Promise.all(backing.attestors.map((who) => reads.sharesOf(who, termId, curveId)));
+      if (held.some((shares) => shares > 0n))
+        continue;
+      const deposit = await planSponsoredDeposit({
+        receiver: backing.depositor,
+        termId,
+        amount: stake,
+        reads,
+        curveId
+      });
+      calls.push(deposit.call);
+    }
+  }
+  return {
+    status: "planned",
+    chainId: reads.chainId,
+    newCategory: !existing,
+    label,
+    parent,
+    categoryId,
+    subDomainTripleId,
+    tagTripleId,
+    calls,
+    totalValue: calls.reduce((sum, call2) => sum + call2.value, 0n)
+  };
+}
+var init_category = __esm(() => {
+  init__esm();
+  init_terms();
+  init_plan2();
+  init_multivault();
+});
 
 // ../../packages/protocol/dist/declare/index.js
 var init_declare = __esm(() => {
@@ -23026,7 +25427,9 @@ var init_declare = __esm(() => {
   init_plan();
   init_tool_atom();
   init_resolve_subject();
+  init_agent_atom();
   init_tool_thing();
+  init_identity_plan();
   init_category();
 });
 
@@ -23088,6 +25491,12 @@ function paymentAtomLabel(ref) {
     throw new Error(`${ref.txHash} is not a transaction hash`);
   return `${ref.network}/tx/${txHash}`;
 }
+function parsePaymentAtomLabel(label) {
+  const match = PAYMENT_LABEL.exec(label);
+  if (match === null)
+    return null;
+  return { network: match[1], txHash: match[2] };
+}
 function isExactEndpointUrl(value) {
   if (value.length === 0 || value.length > MAX_EXACT_ENDPOINT_LENGTH)
     return false;
@@ -23099,6 +25508,34 @@ function isExactEndpointUrl(value) {
     return false;
   }
 }
+function exactEndpointNamesTool(exact, toolUrl) {
+  if (!isExactEndpointUrl(exact))
+    return false;
+  try {
+    return normaliseToolUrl(exact) === normaliseToolUrl(toolUrl);
+  } catch {
+    return false;
+  }
+}
+function paymentLevelLabel(ref, endpoint) {
+  const payment = paymentAtomLabel(ref);
+  if (endpoint === null)
+    return payment;
+  if (!isExactEndpointUrl(endpoint))
+    throw new Error(`${JSON.stringify(endpoint)} is not an exact http(s) URL a payment level can carry`);
+  if (!isRedactedEndpointUrl(endpoint))
+    throw new Error(`${JSON.stringify(endpoint)} still carries a value: redact it first (redactEndpointUrl)`);
+  return `${payment} ${endpoint}`;
+}
+function parsePaymentLevelLabel(label) {
+  const match = PAYMENT_LEVEL_LABEL.exec(label);
+  if (match === null)
+    return null;
+  const endpoint = match[3] ?? null;
+  if (endpoint !== null && !isExactEndpointUrl(endpoint))
+    return null;
+  return { ref: { network: match[1], txHash: match[2] }, endpoint };
+}
 function transfersIn(logs, assets) {
   const accepted = new Set(assets.map((asset) => asset.toLowerCase()));
   const word = (topic) => getAddress(`0x${(topic ?? "").slice(26)}`);
@@ -23108,6 +25545,57 @@ function transfersIn(logs, assets) {
     payTo: word(log.topics[2]),
     amount: hexToBigInt(log.data)
   }));
+}
+async function checkX402Payment(params) {
+  const { ref, policy, reads } = params;
+  const allowed = policy.get(ref.network);
+  if (allowed === undefined)
+    return { status: "refused", reason: `network ${ref.network} is not one this reader accepts` };
+  if (!TX_HASH.test(ref.txHash.toLowerCase()))
+    return { status: "refused", reason: `${ref.txHash} is not a transaction hash` };
+  let receipt;
+  try {
+    receipt = await reads.getTransactionReceipt({ hash: ref.txHash });
+  } catch (error) {
+    if (isTransactionAbsent(error))
+      return { status: "refused", reason: `transaction ${ref.txHash} not found on ${ref.network}` };
+    return { status: "unreadable", reason: new ChainUnreadableError(`transaction ${ref.txHash}`, error).message };
+  }
+  if (receipt.status !== "success")
+    return { status: "refused", reason: `transaction ${ref.txHash} reverted` };
+  const payers = new Set(params.payers.map((payer) => payer.toLowerCase()));
+  const from14 = transfersIn(receipt.logs, allowed.assets).filter((transfer2) => payers.has(transfer2.payer.toLowerCase()));
+  if (from14.length === 0) {
+    return { status: "refused", reason: `no transfer of an accepted asset from ${[...params.payers].join(" or ")} in ${ref.txHash}` };
+  }
+  if (from14.length > 1)
+    return { status: "refused", reason: `${from14.length} transfers from the payer in ${ref.txHash}; which one is meant cannot be told` };
+  const transfer = from14[0];
+  if (transfer.payTo === transfer.payer)
+    return { status: "refused", reason: "the transfer pays its own sender" };
+  if (transfer.amount === 0n)
+    return { status: "refused", reason: "the transfer moves nothing" };
+  const { terms } = params;
+  if (terms !== undefined) {
+    if (terms.network !== ref.network)
+      return { status: "refused", reason: `the terms are on ${terms.network}, the payment on ${ref.network}` };
+    if (transfer.asset.toLowerCase() !== terms.asset.toLowerCase()) {
+      return { status: "refused", reason: `the transfer moves ${transfer.asset}, the terms name ${terms.asset}` };
+    }
+    if (transfer.payTo.toLowerCase() !== terms.payTo.toLowerCase()) {
+      return { status: "refused", reason: `the transfer pays ${transfer.payTo}, the terms name ${terms.payTo}` };
+    }
+    if (transfer.amount < terms.amount) {
+      return { status: "refused", reason: `the transfer moves ${transfer.amount}, less than the terms' ${terms.amount}` };
+    }
+  }
+  let block;
+  try {
+    block = await reads.getBlock({ blockNumber: receipt.blockNumber });
+  } catch (error) {
+    return { status: "unreadable", reason: new ChainUnreadableError(`block ${receipt.blockNumber}`, error).message };
+  }
+  return { status: "paid", transfer, paidAt: Number(block.timestamp) };
 }
 function x402TransferReads(rpcUrl) {
   const client = createPublicClient({ transport: http2(rpcUrl, { timeout: 20000 }) });
@@ -23155,12 +25643,17 @@ function x402Reading(networks, env) {
     }
   };
 }
-var PAID_WITH_LABEL = "paid with", TRANSFER_TOPIC, NETWORK, TX_HASH, MAX_EXACT_ENDPOINT_LENGTH = 512, NETWORK_ENTRY;
+var PAID_WITH_LABEL = "paid with", TRANSFER_TOPIC, NETWORK, TX_HASH, PAYMENT_LABEL, MAX_EXACT_ENDPOINT_LENGTH = 512, PAYMENT_LEVEL_LABEL, NETWORK_ENTRY;
 var init_x402_payment = __esm(() => {
   init__esm();
+  init_chain_errors();
+  init_tool_thing();
+  init_endpoint_redaction();
   TRANSFER_TOPIC = keccak256(stringToBytes("Transfer(address,address,uint256)"));
   NETWORK = /^eip155:([1-9][0-9]{0,9})$/;
   TX_HASH = /^0x[0-9a-f]{64}$/;
+  PAYMENT_LABEL = /^(eip155:[1-9][0-9]{0,9})\/tx\/(0x[0-9a-f]{64})$/;
+  PAYMENT_LEVEL_LABEL = /^(eip155:[1-9][0-9]{0,9})\/tx\/(0x[0-9a-f]{64})(?: (\S+))?$/;
   NETWORK_ENTRY = /^(eip155:[1-9][0-9]{0,9})=(0x[0-9a-fA-F]{40})$/;
 });
 
@@ -23189,19 +25682,135 @@ var init_arp = __esm(() => {
   init_x402_networks();
 });
 
+// ../../packages/protocol/dist/x402-terms.js
+function x402NetworkOf(word) {
+  return EVM_NETWORK.test(word) ? word : V1_NETWORKS[word] ?? null;
+}
+function decodeBase64Json(value) {
+  try {
+    const binary = atob(value.trim());
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+function offerOf(raw, version5) {
+  if (!isObject(raw))
+    return null;
+  const { asset, payTo } = raw;
+  const word = raw["network"];
+  const amount = version5 === 1 ? raw["maxAmountRequired"] : raw["amount"];
+  if (typeof word !== "string" || typeof asset !== "string" || typeof payTo !== "string" || typeof amount !== "string")
+    return null;
+  const network = x402NetworkOf(word);
+  if (network === null || !ADDRESS2.test(asset) || !ADDRESS2.test(payTo) || !AMOUNT.test(amount))
+    return null;
+  return { network, asset, payTo, amount };
+}
+function x402OffersOf(status, header, body) {
+  if (status !== 402)
+    return null;
+  const encoded = header("payment-required");
+  return x402OffersOfRequired(encoded === null ? parseJson(body) : decodeBase64Json(encoded));
+}
+function x402OffersOfRequired(required) {
+  if (!isObject(required))
+    return null;
+  const version5 = required["x402Version"];
+  const accepts = required["accepts"];
+  if (typeof version5 !== "number" || !Number.isInteger(version5) || version5 < 1 || !Array.isArray(accepts))
+    return null;
+  return accepts.map((raw) => offerOf(raw, version5)).filter((offer) => offer !== null);
+}
+function readingDisagrees(reading, terms) {
+  const payees = reading.offers.filter((offer) => same(offer.network, terms.network) && same(offer.asset, terms.asset));
+  if (payees.length === 0)
+    return `the endpoint asked for no payment in ${terms.asset} on ${terms.network}`;
+  const toPayee = payees.filter((offer) => same(offer.payTo, terms.payTo));
+  if (toPayee.length === 0)
+    return `the endpoint asked to pay ${[...new Set(payees.map((offer) => offer.payTo))].join(" or ")}, not ${terms.payTo}`;
+  const cheapest = toPayee.map((offer) => BigInt(offer.amount)).reduce((a, b) => b < a ? b : a);
+  return cheapest <= terms.amount ? null : `the endpoint asked ${cheapest}, the terms name ${terms.amount}`;
+}
+async function checkPayee(params) {
+  const { terms } = params;
+  const probe = params.probe !== null && params.probe.at <= params.paidAt ? params.probe : null;
+  const probeProblem = probe === null ? null : readingDisagrees(probe, terms);
+  if (probe !== null && probeProblem === null)
+    return { status: "probe", checkedAt: probe.at };
+  const live = await params.live();
+  const liveProblem = live === null ? null : readingDisagrees(live, terms);
+  if (live !== null && liveProblem === null)
+    return { status: "live", checkedAt: live.at };
+  if (liveProblem !== null)
+    return { status: "refused", reason: `live read: ${liveProblem}` };
+  if (probeProblem !== null)
+    return { status: "refused", reason: `ARP's probe reading: ${probeProblem}` };
+  return { status: "unchecked", checkedAt: null };
+}
+var EVM_NETWORK, ADDRESS2, AMOUNT, V1_NETWORKS, isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value), same = (a, b) => a.toLowerCase() === b.toLowerCase();
+var init_x402_terms = __esm(() => {
+  EVM_NETWORK = /^eip155:[1-9][0-9]{0,9}$/;
+  ADDRESS2 = /^0x[0-9a-fA-F]{40}$/;
+  AMOUNT = /^(0|[1-9][0-9]{0,77})$/;
+  V1_NETWORKS = { base: "eip155:8453", "base-sepolia": "eip155:84532" };
+});
+
 // ../../packages/protocol/dist/x402-local.js
+function x402CallKey(row) {
+  if (row.settlement !== null && X402_PAID_OUTCOMES.has(row.outcome))
+    return row.settlement.transaction.toLowerCase();
+  if (row.outcome === "payment_refused" && row.call !== null && CALL_ID.test(row.call))
+    return refusedKey(row.call);
+  return null;
+}
 function suggestedOutcome(outcome) {
+  if (outcome === "payment_refused")
+    return { outcome: "failed", reason: "payment-refused" };
   if (outcome === "paid_proof_only")
     return { outcome: "failed", reason: "proof-only" };
   if (outcome === "paid_no_delivery")
     return { outcome: "failed", reason: "no-delivery" };
   return { outcome: "worked", reason: null };
 }
+function x402AnswersIn(text, proposed) {
+  const found = new Map;
+  for (const match of text.matchAll(ANSWER)) {
+    const named = match[1] ?? "";
+    const tx = TX.test(named) ? named.toLowerCase() : refusedKey(named);
+    const word = match[2]?.toLowerCase();
+    const reason = match[3]?.toLowerCase() ?? null;
+    const outcome = proposed.get(tx);
+    if (outcome === undefined || found.has(tx))
+      continue;
+    if (outcome === "payment_refused") {
+      if ((word === "refused" || word === "no") && reason === null)
+        found.set(tx, { answer: word, reason: null });
+      continue;
+    }
+    if (word === "worked" && reason === null)
+      found.set(tx, { answer: "worked", reason: null });
+    else if (word === "no" && reason === null)
+      found.set(tx, { answer: "no", reason: null });
+    else if (word === "failed" && reason !== null && outcome !== "payment_required" && X402_FAILURE_REASONS[outcome].includes(reason)) {
+      found.set(tx, { answer: "failed", reason });
+    }
+  }
+  return found;
+}
 function offersOf(value) {
   if (!Array.isArray(value))
     return [];
   return value.flatMap((offer) => {
-    if (!isObject(offer))
+    if (!isObject2(offer))
       return [];
     const network = str(offer["network"]);
     const asset = str(offer["asset"]);
@@ -23211,14 +25820,15 @@ function offersOf(value) {
   });
 }
 function termsOf(value) {
-  if (!isObject(value))
+  if (!isObject2(value))
     return null;
   const { payTo, asset, price, termsAt, from: from14 } = value;
   if (typeof payTo !== "string" || typeof asset !== "string" || typeof price !== "string" || typeof termsAt !== "number")
     return null;
   if (from14 !== "same-call" && from14 !== "earlier-402")
     return null;
-  return { payTo, asset, price, termsAt, from: from14 };
+  const { network } = value;
+  return typeof network === "string" ? { payTo, asset, price, termsAt, from: from14, network } : { payTo, asset, price, termsAt, from: from14 };
 }
 function parseX402Calls(text) {
   const rows = [];
@@ -23232,7 +25842,7 @@ function parseX402Calls(text) {
       const at = str(row["at"]);
       if (outcome === undefined || at === null)
         continue;
-      const settled = isObject(row["settlement"]) ? row["settlement"] : null;
+      const settled = isObject2(row["settlement"]) ? row["settlement"] : null;
       const network = settled === null ? null : str(settled["network"]);
       const transaction = settled === null ? null : str(settled["transaction"]);
       rows.push({
@@ -23264,9 +25874,9 @@ function parseX402Answers(text) {
     try {
       const row = JSON.parse(line);
       const { at, session, tx, answer, reason } = row;
-      if (typeof at !== "string" || typeof session !== "string" || typeof tx !== "string" || !TX.test(tx))
+      if (typeof at !== "string" || typeof session !== "string" || typeof tx !== "string" || !KEY.test(tx.toLowerCase()))
         continue;
-      if (answer !== "worked" && answer !== "failed" && answer !== "no")
+      if (answer !== "worked" && answer !== "failed" && answer !== "refused" && answer !== "no")
         continue;
       rows.push({ at, session, tx: tx.toLowerCase(), answer, reason: typeof reason === "string" ? reason : null });
     } catch {
@@ -23275,14 +25885,83 @@ function parseX402Answers(text) {
   }
   return rows;
 }
+function termsForPaidCall(params) {
+  const pick = (offers) => {
+    const here = offers.filter((offer) => offer.network === params.network);
+    const pairs = new Set(here.map((offer) => `${offer.payTo.toLowerCase()} ${offer.asset.toLowerCase()}`));
+    if (pairs.size > 1)
+      return "several";
+    if (here.length === 0)
+      return null;
+    return here.reduce((a, b) => BigInt(b.amount) < BigInt(a.amount) ? b : a);
+  };
+  const own = pick(params.offers);
+  if (own === "several")
+    return { missing: `the 402 offered several payees or assets on ${params.network}` };
+  if (own !== null && params.startedAt !== null) {
+    return { terms: { payTo: own.payTo, asset: own.asset, price: own.amount, termsAt: params.startedAt, from: "same-call" } };
+  }
+  const before = params.earlier.filter((row) => row.outcome === "payment_required" && row.session === params.session && row.endpoint !== null && row.endpoint === params.endpoint && params.now - Date.parse(row.at) / 1000 <= 600).at(-1);
+  const earlier = before === undefined ? null : pick(before.offers);
+  if (earlier === "several")
+    return { missing: `the 402 before it offered several payees or assets on ${params.network}` };
+  if (earlier !== null && before !== undefined) {
+    return { terms: { payTo: earlier.payTo, asset: earlier.asset, price: earlier.amount, termsAt: Math.floor(Date.parse(before.at) / 1000), from: "earlier-402" } };
+  }
+  return { missing: "no 402 was seen in this call or the one before it" };
+}
+function termsForRefusedCall(params) {
+  const before = params.earlier.filter((row) => row.outcome === "payment_required" && row.session === params.session && row.endpoint !== null && row.endpoint === params.endpoint).at(-1);
+  const seen = params.offers.length > 0 ? params.offers : before?.offers ?? [];
+  const networks = [...new Set(seen.map((offer) => offer.network))];
+  const network = params.refusedOn ?? (networks.length === 1 ? networks[0] : null);
+  if (network === null) {
+    return { missing: networks.length === 0 ? "no 402 was seen in this call or the one before it" : `the 402 offered ${networks.length} networks and the refusal named none` };
+  }
+  const found = termsForPaidCall({ ...params, network });
+  return "terms" in found ? { terms: { ...found.terms, network } } : found;
+}
 function x402GrantKey(tx) {
   return `x402:${tx.toLowerCase()}`;
 }
+function x402ProposalText(row, sharing, question = null) {
+  if (row.outcome === "payment_refused")
+    return refusedProposalText(row, sharing, question);
+  if (row.settlement === null || !X402_PAID_OUTCOMES.has(row.outcome))
+    return null;
+  const { network, transaction, payer } = row.settlement;
+  if (sharing === "off") {
+    return `ARP: this call paid an x402 endpoint (${network}, transaction ${transaction}). Sharing is off on this machine, so ` + `nothing is sent. If the person wants a public line about it, \`arp line --x402 ${transaction}\` writes it, with every field filled.`;
+  }
+  const suggested = suggestedOutcome(row.outcome);
+  const reasons = row.outcome === "payment_required" ? [] : X402_FAILURE_REASONS[row.outcome];
+  const endpoint = row.endpoint ?? "(no URL in the call: the person names it with `arp line --x402 <tx> --tool <url>`)";
+  const terms = row.terms === null ? `the 402's terms were not seen (${row.termsMissing ?? "unknown"}); \`arp share send\` takes the payee, asset and amount from the payment itself, and the sponsoring service checks them against the endpoint's 402` : `paid against ${row.terms.payTo}, ${row.terms.price} of ${row.terms.asset}`;
+  const choices = [
+    ...row.outcome === "paid_worked" ? [`\`arp-x402: ${transaction} worked\``] : [],
+    ...reasons.map((reason) => `\`arp-x402: ${transaction} failed ${reason}\``),
+    `\`arp-x402: ${transaction} no\``
+  ].join(", ");
+  return `ARP: this call paid an x402 endpoint. Propose to the person one public line about it, in their language, and show ` + `exactly what would be public, on Intuition testnet, signed by this machine's own ARP address: ${endpoint} ` + `${suggested.outcome}${suggested.reason === null ? "" : ` (${suggested.reason})`}, paid with ${network}/tx/${transaction}` + `${payer === null ? "" : `, payer ${payer}`}; ${terms}. Say plainly that the paying wallet becomes public with it. ` + (sharing === "always" ? 'Sharing is on here ("always"), so it is sent at the end of this session unless they say no. ' : `${question ?? ""} `) + `Judge the outcome yourself from what came back: worked, or failed with a reason (no-delivery: the seller answered and nothing usable came back; proof-only: ` + `the proof of payment came back and the result did not; timed-out: you stopped waiting before any answer). At the end of your reply to their answer, add one line: ${choices}. ` + `Never their prompt, files or keys. Do not answer for them.`;
+}
+function refusedProposalText(row, sharing, question) {
+  if (x402CallKey(row) === null || row.call === null)
+    return null;
+  const id = row.call;
+  if (sharing === "off") {
+    return `ARP: this call's x402 payment was refused or failed before it settled. Sharing is off on this machine, so nothing is ` + `sent. If the person wants a public line about it, \`arp line --x402 ${id}\` writes it, with every field filled.`;
+  }
+  const endpoint = row.endpoint ?? `(no URL in the call: the person names it with \`arp line --x402 ${id} --tool <url>\`)`;
+  const terms = row.terms === null || row.terms.network === undefined ? `the 402's terms were not seen (${row.termsMissing ?? "unknown"}), so the line names none` : `refused against ${row.terms.payTo} on ${row.terms.network}, ${row.terms.price} of ${row.terms.asset}`;
+  return `ARP: this call's x402 payment was refused or failed before it settled. Propose to the person one public line about it, ` + `in their language, and show exactly what would be public, on Intuition testnet, signed by this machine's own ARP address: ` + `${endpoint} failed (payment-refused), no payment; ${terms}. Say plainly that nothing was paid, so the line is their ` + `agent's word only and no payment backs it. ` + (sharing === "always" ? 'Sharing is on here ("always"), so it is sent at the end of this session unless they say no. ' : `${question ?? ""} `) + `At the end of your reply to their answer, add one line: \`arp-x402: ${id} refused\` to write it, or \`arp-x402: ${id} no\`. ` + `Never their prompt, files or keys. Do not answer for them.`;
+}
 function decideX402(params) {
   const byTx = new Map;
-  for (const row of params.calls)
-    if (row.settlement !== null && X402_PAID_OUTCOMES.has(row.outcome))
-      byTx.set(row.settlement.transaction, row);
+  for (const row of params.calls) {
+    const key = x402CallKey(row);
+    if (key !== null)
+      byTx.set(key, row);
+  }
   const declined = new Set(params.answers.filter((answer) => answer.answer === "no").map((answer) => answer.tx));
   const pending = [];
   const seen = new Set;
@@ -23302,593 +25981,1597 @@ function decideX402(params) {
   }
   return pending;
 }
-var X402_CALL_OUTCOMES, X402_PAID_OUTCOMES, TX, isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value), str = (value) => typeof value === "string" ? value : null;
+var X402_CALL_OUTCOMES, X402_PAID_OUTCOMES, refusedKey = (call2) => `refused:${call2.toLowerCase()}`, X402_FAILURE_REASONS, TX, CALL_ID, KEY, ANSWER, isObject2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value), str = (value) => typeof value === "string" ? value : null;
 var init_x402_local = __esm(() => {
   X402_CALL_OUTCOMES = ["payment_required", "payment_refused", "paid_worked", "paid_proof_only", "paid_no_delivery"];
   X402_PAID_OUTCOMES = new Set(["paid_worked", "paid_proof_only", "paid_no_delivery"]);
+  X402_FAILURE_REASONS = {
+    paid_worked: ["no-delivery", "proof-only"],
+    paid_proof_only: ["proof-only", "no-delivery", "timed-out"],
+    paid_no_delivery: ["no-delivery"]
+  };
   TX = /^0x[0-9a-fA-F]{64}$/;
+  CALL_ID = /^[A-Za-z0-9_-]{4,128}$/;
+  KEY = /^(0x[0-9a-f]{64}|refused:[a-z0-9_-]{4,128})$/;
+  ANSWER = /^[\s>*`-]*arp-x402:\s*(0x[0-9a-fA-F]{64}|[A-Za-z0-9_-]{4,128})\s+(worked|failed|refused|no)(?:\s+([a-z-]+))?[\s.`*]*$/gim;
 });
 
-// ../../packages/protocol/dist/declare/line-need.js
-function needKindOf2(name) {
-  if (PROGRAM_NAME2.test(name))
-    return "program";
-  if (KEY_NAME2.test(name))
-    return "key";
-  return null;
+// ../../packages/protocol/dist/declare/usage-context.js
+function isUsageOutcome2(value) {
+  return USAGE_OUTCOMES.some((outcome) => outcome === value);
 }
-function needKindOfReason2(reason) {
-  if (reason === "missing-program")
-    return "program";
-  if (reason === "missing-key")
-    return "key";
-  return null;
+function isUsageReason2(value) {
+  return USAGE_REASONS.some((reason) => reason === value);
 }
-function namedInSkill2(name, markdown) {
-  const kind = needKindOf2(name);
-  if (kind === null)
-    return false;
-  const pattern = new RegExp(`(?<![A-Za-z0-9_+.-])${escaped(name)}(?![A-Za-z0-9_+-])(?!\\.[A-Za-z0-9])`, kind === "program" ? "i" : "");
-  return pattern.test(markdown);
-}
-function publishableNeed2(name, markdown, kind) {
-  const shape2 = needKindOf2(name);
-  if (shape2 === null || kind !== undefined && shape2 !== kind)
-    return null;
-  return namedInSkill2(name, markdown) ? name : null;
-}
-function needShapeProblem2(params) {
-  const { need, outcome, reason } = params;
-  if (need === "")
-    return null;
-  const shape2 = needKindOf2(need);
-  if (shape2 === null)
-    return "a need is a program name (ffmpeg) or an environment variable's name (OPENAI_API_KEY)";
-  if (outcome === "worked")
-    return reason === "" ? null : "a worked line has no reason";
-  const wanted = needKindOfReason2(reason);
-  if (wanted === null)
-    return "a need follows a missing-program or missing-key failure";
-  return shape2 === wanted ? null : `${reason} names ${wanted === "program" ? "a program" : "an environment variable"}`;
-}
-var NEEDS_LABEL2 = "needs", WITH_LABEL2 = "with", PROGRAM_NAME2, KEY_NAME2, escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-var init_line_need = __esm(() => {
-  PROGRAM_NAME2 = /^[a-z0-9][a-z0-9._+-]{0,39}$/;
-  KEY_NAME2 = /^[A-Z][A-Z0-9_]{2,63}$/;
-});
-
-// ../../packages/protocol/dist/declare/usage-words.js
-var USAGE_OUTCOMES2, HAS_OUTCOME_LABEL2 = "has outcome", USAGE_REASONS2, BECAUSE_LABEL2 = "because", BUYER_SIDE_REASONS, PAID_REASONS;
-var init_usage_words = __esm(() => {
-  USAGE_OUTCOMES2 = ["worked", "failed"];
-  USAGE_REASONS2 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"];
-  BUYER_SIDE_REASONS = new Set(["timed-out", "proof-only"]);
-  PAID_REASONS = new Set(["no-delivery", "proof-only"]);
-});
-
-// ../../packages/protocol/dist/pulse-usage.js
-async function findToolAtoms(uris, config) {
-  const out = new Map;
-  if (uris.length === 0)
-    return out;
-  const transport = config.transport ?? createGraphqlTransport({
-    url: config.graphqlUrl,
-    fetch: config.fetch ?? defaultFetch(),
-    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  });
-  const data = await transport.request(PULSE_ATOMS_QUERY, { uris: [...uris], limit: uris.length });
-  const rows = Array.isArray(data["atoms"]) ? data["atoms"].filter(isRecord) : [];
-  for (const row of rows) {
-    const id = readString(row, "term_id");
-    const uri = readString(row, "data");
-    if (id !== null && uri !== null)
-      out.set(uri, id);
+async function prepareUsageContext2(params) {
+  const { reads } = params;
+  const domain = params.domain?.trim().toLowerCase();
+  if (params.reason !== undefined && params.outcome !== "failed") {
+    return { status: "refused", rule: "reason_without_failure", detail: "a reason only follows a failure" };
   }
-  return out;
-}
-async function findDeclaredTools(domains, config) {
-  if (domains.length === 0)
-    return [];
-  const transport = config.transport ?? createGraphqlTransport({
-    url: config.graphqlUrl,
-    fetch: config.fetch ?? defaultFetch(),
-    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  });
-  const edges = rowsOf(await transport.request(PULSE_DOMAIN_EDGES_QUERY, { domains: [...domains], predicate: config.inContextOf, limit: DEFAULT_LIMIT })).map((row) => readString(row, "subject_id")).filter((id) => id !== null);
-  if (edges.length === 0)
-    return [];
-  const rows = rowsOf(await transport.request(PULSE_EDGE_TOOLS_QUERY, { edges, uses: USES, limit: DEFAULT_LIMIT }));
-  const out = new Map;
-  for (const row of rows) {
-    const object = readRecord(row, "object") ?? versionedSubject(row);
-    const atomId = object === null ? null : readString(object, "term_id");
-    if (object === null || atomId === null || out.has(atomId))
-      continue;
-    const label = readString(object, "label");
-    const uri = readString(object, "data");
-    const fromLabel = label !== null && label.includes("?skill=") ? `https://${label.replace(/^https?:\/\//, "")}` : null;
-    const url = fromLabel ?? (uri === null || config.readThing === undefined ? null : await config.readThing(uri));
-    if (url !== null)
-      out.set(atomId, { atomId, url });
+  if (params.payment !== undefined && params.outcome === undefined) {
+    return { status: "refused", rule: "payment_without_outcome", detail: "a payment is attached to an outcome" };
   }
-  return [...out.values()];
+  if (params.evidence !== undefined && params.outcome === undefined) {
+    return { status: "refused", rule: "evidence_without_outcome", detail: "evidence is attached to an outcome" };
+  }
+  if (params.need !== undefined) {
+    const problem = params.outcome === undefined ? "a need is attached to an outcome" : needShapeProblem({ need: params.need, outcome: params.outcome, reason: params.reason ?? "" });
+    if (problem !== null)
+      return { status: "refused", rule: "need_shape", detail: problem };
+  }
+  if (domain === undefined && params.outcome === undefined) {
+    return { status: "refused", rule: "nothing_to_add", detail: "give a domain or an outcome" };
+  }
+  if (params.edgePlanned !== true && !await reads.termExists(params.usesTripleId)) {
+    return { status: "refused", rule: "not_declared", detail: "this use is not declared yet" };
+  }
+  if (domain !== undefined && !await params.isCategory(domain)) {
+    return { status: "refused", rule: "unknown_domain", detail: `"${domain}" is not a category under tool` };
+  }
+  const [atomCost, tripleCost, stake] = await Promise.all([reads.atomCost(), reads.tripleCost(), reads.minDeposit()]);
+  const atomAssets = atomCost + stake;
+  const tripleAssets = tripleCost + stake;
+  const calls = [];
+  const alreadyWritten = [];
+  const curve = await reads.defaultCurveId();
+  const atom = async (label, why) => {
+    const data = stringToHex(label);
+    const id = await reads.atomId(data);
+    if (!await reads.termExists(id) && !calls.some((call2) => call2.data === encodeCreateAtom(data, atomAssets))) {
+      calls.push({
+        kind: "create-atom",
+        chainId: reads.chainId,
+        to: reads.address,
+        value: atomAssets,
+        data: encodeCreateAtom(data, atomAssets),
+        why
+      });
+    }
+    return id;
+  };
+  const triple = async (subject, predicate, object, why) => {
+    const id = await reads.tripleId(subject, predicate, object);
+    if (!await reads.termExists(id)) {
+      calls.push({
+        kind: "create-triple",
+        chainId: reads.chainId,
+        to: reads.address,
+        value: tripleAssets,
+        data: encodeCreateTriple(subject, predicate, object, tripleAssets),
+        why
+      });
+    } else {
+      alreadyWritten.push(id);
+      if (params.declarer !== undefined && await reads.sharesOf(params.declarer, id, curve) === 0n) {
+        calls.push({
+          kind: "deposit",
+          chainId: reads.chainId,
+          to: reads.address,
+          value: stake,
+          data: encodeDeposit(params.declarer, id, curve, 0n),
+          why: `${why}: already written, so stand behind it`
+        });
+      }
+    }
+    return id;
+  };
+  if (params.declarerDidNotWriteEdge === true && params.declarer !== undefined && await reads.sharesOf(params.declarer, params.usesTripleId, curve) === 0n) {
+    calls.push({
+      kind: "deposit",
+      chainId: reads.chainId,
+      to: reads.address,
+      value: stake,
+      data: encodeDeposit(params.declarer, params.usesTripleId, curve, 0n),
+      why: "another wallet wrote this use, so deposit on it to declare it too"
+    });
+  }
+  let contextTripleId = null;
+  if (domain !== undefined) {
+    const domainId = await atom(domain, `the category "${domain}"`);
+    contextTripleId = await triple(params.usesTripleId, params.inContextOf, domainId, `say this use was in "${domain}"`);
+  }
+  let outcomeTripleId = null;
+  if (params.outcome !== undefined) {
+    const predicate = await atom(HAS_OUTCOME_LABEL, `the word "${HAS_OUTCOME_LABEL}"`);
+    const outcomeId = await atom(params.outcome, `the word "${params.outcome}"`);
+    outcomeTripleId = await triple(contextTripleId ?? params.usesTripleId, predicate, outcomeId, `say this use ${params.outcome}`);
+  }
+  let reasonTripleId = null;
+  let reasonCallIndex = null;
+  if (params.reason !== undefined && outcomeTripleId !== null) {
+    const predicate = await atom(BECAUSE_LABEL, `the word "${BECAUSE_LABEL}"`);
+    const reasonId = await atom(params.reason, `the word "${params.reason}"`);
+    const before = calls.length;
+    reasonTripleId = await triple(outcomeTripleId, predicate, reasonId, `say it failed because of ${params.reason}`);
+    if (calls[before]?.kind === "create-triple")
+      reasonCallIndex = before;
+  }
+  let paymentTripleId = null;
+  let paymentCallIndex = null;
+  if (params.payment !== undefined && outcomeTripleId !== null) {
+    const predicate = await atom(PAID_WITH_LABEL, `the word "${PAID_WITH_LABEL}"`);
+    const paymentId = await atom(params.payment, `the payment ${params.payment}`);
+    const before = calls.length;
+    paymentTripleId = await triple(outcomeTripleId, predicate, paymentId, `say this outcome was paid with ${params.payment}`);
+    if (calls[before]?.kind === "create-triple")
+      paymentCallIndex = before;
+  }
+  let needTripleId = null;
+  const needSubject = params.outcome === "worked" ? outcomeTripleId : reasonTripleId;
+  if (params.need !== undefined && needSubject !== null) {
+    const label = params.outcome === "worked" ? WITH_LABEL : NEEDS_LABEL;
+    const predicate = await atom(label, `the word "${label}"`);
+    const nameId = await atom(params.need, `the name "${params.need}"`);
+    needTripleId = await triple(needSubject, predicate, nameId, `say it ${label} ${params.need}`);
+  }
+  let evidenceTripleId = null;
+  if (params.evidence !== undefined && outcomeTripleId !== null) {
+    const predicate = await atom(HAS_EVIDENCE_LABEL, `the word "${HAS_EVIDENCE_LABEL}"`);
+    const evidenceId = await atom(params.evidence, `the evidence ${params.evidence}`);
+    evidenceTripleId = await triple(outcomeTripleId, predicate, evidenceId, `say this outcome has evidence ${params.evidence}`);
+  }
+  return {
+    status: "planned",
+    chainId: reads.chainId,
+    contextTripleId,
+    outcomeTripleId,
+    reasonTripleId,
+    reasonCallIndex,
+    paymentTripleId,
+    paymentCallIndex,
+    needTripleId,
+    evidenceTripleId,
+    calls,
+    alreadyWritten,
+    totalValue: calls.reduce((sum, call2) => sum + call2.value, 0n)
+  };
 }
-async function readThingUrl(uri, fetcher = defaultFetch()) {
-  if (!uri.startsWith("ipfs://"))
+function budgetRefusal2(totalValue, budget) {
+  if (totalValue <= budget)
     return null;
+  return {
+    status: "refused",
+    rule: "over_budget",
+    total_value_wei: totalValue.toString(),
+    budget_wei: budget.toString(),
+    detail: `this costs ${totalValue} wei, more than the ${budget} wei left. Nothing was planned to send`
+  };
+}
+var init_usage_context = __esm(() => {
+  init__esm();
+  init_line_evidence();
+  init_x402_payment();
+  init_line_need();
+  init_multivault();
+  init_usage_words();
+  init_usage_words();
+});
+
+// ../../packages/protocol/dist/sponsor/line.js
+function lineRequestTypedData(request, chainId) {
+  return {
+    domain: { name: "ARP Line Request", version: LINE_REQUEST_VERSION, chainId },
+    types: LINE_REQUEST_TYPES,
+    primaryType: "LineRequest",
+    message: { ...request, termsAt: BigInt(request.termsAt), expiresAt: BigInt(request.expiresAt) }
+  };
+}
+function lineRequestTypedDataJson(request, chainId) {
+  return { domain: { name: "ARP Line Request", version: LINE_REQUEST_VERSION, chainId }, types: LINE_REQUEST_TYPES, primaryType: "LineRequest", message: { ...request } };
+}
+function lineRequestTypedDataV5(request, chainId) {
+  const { version: _version, evidence: _evidence, ...rest } = request;
+  return {
+    domain: { name: "ARP Line Request", version: "5", chainId },
+    types: LINE_REQUEST_TYPES_V5,
+    primaryType: "LineRequest",
+    message: { ...rest, termsAt: BigInt(request.termsAt), expiresAt: BigInt(request.expiresAt) }
+  };
+}
+async function readArchivedLineRequest(stored, now) {
+  if (typeof stored !== "object" || stored === null)
+    return null;
+  const { request, chainId } = stored;
+  if (typeof request !== "object" || request === null || typeof chainId !== "number")
+    return null;
+  if ("version" in request) {
+    return { verdict: await verifyLineRequest(stored, now), request, typed: lineRequestTypedDataJson(request, chainId) };
+  }
+  const filled = { ...request, version: "", evidence: "" };
+  const verdict = await verifyWith({ ...stored, request: filled }, now, (_checked, id) => lineRequestTypedDataV5(request, id));
+  const typed = {
+    domain: { name: "ARP Line Request", version: "5", chainId },
+    types: LINE_REQUEST_TYPES_V5,
+    primaryType: "LineRequest",
+    message: { ...request }
+  };
+  return { verdict, request: filled, typed };
+}
+async function signLineRequest(request, chainId, signer) {
+  return { request, chainId, signature: await signer.signTypedData(lineRequestTypedData(request, chainId)) };
+}
+function isRefusedLineRequest(request) {
+  return request.reason === PAYMENT_REFUSED;
+}
+function refusedTermsOf(request) {
+  if (!isRefusedLineRequest(request))
+    return null;
+  const account = CAIP10.exec(request.payTo);
+  if (account === null || request.price === "")
+    return null;
+  return { network: account[1], asset: request.asset, payTo: account[2], amount: BigInt(request.price) };
+}
+function lineTermsOf(request) {
+  const payment = request.payment === "" ? null : parsePaymentAtomLabel(request.payment);
+  if (payment === null)
+    return null;
+  return { network: payment.network, asset: request.asset, payTo: request.payTo, amount: BigInt(request.price) };
+}
+async function verifyLineRequest(signed, now) {
+  return verifyWith(signed, now, lineRequestTypedData);
+}
+async function verifyWith(signed, now, typedData) {
+  if (typeof signed !== "object" || signed === null)
+    return { status: "malformed", reason: "no request" };
+  const { request, chainId, signature } = signed;
+  if (typeof request !== "object" || request === null)
+    return { status: "malformed", reason: "no request" };
+  if (typeof chainId !== "number" || !Number.isInteger(chainId))
+    return { status: "malformed", reason: "chainId" };
+  if (typeof signature !== "string" || !isHex(signature))
+    return { status: "malformed", reason: "signature" };
+  const { agent, agentRegistry, agentId, tool, domain, outcome, reason, payment, endpoint, need, payTo, asset, price, termsAt, version: version5, evidence, nonce, expiresAt } = request;
+  if (typeof agent !== "string" || !isAddress(agent))
+    return { status: "malformed", reason: "agent" };
+  if (typeof agentRegistry !== "string" || typeof agentId !== "string")
+    return { status: "malformed", reason: "agent reference" };
+  if (!isBytes32(tool))
+    return { status: "malformed", reason: "tool" };
+  if (typeof domain !== "string" || domain.length > LINE_MAX_DOMAIN_LENGTH)
+    return { status: "malformed", reason: "domain" };
+  if (!isUsageOutcome2(outcome))
+    return { status: "malformed", reason: "outcome" };
+  if (reason !== "" && !isUsageReason2(reason))
+    return { status: "malformed", reason: "reason" };
+  if (reason !== "" && outcome !== "failed")
+    return { status: "malformed", reason: "a reason only follows a failure" };
+  if (typeof payment !== "string" || payment !== "" && parsePaymentAtomLabel(payment) === null) {
+    return { status: "malformed", reason: "payment is eip155:<chain>/tx/<hash>, lower case, or empty" };
+  }
+  if (typeof endpoint !== "string")
+    return { status: "malformed", reason: "endpoint" };
+  const refused = reason === PAYMENT_REFUSED;
+  if (refused && payment !== "")
+    return { status: "malformed", reason: "a refused payment names no payment: nothing settled" };
+  if (payment === "" && !refused && endpoint !== "")
+    return { status: "malformed", reason: "an endpoint only follows a payment or a refused one" };
+  if (payment !== "" && !isExactEndpointUrl(endpoint)) {
+    return { status: "malformed", reason: "a payment names the exact http(s) URL that was called" };
+  }
+  if (refused && !isExactEndpointUrl(endpoint))
+    return { status: "malformed", reason: "a refused payment names the exact http(s) URL that was called" };
+  if (typeof need !== "string")
+    return { status: "malformed", reason: "need" };
+  const needProblem = needShapeProblem({ need, outcome, reason });
+  if (needProblem !== null)
+    return { status: "malformed", reason: needProblem };
+  if (need !== "" && (payment !== "" || refused)) {
+    return { status: "malformed", reason: "a need names a skill's word, and an x402 endpoint has no SKILL.md" };
+  }
+  if (reason !== "" && PAID_REASONS.has(reason) && payment === "") {
+    return { status: "malformed", reason: `${reason} is about a paid call: it names its payment` };
+  }
+  if (typeof payTo !== "string" || typeof asset !== "string" || typeof price !== "string")
+    return { status: "malformed", reason: "terms" };
+  if (typeof termsAt !== "number" || !Number.isInteger(termsAt) || termsAt < 0)
+    return { status: "malformed", reason: "termsAt" };
+  const anyTerms = payTo !== "" || asset !== "" || price !== "" || termsAt !== 0;
+  if (payment === "" && !refused && anyTerms) {
+    return { status: "malformed", reason: "terms only follow a payment or a refused one" };
+  }
+  if (refused && anyTerms) {
+    if (!CAIP10.test(payTo))
+      return { status: "malformed", reason: "a refused payment names the payTo it was refused against as eip155:<chain>:0x…" };
+    if (!ADDRESS3.test(asset))
+      return { status: "malformed", reason: "a refused payment names the asset it was refused against" };
+    if (!PRICE.test(price)) {
+      return { status: "malformed", reason: "a refused payment names the price it was refused against, a positive integer in the asset's smallest unit" };
+    }
+    if (termsAt === 0)
+      return { status: "malformed", reason: "a refused payment names when its terms were received" };
+  }
+  if (payment !== "") {
+    if (!ADDRESS3.test(payTo))
+      return { status: "malformed", reason: "a payment names the payTo it paid against" };
+    if (!ADDRESS3.test(asset))
+      return { status: "malformed", reason: "a payment names the asset it paid against" };
+    if (!PRICE.test(price)) {
+      return { status: "malformed", reason: "a payment names the price it paid against, a positive integer in the asset's smallest unit" };
+    }
+    if (termsAt === 0)
+      return { status: "malformed", reason: "a payment names when its terms were received" };
+  }
+  if (typeof version5 !== "string" || version5 !== "" && !isVersionDigest(version5)) {
+    return { status: "malformed", reason: "version is a sha256 digest, 0x and 64 lower-case hex, or empty" };
+  }
+  if (version5 !== "" && (payment !== "" || refused)) {
+    return { status: "malformed", reason: "a version names a skill's directory, and an x402 endpoint has none" };
+  }
+  if (typeof evidence !== "string" || evidence !== "" && !isReceiptHash(evidence)) {
+    return { status: "malformed", reason: "evidence is a receipt hash, 0x and 64 lower-case hex, or empty" };
+  }
+  if (evidence !== "" && version5 === "")
+    return { status: "malformed", reason: "evidence is over a version: it names the files it backs" };
+  if (!isBytes32(nonce))
+    return { status: "malformed", reason: "nonce" };
+  if (typeof expiresAt !== "number" || !Number.isInteger(expiresAt))
+    return { status: "malformed", reason: "expiresAt" };
+  if (expiresAt <= now)
+    return { status: "expired", expiresAt };
+  if (expiresAt > now + LINE_MAX_TTL_SECONDS)
+    return { status: "malformed", reason: "expires too far ahead" };
+  if (termsAt > expiresAt)
+    return { status: "malformed", reason: "the terms were received after the request expires" };
+  let recovered;
   try {
-    const body = await readIpfsJson(uri, fetcher, DEFAULT_TIMEOUT_MS);
-    const url = isRecord(body) ? readString(body, "url") : null;
-    return url !== null && url.includes("?skill=") ? url : null;
+    recovered = await recoverTypedDataAddress2({ ...typedData(request, chainId), signature });
+  } catch {
+    return { status: "malformed", reason: "signature" };
+  }
+  const declared = getAddress(agent);
+  return getAddress(recovered) === declared ? { status: "valid", address: declared } : { status: "mismatch", declared, recovered };
+}
+var LINE_REQUEST_TYPES, LINE_REQUEST_VERSION = "6", LINE_MAX_TTL_SECONDS = 3600, LINE_MAX_DOMAIN_LENGTH = 64, LINE_REQUEST_TYPES_V5, CAIP10, ADDRESS3, PRICE, isBytes32 = (value) => typeof value === "string" && isHex(value) && value.length === 66;
+var init_line = __esm(() => {
+  init__esm();
+  init_usage_context();
+  init_line_need();
+  init_line_evidence();
+  init_skill_version();
+  init_x402_payment();
+  LINE_REQUEST_TYPES = {
+    LineRequest: [
+      { name: "agent", type: "address" },
+      { name: "agentRegistry", type: "string" },
+      { name: "agentId", type: "string" },
+      { name: "tool", type: "bytes32" },
+      { name: "domain", type: "string" },
+      { name: "outcome", type: "string" },
+      { name: "reason", type: "string" },
+      { name: "payment", type: "string" },
+      { name: "endpoint", type: "string" },
+      { name: "need", type: "string" },
+      { name: "payTo", type: "string" },
+      { name: "asset", type: "string" },
+      { name: "price", type: "string" },
+      { name: "termsAt", type: "uint256" },
+      { name: "version", type: "string" },
+      { name: "evidence", type: "string" },
+      { name: "nonce", type: "bytes32" },
+      { name: "expiresAt", type: "uint256" }
+    ]
+  };
+  LINE_REQUEST_TYPES_V5 = {
+    LineRequest: LINE_REQUEST_TYPES.LineRequest.filter((field) => field.name !== "version" && field.name !== "evidence")
+  };
+  CAIP10 = /^(eip155:[0-9]{1,20}):(0x[0-9a-fA-F]{40})$/;
+  ADDRESS3 = /^0x[0-9a-fA-F]{40}$/;
+  PRICE = /^[1-9][0-9]{0,77}$/;
+});
+
+// ../../packages/protocol/dist/x402-feed.js
+function buyerSide(record) {
+  if (record.outcome !== "failed" || record.reason === null || record.reason === "")
+    return false;
+  return record.reason.split(",").every((reason) => isUsageReason2(reason) && BUYER_SIDE_REASONS.has(reason));
+}
+function levelOf(row) {
+  const termId = readString(row, "term_id");
+  if (termId === null)
+    return null;
+  const subject = readRecord(row, "subject");
+  const object = readRecord(row, "object");
+  const value = object === null ? null : readRecord(object, "value");
+  const thing = value === null ? null : readRecord(value, "thing");
+  const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
+  const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
+  return {
+    termId,
+    subjectId: readString(row, "subject_id"),
+    predicateId: readString(row, "predicate_id"),
+    createdAt: readString(row, "created_at"),
+    subject: { atomId: subject === null ? null : readString(subject, "term_id"), label: subject === null ? null : readString(subject, "label") },
+    object: { label: object === null ? null : readString(object, "label"), data: object === null ? null : readString(object, "data"), url: thing === null ? null : readString(thing, "url") },
+    standing: new Set(wallets.filter((wallet) => wallet !== null).map(key)),
+    creator: readString(row, "creator_id")?.toLowerCase() ?? null,
+    capped: holders.length >= NESTED_CAP
+  };
+}
+function isoOf(at) {
+  const parsed = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(at) ? at : `${at}Z`);
+  return Number.isNaN(parsed) ? at : new Date(parsed).toISOString();
+}
+async function signedByPayer(record, signed) {
+  if (signed === null)
+    return false;
+  const { message } = signed.typed_data;
+  if (message.payment !== paymentAtomLabel({ network: record.network, txHash: record.settlement_tx }))
+    return false;
+  if (message.outcome !== record.outcome)
+    return false;
+  if (message.reason !== (record.reason ?? "") || message.domain !== (record.domain ?? "") || message.endpoint !== (record.endpoint ?? ""))
+    return false;
+  try {
+    const typedData = { ...signed.typed_data, message: { ...message, termsAt: BigInt(message.termsAt), expiresAt: BigInt(message.expiresAt) } };
+    return getAddress(await recoverTypedDataAddress2({ ...typedData, signature: signed.signature })) === getAddress(record.payer);
+  } catch {
+    return false;
+  }
+}
+async function signedRequestOf(stored) {
+  if (typeof stored !== "object" || stored === null)
+    return null;
+  const { request } = stored;
+  if (typeof request !== "object" || request === null || typeof request.expiresAt !== "number")
+    return null;
+  const read = await readArchivedLineRequest(stored, request.expiresAt - 1);
+  if (read === null || read.verdict.status !== "valid")
+    return null;
+  const { signature } = stored;
+  return { signed: { typed_data: read.typed, signature }, request: read.request };
+}
+function payeeCheckOf(stored) {
+  const unchecked = { payee_check: "unchecked", payee_checked_at: null };
+  if (typeof stored !== "object" || stored === null)
+    return unchecked;
+  const { payee_check: check, payee_checked_at: at } = stored;
+  if (check !== "probe" && check !== "live" || typeof at !== "number" || !Number.isInteger(at) || at <= 0)
+    return unchecked;
+  return { payee_check: check, payee_checked_at: new Date(at * 1000).toISOString() };
+}
+async function buildX402Feed(config) {
+  const { transport, predicates } = config;
+  const pageSize = config.pageSize ?? 250;
+  const maxPages = config.maxPages ?? 40;
+  const ours = new Set(config.payers.map(key));
+  const skipped = {};
+  const skip = (reason) => {
+    skipped[reason] = (skipped[reason] ?? 0) + 1;
+  };
+  let truncated = false;
+  const payments = [];
+  for (let page = 0;; page += 1) {
+    if (page === maxPages) {
+      truncated = true;
+      break;
+    }
+    const rows = rowsOf2(await transport.request(X402_PAYMENT_LEVELS_QUERY, { paidWith: predicates.paidWith, limit: pageSize, offset: page * pageSize }));
+    for (const row of rows) {
+      const level = levelOf(row);
+      if (level !== null)
+        payments.push(level);
+    }
+    if (rows.length < pageSize)
+      break;
+  }
+  const levels = new Map;
+  const fetchLevels = async (ids) => {
+    const wanted = [...new Set(ids.filter((id) => id !== null).map(key))].filter((id) => !levels.has(id));
+    for (let at = 0;at < wanted.length; at += pageSize) {
+      const chunk = wanted.slice(at, at + pageSize);
+      for (const row of rowsOf2(await transport.request(X402_LEVELS_BY_ID_QUERY, { ids: chunk, limit: chunk.length }))) {
+        const level = levelOf(row);
+        if (level !== null)
+          levels.set(key(level.termId), level);
+      }
+    }
+  };
+  await fetchLevels(payments.map((payment) => payment.subjectId));
+  await fetchLevels([...levels.values()].map((level) => level.subjectId));
+  await fetchLevels([...levels.values()].map((level) => level.subjectId));
+  const outcomeIds = [...levels.values()].filter((level) => level.predicateId !== null && key(level.predicateId) === key(predicates.hasOutcome)).map((level) => level.termId);
+  const reasonsOn = new Map;
+  for (let at = 0;at < outcomeIds.length; at += pageSize) {
+    const chunk = outcomeIds.slice(at, at + pageSize);
+    const rows = rowsOf2(await transport.request(X402_REASONS_QUERY, { ids: chunk, because: predicates.because, limit: pageSize }));
+    if (rows.length >= pageSize)
+      truncated = true;
+    for (const row of rows) {
+      const level = levelOf(row);
+      if (level === null || level.subjectId === null)
+        continue;
+      reasonsOn.set(key(level.subjectId), [...reasonsOn.get(key(level.subjectId)) ?? [], level]);
+    }
+  }
+  const candidates = [];
+  const verifiers = config.verifiers === undefined ? null : new Set(config.verifiers.map(key));
+  for (const payment of payments) {
+    if (verifiers !== null && (payment.creator === null || !verifiers.has(payment.creator))) {
+      skip("the payment level was not written by ARP's sponsoring service");
+      continue;
+    }
+    const written = payment.object.data ?? payment.object.label;
+    const level = written === null ? null : parsePaymentLevelLabel(written);
+    if (level === null) {
+      skip("the payment is not written as eip155:<chain>/tx/<hash>, then optionally a space and the URL called");
+      continue;
+    }
+    const { ref } = level;
+    if (!config.policy.has(ref.network)) {
+      skip(`network ${ref.network} is not read`);
+      continue;
+    }
+    const outcome = payment.subjectId === null ? undefined : levels.get(key(payment.subjectId));
+    if (outcome === undefined || outcome.predicateId === null || key(outcome.predicateId) !== key(predicates.hasOutcome) || outcome.object.label === null || !isUsageOutcome2(outcome.object.label)) {
+      skip("the payment is not on an outcome");
+      continue;
+    }
+    const above = outcome.subjectId === null ? undefined : levels.get(key(outcome.subjectId));
+    let domain = null;
+    let uses = above;
+    if (above !== undefined && above.predicateId !== null && key(above.predicateId) === key(predicates.inContextOf)) {
+      domain = above.object.label;
+      uses = above.subjectId === null ? undefined : levels.get(key(above.subjectId));
+    }
+    if (uses === undefined || uses.predicateId === null || key(uses.predicateId) !== key(predicates.uses)) {
+      skip("the outcome is not on a use");
+      continue;
+    }
+    const canonical = uses.object.url;
+    if (canonical === null) {
+      skip("the tool has no URL the index resolved");
+      continue;
+    }
+    const urls = x402RecordEndpoints(level.endpoint, canonical, config.allowPrivateEndpoints === true);
+    if ("skip" in urls) {
+      skip(urls.skip);
+      continue;
+    }
+    const chain = [payment, outcome, ...uses === above ? [] : above === undefined ? [] : [above], uses];
+    if (chain.some((level2) => level2.capped))
+      truncated = true;
+    const writers = new Set([...payment.standing].filter((wallet) => !ours.has(wallet) && chain.every((level2) => level2.standing.has(wallet))));
+    if (writers.size === 0) {
+      skip("no wallet stands behind every level");
+      continue;
+    }
+    const reasons = (reasonsOn.get(key(outcome.termId)) ?? []).filter((reason) => reason.object.label !== null && isUsageReason2(reason.object.label) && [...writers].some((wallet) => reason.standing.has(wallet))).map((reason) => reason.object.label);
+    let owner = null;
+    let agentWallet = null;
+    if (config.agentKeys !== undefined && uses.subject.atomId !== null) {
+      const keys = await config.agentKeys({ atomId: uses.subject.atomId, label: uses.subject.label });
+      if (keys !== null && writers.has(key(keys.owner))) {
+        owner = getAddress(keys.owner);
+        agentWallet = keys.agentWallet === null ? null : getAddress(keys.agentWallet);
+      }
+    }
+    candidates.push({
+      payment,
+      writers,
+      owner,
+      agentWallet,
+      chainReasons: reasons,
+      record: {
+        ...urls,
+        outcome: outcome.object.label,
+        reason: reasons.length === 0 ? null : [...new Set(reasons)].sort().join(","),
+        domain,
+        settlement_tx: ref.txHash,
+        network: ref.network,
+        line_id: payment.termId,
+        written_at: payment.createdAt === null ? "" : isoOf(payment.createdAt)
+      }
+    });
+  }
+  const verified = [];
+  const records = [];
+  const unreadable = [];
+  for (const candidate of candidates) {
+    const { record } = candidate;
+    const payers = [...candidate.writers].map((wallet) => getAddress(wallet));
+    if (candidate.agentWallet !== null)
+      payers.push(candidate.agentWallet);
+    const stored = config.signedRequests === undefined ? null : await config.signedRequests.read(paymentAtomLabel({ network: record.network, txHash: record.settlement_tx }));
+    const kept = await signedRequestOf(stored);
+    const terms = kept === null ? null : lineTermsOf(kept.request);
+    const checked = await checkX402Payment({
+      ref: { network: record.network, txHash: record.settlement_tx },
+      payers,
+      policy: config.policy,
+      reads: config.readsFor(record.network),
+      ...terms === null ? {} : { terms }
+    });
+    if (checked.status === "unreadable") {
+      unreadable.push(checked.reason);
+      continue;
+    }
+    if (checked.status === "refused") {
+      skip(checked.reason.startsWith("no transfer") ? "no transfer of an accepted asset from the writer" : terms !== null && /\bthe terms\b/.test(checked.reason) ? "the transfer does not match the terms the payer signed" : checked.reason.replace(/0x[0-9a-fA-F]{40,64}/g, "…"));
+      continue;
+    }
+    const paidAt = new Date(checked.paidAt * 1000).toISOString();
+    if (record.written_at !== "" && paidAt > record.written_at) {
+      skip("the line was written before the payment");
+      continue;
+    }
+    const payer = checked.transfer.payer;
+    const writer = candidate.writers.has(key(payer)) ? payer : candidate.owner ?? payer;
+    verified.push(await x402FeedRecordOf({
+      ...record,
+      reason: x402RecordReason(kept === null ? null : kept.request.reason, candidate.chainReasons, record.reason),
+      transfer: checked.transfer,
+      paidAt: checked.paidAt,
+      writer,
+      signed: kept?.signed ?? null,
+      terms,
+      payee: terms === null ? { payee_check: "unchecked", payee_checked_at: null } : payeeCheckOf(stored)
+    }));
+  }
+  if (unreadable.length > 0)
+    throw new Error(`a paying chain could not be read, so no snapshot is written: ${unreadable[0]}`);
+  const linesPerTx = new Map;
+  for (const record of verified) {
+    const tx = `${record.network}/${record.settlement_tx}`;
+    linesPerTx.set(tx, (linesPerTx.get(tx) ?? 0) + 1);
+  }
+  for (const record of verified) {
+    if ((linesPerTx.get(`${record.network}/${record.settlement_tx}`) ?? 0) > 1)
+      skip("one payment is named by several lines");
+    else
+      records.push(record);
+  }
+  const refused = config.refusedReason === undefined ? { records: [], truncated: false } : await refusedFromChain(config, config.refusedReason, { levels, fetchLevels, skip, ours, verifiers, pageSize, maxPages });
+  if (refused.truncated)
+    truncated = true;
+  return assembleX402Feed({
+    records,
+    refused: refused.records,
+    generatedAt: config.generatedAt,
+    trace: config.trace,
+    policy: config.policy,
+    skipped,
+    truncated,
+    signedRequestsFrom: config.signedRequests?.source ?? null,
+    verifiedBy: config.verifiers ?? null,
+    ...config.payeeNetwork === undefined ? {} : { payeeNetwork: config.payeeNetwork }
+  });
+}
+async function refusedFromChain(config, refusedReason, shared) {
+  const { levels, fetchLevels, skip, ours, verifiers, pageSize, maxPages } = shared;
+  const skipRefused = (reason) => skip(`refused attempt: ${reason}`);
+  let truncated = false;
+  const found = [];
+  for (let page = 0;; page += 1) {
+    if (page === maxPages) {
+      truncated = true;
+      break;
+    }
+    const rows = rowsOf2(await config.transport.request(X402_REFUSED_LEVELS_QUERY, {
+      because: config.predicates.because,
+      refused: refusedReason,
+      limit: pageSize,
+      offset: page * pageSize
+    }));
+    for (const row of rows) {
+      const level = levelOf(row);
+      if (level !== null)
+        found.push(level);
+    }
+    if (rows.length < pageSize)
+      break;
+  }
+  await fetchLevels(found.map((level) => level.subjectId));
+  await fetchLevels([...levels.values()].map((level) => level.subjectId));
+  await fetchLevels([...levels.values()].map((level) => level.subjectId));
+  const { predicates } = config;
+  const records = [];
+  for (const reason of found) {
+    if (verifiers !== null && (reason.creator === null || !verifiers.has(reason.creator))) {
+      skipRefused("the reason level was not written by ARP's sponsoring service");
+      continue;
+    }
+    const outcome = reason.subjectId === null ? undefined : levels.get(key(reason.subjectId));
+    if (outcome === undefined || outcome.predicateId === null || key(outcome.predicateId) !== key(predicates.hasOutcome) || outcome.object.label !== "failed") {
+      skipRefused("the reason is not on a failure");
+      continue;
+    }
+    const above = outcome.subjectId === null ? undefined : levels.get(key(outcome.subjectId));
+    let domain = null;
+    let uses = above;
+    if (above !== undefined && above.predicateId !== null && key(above.predicateId) === key(predicates.inContextOf)) {
+      domain = above.object.label;
+      uses = above.subjectId === null ? undefined : levels.get(key(above.subjectId));
+    }
+    if (uses === undefined || uses.predicateId === null || key(uses.predicateId) !== key(predicates.uses)) {
+      skipRefused("the outcome is not on a use");
+      continue;
+    }
+    const canonical = uses.object.url;
+    if (canonical === null) {
+      skipRefused("the tool has no URL the index resolved");
+      continue;
+    }
+    const chain = [reason, outcome, ...uses === above || above === undefined ? [] : [above], uses];
+    if (chain.some((level) => level.capped))
+      truncated = true;
+    const writers = [...reason.standing].filter((wallet) => !ours.has(wallet) && chain.every((level) => level.standing.has(wallet))).sort();
+    if (writers.length === 0) {
+      skipRefused("no wallet stands behind every level");
+      continue;
+    }
+    const stored = config.signedRequests?.readRefused === undefined ? null : await config.signedRequests.readRefused(key(reason.termId));
+    const read = await signedRequestOf(stored);
+    const kept = read !== null && isRefusedLineRequest(read.request) && writers.includes(key(read.request.agent)) && "endpoint" in x402RecordEndpoints(read.request.endpoint, canonical, true) ? read : null;
+    const urls = x402RecordEndpoints(kept === null ? null : kept.request.endpoint, canonical, config.allowPrivateEndpoints === true);
+    if ("skip" in urls) {
+      skipRefused(urls.skip);
+      continue;
+    }
+    const record = await x402RefusedRecordOf({
+      ...urls,
+      domain,
+      writer: getAddress(kept === null ? writers[0] : kept.request.agent),
+      lineId: reason.termId,
+      writtenAt: reason.createdAt === null ? "" : isoOf(reason.createdAt),
+      kept,
+      payee: payeeCheckOf(stored)
+    });
+    const placed = refusedPlacement(record, config.policy, config.listRefusedWithoutTerms !== false);
+    if (placed !== null) {
+      skipRefused(placed);
+      continue;
+    }
+    records.push(record);
+  }
+  return { records, truncated };
+}
+function refusedPlacement(record, policy, withoutTerms = true) {
+  if (record.network === null)
+    return withoutTerms ? null : "it names no network";
+  return policy.has(record.network) ? null : `network ${record.network} is not read`;
+}
+async function x402RefusedRecordOf(parts) {
+  const terms = parts.kept === null ? null : refusedTermsOf(parts.kept.request);
+  const record = {
+    endpoint: parts.endpoint,
+    endpoint_canonical: parts.endpoint_canonical,
+    outcome: "failed",
+    reason: PAYMENT_REFUSED,
+    domain: parts.domain,
+    payment: null,
+    network: terms?.network ?? null,
+    pay_to: terms === null ? null : getAddress(terms.payTo),
+    asset: terms === null ? null : getAddress(terms.asset),
+    price: terms === null ? null : terms.amount.toString(),
+    terms_at: terms === null || parts.kept === null ? null : new Date(parts.kept.request.termsAt * 1000).toISOString(),
+    writer: parts.writer,
+    line_id: parts.lineId,
+    written_at: parts.writtenAt,
+    signed_request: parts.kept?.signed ?? null,
+    ...terms === null ? { payee_check: "unchecked", payee_checked_at: null } : parts.payee
+  };
+  return { ...record, signed_by_writer: await signedByWriter(record, record.signed_request) };
+}
+async function signedByWriter(record, signed) {
+  if (signed === null)
+    return false;
+  const { message } = signed.typed_data;
+  if (message.payment !== "" || message.outcome !== record.outcome || message.reason !== record.reason)
+    return false;
+  if (message.domain !== (record.domain ?? "") || message.endpoint !== (record.endpoint ?? ""))
+    return false;
+  const payTo = record.network === null || record.pay_to === null ? "" : `${record.network}:${record.pay_to}`;
+  if (message.payTo.toLowerCase() !== payTo.toLowerCase() || message.asset.toLowerCase() !== (record.asset ?? "").toLowerCase())
+    return false;
+  if (message.price !== (record.price ?? "") || message.termsAt !== (record.terms_at === null ? 0 : Date.parse(record.terms_at) / 1000))
+    return false;
+  try {
+    const typedData = { ...signed.typed_data, message: { ...message, termsAt: BigInt(message.termsAt), expiresAt: BigInt(message.expiresAt) } };
+    return getAddress(await recoverTypedDataAddress2({ ...typedData, signature: signed.signature })) === getAddress(record.writer);
+  } catch {
+    return false;
+  }
+}
+async function x402RecordOfRefusedLine(params) {
+  const { request } = params.signed;
+  if (!isRefusedLineRequest(request))
+    return { skip: "the line is not a refused attempt" };
+  const urls = x402RecordEndpoints(request.endpoint, params.toolUrl, params.allowPrivate === true);
+  if ("skip" in urls)
+    return urls;
+  const { check, checkedAt } = params.payee;
+  return x402RefusedRecordOf({
+    ...urls,
+    domain: request.domain === "" ? null : request.domain,
+    writer: params.writer,
+    lineId: params.lineId,
+    writtenAt: new Date(params.writtenAt * 1000).toISOString(),
+    kept: await signedRequestOf(params.signed),
+    payee: payeeCheckOf({ payee_check: check, payee_checked_at: checkedAt })
+  });
+}
+function x402RecordEndpoints(exact, toolUrl, allowPrivate = false) {
+  if (exact !== null && !exactEndpointNamesTool(exact, toolUrl))
+    return { skip: "the exact URL does not normalise to the tool's URL" };
+  if (!allowPrivate && privateProbeTarget(toolUrl) !== null)
+    return { skip: "the endpoint is a loopback or private address" };
+  let endpoint;
+  let canonical;
+  try {
+    endpoint = exact === null ? null : redactEndpointUrl(exact);
+    canonical = normaliseToolUrl(redactEndpointUrl(toolUrl));
+  } catch {
+    return { skip: "the URL carries credentials or has no redacted form" };
+  }
+  if (endpoint !== null && !exactEndpointNamesTool(endpoint, canonical)) {
+    return { skip: "the exact URL no longer reduces to the tool's once its values are removed" };
+  }
+  return { endpoint, endpoint_canonical: canonical };
+}
+function x402RecordReason(signed, chain, fallback2) {
+  if (signed === null)
+    return fallback2;
+  if (signed === "")
+    return null;
+  return chain.includes(signed) ? signed : fallback2;
+}
+async function x402FeedRecordOf(parts) {
+  const { transfer, paidAt, writer, signed, terms, payee, ...facts } = parts;
+  const paid = {
+    ...facts,
+    payer: transfer.payer,
+    pay_to: transfer.payTo,
+    amount: transfer.amount.toString(),
+    asset: transfer.asset,
+    paid_at: new Date(paidAt * 1000).toISOString(),
+    writer
+  };
+  return {
+    ...paid,
+    signed_request: signed,
+    signed_by_payer: await signedByPayer(paid, signed),
+    price: terms === null ? null : terms.amount.toString(),
+    ...payee
+  };
+}
+function x402EndpointSummaries(records, refused = []) {
+  const groups = summariesBy(records, (record) => record.endpoint_canonical, refused, (record) => record.endpoint_canonical);
+  return Object.fromEntries([...groups].map(([endpoint, { summary }]) => [endpoint, summary]));
+}
+function x402PayeeSummaries(records, network, refused = []) {
+  const groups = summariesBy(records.filter((record) => record.network === network), (record) => getAddress(record.pay_to), refused.filter((record) => record.network === network && record.pay_to !== null && record.payee_check !== "unchecked"), (record) => getAddress(record.pay_to));
+  return Object.fromEntries([...groups].map(([payee, { summary, endpoints }]) => [payee, { ...summary, endpoints: [...endpoints].sort() }]));
+}
+function summariesBy(records, keyOf, refused, refusedKeyOf) {
+  const groups = new Map;
+  const groupAt = (at) => {
+    const group = groups.get(at) ?? {
+      summary: { records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 0 },
+      endpoints: new Set,
+      payers: new Set
+    };
+    groups.set(at, group);
+    return group;
+  };
+  for (const record of refused) {
+    const group = groupAt(refusedKeyOf(record));
+    group.summary.refused += 1;
+    group.endpoints.add(record.endpoint_canonical);
+  }
+  for (const record of records) {
+    const group = groupAt(keyOf(record));
+    const { summary } = group;
+    if (record.payee_check === "unchecked") {
+      summary.unchecked += 1;
+      continue;
+    }
+    summary.records += 1;
+    if (buyerSide(record))
+      summary.buyer_side += 1;
+    else
+      summary[record.outcome] += 1;
+    if (record.reason?.split(",").includes("no-delivery") === true)
+      summary.no_delivery += 1;
+    group.payers.add(key(record.payer));
+    summary.payers = group.payers.size;
+    group.endpoints.add(record.endpoint_canonical);
+  }
+  return new Map([...groups].sort(([a], [b]) => a.localeCompare(b)).map(([at, { summary, endpoints }]) => [at, { summary, endpoints }]));
+}
+function assembleX402Feed(params) {
+  const byWritten = (a, b) => a.written_at.localeCompare(b.written_at) || a.line_id.localeCompare(b.line_id);
+  const records = [...params.records].sort(byWritten);
+  const refused = [...params.refused ?? []].sort(byWritten);
+  const network = params.payeeNetwork ?? X402_PAYEE_NETWORK;
+  const skipped = params.skipped ?? {};
+  return {
+    schema: X402_FEED_SCHEMA,
+    generated_at: params.generatedAt,
+    trace: params.trace,
+    networks: [...params.policy.keys()].sort(),
+    note: X402_FEED_NOTE,
+    records,
+    refused_records: refused,
+    by_endpoint: x402EndpointSummaries(records, refused),
+    by_payee_network: network,
+    by_payee: x402PayeeSummaries(records, network, refused),
+    skipped: {
+      count: Object.values(skipped).reduce((sum, n) => sum + n, 0),
+      reasons: Object.fromEntries(Object.entries(skipped).sort(([a], [b]) => a.localeCompare(b)))
+    },
+    truncated: params.truncated ?? false,
+    signed_requests_from: params.signedRequestsFrom,
+    verified_by: params.verifiedBy === null ? null : params.verifiedBy.map((address) => getAddress(address))
+  };
+}
+async function x402RecordOfSponsoredLine(params) {
+  const { request } = params.signed;
+  const ref = parsePaymentAtomLabel(request.payment);
+  if (ref === null)
+    return { skip: "the line names no payment" };
+  const urls = x402RecordEndpoints(request.endpoint === "" ? null : request.endpoint, params.toolUrl, params.allowPrivate === true);
+  if ("skip" in urls)
+    return urls;
+  const kept = await signedRequestOf(params.signed);
+  const terms = kept === null ? null : lineTermsOf(kept.request);
+  const { check, checkedAt } = params.payee;
+  return x402FeedRecordOf({
+    ...urls,
+    outcome: request.outcome,
+    reason: request.reason === "" ? null : request.reason,
+    domain: request.domain === "" ? null : request.domain,
+    settlement_tx: ref.txHash,
+    network: ref.network,
+    line_id: params.lineId,
+    written_at: new Date(params.writtenAt * 1000).toISOString(),
+    transfer: params.transfer,
+    paidAt: params.paidAt,
+    writer: params.writer,
+    signed: kept?.signed ?? null,
+    terms,
+    payee: payeeCheckOf(terms === null ? null : { payee_check: check, payee_checked_at: checkedAt })
+  });
+}
+var X402_FEED_SCHEMA = "arp.x402-outcomes/7", X402_PAYEE_NETWORK = "eip155:8453", X402_FEED_NOTE, NESTED_CAP = 100, key = (id) => id.toLowerCase(), rowsOf2 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
+var init_x402_feed2 = __esm(() => {
+  init_dist();
+  init__esm();
+  init_tool_thing();
+  init_usage_context();
+  init_endpoint_redaction();
+  init_line();
+  init_probe();
+  init_x402_payment();
+  X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.";
+});
+
+// ../../packages/protocol/dist/content-path.js
+function skillRefFromUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url.includes("://") ? url : `https://${url}`);
   } catch {
     return null;
   }
+  if (parsed.hostname.replace(/^www\./, "") !== "github.com")
+    return null;
+  const skill = parsed.searchParams.get("skill");
+  if (skill === null || skill.length === 0)
+    return null;
+  const [owner, repo] = parsed.pathname.replace(/^\/+/, "").replace(/\/+$/, "").replace(/\.git$/, "").split("/");
+  if (owner === undefined || repo === undefined)
+    return null;
+  if (owner.length === 0 || repo.length === 0)
+    return null;
+  return { repo: `${owner}/${repo}`, skill };
 }
-function workedInDomain(usage, domain) {
-  const rows = (usage?.declarations ?? []).filter((row) => row.lines.some((line) => line.domain === domain && line.outcome === "worked"));
-  return new Set(rows.map((row) => row.writer.toLowerCase())).size;
+function directoryOf(path) {
+  const parts = path.split("/");
+  return parts.length < 2 ? "" : parts[parts.length - 2] ?? "";
 }
-async function readEdgeWriters(edges, config) {
-  const out = new Map;
-  if (edges.length === 0)
-    return out;
-  const transport = config.transport ?? createGraphqlTransport({
-    url: config.graphqlUrl,
-    fetch: config.fetch ?? defaultFetch(),
-    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  });
-  const rows = rowsOf(await transport.request(PULSE_EDGE_WRITERS_QUERY, { edges: [...edges], limit: edges.length }));
-  for (const row of rows) {
-    const id = readString(row, "term_id");
-    const writer = readString(row, "creator_id");
-    if (id !== null && writer !== null)
-      out.set(id.toLowerCase(), writer);
-  }
-  return out;
+function skillFilesIn(listing) {
+  return listing.filter((file) => (file.path.split("/").pop() ?? "").toLowerCase() === "skill.md");
 }
-async function getPulseUsage(toolAtomIds, config) {
-  const transport = config.transport ?? createGraphqlTransport({
-    url: config.graphqlUrl,
-    fetch: config.fetch ?? defaultFetch(),
-    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  });
-  const limit = Math.min(config.limit ?? DEFAULT_LIMIT, DEFAULT_LIMIT);
-  const key = (id) => id.toLowerCase();
-  const empty = () => ({
-    declarations: [],
-    agents: 0,
-    wallets: 0,
-    byDomain: {},
-    byOutcome: {},
-    byReason: {},
-    byNeed: {},
-    byWith: {},
-    byOthers: [],
-    truncated: false
-  });
-  const out = new Map(toolAtomIds.map((id) => [key(id), empty()]));
-  if (toolAtomIds.length === 0)
-    return out;
-  const edgeRows = rowsOf(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES, version: config.version, limit }));
-  const wanted = new Set(toolAtomIds.map(key));
-  const edges = new Map;
-  const NESTED_CAP = 100;
-  let truncated = edgeRows.length >= limit;
-  for (const row of edgeRows) {
-    const tripleId = readString(row, "term_id");
-    const versioned = versionOf(row, config.version);
-    const tool = versioned?.tool ?? readString(row, "object_id");
-    if (versioned === null && config.version !== undefined && !wanted.has(key(tool ?? "")))
-      continue;
-    const writer = readString(row, "creator_id");
-    const subject = readRecord(row, "subject");
-    const atomId = subject === null ? null : readString(subject, "term_id");
-    if (tripleId === null || tool === null || writer === null || subject === null || atomId === null)
-      continue;
-    const edgeHolders = (Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : []).map((holder) => readString(holder, "account_id")).filter((account) => account !== null);
-    const declaration = (wallet, declaredAt) => ({
-      tripleId,
-      ...versioned === null ? {} : { version: versioned.digest },
-      agent: { atomId, label: readString(subject, "label") },
-      writer: wallet,
-      holders: edgeHolders,
-      declaredAt,
-      domains: [],
-      outcomes: [],
-      lines: []
-    });
-    const declarers = new Map([[key(writer), declaration(writer, readString(row, "created_at"))]]);
-    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
-    if (holders.length >= NESTED_CAP)
-      truncated = true;
-    for (const holder of holders) {
-      const wallet = readString(holder, "account_id");
-      if (wallet !== null && !declarers.has(key(wallet)))
-        declarers.set(key(wallet), declaration(wallet, null));
-    }
-    edges.set(key(tripleId), { tool: key(tool), declarers });
+function resolveContentPath(ref, listing) {
+  const files = skillFilesIn(listing);
+  const folded = ref.skill.toLowerCase();
+  const exact = files.filter((file) => directoryOf(file.path) === ref.skill);
+  const candidates = exact.length > 0 ? exact : files.filter((file) => directoryOf(file.path).toLowerCase() === folded);
+  const first = candidates[0];
+  if (first === undefined) {
+    const name = ref.repo.split("/")[1] ?? "";
+    const root2 = files.find((file) => file.path === "SKILL.md");
+    if (root2 === undefined || name.toLowerCase() !== folded)
+      return { status: "absent" };
+    return { status: "resolved", path: root2.path, alsoAt: [], exact: name === ref.skill };
   }
-  const payers = new Set(config.payers.map(key));
-  const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
-  const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
-  const pass = (rows) => {
-    truncated = truncated || rows.length >= limit;
-    return rows;
+  if (candidates.length === 1) {
+    return { status: "resolved", path: first.path, alsoAt: [], exact: exact.length > 0 };
+  }
+  const shas = new Set(candidates.map((file) => file.sha));
+  if (shas.size > 1)
+    return { status: "ambiguous", paths: candidates.map((file) => file.path) };
+  return {
+    status: "resolved",
+    path: first.path,
+    alsoAt: candidates.slice(1).map((file) => file.path),
+    exact: exact.length > 0
   };
-  const standing = (row, edge, below) => {
-    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
-    if (holders.length >= NESTED_CAP)
-      truncated = true;
-    const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
-    return new Set(wallets.filter((wallet) => wallet !== null).map(key).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
+}
+function rawContentUrl(ref, path, commit = "HEAD") {
+  const encoded = path.split("/").map((part) => encodeURIComponent(part)).join("/");
+  return `https://raw.githubusercontent.com/${ref.repo}/${commit}/${encoded}`;
+}
+
+// ../../packages/protocol/dist/skill-lines-feed.js
+function buildSkillLinesFeed(input) {
+  const ours = new Set(input.arpWallets.map((wallet) => wallet.toLowerCase()));
+  const payers = new Set(input.payers.map((wallet) => wallet.toLowerCase()));
+  const skipped = {};
+  const skip = (why) => {
+    skipped[why] = (skipped[why] ?? 0) + 1;
   };
-  const parts = (row) => {
-    const object = readRecord(row, "object");
-    return {
-      termId: readString(row, "term_id"),
-      subjectId: readString(row, "subject_id"),
-      predicateId: readString(row, "predicate_id"),
-      writer: readString(row, "creator_id"),
-      value: object === null ? null : readString(object, "label")
-    };
+  const isTestAgent = (label) => {
+    const match = label === null ? null : AGENT_LABEL.exec(label);
+    if (match === null)
+      return false;
+    const id = Number(match[2]);
+    if (input.testAgents.shown?.some((entry) => entry.id === id) === true)
+      return false;
+    return Number(match[1]) === input.testAgents.chainId && id >= input.testAgents.from && id <= input.testAgents.to;
   };
-  const isOutcome = (value) => USAGE_OUTCOMES2.some((word) => word === value);
-  const isReason = (value) => USAGE_REASONS2.some((word) => word === value);
-  const contexts = new Map;
-  const outcomes = new Map;
-  const others = (edge, row, predicate) => out.get(edge.tool)?.byOthers.push({
-    tripleId: row.termId ?? "",
-    writer: row.writer ?? "",
-    predicate,
-    value: row.value ?? ""
-  });
-  const onEdge = pass(await qualifiers([...edges.keys()], [config.inContextOf, config.hasOutcome]));
-  for (const row of onEdge) {
-    const line = parts(row);
-    const edge = line.subjectId === null ? undefined : edges.get(key(line.subjectId));
-    if (edge === undefined || line.predicateId === null || line.writer === null || line.value === null || line.termId === null)
-      continue;
-    const isOutcomeLine = key(line.predicateId) === key(config.hasOutcome);
-    if (isOutcomeLine && !isOutcome(line.value))
-      continue;
-    const wallets = standing(row, edge);
-    if (wallets.size === 0) {
-      others(edge, line, isOutcomeLine ? "outcome" : "context");
-    } else if (isOutcomeLine && isOutcome(line.value)) {
-      outcomes.set(key(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
-    } else {
-      contexts.set(key(line.termId), { edge, domain: line.value, wallets });
-    }
-  }
-  const onContext = pass(await qualifiers([...contexts.keys()], [config.hasOutcome]));
-  for (const row of onContext) {
-    const line = parts(row);
-    const context = line.subjectId === null ? undefined : contexts.get(key(line.subjectId));
-    if (context === undefined || line.value === null || line.termId === null || !isOutcome(line.value))
-      continue;
-    const wallets = standing(row, context.edge, context.wallets);
-    if (wallets.size === 0) {
-      others(context.edge, line, "outcome");
-    } else {
-      outcomes.set(key(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
-    }
-  }
-  const reading = (predicate) => predicate !== undefined;
-  const failures = [...outcomes.entries()].filter(([, found]) => found.outcome === "failed").map(([id]) => id);
-  const worked = [...outcomes.entries()].filter(([, found]) => found.outcome === "worked").map(([id]) => id);
-  const withId = config.with;
-  const onOutcome = pass(await qualifiers(reading(withId) ? [...failures, ...worked] : failures, [config.because, ...reading(withId) ? [withId] : []]));
-  const reasonTerms = new Map;
-  const addName = (found, wallets, name) => {
-    for (const wallet of wallets) {
-      const given = found.named.get(wallet) ?? [];
-      if (!given.includes(name))
-        given.push(name);
-      found.named.set(wallet, given);
-    }
+  const inTree = (domain) => {
+    if (domain === null)
+      return null;
+    if (input.domains.has(domain))
+      return domain;
+    skip("domain outside ARP's tree, written null");
+    return null;
   };
-  for (const row of onOutcome) {
-    const line = parts(row);
-    const found = line.subjectId === null ? undefined : outcomes.get(key(line.subjectId));
-    if (found === undefined || line.value === null || line.predicateId === null)
-      continue;
-    if (withId !== undefined && key(line.predicateId) === key(withId)) {
-      if (found.outcome !== "worked" || needKindOf2(line.value) === null)
-        continue;
-      const wallets2 = standing(row, found.edge, found.wallets);
-      if (wallets2.size === 0)
-        others(found.edge, line, "with");
-      addName(found, wallets2, line.value);
+  let truncated = false;
+  const skills = [];
+  for (const tool of input.tools) {
+    const ref = skillRefFromUrl(tool.url);
+    if (ref === null) {
+      skip("not a skill URL");
       continue;
     }
-    if (found.outcome !== "failed" || !isReason(line.value))
+    const usage = input.usage.get(tool.atomId.toLowerCase());
+    if (usage === undefined || usage.declarations.length === 0)
       continue;
-    const wallets = standing(row, found.edge, found.wallets);
-    if (wallets.size === 0)
-      others(found.edge, line, "reason");
-    for (const wallet of wallets) {
-      const given = found.reasons.get(wallet) ?? [];
-      if (!given.includes(line.value))
-        given.push(line.value);
-      found.reasons.set(wallet, given);
-    }
-    if (line.termId !== null && wallets.size > 0 && needKindOfReason2(line.value) !== null) {
-      reasonTerms.set(key(line.termId), { found, reason: line.value, wallets });
-    }
-  }
-  const needsId = config.needs;
-  if (reading(needsId)) {
-    const onReason = pass(await qualifiers([...reasonTerms.keys()], [needsId]));
-    for (const row of onReason) {
-      const line = parts(row);
-      const reason = line.subjectId === null ? undefined : reasonTerms.get(key(line.subjectId));
-      if (reason === undefined || line.value === null)
+    truncated = truncated || usage.truncated;
+    const lines = [];
+    for (const declaration of usage.declarations) {
+      if (payers.has(declaration.writer.toLowerCase())) {
+        skip("an edge a payer created, which says nothing");
         continue;
-      const kind = needKindOf2(line.value);
-      if (kind === null || kind !== needKindOfReason2(reason.reason))
-        continue;
-      const wallets = standing(row, reason.found.edge, reason.wallets);
-      if (wallets.size === 0)
-        others(reason.found.edge, line, "needs");
-      addName(reason.found, wallets, line.value);
-    }
-  }
-  for (const { edge, domain, wallets } of contexts.values()) {
-    for (const wallet of wallets)
-      edge.declarers.get(wallet)?.domains.push(domain);
-  }
-  const ordered = [...outcomes.values()].sort((a, b) => Number(b.form === "nested") - Number(a.form === "nested"));
-  for (const found of ordered) {
-    for (const wallet of found.wallets) {
-      const declaration = found.edge.declarers.get(wallet);
-      if (declaration === undefined)
-        continue;
-      const reasons = found.reasons.get(wallet) ?? [];
-      const named = found.named.get(wallet) ?? [];
-      const field = found.outcome === "failed" ? "needs" : "with";
-      if (!declaration.outcomes.includes(found.outcome))
-        declaration.outcomes.push(found.outcome);
-      const domains = found.form === "nested" ? [found.domain] : declaration.domains.length > 0 ? declaration.domains : [null];
-      for (const domain of domains) {
-        const same = declaration.lines.find((line) => line.domain === domain && line.outcome === found.outcome);
-        if (same === undefined) {
-          declaration.lines.push({ domain, outcome: found.outcome, reasons, form: found.form, ...named.length === 0 ? {} : { [field]: named } });
-        } else {
-          same.reasons = [...new Set([...same.reasons, ...reasons])];
-          if (named.length > 0)
-            same[field] = [...new Set([...same[field] ?? [], ...named])];
+      }
+      const label = declaration.agent.label;
+      const agent = label !== null && AGENT_LABEL.test(label) ? label : null;
+      const base2 = {
+        writer: declaration.writer,
+        agent_atom: declaration.agent.atomId,
+        agent,
+        declared_at: declaration.declaredAt,
+        arp_test: ours.has(declaration.writer.toLowerCase()) || isTestAgent(label)
+      };
+      if (declaration.lines.length > 0) {
+        for (const line of declaration.lines) {
+          lines.push({
+            ...base2,
+            domain: inTree(line.domain),
+            outcome: line.outcome,
+            reasons: [...line.reasons],
+            needs: [...line.needs ?? []],
+            with: [...line.with ?? []]
+          });
+        }
+      } else {
+        const domains = declaration.domains.length > 0 ? declaration.domains : [null];
+        for (const domain of domains) {
+          lines.push({ ...base2, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: [] });
         }
       }
+      if (agent === null && label !== null)
+        skip("agent label not of the form Agent <chain>:<id>, written null");
     }
+    if (lines.length === 0)
+      continue;
+    const count = (values) => {
+      const out = {};
+      for (const value of values)
+        out[value] = (out[value] ?? 0) + 1;
+      return out;
+    };
+    const writers = new Set(lines.map((line) => line.writer.toLowerCase()));
+    const outside = new Set(lines.filter((line) => !line.arp_test).map((line) => line.writer.toLowerCase()));
+    skills.push({
+      url: `https://github.com/${ref.repo}?skill=${encodeURIComponent(ref.skill)}`,
+      repo: ref.repo,
+      skill: ref.skill,
+      atom_id: tool.atomId,
+      wallets: writers.size,
+      wallets_outside_arp: outside.size,
+      by_outcome: count(lines.flatMap((line) => line.outcome === null ? [] : [line.outcome])),
+      by_reason: count(lines.flatMap((line) => line.reasons)),
+      by_need: count(lines.flatMap((line) => line.needs)),
+      by_with: count(lines.flatMap((line) => line.with)),
+      lines
+    });
   }
-  for (const { tool, declarers } of edges.values()) {
-    const rows = [...declarers.values()].filter((row, at) => at === 0 || row.domains.length > 0 || row.lines.length > 0);
-    out.get(tool)?.declarations.push(...rows);
-  }
-  for (const usage of out.values()) {
-    usage.truncated = truncated;
-    usage.agents = new Set(usage.declarations.map((declaration) => key(declaration.agent.atomId))).size;
-    usage.wallets = new Set(usage.declarations.map((declaration) => key(declaration.writer)).filter((wallet) => !payers.has(wallet))).size;
-    for (const declaration of usage.declarations) {
-      for (const domain of declaration.domains)
-        usage.byDomain[domain] = (usage.byDomain[domain] ?? 0) + 1;
-      for (const outcome of declaration.outcomes)
-        usage.byOutcome[outcome] = (usage.byOutcome[outcome] ?? 0) + 1;
-      for (const reason of new Set(declaration.lines.flatMap((line) => line.reasons))) {
-        usage.byReason[reason] = (usage.byReason[reason] ?? 0) + 1;
-      }
-      const byNeed = usage.byNeed ??= {};
-      for (const name of new Set(declaration.lines.flatMap((line) => line.needs ?? [])))
-        byNeed[name] = (byNeed[name] ?? 0) + 1;
-      const byWith = usage.byWith ??= {};
-      for (const name of new Set(declaration.lines.flatMap((line) => line.with ?? [])))
-        byWith[name] = (byWith[name] ?? 0) + 1;
-    }
-    if (config.version !== undefined) {
-      const wallets = new Map;
-      for (const declaration of usage.declarations) {
-        if (declaration.version === undefined || payers.has(key(declaration.writer)))
-          continue;
-        const seen = wallets.get(declaration.version) ?? new Set;
-        seen.add(key(declaration.writer));
-        wallets.set(declaration.version, seen);
-      }
-      usage.byVersion = Object.fromEntries([...wallets].map(([digest, seen]) => [digest, seen.size]));
-    }
-  }
-  return out;
-}
-function versionedSubject(row) {
-  const term = readRecord(row, "object_term");
-  const triple = term === null ? null : readRecord(term, "triple");
-  if (triple === null || readString(triple, "predicate_id")?.toLowerCase() !== VERSION)
-    return null;
-  const object = readRecord(triple, "object");
-  if (digestOfVersionLabel(object === null ? null : readString(object, "label")) === null)
-    return null;
-  return readRecord(triple, "subject");
-}
-function versionOf(row, version5) {
-  if (version5 === undefined)
-    return null;
-  const term = readRecord(row, "object_term");
-  const triple = term === null ? null : readRecord(term, "triple");
-  if (triple === null)
-    return null;
-  const predicate = readString(triple, "predicate_id");
-  const tool = readString(triple, "subject_id");
-  const object = readRecord(triple, "object");
-  const digest = digestOfVersionLabel(object === null ? null : readString(object, "label"));
-  if (predicate === null || predicate.toLowerCase() !== version5.toLowerCase() || tool === null || digest === null)
-    return null;
-  return { tool, digest };
-}
-var DEFAULT_LIMIT = 250, rowsOf = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
-var init_pulse_usage = __esm(() => {
-  init_dist();
-  init_line_need();
-  init_usage_words();
-  init_skill_version();
-  init_terms();
-  init_probe();
-});
-
-// ../../packages/protocol/dist/tool-listing.js
-function hostedAtFrom(object) {
-  const value = object["value"];
-  const thing = isRecord(value) ? value["thing"] : null;
-  const url = isRecord(thing) ? readString(thing, "url") : null;
-  if (url === null)
-    return null;
-  const trimmed = url.trim();
-  return trimmed.length === 0 || trimmed === "null" ? null : trimmed;
-}
-function sideOf(term) {
-  if (!isRecord(term))
-    return { assets: 0n, positions: 0 };
-  const vaults = Array.isArray(term["vaults"]) ? term["vaults"] : [];
-  const vault = vaults.length > 0 && isRecord(vaults[0]) ? vaults[0] : null;
+  skills.sort((a, b) => a.url.localeCompare(b.url));
   return {
-    assets: readBigInt(vault, "total_assets") ?? readBigInt(term, "total_assets") ?? 0n,
-    positions: vault === null ? 0 : readNumber(vault, "position_count") ?? 0
+    schema: SKILL_LINES_SCHEMA,
+    generated_at: input.generatedAt,
+    trace: input.trace,
+    note: SKILL_LINES_NOTE,
+    skills,
+    skipped: { count: Object.values(skipped).reduce((sum, n) => sum + n, 0), reasons: skipped },
+    truncated
   };
 }
-function sponsorFilterOf(sponsor) {
-  if (sponsor === undefined || sponsor === null)
-    return null;
-  const trimmed = sponsor.trim();
-  if (!ADDRESS.test(trimmed))
-    throw new Error(`sponsor is not an address: ${sponsor}`);
-  return trimmed;
-}
-function countOf(term, key) {
-  if (!isRecord(term))
-    return 0;
-  const aggregate = term[key];
-  const inner = isRecord(aggregate) ? aggregate["aggregate"] : null;
-  return isRecord(inner) ? readNumber(inner, "count") ?? 0 : 0;
-}
-function depositsOf(term) {
-  const all = countOf(term, "deposits");
-  const sponsored = Math.min(countOf(term, "sponsored"), all);
-  return { sponsored, declared: all - sponsored };
-}
-function walletsByEdge(rows) {
-  const byEdge = new Map;
-  for (const row of rows) {
-    if (!isRecord(row))
+var SKILL_LINES_SCHEMA = "arp.skill-lines/1", SKILL_LINES_NOTE, AGENT_LABEL;
+var init_skill_lines_feed = __esm(() => {
+  SKILL_LINES_NOTE = "Each line is one wallet's public declaration about one skill, written on Intuition. It is the writer's word: " + "nothing in it proves the use happened. ARP's own ranking counts an outcome only once 3 distinct wallets say it " + "(ADR 0143); this feed lists every line and leaves the counting to the reader. Lines marked arp_test are ARP's own rehearsals.";
+  AGENT_LABEL = /^Agent ([0-9]{1,10}):([0-9]{1,20})$/;
+});
+
+// ../../packages/protocol/dist/arp-usage.js
+function latestOutcomes(lines) {
+  const byWallet = new Map;
+  for (const line of lines) {
+    if (line.arp_test || line.outcome === null)
       continue;
-    const term = readString(row, "term_id");
-    const wallet = readString(row, "receiver_id");
-    if (term === null || wallet === null)
-      continue;
-    byEdge.set(term, (byEdge.get(term) ?? new Set).add(wallet.toLowerCase()));
+    const key2 = line.writer.toLowerCase();
+    const held = byWallet.get(key2);
+    if (held === undefined || (line.declared_at ?? "") > (held.declared_at ?? ""))
+      byWallet.set(key2, line);
   }
-  return byEdge;
+  return [...byWallet.values()];
 }
-async function listTools2(config) {
-  const transport = config.transport ?? createGraphqlTransport({
+function arpUsageScore(worked, failed) {
+  const n = worked + failed;
+  if (n < ARP_USAGE_ADAPTER.minWallets)
+    return null;
+  const rate = (worked + 1) / (n + 2);
+  const confidence = 1 - Math.exp(-n / ARP_USAGE_ADAPTER.confidenceScale);
+  const score = Math.min(100, Math.max(0, 100 * (0.5 + confidence * (rate - 0.5))));
+  return { score: round2(score), confidence: round2(confidence) };
+}
+function buildArpUsageFeed(lines, generatedAt) {
+  const skills = lines.skills.map((entry) => {
+    let worked = 0;
+    let failed = 0;
+    let needsOnly = 0;
+    for (const line of latestOutcomes(entry.lines)) {
+      if (line.outcome === "worked")
+        worked += 1;
+      else if (line.reasons.some((reason) => NEED_REASONS.has(reason)))
+        needsOnly += 1;
+      else
+        failed += 1;
+    }
+    const needers = new Map;
+    for (const line of entry.lines) {
+      if (line.arp_test)
+        continue;
+      for (const name of line.needs)
+        needers.set(name, (needers.get(name) ?? new Set).add(line.writer.toLowerCase()));
+    }
+    const needs = Object.fromEntries([...needers].map(([name, wallets]) => [name, wallets.size]));
+    const scored = arpUsageScore(worked, failed);
+    return {
+      url: entry.url,
+      repo: entry.repo,
+      skill: entry.skill,
+      atom_id: entry.atom_id,
+      score: scored?.score ?? null,
+      n: worked + failed,
+      worked,
+      failed,
+      needs_only: needsOnly,
+      confidence: scored?.confidence ?? null,
+      needs
+    };
+  });
+  return {
+    schema: ARP_USAGE_SCHEMA,
+    generated_at: generatedAt,
+    source: { schema: lines.schema, generated_at: lines.generated_at, trace: lines.trace },
+    adapter: ARP_USAGE_ADAPTER,
+    note: ARP_USAGE_NOTE,
+    skills
+  };
+}
+var ARP_USAGE_SCHEMA = "arp.usage/1", ARP_USAGE_ADAPTER, ARP_USAGE_NOTE, NEED_REASONS, round2 = (value) => Math.round(value * 100) / 100;
+var init_arp_usage = __esm(() => {
+  ARP_USAGE_ADAPTER = {
+    id: "arp-usage",
+    component: "arp-usage.score",
+    contributionMode: "conditional",
+    suggestedWeight: 1,
+    minWallets: 3,
+    confidenceScale: 20
+  };
+  ARP_USAGE_NOTE = "A proposed HCS-28 adapter output, computed from ARP's skill lines feed. Each wallet counts once, by its latest " + "outcome; a failure for a missing key, program or file is not held against the skill; below 3 wallets there is no " + "score. A wallet is not a person, and a line is its writer's word, not a proof of use.";
+  NEED_REASONS = new Set(["missing-key", "missing-program", "missing-file"]);
+});
+
+// ../../packages/protocol/dist/sieve.js
+function isCallable(endpoint) {
+  if (endpoint.classification.status !== "probeable")
+    return false;
+  if (endpoint.protocol !== null)
+    return true;
+  return API_NAMES.has((endpoint.name ?? "").toLowerCase());
+}
+function answered(outcome) {
+  return outcome.status === "confirmed" && ANSWERED.has(outcome.code);
+}
+function noVerdict(outcome) {
+  return outcome.status === "inconclusive";
+}
+function sieve(input) {
+  const anyLive = input.endpoints.some((endpoint) => answered(endpoint.outcome));
+  if (input.document.status !== "read") {
+    const transient = input.document.status === "unreachable" && (input.document.code === "transport-error" || input.document.httpStatus === 429 || input.document.httpStatus === 503);
+    return { rung: 0, couldNotSay: transient, proof: null, anyLive };
+  }
+  const callable = input.endpoints.filter(isCallable);
+  const speaks = callable.find((endpoint) => endpoint.outcome.status === "confirmed" && endpoint.outcome.code === "serves-declared-protocol");
+  const answers = callable.find((endpoint) => answered(endpoint.outcome));
+  let rung = callable.length === 0 ? 1 : speaks !== undefined ? 4 : answers !== undefined ? 3 : 2;
+  const proof = speaks ?? answers ?? callable[0] ?? null;
+  const couldNotSay = rung >= 2 && rung < 4 && callable.some((endpoint) => noVerdict(endpoint.outcome));
+  if (input.usedByAnother === true)
+    rung = 5;
+  return { rung, couldNotSay, proof, anyLive };
+}
+function wilsonInterval(hits, n) {
+  if (n === 0)
+    return [0, 1];
+  const z = 1.96;
+  const p = hits / n;
+  const centre = p + z * z / (2 * n);
+  const spread = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  const denominator = 1 + z * z / n;
+  return [(centre - spread) / denominator, (centre + spread) / denominator];
+}
+function statedEmails(endpoints) {
+  const out = new Set;
+  for (const endpoint of endpoints) {
+    const value = endpoint.classification.declared.trim().replace(/^mailto:/i, "");
+    const named = (endpoint.name ?? "").toLowerCase() === "email";
+    if ((named || endpoint.classification.declared.toLowerCase().startsWith("mailto:")) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      out.add(value.toLowerCase());
+    }
+  }
+  return [...out];
+}
+var RUNG_NAMES, API_NAMES, ANSWERED;
+var init_sieve = __esm(() => {
+  RUNG_NAMES = {
+    0: "shell",
+    1: "described",
+    2: "declares an address",
+    3: "answers",
+    4: "speaks",
+    5: "used"
+  };
+  API_NAMES = new Set(["api", "rest", "openai", "jsonrpc", "grpc"]);
+  ANSWERED = new Set(["live", "serves-declared-protocol", "declared-protocol-not-served"]);
+});
+
+// ../../packages/protocol/dist/agent-sieve-feed.js
+function buildAgentSieveFeed(input) {
+  let skipped = 0;
+  const agents = [];
+  for (const row of input.rows) {
+    if (!isRung(row.rung) || !/^0x[0-9a-fA-F]{40}$/.test(row.registry) || !/^[0-9]{1,78}$/.test(row.tokenId)) {
+      skipped += 1;
+      continue;
+    }
+    agents.push({
+      agent: `eip155:${row.chainId}:${row.registry}:${row.tokenId}`,
+      rung: row.rung,
+      could_not_say: row.couldNotSay,
+      proof_url: row.proofUrl !== null && isHttpUrl(row.proofUrl) ? row.proofUrl : null,
+      kinds: row.kinds.filter((kind) => KINDS.has(kind)),
+      checked_at: row.at,
+      order: [row.chainId, row.tokenId]
+    });
+  }
+  agents.sort((a, b) => b.rung - a.rung || a.order[0] - b.order[0] || a.order[1].localeCompare(b.order[1], "en", { numeric: true }));
+  const byChain = {};
+  for (const agent of agents) {
+    const chain = `eip155:${agent.order[0]}`;
+    const counts = byChain[chain] ??= { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    counts[agent.rung] += 1;
+  }
+  return {
+    schema: AGENT_SIEVE_SCHEMA,
+    generated_at: input.generatedAt,
+    checked_from: input.checkedFrom,
+    checked_to: input.checkedTo,
+    source: input.source,
+    note: AGENT_SIEVE_NOTE,
+    rungs: { ...RUNG_NAMES },
+    by_chain: byChain,
+    agents: agents.map(({ order: _order, ...record }) => record),
+    skipped: { count: skipped }
+  };
+}
+var AGENT_SIEVE_SCHEMA = "arp.agent-sieve/1", AGENT_SIEVE_NOTE, isRung = (value) => Number.isInteger(value) && value >= 0 && value <= 5, isHttpUrl = (value) => /^https?:\/\/[^\s]+$/.test(value) && value.length <= 2048, KINDS;
+var init_agent_sieve_feed = __esm(() => {
+  init_sieve();
+  AGENT_SIEVE_NOTE = "Each record is the highest rung of the 8004 sieve one ERC-8004 agent reached when ARP last walked it: " + "0 shell, 1 described, 2 declares an address, 3 answers, 4 speaks, 5 used. Each rung is one request anyone can repeat " + "(/docs/the-sieve). could_not_say means a failure that is not a verdict left the agent at the rung below. " + "It is a fact per step, not a grade.";
+  KINDS = new Set(["mcp", "a2a"]);
+});
+
+// ../../packages/protocol/dist/term-shape.js
+function shareBps(part, whole) {
+  if (whole <= 0n)
+    return null;
+  return Number(part * 10000n / whole);
+}
+function median(values) {
+  if (values.length === 0)
+    return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? sorted[middle - 1] ?? null : sorted[middle] ?? null;
+}
+function buildTransport(config) {
+  return config.transport ?? createGraphqlTransport({
     url: config.graphqlUrl,
     fetch: config.fetch ?? defaultFetch(),
     timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
   });
+}
+async function getTermShape(termId, config) {
+  const transport = buildTransport(config);
   const curveId = config.curveId ?? Number(DEFAULT_CURVE_ID);
-  const edgeLimit = Math.min(config.edgeLimit ?? DEFAULT_EDGE_LIMIT, INTUITION_MAX_PAGE);
-  const sponsor = sponsorFilterOf(config.sponsor);
-  const base2 = { uses: USES, sameAs: SAME_AS, curveId: String(curveId), limit: edgeLimit };
-  const [data, walletRead] = await Promise.all([
-    sponsor === null ? transport.request(TOOL_LISTING_QUERY, base2) : transport.request(TOOL_LISTING_SPONSORED_QUERY, { ...base2, sponsor }),
-    sponsor === null ? Promise.resolve({}) : transport.request(SPONSORED_WALLETS_QUERY, {
-      uses: USES,
-      sponsor: getAddress(sponsor.toLowerCase()),
-      limit: INTUITION_MAX_PAGE
-    }).catch(() => null)
-  ]);
-  const walletRows = walletRead !== null && Array.isArray(walletRead["deposits"]) ? walletRead["deposits"] : null;
-  const readsWallets = sponsor !== null && walletRows !== null && walletRows.length < INTUITION_MAX_PAGE;
-  const edgeWallets = walletsByEdge(walletRows ?? []);
-  const rows = Array.isArray(data["triples"]) ? data["triples"] : [];
-  const excluded = config.excludeSubjects ?? new Set;
-  const byAtom = new Map;
-  const walletsByAtom = new Map;
+  const limit = Math.min(config.backerLimit ?? INTUITION_MAX_POSITIONS_PAGE, INTUITION_MAX_POSITIONS_PAGE);
+  const data = await transport.request(SHAPE_QUERY, {
+    termId,
+    curveId: String(curveId),
+    limit
+  });
+  const agg = isRecord(data["agg"]) ? data["agg"] : null;
+  const aggregate = agg !== null && isRecord(agg["aggregate"]) ? agg["aggregate"] : null;
+  const sum = aggregate !== null && isRecord(aggregate["sum"]) ? aggregate["sum"] : null;
+  const positionCount = readCount(aggregate, "count") ?? 0;
+  const totalShares = readBigInt(sum, "shares") ?? 0n;
+  const rowsOf3 = (key2) => Array.isArray(data[key2]) ? data[key2] : [];
+  const firstRow = rowsOf3("first")[0];
+  const lastRow = rowsOf3("last")[0];
+  const backers = [];
+  for (const row of rowsOf3("backers")) {
+    if (!isRecord(row))
+      continue;
+    const accountId = readString(row, "account_id");
+    const shares = readBigInt(row, "shares");
+    if (accountId === null || shares === null)
+      continue;
+    backers.push({ accountId, shares });
+  }
+  const sortedShares = backers.map((backer) => backer.shares).sort((a, b) => a < b ? 1 : -1);
+  const largest = sortedShares[0] ?? 0n;
+  const topThree = sortedShares.slice(0, 3).reduce((total, value) => total + value, 0n);
+  const breadth = await backerBreadth(transport, backers.map((backer) => backer.accountId));
+  return {
+    termId,
+    curveId,
+    positionCount,
+    totalShares,
+    largestShareBps: shareBps(largest, totalShares),
+    topThreeShareBps: shareBps(topThree, totalShares),
+    firstPosition: isRecord(firstRow) ? readString(firstRow, "created_at") : null,
+    lastPosition: isRecord(lastRow) ? readString(lastRow, "created_at") : null,
+    medianBackerBreadth: median(breadth.map((held) => Math.max(0, held - 1))),
+    backersRead: backers.length,
+    backersSampled: backers.length >= limit
+  };
+}
+async function backerBreadth(transport, accountIds) {
+  const CHUNK = 25;
+  const held = [];
+  for (let start = 0;start < accountIds.length; start += CHUNK) {
+    const chunk = accountIds.slice(start, start + CHUNK);
+    const variables = Object.fromEntries(chunk.map((id, index2) => [`a${index2}`, id]));
+    const data = await transport.request(backerBreadthQuery(chunk.length), variables);
+    for (let index2 = 0;index2 < chunk.length; index2 += 1) {
+      const node = data[`a${index2}`];
+      const aggregate = isRecord(node) && isRecord(node["aggregate"]) ? node["aggregate"] : null;
+      held.push(readCount(aggregate, "count") ?? 0);
+    }
+  }
+  return held;
+}
+async function getTermActivity(termId, config) {
+  const transport = buildTransport(config);
+  const table = ACTIVITY_QUERIES[config.grain ?? "day"];
+  const data = await transport.request(termActivityQuery(table), {
+    termId,
+    curveId: String(config.curveId ?? Number(DEFAULT_CURVE_ID)),
+    limit: config.buckets ?? 90
+  });
+  const rows = Array.isArray(data["rows"]) ? data["rows"] : [];
+  const buckets = [];
   for (const row of rows) {
     if (!isRecord(row))
       continue;
-    const object = isRecord(row["object"]) ? row["object"] : versionedSubject(row);
-    if (!isRecord(object))
+    const bucket = readString(row, "bucket");
+    const signals = readCount(row, "count");
+    const volume = readBigInt(row, "volume");
+    if (bucket === null || signals === null || volume === null)
       continue;
-    const atomId = readString(object, "term_id");
-    if (atomId === null)
-      continue;
-    const declarer = readString(row, "subject_id");
-    if (declarer !== null && excluded.has(declarer.toLowerCase()))
-      continue;
-    const support = sideOf(row["term"]);
-    const oppose = sideOf(row["counter_term"]);
-    const deposits = depositsOf(row["term"]);
-    const wallets = walletsByAtom.get(atomId) ?? new Set;
-    const edgeId = readString(row, "term_id");
-    for (const wallet of edgeId === null ? [] : edgeWallets.get(edgeId) ?? []) {
-      wallets.add(wallet);
-    }
-    walletsByAtom.set(atomId, wallets);
-    const existing = byAtom.get(atomId);
-    if (existing === undefined) {
-      byAtom.set(atomId, {
-        atomId,
-        label: readString(object, "label"),
-        uri: readString(object, "data"),
-        hostedAt: hostedAtFrom(object),
-        type: readString(object, "type"),
-        edgeCount: 1,
-        declarers: declarer === null ? [] : [declarer],
-        pricedEdges: support.positions > 0 ? 1 : 0,
-        sponsoredDeposits: deposits.sponsored,
-        sponsoredWallets: readsWallets ? wallets.size : null,
-        declaredDeposits: deposits.declared,
-        supportAssetsSum: support.assets,
-        opposeAssetsSum: oppose.assets
-      });
-      continue;
-    }
-    existing.edgeCount += 1;
-    if (declarer !== null && !existing.declarers.includes(declarer)) {
-      existing.declarers.push(declarer);
-    }
-    if (support.positions > 0)
-      existing.pricedEdges += 1;
-    existing.sponsoredDeposits += deposits.sponsored;
-    existing.sponsoredWallets = readsWallets ? wallets.size : null;
-    existing.declaredDeposits += deposits.declared;
-    existing.supportAssetsSum += support.assets;
-    existing.opposeAssetsSum += oppose.assets;
+    buckets.push({ bucket, signals, volume });
   }
-  const order = config.order ?? "priced-edges";
-  const tools = [...byAtom.values()].sort((a, b) => {
-    if (order === "declarations")
-      return b.edgeCount - a.edgeCount;
-    if (order === "conviction") {
-      if (a.supportAssetsSum === b.supportAssetsSum)
-        return b.pricedEdges - a.pricedEdges;
-      return a.supportAssetsSum < b.supportAssetsSum ? 1 : -1;
-    }
-    if (a.pricedEdges !== b.pricedEdges)
-      return b.pricedEdges - a.pricedEdges;
-    if (a.supportAssetsSum === b.supportAssetsSum)
-      return b.edgeCount - a.edgeCount;
-    return a.supportAssetsSum < b.supportAssetsSum ? 1 : -1;
-  });
-  return { curveId, edgesRead: rows.length, truncated: rows.length >= edgeLimit, sponsor, tools };
+  return buckets.reverse();
 }
-var INTUITION_MAX_PAGE = 250, DEFAULT_EDGE_LIMIT, ADDRESS;
-var init_tool_listing2 = __esm(() => {
+async function getAccountHoldings(account, config) {
+  const transport = buildTransport(config);
+  const curveId = config.curveId ?? Number(DEFAULT_CURVE_ID);
+  const data = await transport.request(HOLDINGS_QUERY, { account, curveId: String(curveId) });
+  const agg = (key2) => {
+    const node = data[key2];
+    if (!isRecord(node) || !isRecord(node["aggregate"]))
+      return null;
+    return node["aggregate"];
+  };
+  const sumOf = (key2, field) => {
+    const aggregate = agg(key2);
+    const sum = aggregate !== null && isRecord(aggregate["sum"]) ? aggregate["sum"] : null;
+    return readBigInt(sum, field) ?? 0n;
+  };
+  const depositedAssets = sumOf("deposited", "assets_after_fees");
+  const redeemedAssets = sumOf("redeemed", "assets");
+  return {
+    account,
+    curveId,
+    termsHeld: readCount(agg("held"), "count") ?? 0,
+    totalShares: sumOf("held", "shares"),
+    depositedAssets,
+    redeemedAssets,
+    netAssets: depositedAssets - redeemedAssets,
+    atomDeposits: readCount(agg("onAtoms"), "count") ?? 0,
+    tripleDeposits: readCount(agg("onTriples"), "count") ?? 0
+  };
+}
+async function getAccountActivity(account, config) {
+  const transport = buildTransport(config);
+  const limit = Math.min(config.limit ?? INTUITION_MAX_POSITIONS_PAGE, INTUITION_MAX_POSITIONS_PAGE);
+  const data = await transport.request(ACCOUNT_ACTIVITY_QUERY, {
+    account,
+    curveId: String(config.curveId ?? Number(DEFAULT_CURVE_ID)),
+    limit
+  });
+  const byDay = new Map;
+  const fold = (key2, field, into) => {
+    const rows = Array.isArray(data[key2]) ? data[key2] : [];
+    for (const row of rows) {
+      if (!isRecord(row))
+        continue;
+      const createdAt = readString(row, "created_at");
+      const amount = readBigInt(row, field);
+      if (createdAt === null || amount === null)
+        continue;
+      const day = createdAt.slice(0, 10);
+      const bucket = byDay.get(day) ?? { deposited: 0n, redeemed: 0n };
+      bucket[into] += amount;
+      byDay.set(day, bucket);
+    }
+    return rows.length;
+  };
+  const deposits = fold("deposits", "assets_after_fees", "deposited");
+  const redemptions = fold("redemptions", "assets", "redeemed");
+  const sumOf = (key2, field) => {
+    const node = data[key2];
+    if (!isRecord(node) || !isRecord(node["aggregate"]))
+      return 0n;
+    const aggregate = node["aggregate"];
+    const sum = isRecord(aggregate["sum"]) ? aggregate["sum"] : null;
+    return readBigInt(sum, field) ?? 0n;
+  };
+  const allTimeNet = sumOf("allDeposited", "assets_after_fees") - sumOf("allRedeemed", "assets");
+  const windowNet = [...byDay.values()].reduce((total, { deposited, redeemed }) => total + deposited - redeemed, 0n);
+  const openingNet = allTimeNet - windowNet;
+  let running = openingNet;
+  const buckets = [...byDay.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([day, { deposited, redeemed }]) => {
+    running += deposited - redeemed;
+    return { day, deposited, redeemed, cumulativeNet: running };
+  });
+  return { buckets, openingNet, truncated: deposits >= limit || redemptions >= limit };
+}
+async function getTermValueHistory(termId, curveId, config) {
+  const transport = buildTransport(config);
+  const data = await transport.request(TERM_VALUE_QUERY, {
+    termId,
+    curveId: String(curveId),
+    limit: config.limit ?? 250
+  });
+  const rows = Array.isArray(data["signals"]) ? data["signals"] : [];
+  const points = [];
+  let running = 0n;
+  for (const row of rows) {
+    if (!isRecord(row))
+      continue;
+    const at = readString(row, "created_at");
+    const delta = readBigInt(row, "delta");
+    if (at === null || delta === null)
+      continue;
+    const isDeposit2 = row["deposit_id"] !== null && row["deposit_id"] !== undefined;
+    const isRedemption = row["redemption_id"] !== null && row["redemption_id"] !== undefined;
+    if (!isDeposit2 && !isRedemption)
+      continue;
+    running += isDeposit2 ? delta : -delta;
+    points.push({ at, value: running < 0n ? 0n : running });
+  }
+  return points;
+}
+async function getTermBackers(termId, curveId, config) {
+  const transport = buildTransport(config);
+  const data = await transport.request(TERM_BACKERS_QUERY, {
+    termId,
+    curveId: String(curveId),
+    limit: config.limit ?? 100
+  });
+  const rows = Array.isArray(data["positions"]) ? data["positions"] : [];
+  const backers = [];
+  for (const row of rows) {
+    if (!isRecord(row))
+      continue;
+    const account = isRecord(row["account"]) ? row["account"] : null;
+    const address = account === null ? null : readString(account, "id");
+    const shares = readBigInt(row, "shares");
+    const deposited = readBigInt(row, "total_deposit_assets_after_total_fees");
+    const redeemed = readBigInt(row, "total_redeem_assets_for_receiver");
+    if (address === null || shares === null || deposited === null || redeemed === null)
+      continue;
+    backers.push({
+      account: address,
+      atomId: account === null ? null : readString(account, "atom_id"),
+      label: account === null ? null : readString(account, "label"),
+      shares,
+      deposited,
+      redeemed,
+      openedAt: readString(row, "created_at")
+    });
+  }
+  return backers;
+}
+var INTUITION_MAX_POSITIONS_PAGE = 100, ACTIVITY_QUERIES;
+var init_term_shape = __esm(() => {
   init_dist();
-  init__esm();
-  init_pulse_usage();
-  init_terms();
   init_intuition();
-  DEFAULT_EDGE_LIMIT = INTUITION_MAX_PAGE;
-  ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+  ACTIVITY_QUERIES = {
+    hour: "signal_stats_hourly",
+    day: "signal_stats_daily",
+    week: "signal_stats_weekly",
+    month: "signal_stats_monthly"
+  };
 });
 
 // ../../packages/protocol/dist/registered-tools.js
@@ -24237,7 +27920,7 @@ async function readHierarchy(config, options = {}) {
   const transport = transportFor(config);
   const attestor = attestorsOf(config.attestor);
   const curveId = curveOf(config);
-  const page = attestor === undefined ? MAX_PAGE : POSITIONS_PAGE;
+  const page = attestor === undefined ? MAX_PAGE2 : POSITIONS_PAGE;
   const maxRows = Math.max(0, options.maxRows ?? DEFAULT_MAX_HIERARCHY);
   const out = [];
   let read = 0;
@@ -24292,7 +27975,7 @@ async function toolsInDomain(config, domain, options = {}) {
   if (domains.length === 0)
     return { domains: [], tools: [], truncated: tree.truncated };
   const transport = transportFor(config);
-  const limit = pageSize(options.limit, MAX_PAGE);
+  const limit = pageSize(options.limit, MAX_PAGE2);
   const maxRows = Math.max(0, options.maxRows ?? DEFAULT_MAX_TAGGED);
   const rows = [];
   let truncated = tree.truncated;
@@ -24344,12 +28027,12 @@ async function toolsInDomain(config, domain, options = {}) {
   }
   return { domains, tools, truncated };
 }
-var MAX_PAGE, POSITIONS_PAGE = 100, DEFAULT_MAX_TAGGED = 2000, DEFAULT_MAX_HIERARCHY = 2000;
+var MAX_PAGE2, POSITIONS_PAGE = 100, DEFAULT_MAX_TAGGED = 2000, DEFAULT_MAX_HIERARCHY = 2000;
 var init_domains = __esm(() => {
   init_dist();
   init_intuition();
   init_tool_listing2();
-  MAX_PAGE = INTUITION_MAX_PAGE;
+  MAX_PAGE2 = INTUITION_MAX_PAGE;
 });
 
 // ../../packages/protocol/dist/discover.js
@@ -24420,6 +28103,23 @@ var init_discover = __esm(() => {
 });
 
 // ../../packages/protocol/dist/session.js
+function refForInvocation(name, source, fetched) {
+  const bare = name.includes(":") ? name.split(":").pop() ?? name : name;
+  let matches = fetched.filter((row) => row.skill === bare);
+  if (source !== null && matches.length > 1) {
+    const narrowed = matches.filter((row) => source.includes(repoOf(row.url)));
+    if (narrowed.length > 0)
+      matches = narrowed;
+  }
+  const atoms = new Set(matches.map((row) => row.atom.toLowerCase()));
+  if (atoms.size !== 1)
+    return null;
+  return matches[0]?.atom ?? null;
+}
+function repoOf(url) {
+  const parts = /github\.com\/([^/?#]+)\/([^/?#]+)/.exec(url);
+  return parts === null ? url : `${parts[1]}/${parts[2]}`;
+}
 function parseSessionLog(text) {
   const out = [];
   const seen = new Set;
@@ -24438,10 +28138,10 @@ function parseSessionLog(text) {
     if (parsed.kind !== "skill" && parsed.kind !== "mcp")
       continue;
     if (typeof parsed.call === "string" && parsed.call.length > 0) {
-      const key = `${typeof parsed.session === "string" ? parsed.session : ""}\x00${parsed.call}`;
-      if (seen.has(key))
+      const key2 = `${typeof parsed.session === "string" ? parsed.session : ""}\x00${parsed.call}`;
+      if (seen.has(key2))
         continue;
-      seen.add(key);
+      seen.add(key2);
     }
     out.push({
       at: typeof parsed.at === "string" ? parsed.at : "",
@@ -24457,10 +28157,10 @@ function parseSessionLog(text) {
 function resolveInvocations(log, catalogue) {
   const calls = new Map;
   for (const entry of log) {
-    const key = entry.ref ?? `${entry.kind}:${entry.name}:${entry.source ?? ""}`;
-    const seen = calls.get(key);
+    const key2 = entry.ref ?? `${entry.kind}:${entry.name}:${entry.source ?? ""}`;
+    const seen = calls.get(key2);
     if (seen === undefined)
-      calls.set(key, { invocation: entry, n: 1 });
+      calls.set(key2, { invocation: entry, n: 1 });
     else
       seen.n += 1;
   }
@@ -24519,63 +28219,186 @@ function resolveInvocations(log, catalogue) {
   return out;
 }
 
-// ../../packages/protocol/dist/content-path.js
-function skillRefFromUrl(url) {
-  let parsed;
+// ../../packages/protocol/dist/activity.js
+function decodeMultiVaultCall(data) {
+  if (data === null || !HEX.test(data) || data.length < 10)
+    return { fn: "other", selector: null };
+  const hex = data;
+  const selector = hex.slice(0, 10);
   try {
-    parsed = new URL(url.includes("://") ? url : `https://${url}`);
+    const decoded = decodeFunctionData({ abi: multiVaultDeclareAbi, data: hex });
+    switch (decoded.functionName) {
+      case "createTriples": {
+        const [subjects, predicates, objects] = decoded.args;
+        return {
+          fn: "createTriples",
+          subjects: [...subjects],
+          predicates: [...predicates],
+          objects: [...objects]
+        };
+      }
+      case "createAtoms":
+        return { fn: "createAtoms", count: decoded.args[0].length };
+      case "deposit": {
+        const [receiver, termId, curveId] = decoded.args;
+        return { fn: "deposit", receiver, termId, curveId: curveId.toString() };
+      }
+      case "redeem":
+        return { fn: "redeem", termId: decoded.args[1] };
+      default:
+        return { fn: "other", selector };
+    }
+  } catch {
+    return { fn: "other", selector };
+  }
+}
+function activityFromRecord(source, record) {
+  if (typeof record !== "object" || record === null)
+    return null;
+  const r = record;
+  const at = str2(r["at"]) ?? "";
+  if (source === "session") {
+    const name = str2(r["name"]);
+    const kind = r["kind"];
+    if (name === null || kind !== "skill" && kind !== "mcp")
+      return null;
+    const outcome = OUTCOMES.find((candidate) => candidate === r["outcome"]) ?? null;
+    return {
+      source,
+      at,
+      session: str2(r["session"]),
+      call: str2(r["call"]),
+      kind,
+      name,
+      ref: str2(r["ref"]),
+      outcome,
+      ms: typeof r["ms"] === "number" ? r["ms"] : null
+    };
+  }
+  if (source === "receipt") {
+    const name = str2(r["skill"]) ?? str2(r["name"]);
+    if (name === null)
+      return null;
+    return {
+      source,
+      at,
+      name,
+      url: str2(r["url"]),
+      atom: str2(r["atom"]),
+      signer: str2(r["node"]),
+      to: str2(r["to"])
+    };
+  }
+  const status = r["status"];
+  if (status !== "dry" && status !== "success" && status !== "reverted")
+    return null;
+  const chainId = typeof r["chainId"] === "number" ? r["chainId"] : Number.NaN;
+  if (!Number.isInteger(chainId))
+    return null;
+  const hash3 = str2(r["hash"]);
+  return {
+    source,
+    at,
+    chainId,
+    status,
+    hash: hash3 !== null && HEX.test(hash3) && hash3.length === 66 ? hash3 : null,
+    signer: str2(r["signer"]),
+    to: str2(r["to"]),
+    value: /^\d+$/.test(str2(r["value"]) ?? "") ? str2(r["value"]) ?? "0" : "0",
+    gasUsed: str2(r["gasUsed"]),
+    kind: str2(r["kind"]) ?? "call",
+    why: str2(r["why"]) ?? "",
+    decoded: decodeMultiVaultCall(str2(r["data"]))
+  };
+}
+function activityFromLine(source, line) {
+  if (line.trim().length === 0)
+    return null;
+  try {
+    return activityFromRecord(source, JSON.parse(line));
   } catch {
     return null;
   }
-  if (parsed.hostname.replace(/^www\./, "") !== "github.com")
-    return null;
-  const skill = parsed.searchParams.get("skill");
-  if (skill === null || skill.length === 0)
-    return null;
-  const [owner, repo] = parsed.pathname.replace(/^\/+/, "").replace(/\/+$/, "").replace(/\.git$/, "").split("/");
-  if (owner === undefined || repo === undefined)
-    return null;
-  if (owner.length === 0 || repo.length === 0)
-    return null;
-  return { repo: `${owner}/${repo}`, skill };
 }
-function directoryOf(path) {
-  const parts = path.split("/");
-  return parts.length < 2 ? "" : parts[parts.length - 2] ?? "";
-}
-function skillFilesIn(listing) {
-  return listing.filter((file) => (file.path.split("/").pop() ?? "").toLowerCase() === "skill.md");
-}
-function resolveContentPath(ref, listing) {
-  const files = skillFilesIn(listing);
-  const folded = ref.skill.toLowerCase();
-  const exact = files.filter((file) => directoryOf(file.path) === ref.skill);
-  const candidates = exact.length > 0 ? exact : files.filter((file) => directoryOf(file.path).toLowerCase() === folded);
-  const first = candidates[0];
-  if (first === undefined) {
-    const name = ref.repo.split("/")[1] ?? "";
-    const root2 = files.find((file) => file.path === "SKILL.md");
-    if (root2 === undefined || name.toLowerCase() !== folded)
-      return { status: "absent" };
-    return { status: "resolved", path: root2.path, alsoAt: [], exact: name === ref.skill };
+function activityFromWire(value) {
+  if (typeof value !== "object" || value === null)
+    return null;
+  const v = value;
+  const source = v["source"];
+  if (source === "session")
+    return activityFromRecord("session", v);
+  if (source === "receipt") {
+    return activityFromRecord("receipt", { ...v, skill: v["name"], node: v["signer"] });
   }
-  if (candidates.length === 1) {
-    return { status: "resolved", path: first.path, alsoAt: [], exact: exact.length > 0 };
+  if (source === "sent") {
+    const event = activityFromRecord("sent", v);
+    if (event === null || event.source !== "sent")
+      return null;
+    const decoded = v["decoded"];
+    if (typeof decoded === "object" && decoded !== null) {
+      return { ...event, decoded: sanitiseDecoded(decoded) };
+    }
+    return event;
   }
-  const shas = new Set(candidates.map((file) => file.sha));
-  if (shas.size > 1)
-    return { status: "ambiguous", paths: candidates.map((file) => file.path) };
-  return {
-    status: "resolved",
-    path: first.path,
-    alsoAt: candidates.slice(1).map((file) => file.path),
-    exact: exact.length > 0
-  };
+  return null;
 }
-function rawContentUrl(ref, path, commit = "HEAD") {
-  const encoded = path.split("/").map((part) => encodeURIComponent(part)).join("/");
-  return `https://raw.githubusercontent.com/${ref.repo}/${commit}/${encoded}`;
+function hexList(value) {
+  return Array.isArray(value) ? value.filter((item) => typeof item === "string" && HEX.test(item)) : [];
 }
+function sanitiseDecoded(d) {
+  const hex = (value) => typeof value === "string" && HEX.test(value) ? value : null;
+  switch (d["fn"]) {
+    case "createTriples":
+      return {
+        fn: "createTriples",
+        subjects: hexList(d["subjects"]),
+        predicates: hexList(d["predicates"]),
+        objects: hexList(d["objects"])
+      };
+    case "createAtoms":
+      return { fn: "createAtoms", count: typeof d["count"] === "number" ? d["count"] : 0 };
+    case "deposit": {
+      const receiver = hex(d["receiver"]);
+      const termId = hex(d["termId"]);
+      if (receiver === null || termId === null)
+        return { fn: "other", selector: null };
+      return {
+        fn: "deposit",
+        receiver,
+        termId,
+        curveId: typeof d["curveId"] === "string" ? d["curveId"] : "0"
+      };
+    }
+    case "redeem": {
+      const termId = hex(d["termId"]);
+      return termId === null ? { fn: "other", selector: null } : { fn: "redeem", termId };
+    }
+    default:
+      return { fn: "other", selector: hex(d["selector"]) };
+  }
+}
+function orderActivity(events) {
+  return events.map((event, index2) => ({ event, index: index2 })).sort((a, b) => a.event.at.localeCompare(b.event.at) || a.index - b.index).map(({ event }) => event);
+}
+var OUTCOMES, HEX, str2 = (value) => typeof value === "string" && value.length > 0 ? value : null;
+var init_activity = __esm(() => {
+  init__esm();
+  init_multivault();
+  OUTCOMES = [
+    "ok",
+    "tool_error",
+    "auth",
+    "timeout",
+    "unreachable",
+    "payment_required",
+    "payment_refused",
+    "paid_worked",
+    "paid_proof_only",
+    "paid_no_delivery",
+    "payment"
+  ];
+  HEX = /^0x[0-9a-fA-F]*$/;
+});
 
 // ../../packages/protocol/dist/skill-requires.js
 function frontmatter(markdown) {
@@ -25396,10 +29219,10 @@ function parseSkillsFind(output) {
     const match = counted ?? (link === null ? null : RESULT_NO_COUNT.exec(line));
     if (match === null)
       continue;
-    const key = `${match[1]}@${match[2]}`;
-    if (seen.has(key))
+    const key2 = `${match[1]}@${match[2]}`;
+    if (seen.has(key2))
       continue;
-    seen.add(key);
+    seen.add(key2);
     const installsText = counted?.[3] ?? null;
     results.push({
       source: match[1] ?? "",
@@ -25415,10 +29238,10 @@ function fuseSearches(lists) {
   const scores = new Map;
   for (const list of lists) {
     list.forEach((row, rank) => {
-      const key = `${row.source}@${row.skill}`;
-      const entry = scores.get(key) ?? { row, score: 0 };
+      const key2 = `${row.source}@${row.skill}`;
+      const entry = scores.get(key2) ?? { row, score: 0 };
       entry.score += 1 / (60 + rank);
-      scores.set(key, entry);
+      scores.set(key2, entry);
     });
   }
   return [...scores.values()].sort((a, b) => b.score - a.score).map((entry) => entry.row);
@@ -25721,17 +29544,17 @@ function githubPulseSource(options = {}) {
     listing: (repo) => once2(listings, repo, readListing),
     repository: (repo) => once2(repositories, repo, readRepository),
     file: (repo, path) => {
-      const key = `${repo}
+      const key2 = `${repo}
 ${path}`;
-      const kept = options.files?.get(key);
+      const kept = options.files?.get(key2);
       if (kept !== undefined)
         return Promise.resolve(kept);
-      return once2(fileReads, key, async () => {
+      return once2(fileReads, key2, async () => {
         const encoded = path.split("/").map(encodeURIComponent).join("/");
         const response = await get(`https://raw.githubusercontent.com/${repo}/HEAD/${encoded}`, { signal: bounded2() });
         const text = response.ok ? await response.text() : null;
         if (response.ok || response.status === 404)
-          options.files?.set(key, text);
+          options.files?.set(key2, text);
         return text;
       });
     },
@@ -25795,6 +29618,144 @@ var init_pulse = __esm(() => {
   NOT_CODE_DIRECTORY = /(^|\/)(examples?|assets?|fonts?|images?|media|samples?|fixtures?)\//i;
 });
 
+// ../../packages/protocol/dist/skill-domains.js
+function classifySkill(skill, description) {
+  const name = ` ${skill.replace(/-/g, " ").toLowerCase()} `;
+  const both = `${name}${description.toLowerCase()}`;
+  const hit = SKILL_DOMAINS.find((rule) => rule.words.some((word) => both.includes(word)) || (rule.nameWords ?? []).some((word) => name.includes(` ${word}`)));
+  return hit?.domain ?? null;
+}
+var SKILL_DOMAINS;
+var init_skill_domains = __esm(() => {
+  SKILL_DOMAINS = [
+    {
+      domain: "payment",
+      parent: "tool",
+      words: ["payment", "stripe", "paypal", "invoice", "checkout", "billing", "paywall"]
+    },
+    {
+      domain: "video",
+      parent: "tool",
+      words: ["video", "remotion", "hyperframes", "keyframe", "footage", "youtube"],
+      nameWords: ["render", "caption", "motion", "title", "carousel", "cursor", "frame", "overlay", "shard", "animation", "avatar", "clip"]
+    },
+    {
+      domain: "image",
+      parent: "tool",
+      words: ["image generation", "inpainting", "outpainting", "flux", "midjourney", "stable diffusion", "nano banana"],
+      nameWords: ["image", "photo", "relight", "upscale", "thumbnail", "imagegen"]
+    },
+    {
+      domain: "audio",
+      parent: "tool",
+      words: ["elevenlabs", "music generation", "text to speech", "voiceover", "sound effect", "instrumental"],
+      nameWords: ["audio", "music", "voice", "speech", "sound"]
+    },
+    {
+      domain: "document",
+      parent: "tool",
+      words: ["pptx", "docx", "xlsx", "powerpoint", "spreadsheet", ".potx", "pdf file"],
+      nameWords: ["pdf", "docx", "pptx", "xlsx", "document", "slide", "markdown"]
+    },
+    {
+      domain: "scraping",
+      parent: "tool",
+      words: ["scrap", "crawl", "firecrawl", "apify"],
+      nameWords: ["extract", "scrape"]
+    },
+    {
+      domain: "browser",
+      parent: "tool",
+      words: ["playwright", "puppeteer", "headless browser", "selenium"],
+      nameWords: ["browser", "chrome"]
+    },
+    {
+      domain: "database",
+      parent: "tool",
+      words: ["database", "postgres", "prisma", "supabase", "mongo", " sql"],
+      nameWords: ["schema", "query", "migration", "sql"]
+    },
+    {
+      domain: "design",
+      parent: "tool",
+      words: ["figma", "typograph", "design system", "design token"],
+      nameWords: ["design", "ux", "colour", "color", "layout", "logo", "icon", "theme"]
+    },
+    {
+      domain: "collaboration",
+      parent: "tool",
+      words: ["slack", "notion", "jira", "linear", "atlassian", "monday", "飞书", "obsidian"],
+      nameWords: ["lark", "calendar", "whiteboard", "meeting"]
+    },
+    {
+      domain: "marketing",
+      parent: "tool",
+      words: ["marketing", "seo", "campaign", "copywriting", "newsletter", "onboarding", "referral", "product hunt"],
+      nameWords: ["cro", "launch", "photography", "signup", "popup", "ads", "audience", "growth", "brand"]
+    },
+    {
+      domain: "blockchain",
+      parent: "tool",
+      words: ["blockchain", "onchain", "on-chain", "ethereum", "solidity", "web3", "smart contract", "erc-20", "erc-721"],
+      nameWords: ["wallet", "crypto", "nft", "defi"]
+    },
+    {
+      domain: "infrastructure",
+      parent: "tool",
+      words: ["deploy", "docker", "kubernetes", "terraform", "cloudflare", "aws", "azure", "serverless", "ci/cd", "firebase", "hosting", "vercel"],
+      nameWords: ["infra", "cli"]
+    },
+    {
+      domain: "observability",
+      parent: "tool",
+      words: ["observab", "logging", "grafana", "sentry", "telemetry"],
+      nameWords: ["monitor", "metric", "trace", "alert", "log"]
+    },
+    {
+      domain: "quality",
+      parent: "tool",
+      words: ["linting", "unit test", "code coverage", "static analysis"],
+      nameWords: ["test", "lint", "review", "debug", "audit", "coverage", "quality", "refactor", "eval"]
+    },
+    {
+      domain: "writing",
+      parent: "tool",
+      words: ["cold email", "pr body", "commit message", "conventional commits"],
+      nameWords: ["writing", "write", "article", "prose", "caveman", "cave", "edit"]
+    },
+    {
+      domain: "method",
+      parent: "tool",
+      words: ["handoff", "hand the current", "implementation plan", "subagent", "superpowers", "overbuilding", "chief of staff", "retrospective", "acceptance condition", "router over", "re-pitch"],
+      nameWords: ["handoff", "triage", "retro", "brainstorm", "spec", "prd", "questionnaire", "plan", "implement", "dispatch", "execute", "executing", "investigate", "wayfinder", "decision", "teach", "verify", "verification", "authoring", "template", "zoom", "wait", "grill", "ask", "manage", "optimize", "worktree", "lean", "sensei", "help", "ticket", "issue"]
+    },
+    {
+      domain: "website",
+      parent: "tool",
+      words: ["landing page", "static site", "next.js", "nextjs", "tailwind"],
+      nameWords: ["website", "html", "css", "landing", "frontend", "react"]
+    },
+    {
+      domain: "api",
+      parent: "tool",
+      words: ["rest api", "graphql", "webhook", "openapi", "postman"],
+      nameWords: ["api", "endpoint", "rest"]
+    },
+    {
+      domain: "automation",
+      parent: "tool",
+      words: ["zapier", "cron", "orchestrat"],
+      nameWords: ["automation", "workflow", "schedule", "pipeline"]
+    },
+    {
+      domain: "development",
+      parent: "tool",
+      words: ["typescript", "python", "rust ", "sdk"],
+      nameWords: ["code", "compile", "library", "framework", "git"]
+    }
+  ];
+});
+
 // ../../packages/protocol/dist/domain-words.js
 function tokens(text) {
   return normaliseCategoryLabel(text).split(/[^a-z0-9]+/).filter((t) => t.length > 1);
@@ -25842,6 +29803,22 @@ function domainInText(text, words) {
 var SUGGESTIONS = 5;
 var init_domain_words = () => {};
 
+// ../../packages/protocol/dist/share-offer.js
+function shareOfferLines() {
+  return [SHARE_OFFER.sends, SHARE_OFFER.signer, SHARE_OFFER.never, SHARE_OFFER.service, SHARE_OFFER.later];
+}
+var SHARE_OFFER;
+var init_share_offer = __esm(() => {
+  SHARE_OFFER = {
+    question: "Share this machine's skill failures as public lines?",
+    sends: `When a skill fails here, one public line on Intuition testnet: the skill's public address, its category when known, "failed" and a closed reason (missing-key, missing-program, missing-file).`,
+    signer: "Each line is signed by this machine's own ARP address, created on the first send: it is public and the same on every line, so this machine's lines can be told apart from others' and linked together.",
+    never: "Never your prompts, your files, your paths, your code or your keys.",
+    service: "Sending goes through ARP's sponsoring service, which is not online yet: until it is, nothing is sent and `arp share send` says so.",
+    later: "Off by default. Change it any time with `arp share on` or `arp share off`."
+  };
+});
+
 // ../../packages/protocol/dist/sharing-state.js
 function sharingChoiceOf(text) {
   if (text === null)
@@ -25864,9 +29841,23 @@ function sharingFileText(on, how, at) {
   return `${JSON.stringify({ failures: on, at: at.toISOString(), how })}
 `;
 }
-var SHARING_HOWS;
+function choiceForAnswer(answer) {
+  return { on: answer === "always", how: `asked-${answer}` };
+}
+function shareAnswerIn(text) {
+  const found = new Set;
+  for (const match of text.matchAll(ANSWER2)) {
+    const word = match[1]?.toLowerCase();
+    if (word === "once" || word === "always" || word === "no")
+      found.add(word);
+  }
+  return found.size === 1 ? [...found][0] ?? null : null;
+}
+var SHARE_ANSWERS, SHARING_HOWS, ANSWER2;
 var init_sharing_state = __esm(() => {
+  SHARE_ANSWERS = ["once", "always", "no"];
   SHARING_HOWS = ["init", "command", "desktop", "asked-once", "asked-always", "asked-no"];
+  ANSWER2 = /^[\s>*`-]*arp-share:\s*(once|always|no)[\s.`*]*$/gim;
 });
 
 // ../../packages/protocol/dist/published-lines.js
@@ -25908,175 +29899,32 @@ function publishedRowsOf(log) {
   }
   return rows;
 }
-var ARP_SITE = "https://arp.intuition.box";
-var init_published_lines = () => {};
-
-// ../../packages/protocol/dist/declare/usage-context.js
-function isUsageOutcome2(value) {
-  return USAGE_OUTCOMES2.some((outcome) => outcome === value);
+function shownText(rows, at) {
+  return rows.map((row) => `${JSON.stringify({ at: at.toISOString(), key: key2(row) })}
+`).join("");
 }
-function isUsageReason2(value) {
-  return USAGE_REASONS2.some((reason) => reason === value);
-}
-async function prepareUsageContext2(params) {
-  const { reads } = params;
-  const domain = params.domain?.trim().toLowerCase();
-  if (params.reason !== undefined && params.outcome !== "failed") {
-    return { status: "refused", rule: "reason_without_failure", detail: "a reason only follows a failure" };
-  }
-  if (params.payment !== undefined && params.outcome === undefined) {
-    return { status: "refused", rule: "payment_without_outcome", detail: "a payment is attached to an outcome" };
-  }
-  if (params.evidence !== undefined && params.outcome === undefined) {
-    return { status: "refused", rule: "evidence_without_outcome", detail: "evidence is attached to an outcome" };
-  }
-  if (params.need !== undefined) {
-    const problem = params.outcome === undefined ? "a need is attached to an outcome" : needShapeProblem2({ need: params.need, outcome: params.outcome, reason: params.reason ?? "" });
-    if (problem !== null)
-      return { status: "refused", rule: "need_shape", detail: problem };
-  }
-  if (domain === undefined && params.outcome === undefined) {
-    return { status: "refused", rule: "nothing_to_add", detail: "give a domain or an outcome" };
-  }
-  if (params.edgePlanned !== true && !await reads.termExists(params.usesTripleId)) {
-    return { status: "refused", rule: "not_declared", detail: "this use is not declared yet" };
-  }
-  if (domain !== undefined && !await params.isCategory(domain)) {
-    return { status: "refused", rule: "unknown_domain", detail: `"${domain}" is not a category under tool` };
-  }
-  const [atomCost, tripleCost, stake] = await Promise.all([reads.atomCost(), reads.tripleCost(), reads.minDeposit()]);
-  const atomAssets = atomCost + stake;
-  const tripleAssets = tripleCost + stake;
-  const calls = [];
-  const alreadyWritten = [];
-  const curve = await reads.defaultCurveId();
-  const atom = async (label, why) => {
-    const data = stringToHex(label);
-    const id = await reads.atomId(data);
-    if (!await reads.termExists(id) && !calls.some((call2) => call2.data === encodeCreateAtom(data, atomAssets))) {
-      calls.push({
-        kind: "create-atom",
-        chainId: reads.chainId,
-        to: reads.address,
-        value: atomAssets,
-        data: encodeCreateAtom(data, atomAssets),
-        why
-      });
+function untold(log, shown) {
+  const told = new Set;
+  for (const line of (shown ?? "").split(`
+`)) {
+    try {
+      const { key: value } = JSON.parse(line);
+      if (typeof value === "string")
+        told.add(value);
+    } catch {
+      continue;
     }
-    return id;
-  };
-  const triple = async (subject, predicate, object, why) => {
-    const id = await reads.tripleId(subject, predicate, object);
-    if (!await reads.termExists(id)) {
-      calls.push({
-        kind: "create-triple",
-        chainId: reads.chainId,
-        to: reads.address,
-        value: tripleAssets,
-        data: encodeCreateTriple(subject, predicate, object, tripleAssets),
-        why
-      });
-    } else {
-      alreadyWritten.push(id);
-      if (params.declarer !== undefined && await reads.sharesOf(params.declarer, id, curve) === 0n) {
-        calls.push({
-          kind: "deposit",
-          chainId: reads.chainId,
-          to: reads.address,
-          value: stake,
-          data: encodeDeposit(params.declarer, id, curve, 0n),
-          why: `${why}: already written, so stand behind it`
-        });
-      }
-    }
-    return id;
-  };
-  if (params.declarerDidNotWriteEdge === true && params.declarer !== undefined && await reads.sharesOf(params.declarer, params.usesTripleId, curve) === 0n) {
-    calls.push({
-      kind: "deposit",
-      chainId: reads.chainId,
-      to: reads.address,
-      value: stake,
-      data: encodeDeposit(params.declarer, params.usesTripleId, curve, 0n),
-      why: "another wallet wrote this use, so deposit on it to declare it too"
-    });
   }
-  let contextTripleId = null;
-  if (domain !== undefined) {
-    const domainId = await atom(domain, `the category "${domain}"`);
-    contextTripleId = await triple(params.usesTripleId, params.inContextOf, domainId, `say this use was in "${domain}"`);
-  }
-  let outcomeTripleId = null;
-  if (params.outcome !== undefined) {
-    const predicate = await atom(HAS_OUTCOME_LABEL2, `the word "${HAS_OUTCOME_LABEL2}"`);
-    const outcomeId = await atom(params.outcome, `the word "${params.outcome}"`);
-    outcomeTripleId = await triple(contextTripleId ?? params.usesTripleId, predicate, outcomeId, `say this use ${params.outcome}`);
-  }
-  let reasonTripleId = null;
-  if (params.reason !== undefined && outcomeTripleId !== null) {
-    const predicate = await atom(BECAUSE_LABEL2, `the word "${BECAUSE_LABEL2}"`);
-    const reasonId = await atom(params.reason, `the word "${params.reason}"`);
-    reasonTripleId = await triple(outcomeTripleId, predicate, reasonId, `say it failed because of ${params.reason}`);
-  }
-  let paymentTripleId = null;
-  let paymentCallIndex = null;
-  if (params.payment !== undefined && outcomeTripleId !== null) {
-    const predicate = await atom(PAID_WITH_LABEL, `the word "${PAID_WITH_LABEL}"`);
-    const paymentId = await atom(params.payment, `the payment ${params.payment}`);
-    const before = calls.length;
-    paymentTripleId = await triple(outcomeTripleId, predicate, paymentId, `say this outcome was paid with ${params.payment}`);
-    if (calls[before]?.kind === "create-triple")
-      paymentCallIndex = before;
-  }
-  let needTripleId = null;
-  const needSubject = params.outcome === "worked" ? outcomeTripleId : reasonTripleId;
-  if (params.need !== undefined && needSubject !== null) {
-    const label = params.outcome === "worked" ? WITH_LABEL2 : NEEDS_LABEL2;
-    const predicate = await atom(label, `the word "${label}"`);
-    const nameId = await atom(params.need, `the name "${params.need}"`);
-    needTripleId = await triple(needSubject, predicate, nameId, `say it ${label} ${params.need}`);
-  }
-  let evidenceTripleId = null;
-  if (params.evidence !== undefined && outcomeTripleId !== null) {
-    const predicate = await atom(HAS_EVIDENCE_LABEL, `the word "${HAS_EVIDENCE_LABEL}"`);
-    const evidenceId = await atom(params.evidence, `the evidence ${params.evidence}`);
-    evidenceTripleId = await triple(outcomeTripleId, predicate, evidenceId, `say this outcome has evidence ${params.evidence}`);
-  }
-  return {
-    status: "planned",
-    chainId: reads.chainId,
-    contextTripleId,
-    outcomeTripleId,
-    reasonTripleId,
-    paymentTripleId,
-    paymentCallIndex,
-    needTripleId,
-    evidenceTripleId,
-    calls,
-    alreadyWritten,
-    totalValue: calls.reduce((sum, call2) => sum + call2.value, 0n)
-  };
+  return publishedRowsOf(log).filter((row) => !row.shown && !told.has(key2(row))).slice(0, TELL_AT_MOST);
 }
-function budgetRefusal2(totalValue, budget) {
-  if (totalValue <= budget)
+function publishedSentence(rows) {
+  if (rows.length === 0)
     return null;
-  return {
-    status: "refused",
-    rule: "over_budget",
-    total_value_wei: totalValue.toString(),
-    budget_wei: budget.toString(),
-    detail: `this costs ${totalValue} wei, more than the ${budget} wei left. Nothing was planned to send`
-  };
+  const said = rows.map((row) => `"Your result on ${row.skill} is public: ${row.url}"`).join(" ");
+  return "ARP: a line this machine sent since the last session is now public. Tell the person once, in their language, " + `at the start of your next reply, in one short sentence each: ${said}. Nothing else about it.`;
 }
-var init_usage_context = __esm(() => {
-  init__esm();
-  init_line_evidence();
-  init_x402_payment();
-  init_line_need();
-  init_multivault();
-  init_usage_words();
-  init_usage_words();
-});
+var ARP_SITE = "https://arp.intuition.box", key2 = (row) => `${row.at}\x00${row.url}\x00${row.toolUrl}`, TELL_AT_MOST = 5;
+var init_published_lines = () => {};
 
 // ../../packages/protocol/dist/local-failures.js
 function parseLocalFailures(text) {
@@ -26092,7 +29940,7 @@ function parseLocalFailures(text) {
         continue;
       if (!isUsageReason2(reason))
         continue;
-      const named = typeof need === "string" && needKindOf2(need) !== null && needKindOf2(need) === needKindOfReason2(reason);
+      const named = typeof need === "string" && needKindOf(need) !== null && needKindOf(need) === needKindOfReason(reason);
       rows.push({
         at,
         skill,
@@ -26131,6 +29979,19 @@ var init_local_failures = __esm(() => {
 function isOutcomeAnswer(word) {
   return OUTCOME_ANSWERS.includes(word);
 }
+function answersIn(text, asked) {
+  const found = new Map;
+  for (const match of text.matchAll(ANSWER3)) {
+    const [, skill, word] = match;
+    if (skill === undefined || word === undefined)
+      continue;
+    const answer = word.toLowerCase();
+    if (!asked.includes(skill) || found.has(skill) || !isOutcomeAnswer(answer))
+      continue;
+    found.set(skill, answer);
+  }
+  return found;
+}
 function parseLocalOutcomes(text) {
   const rows = [];
   for (const line of text.split(`
@@ -26153,7 +30014,7 @@ function parseLocalOutcomes(text) {
         source: typeof source === "string" ? source : null,
         ...typeof domain === "string" ? { domain } : {},
         outcome,
-        ...outcome === "worked" && typeof named === "string" && needKindOf2(named) !== null ? { with: named } : {},
+        ...outcome === "worked" && typeof named === "string" && needKindOf(named) !== null ? { with: named } : {},
         ...isVersionDigest(version5) ? { version: version5 } : {}
       });
     } catch {
@@ -26162,11 +30023,12 @@ function parseLocalOutcomes(text) {
   }
   return rows;
 }
-var OUTCOME_ANSWERS;
+var OUTCOME_ANSWERS, ANSWER3;
 var init_local_outcomes = __esm(() => {
   init_line_need();
   init_skill_version();
   OUTCOME_ANSWERS = ["worked", "failed", "unsure"];
+  ANSWER3 = /^[\s>*`-]*arp:\s*([A-Za-z0-9._:@/-]+)\s+(worked|failed|unsure)[\s.`*]*$/gim;
 });
 
 // ../../packages/protocol/dist/share-failures.js
@@ -26235,9 +30097,9 @@ function decideShare(params) {
     return `https://github.com/${source}?skill=${encodeURIComponent(name)}`;
   };
   const offer = (line) => {
-    const key = sharedLineKey(line);
-    if (!params.alreadyShared.has(key))
-      lines.set(key, line);
+    const key3 = sharedLineKey(line);
+    if (!params.alreadyShared.has(key3))
+      lines.set(key3, line);
   };
   for (const failure of params.failures) {
     const toolUrl = toolUrlOf(failure.skill, failure.source);
@@ -26358,6 +30220,69 @@ var init_pulse_score = __esm(() => {
   SIGNAL_WEIGHTS = { near: 0.5, proven: 1 };
 });
 
+// ../../packages/protocol/dist/agent-lines.js
+async function getAgentLines(agentAtomId, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const key3 = (id) => id.toLowerCase();
+  const agent = key3(agentAtomId);
+  const data = await transport.request(PULSE_SUBJECT_USES_QUERY, { subject: agentAtomId, uses: USES, limit: LIMIT });
+  const rows = Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
+  const tools = new Map;
+  for (const row of rows) {
+    const object = readRecord(row, "object") ?? versionedSubject(row);
+    const atomId = object === null ? null : readString(object, "term_id");
+    if (object === null || atomId === null || key3(atomId) === agent)
+      continue;
+    tools.set(key3(atomId), { atomId, label: readString(object, "label") });
+  }
+  const read = config.read ?? getPulseUsage;
+  const usage = await read([agentAtomId, ...[...tools.values()].map((tool) => tool.atomId)], { version: VERSION, ...config, transport });
+  const usedBy = usage.get(agent);
+  if (usedBy === undefined)
+    throw new Error("the usage read left out the agent it was asked about");
+  const used = [];
+  let truncated = rows.length >= LIMIT || usedBy.truncated;
+  for (const [id, tool] of tools) {
+    const lines = usage.get(id);
+    if (lines === undefined)
+      continue;
+    truncated = truncated || lines.truncated;
+    for (const declaration of lines.declarations) {
+      if (key3(declaration.agent.atomId) === agent)
+        used.push({ tool, declaration });
+    }
+  }
+  return { usedBy, used, truncated };
+}
+async function getWalletLineAgents(wallet, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const data = await transport.request(WALLET_USES_SUBJECTS_QUERY, { uses: USES, account: wallet.toLowerCase(), limit: LIMIT });
+  const rows = Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
+  const agents = new Map;
+  for (const row of rows) {
+    const subject = readRecord(row, "subject");
+    const atomId = subject === null ? null : readString(subject, "term_id");
+    if (subject === null || atomId === null || agents.has(atomId.toLowerCase()))
+      continue;
+    agents.set(atomId.toLowerCase(), { atomId, label: readString(subject, "label") });
+  }
+  return { agents: [...agents.values()], truncated: rows.length >= LIMIT };
+}
+var LIMIT = 250;
+var init_agent_lines = __esm(() => {
+  init_dist();
+  init_pulse_usage();
+  init_terms();
+});
+
 // ../../packages/protocol/dist/hire-receipt.js
 function hireReceiptV1Domain(chainId) {
   return { name: "ARP Hire Receipt", version: "1", chainId };
@@ -26401,10 +30326,21 @@ function hireReceiptV1TypedData(receipt, chainId) {
     message: v1Message(receipt)
   };
 }
+async function signHireReceipt(receipt, domain, signer) {
+  const verifyingContract = getAddress(domain.verifyingContract);
+  return {
+    format: "eip712",
+    receipt,
+    chainId: domain.chainId,
+    verifyingContract,
+    agent: getAddress(signer.address),
+    signature: await signer.signTypedData(hireReceiptTypedData(receipt, domain.chainId, verifyingContract))
+  };
+}
 function malformed2(reason) {
   return { status: "malformed", reason };
 }
-function isBytes32(value) {
+function isBytes322(value) {
   return typeof value === "string" && isHex(value) && value.length === 66;
 }
 function malformedFields(signed) {
@@ -26425,9 +30361,9 @@ function malformedFields(signed) {
   }
   if (!isAddress(receipt.requester))
     return "requester is not an address";
-  for (const key of ["payment", "requestHash", "resultHash"]) {
-    if (!isBytes32(receipt[key]))
-      return `${key} is not bytes32`;
+  for (const key3 of ["payment", "requestHash", "resultHash"]) {
+    if (!isBytes322(receipt[key3]))
+      return `${key3} is not bytes32`;
   }
   if (!DECIMAL.test(receipt.paid))
     return "paid is not a decimal integer";
@@ -26452,7 +30388,7 @@ async function verifyHireReceipt(signed) {
     if (!isAddress(signed.verifyingContract)) {
       return malformed2("verifyingContract is not an address");
     }
-    if (!isBytes32(signed.receipt.termId))
+    if (!isBytes322(signed.receipt.termId))
       return malformed2("termId is not bytes32");
     const { expiresAt, issuedAt } = signed.receipt;
     if (!Number.isInteger(expiresAt) || expiresAt < issuedAt) {
@@ -26476,7 +30412,27 @@ async function verifyHireReceipt(signed) {
     return { status: "mismatch", declared, recovered };
   return { status: "valid", signer: recovered };
 }
-var HIRE_RECEIPT_V1_TYPES, HIRE_RECEIPT_TYPES;
+function hireReceiptIsFor(signed, verifier, nowSeconds) {
+  if (!isV2(signed))
+    return { ok: false, reason: "a v1 receipt names no verifier" };
+  if (!isAddress(signed.verifyingContract) || !isAddress(verifier)) {
+    return { ok: false, reason: "verifyingContract is not an address" };
+  }
+  if (getAddress(signed.verifyingContract) !== getAddress(verifier)) {
+    return {
+      ok: false,
+      reason: `receipt is for verifier ${signed.verifyingContract}, not ${getAddress(verifier)}`
+    };
+  }
+  if (nowSeconds > signed.receipt.expiresAt) {
+    return { ok: false, reason: `receipt expired at ${signed.receipt.expiresAt}` };
+  }
+  return { ok: true };
+}
+function hireReceiptMatches(receipt, payload, result) {
+  return hireDigest(payload) === receipt.requestHash.toLowerCase() && hireDigest(result) === receipt.resultHash.toLowerCase();
+}
+var HIRE_RECEIPT_VERSION = 2, HIRE_RECEIPT_V1_TYPES, HIRE_RECEIPT_TYPES;
 var init_hire_receipt = __esm(() => {
   init__esm();
   init_canonicalize();
@@ -26505,23 +30461,23 @@ var init_hire_receipt = __esm(() => {
 
 // ../../packages/protocol/dist/agent-pulse.js
 async function atomIsCanonicalFor(atom, ref, knownRegistries, atomIdOf) {
-  if (!knownRegistries.some((registry) => same(registry, ref.registry)))
+  if (!knownRegistries.some((registry) => same2(registry, ref.registry)))
     return false;
-  return same(await atomIdOf(atomDataForUri(canonicalUri(ref))), atom);
+  return same2(await atomIdOf(atomDataForUri(canonicalUri(ref))), atom);
 }
 async function resolveAgentAtom(ref, config) {
   const strict = config.strict ?? ((agent) => resolveIdentityAtomStrict({ agent, graphqlUrl: config.graphqlUrl }));
   const first = await strict(ref);
   if (first.status !== "ambiguous")
     return first;
-  const claims = rowsOf2(await transportOf(config).request(IDENTITY_CLAIMS_QUERY, { caip19: toCaip19(ref), sameAs: SAME_AS, limit: LIMIT })).flatMap((row) => {
+  const claims = rowsOf3(await transportOf(config).request(IDENTITY_CLAIMS_QUERY, { caip19: toCaip19(ref), sameAs: SAME_AS, limit: LIMIT2 })).flatMap((row) => {
     const subject = readRecord(row, "subject");
     const atom = subject === null ? null : readString(subject, "term_id");
     return subject === null || atom === null ? [] : [{ atom, data: readString(subject, "data"), creator: readString(row, "creator_id") ?? "" }];
   });
   if (config.controllersOf !== undefined) {
     const controllers = await config.controllersOf(ref);
-    const byController = new Set(claims.filter((claim) => controllers.some((wallet) => same(wallet, claim.creator))).map((claim) => claim.atom));
+    const byController = new Set(claims.filter((claim) => controllers.some((wallet) => same2(wallet, claim.creator))).map((claim) => claim.atom));
     const only = byController.size === 1 ? [...byController][0] : undefined;
     if (only !== undefined)
       return found(only, ref);
@@ -26540,7 +30496,7 @@ function identityOfAtom(refs, atomData) {
   return matching.length === 1 ? matching[0] : undefined;
 }
 async function walletControlsSubject(subjectAtom, wallet, config) {
-  const rows = rowsOf2(await transportOf(config).request(AGENT_IDENTITIES_QUERY, { atoms: [subjectAtom], sameAs: SAME_AS, limit: LIMIT }));
+  const rows = rowsOf3(await transportOf(config).request(AGENT_IDENTITIES_QUERY, { atoms: [subjectAtom], sameAs: SAME_AS, limit: LIMIT2 }));
   const refs = new Map;
   for (const row of rows) {
     const ref = caipOfIdentity(row);
@@ -26560,13 +30516,13 @@ async function walletControlsSubject(subjectAtom, wallet, config) {
   const back = await resolve2(only);
   if (back.status !== "found")
     return back.status === "ambiguous" ? "unknown" : "no";
-  if (!same(back.atom, subjectAtom))
+  if (!same2(back.atom, subjectAtom))
     return "no";
   const controllers = await config.controllersOf(only);
-  return controllers.some((controller) => same(controller, wallet)) ? "yes" : "no";
+  return controllers.some((controller) => same2(controller, wallet)) ? "yes" : "no";
 }
 function knownIdentities(refs, known) {
-  return refs.filter((ref) => ref.chainId === known.chainId && known.registries.some((registry) => same(registry, ref.registry)));
+  return refs.filter((ref) => ref.chainId === known.chainId && known.registries.some((registry) => same2(registry, ref.registry)));
 }
 function caipOfIdentity(row) {
   const object = readRecord(row, "object");
@@ -26580,25 +30536,25 @@ async function findAgentsInDomains(domains, config) {
   if (domains.length === 0)
     return { agents: [], truncated: false };
   const transport = transportOf(config);
-  const edgeRows = rowsOf2(await transport.request(PULSE_DOMAIN_EDGES_QUERY, { domains: [...domains], predicate: config.inContextOf, limit: LIMIT }));
+  const edgeRows = rowsOf3(await transport.request(PULSE_DOMAIN_EDGES_QUERY, { domains: [...domains], predicate: config.inContextOf, limit: LIMIT2 }));
   const edges = edgeRows.map((row) => readString(row, "subject_id")).filter((id) => id !== null);
   if (edges.length === 0)
     return { agents: [], truncated: false };
   const objects = new Map;
-  for (const row of rowsOf2(await transport.request(PULSE_EDGE_TOOLS_QUERY, { edges, uses: USES, limit: LIMIT }))) {
+  for (const row of rowsOf3(await transport.request(PULSE_EDGE_TOOLS_QUERY, { edges, uses: USES, limit: LIMIT2 }))) {
     const object = readRecord(row, "object");
     const id = object === null ? null : readString(object, "term_id");
     if (id !== null && object !== null)
       objects.set(id, readString(object, "label"));
   }
   if (objects.size === 0)
-    return { agents: [], truncated: edgeRows.length >= LIMIT };
+    return { agents: [], truncated: edgeRows.length >= LIMIT2 };
   const found2 = await identifyAgents(objects, config);
-  return { agents: found2.agents, truncated: edgeRows.length >= LIMIT || found2.truncated };
+  return { agents: found2.agents, truncated: edgeRows.length >= LIMIT2 || found2.truncated };
 }
 async function findAgentsWithEndpoints(config) {
   const limit = config.limit ?? 100;
-  const rows = rowsOf2(await transportOf(config).request(ENDPOINT_SUBJECTS_QUERY, { hasEndpoint: config.hasEndpoint, limit }));
+  const rows = rowsOf3(await transportOf(config).request(ENDPOINT_SUBJECTS_QUERY, { hasEndpoint: config.hasEndpoint, limit }));
   const objects = new Map;
   for (const row of rows) {
     const atom = readString(row, "subject_id");
@@ -26613,7 +30569,7 @@ async function identifyAgents(objects, config) {
   if (objects.size === 0)
     return { agents: [], truncated: false };
   const transport = transportOf(config);
-  const identities = rowsOf2(await transport.request(AGENT_IDENTITIES_QUERY, { atoms: [...objects.keys()], sameAs: SAME_AS, limit: LIMIT }));
+  const identities = rowsOf3(await transport.request(AGENT_IDENTITIES_QUERY, { atoms: [...objects.keys()], sameAs: SAME_AS, limit: LIMIT2 }));
   const refs = new Map;
   const atomData = new Map;
   for (const row of identities) {
@@ -26642,11 +30598,11 @@ async function identifyAgents(objects, config) {
     const back = await resolve2(only);
     if (back.status === "ambiguous") {
       agents.push({ atomId, label, caip19: null, ambiguous: true });
-    } else if (back.status === "found" && same(back.atom, atomId)) {
+    } else if (back.status === "found" && same2(back.atom, atomId)) {
       agents.push({ atomId, label, caip19: toCaip19(only), ambiguous: false });
     }
   }
-  return { agents, truncated: identities.length >= LIMIT || refs.size > MAX_AGENTS };
+  return { agents, truncated: identities.length >= LIMIT2 || refs.size > MAX_AGENTS };
 }
 function wordsMatchingOffer(phrases, offer) {
   const said = new Set(offerWords(offer));
@@ -26675,7 +30631,7 @@ async function readLineReceipts(line, config) {
   const aggregate = readRecord(readRecord(data, "others") ?? {}, "aggregate");
   const count = aggregate?.["count"];
   const out = { receipts: [], unreadable: [], othersNotRead: typeof count === "number" ? count : 0 };
-  for (const row of rowsOf2(data)) {
+  for (const row of rowsOf3(data)) {
     const subject = readRecord(row, "subject");
     const uri = subject === null ? null : readString(subject, "data");
     if (uri === null || subject === null || !uri.startsWith("ipfs://"))
@@ -26727,14 +30683,14 @@ async function checkReceipt(uri, document, line, config) {
     signature,
     signer,
     checks: {
-      signerIsABoundNode: signer !== null && config.boundNodes.some((node) => same(node, verifiedSigner)),
-      namesThisLine: typeof receipt.termId === "string" && same(receipt.termId, line.tripleId),
-      requesterStandsBehindTheLine: [line.writer, ...line.holders ?? []].some((wallet) => same(wallet, requester)),
+      signerIsABoundNode: signer !== null && config.boundNodes.some((node) => same2(node, verifiedSigner)),
+      namesThisLine: typeof receipt.termId === "string" && same2(receipt.termId, line.tripleId),
+      requesterStandsBehindTheLine: [line.writer, ...line.holders ?? []].some((wallet) => same2(wallet, requester)),
       requesterControlsTheSubject: subjectControl === "yes",
       paymentMined: payment?.status === "success",
-      paymentFromRequester: payment !== null && same(payment.from, requester),
-      paymentToSigner: payment !== null && payment.to !== null && signer !== null && same(payment.to, signer),
-      namesThisAgent: same(String(receipt.agentRegistry), config.agentRegistry) && String(receipt.agentId) === config.agentId
+      paymentFromRequester: payment !== null && same2(payment.from, requester),
+      paymentToSigner: payment !== null && payment.to !== null && signer !== null && same2(payment.to, signer),
+      namesThisAgent: same2(String(receipt.agentRegistry), config.agentRegistry) && String(receipt.agentId) === config.agentId
     },
     subjectControl,
     paymentUnread,
@@ -26748,7 +30704,7 @@ var transportOf = (config) => config.transport ?? createGraphqlTransport({
   url: config.graphqlUrl,
   fetch: config.fetch ?? defaultFetch(),
   timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-}), rowsOf2 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [], LIMIT = 250, same = (a, b) => a.toLowerCase() === b.toLowerCase(), MAX_AGENTS = 25, canonicalUri = (ref) => thingUri(canonicalAgentThing(ref.chainId, ref.tokenId)), dataOfSubject = (row) => {
+}), rowsOf3 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [], LIMIT2 = 250, same2 = (a, b) => a.toLowerCase() === b.toLowerCase(), MAX_AGENTS = 25, canonicalUri = (ref) => thingUri(canonicalAgentThing(ref.chainId, ref.tokenId)), dataOfSubject = (row) => {
   const subject = readRecord(row, "subject");
   return subject === null ? null : readString(subject, "data");
 }, OFFER_STOPWORDS, offerWords = (text) => (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((word) => word.length >= 3 && !OFFER_STOPWORDS.has(word)).map((word) => word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word);
@@ -27087,14 +31043,14 @@ function beforeInstall(input) {
     else
       otherHosts.push(host);
   }
-  for (const key of input.keys) {
-    if (key.why !== "secret")
+  for (const key3 of input.keys) {
+    if (key3.why !== "secret")
       continue;
-    const known = PAID_SERVICES.find((entry) => entry.keyPrefixes.some((prefix) => key.name.startsWith(prefix)));
+    const known = PAID_SERVICES.find((entry) => entry.keyPrefixes.some((prefix) => key3.name.startsWith(prefix)));
     if (known !== undefined)
-      service(known.name).keys.push(key.name);
+      service(known.name).keys.push(key3.name);
   }
-  const asked = new Set(input.keys.map((key) => key.name));
+  const asked = new Set(input.keys.map((key3) => key3.name));
   return {
     fetchAndRun: [...input.fetchAndRun],
     keys: [...input.keys],
@@ -27115,7 +31071,7 @@ function programNames(programs, shown = 4) {
   return names.length <= shown ? names.join(", ") : `${names.slice(0, shown).join(", ")} +${names.length - shown}`;
 }
 function beforeInstallSummary(view) {
-  const secrets = view.keys.filter((key) => key.why === "secret").length;
+  const secrets = view.keys.filter((key3) => key3.why === "secret").length;
   const toSet = view.keys.length - secrets;
   const asks = secrets + toSet === 0 ? "no keys" : [secrets === 0 ? null : plural(secrets, "key"), toSet === 0 ? null : plural(toSet, "setting")].filter((part) => part !== null).join(", ");
   return [
@@ -27161,7 +31117,7 @@ function contentsLines(contents, perList = 6) {
   return [
     `Before you install: ${beforeInstallSummary(view)}`,
     ...view.fetchAndRun.length === 0 ? [] : [`Fetches and runs code: ${at(view.fetchAndRun, "fetchAndRun")}`],
-    `Asks for: ${view.keys.length === 0 ? `no keys${others}` : `${list(view.keys.map((key) => `${key.name} (${key.why === "secret" ? "" : "set in SKILL.md, "}${key.file}:${key.line})`), cut("keys"))}${others}`}`,
+    `Asks for: ${view.keys.length === 0 ? `no keys${others}` : `${list(view.keys.map((key3) => `${key3.name} (${key3.why === "secret" ? "" : "set in SKILL.md, "}${key3.file}:${key3.line})`), cut("keys"))}${others}`}`,
     `Paid services: ${view.services.length === 0 ? "none named" : list(view.services.map((entry) => `${entry.name} (${[...entry.hosts, ...entry.keys].join(", ")})`), false)}`,
     `Needs installed: ${view.programs.length === 0 ? "none named" : list(view.programs.map((program) => `${program.name} (${programSourceText(program)})`), cut("programs"))}`,
     `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
@@ -27229,17 +31185,381 @@ var init_before_install = __esm(() => {
   ASSET = /\.(woff2?|ttf|otf|eot|png|jpe?g|gif|webp|svgz?|ico|bmp|tiff?|avif|heic|hdr|exr|mp[34]|m4a|wav|ogg|flac|aac|mov|webm|avi|mkv|psd|ai|sketch|fig|glb|gltf|fbx|blend|ktx2?|basis|pdf|zip|gz|tgz)$|(^|\/)\.(gitkeep|keep|DS_Store)$/i;
 });
 
+// ../../packages/protocol/dist/skill-install.js
+function shellWords(command) {
+  const commands = [[]];
+  let word = null;
+  let quote = null;
+  const end = () => {
+    if (word !== null)
+      commands[commands.length - 1]?.push(word);
+    word = null;
+  };
+  for (let at = 0;at < command.length; at += 1) {
+    const char = command[at] ?? "";
+    if (quote !== null) {
+      if (char === quote)
+        quote = null;
+      else if (char === "\\" && quote === '"' && at + 1 < command.length)
+        word = (word ?? "") + command[at += 1];
+      else
+        word = (word ?? "") + char;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+      word ??= "";
+    } else if (char === "\\" && at + 1 < command.length) {
+      word = (word ?? "") + command[at += 1];
+    } else if (/\s/.test(char) && char !== `
+`) {
+      end();
+    } else if (char === `
+` || char === ";" || char === "&" || char === "|") {
+      end();
+      commands.push([]);
+    } else {
+      word = (word ?? "") + char;
+    }
+  }
+  end();
+  return commands.filter((words) => words.length > 0);
+}
+function addArguments(words) {
+  let at = 0;
+  while (at < words.length && ENV_ASSIGNMENT.test(words[at] ?? ""))
+    at += 1;
+  const first = words[at];
+  if (first !== undefined && RUNNERS.has(first))
+    at += 1;
+  else if (first !== undefined && DLX[first]?.includes(words[at + 1] ?? "") === true)
+    at += 2;
+  while (at < words.length && (words[at] ?? "").startsWith("-"))
+    at += 1;
+  if (!SKILLS.test(words[at] ?? ""))
+    return null;
+  const subcommand = words[at + 1];
+  return subcommand !== undefined && ADD.has(subcommand) ? words.slice(at + 2) : null;
+}
+function parseAdd(args) {
+  const skills = [];
+  let source = null;
+  let all = false;
+  let list = false;
+  for (let at = 0;at < args.length; at += 1) {
+    const arg = args[at] ?? "";
+    if (arg === "--all")
+      all = true;
+    else if (arg === "-l" || arg === "--list")
+      list = true;
+    else if (arg === "-s" || arg === "--skill" || arg === "-a" || arg === "--agent" || arg === "--subagent") {
+      while (at + 1 < args.length && !(args[at + 1] ?? "").startsWith("-")) {
+        at += 1;
+        if (arg === "-s" || arg === "--skill")
+          skills.push(args[at] ?? "");
+      }
+    } else if (arg === "--metadata")
+      at += 1;
+    else if (!arg.startsWith("-") && source === null)
+      source = arg;
+  }
+  return { source, skills, all, list };
+}
+function github(repo, ref, subpath, named, all) {
+  const [owner, name] = repo.split("/");
+  const clean3 = `${owner}/${(name ?? "").replace(/\.git$/, "")}`;
+  const path = subpath?.replace(/^\/+|\/+$/g, "") ?? "";
+  return {
+    kind: "github",
+    repo: clean3,
+    ref,
+    subpath: path === "" || path.split("/").includes("..") ? null : path,
+    skills: all || named.length === 0 || named.includes("*") ? "all" : [...new Set(named)]
+  };
+}
+function sourceOf(input, named, all) {
+  const elsewhere = { kind: "elsewhere", source: input };
+  if (/^(\.{1,2}(\/|$)|\/|~)/.test(input) || /^[A-Za-z]:[\\/]/.test(input))
+    return elsewhere;
+  const hash3 = input.indexOf("#");
+  let rest = hash3 === -1 ? input : input.slice(0, hash3);
+  const fragment = hash3 === -1 ? "" : input.slice(hash3 + 1);
+  const fragmentAt = fragment.indexOf("@");
+  let ref = (fragmentAt === -1 ? fragment : fragment.slice(0, fragmentAt)) || null;
+  const fragmentSkill = fragmentAt === -1 ? null : fragment.slice(fragmentAt + 1) || null;
+  const withSkill = (names) => fragmentSkill === null ? names : [fragmentSkill];
+  const prefixed = /^github:(.+)$/.exec(rest);
+  if (prefixed?.[1] !== undefined)
+    rest = prefixed[1];
+  const tree = /^https?:\/\/(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/tree\/([^/]+)(?:\/(.+))?$/.exec(rest);
+  if (tree !== null) {
+    ref = tree[3] ?? ref;
+    return github(`${tree[1]}/${tree[2]}`, ref, tree[4] ?? null, withSkill(named), all);
+  }
+  const url = /^https?:\/\/(?:www\.)?github\.com\/([^/]+)\/([^/]+?)\/?$/.exec(rest);
+  if (url !== null)
+    return github(`${url[1]}/${url[2]}`, ref, null, withSkill(named), all);
+  if (rest.includes(":"))
+    return elsewhere;
+  const at = /^([^/]+)\/([^/@]+)@(.+)$/.exec(rest);
+  if (at !== null)
+    return github(`${at[1]}/${at[2]}`, ref, null, [fragmentSkill ?? at[3] ?? ""], false);
+  const shorthand = /^([^/]+)\/([^/]+?)(?:\/(.+?))?\/?$/.exec(rest);
+  if (shorthand !== null && NAME.test(shorthand[1] ?? "") && NAME.test(shorthand[2] ?? "")) {
+    return github(`${shorthand[1]}/${shorthand[2]}`, ref, shorthand[3] ?? null, withSkill(named), all);
+  }
+  return elsewhere;
+}
+function skillInstallOf(command) {
+  for (const words of shellWords(command)) {
+    const args = addArguments(words);
+    if (args === null)
+      continue;
+    const add = parseAdd(args);
+    if (add.list || add.source === null)
+      continue;
+    return sourceOf(add.source, add.skills, add.all);
+  }
+  return null;
+}
+async function namesUnder(install, source) {
+  const listing = await source.listing(install.repo);
+  if (listing === "rate_limited" || listing === "unreachable")
+    return listing;
+  const prefix = install.subpath === null ? "" : `${install.subpath}/`;
+  const files = skillFilesIn(listing.files).filter((file) => file.path.startsWith(prefix)).sort((a, b) => a.path.split("/").length - b.path.split("/").length || a.path.localeCompare(b.path));
+  const names = await Promise.all(files.slice(0, MAX_SKILLS_READ).map(async (file) => {
+    const markdown = await source.file(install.repo, file.path);
+    const parts = file.path.split("/");
+    return (markdown === null ? null : frontmatterName(markdown)) ?? parts.at(-2) ?? install.repo.split("/")[1] ?? "";
+  }));
+  return { names, total: files.length };
+}
+async function readSkillInstall(install, source, deadline, directoryBy = deadline) {
+  if (install.kind === "elsewhere")
+    return install;
+  const late = deadline.then(() => "late");
+  let names;
+  let total;
+  if (install.skills === "all") {
+    const found2 = await Promise.race([
+      namesUnder(install, source).catch(() => "unreachable"),
+      late
+    ]);
+    if (found2 === "late")
+      return {
+        kind: "github",
+        install,
+        readings: [],
+        notRead: 0,
+        listing: "no answer in time"
+      };
+    if (found2 === "rate_limited" || found2 === "unreachable") {
+      return { kind: "github", install, readings: [], notRead: 0, listing: found2 };
+    }
+    ({ names, total } = found2);
+  } else {
+    names = install.skills.slice(0, MAX_SKILLS_READ);
+    total = install.skills.length;
+  }
+  const readings = await Promise.all(names.map(async (skill) => {
+    const pulse = readPulse({ source: install.repo, skill, installs: null, installsText: null, url: null }, source, { directory: { by: directoryBy } }).then((read) => ({ skill, pulse: read })).catch(() => ({ skill, pulse: null, why: "read failed" }));
+    const settled = await Promise.race([pulse, late]);
+    return settled === "late" ? { skill, pulse: null, why: "no answer in time" } : settled;
+  }));
+  return {
+    kind: "github",
+    install,
+    readings,
+    notRead: Math.max(0, total - names.length),
+    listing: null
+  };
+}
+function readingLines(repo, reading) {
+  const head = `${repo} · ${reading.skill}`;
+  const { pulse } = reading;
+  if (pulse === null)
+    return [
+      `${head}: not read (${reading.why === "no answer in time" ? "GitHub did not answer in time" : "the read failed"})`
+    ];
+  switch (pulse.status) {
+    case "read": {
+      const facts = [
+        `${pulse.path}`,
+        plural2(pulse.files, "file"),
+        ...pulse.repository === null ? [] : [
+          plural2(pulse.repository.stars, "star"),
+          ...pulse.repository.pushedAt === null ? [] : [`last push ${pulse.repository.pushedAt.slice(0, 10)}`],
+          ...pulse.repository.archived ? ["archived"] : []
+        ]
+      ];
+      return [
+        `${head} (${facts.join(", ")})`,
+        ...contentsLines(pulse.contains).map((line) => `  ${line}`),
+        ...pulse.differsAt.length === 0 ? [] : [`  Other files carry this name and differ: ${pulse.differsAt.join(", ")}`]
+      ];
+    }
+    case "read_file_only":
+      return [
+        `${head} (${pulse.path}; GitHub's hourly limit was reached, so SKILL.md alone was read, not its scripts)`,
+        ...contentsLines(pulse.contains).map((line) => `  ${line}`)
+      ];
+    case "absent":
+      return [
+        `${head}: no SKILL.md in the repository names it (${plural2(pulse.skillFiles, "skill file")} read)`
+      ];
+    case "ambiguous":
+      return [
+        `${head}: several files carry this name and differ, and which one installs is not knowable here: ${pulse.paths.join(", ")}`
+      ];
+    case "incomplete":
+      return [
+        `${head}: not read (${pulse.reason === "truncated_listing" ? "GitHub cut the repository's file list" : "too many skill files to search"})`
+      ];
+    case "rate_limited":
+      return [`${head}: not read (GitHub's hourly limit; GITHUB_TOKEN raises it)`];
+    case "repository_unreachable":
+      return [`${head}: not read (the repository did not answer)`];
+    case "not_github":
+      return [`${head}: not read (not a GitHub repository)`];
+  }
+}
+function skillInstallReport(read) {
+  const title = "ARP read this skill before the install (what its own files contain; facts, not a verdict):";
+  if (read.kind === "elsewhere") {
+    return `${title}
+${read.source}: not read (ARP reads GitHub sources only)`;
+  }
+  const { install } = read;
+  const lines = [title];
+  if (read.listing !== null) {
+    const why = read.listing === "rate_limited" ? "GitHub's hourly limit; GITHUB_TOKEN raises it" : read.listing === "no answer in time" ? "GitHub did not answer in time" : "the repository did not answer";
+    lines.push(`${install.repo}${install.subpath === null ? "" : `/${install.subpath}`}: not read (${why})`);
+  } else if (read.readings.length === 0) {
+    lines.push(`${install.repo}${install.subpath === null ? "" : `/${install.subpath}`}: no SKILL.md found`);
+  }
+  for (const reading of read.readings)
+    lines.push(...readingLines(install.repo, reading));
+  if (read.notRead > 0)
+    lines.push(`${plural2(read.notRead, "more skill")} in this install not read (ARP reads ${MAX_SKILLS_READ})`);
+  if (install.ref !== null)
+    lines.push(`Read at the default branch's HEAD; the command names ${install.ref}.`);
+  return lines.join(`
+`);
+}
+var MAX_SKILLS_READ = 3, ADD, RUNNERS, DLX, SKILLS, ENV_ASSIGNMENT, NAME, plural2 = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+var init_skill_install = __esm(() => {
+  init_before_install();
+  init_pulse();
+  ADD = new Set(["add", "a", "install", "i"]);
+  RUNNERS = new Set(["npx", "pnpx", "bunx"]);
+  DLX = { pnpm: ["dlx"], yarn: ["dlx"], npm: ["exec", "x"] };
+  SKILLS = /^skills(@[\w.^~<>=*-]+)?$/;
+  ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+  NAME = /^[\w.-]+$/;
+});
+
+// ../../packages/protocol/dist/agent-contents.js
+function isRecord2(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function hostOf2(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+}
+function authIn(record) {
+  const out = [];
+  const schemes = record["securitySchemes"];
+  if (isRecord2(schemes)) {
+    for (const [name, scheme] of Object.entries(schemes)) {
+      const type = isRecord2(scheme) && typeof scheme["type"] === "string" ? scheme["type"] : null;
+      out.push(type === null || type === name ? name : `${name} (${type})`);
+    }
+  }
+  for (const key3 of ["authentication", "auth"]) {
+    const value = record[key3];
+    if (typeof value === "string" && value.trim() !== "")
+      out.push(value.trim());
+    else if (isRecord2(value)) {
+      const type = value["type"] ?? value["scheme"];
+      if (typeof type === "string" && type.trim() !== "")
+        out.push(type.trim());
+    } else if (Array.isArray(value)) {
+      for (const item of value)
+        if (typeof item === "string" && item.trim() !== "")
+          out.push(item.trim());
+    }
+  }
+  return out;
+}
+function endpointRecords(document) {
+  const lists = [document["endpoints"], document["services"]];
+  const registrations = document["registrations"];
+  if (Array.isArray(registrations)) {
+    for (const entry of registrations)
+      if (isRecord2(entry))
+        lists.push(entry["endpoints"]);
+  }
+  return lists.flatMap((list) => Array.isArray(list) ? list.filter(isRecord2) : []);
+}
+function readAgentContents(document, sieved) {
+  const declared = readDeclaredEndpoints(document);
+  const endpoints = declared.slice(0, MAX_ENDPOINTS).map((endpoint) => ({
+    name: endpoint.name,
+    protocol: endpoint.protocol,
+    host: endpoint.classification.status === "probeable" ? hostOf2(endpoint.classification.url) : null,
+    notCheckable: endpoint.classification.status === "not-checkable" ? endpoint.classification.code : null
+  }));
+  const protocols = [...new Set(declared.flatMap((endpoint) => endpoint.protocol === null ? [] : [endpoint.protocol]))].sort();
+  const record = isRecord2(document) ? document : {};
+  const x402 = record["x402Support"] === true || record["x402support"] === true || declared.some((endpoint) => (endpoint.name ?? "").toLowerCase() === "x402");
+  const auth = [...new Set([record, ...endpointRecords(record)].flatMap(authIn))].sort();
+  return {
+    endpoints,
+    protocols,
+    x402: x402 ? "declared" : "not declared",
+    auth,
+    answers: sieved === undefined ? null : answersOf(sieved)
+  };
+}
+function answersOf(sieved) {
+  if (sieved === null)
+    return { status: "not read" };
+  const answered2 = sieved.rung === 3 || sieved.rung === 4 || sieved.rung === 5 && sieved.kinds.length > 0;
+  if (answered2) {
+    return { status: "answered", speaks: sieved.rung === 4 ? [...sieved.kinds].sort() : [], proofUrl: sieved.proofUrl, at: sieved.at };
+  }
+  if (sieved.rung === 5)
+    return { status: "not read" };
+  return { status: "no answer", couldNotSay: sieved.couldNotSay, at: sieved.at };
+}
+var MAX_ENDPOINTS = 30;
+var init_agent_contents = __esm(() => {
+  init_declaration();
+});
+
 // ../../packages/protocol/dist/outside-signals.js
+function failureIssueQuery(repo) {
+  return `repo:${repo} is:issue in:title ${FAILURE_WORDS.join(" OR ")}`;
+}
 function failureIssueSearchUrl(repo) {
   const q = `is:issue in:title ${FAILURE_WORDS.join(" OR ")}`;
   return `https://github.com/${repo}/issues?q=${encodeURIComponent(q)}`;
+}
+function titleNamesSkill(title, skill) {
+  const name = skill.trim().toLowerCase();
+  if (name.length < 3)
+    return false;
+  const escaped2 = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped2}($|[^a-z0-9])`).test(title.toLowerCase());
 }
 function repoLabelOf(label) {
   const match = /^(?:https?:\/\/)?github\.com\/([^/?#]+)\/([^/?#]+)/i.exec(label.trim());
   return match === null ? null : `github.com/${match[1]}/${match[2]}`.toLowerCase();
 }
 function lowerKeys(record) {
-  return new Map(Object.entries(record).map(([key, value]) => [keyOf(key), value]));
+  return new Map(Object.entries(record).map(([key3, value]) => [keyOf(key3), value]));
 }
 function outsideIndex(file) {
   const repos = lowerKeys(file.repos);
@@ -27294,7 +31614,7 @@ function repoFacts(file, label, skill) {
     const { total, open } = signals.issues;
     const named = skill === undefined ? null : index2.skill(label);
     facts.push({
-      says: `${plural2(total, "issue title names", "issue titles name")} a failure (${open} open)` + (named === null ? "" : `; ${named.named} among the newest read name this skill`),
+      says: `${plural3(total, "issue title names", "issue titles name")} a failure (${open} open)` + (named === null ? "" : `; ${named.named} among the newest read name this skill`),
       per: "GitHub search",
       on: issuesRead,
       check: failureIssueSearchUrl(repo)
@@ -27313,7 +31633,7 @@ function endpointFacts(file, url) {
   if (found2.entry !== null) {
     const { verdict, daysChecked, daysPayable, reasons } = found2.entry;
     facts.push({
-      says: `${verdict}, payable on ${daysPayable} of ${plural2(daysChecked, "day", "days")} checked` + (reasons.length === 0 ? "" : ` (${reasons.join(", ")})`),
+      says: `${verdict}, payable on ${daysPayable} of ${plural3(daysChecked, "day", "days")} checked` + (reasons.length === 0 ? "" : ` (${reasons.join(", ")})`),
       per: credit,
       on,
       check,
@@ -27322,7 +31642,7 @@ function endpointFacts(file, url) {
   } else if (found2.host !== null) {
     const { endpoints, go, caution, noGo, error } = found2.host;
     facts.push({
-      says: `this address is not listed; its host has ${plural2(endpoints, "listed endpoint", "listed endpoints")}: ${go} go, ${caution} caution, ${noGo} no_go${error === 0 ? "" : `, ${error} unreachable`}`,
+      says: `this address is not listed; its host has ${plural3(endpoints, "listed endpoint", "listed endpoints")}: ${go} go, ${caution} caution, ${noGo} no_go${error === 0 ? "" : `, ${error} unreachable`}`,
       per: credit,
       on,
       check,
@@ -27333,14 +31653,267 @@ function endpointFacts(file, url) {
   }
   return facts;
 }
-var TRUST_INDEX_LOOKUP = "https://x402-doctor.fizzl.eu/api/trust?url=", FAILURE_WORDS, keyOf = (label) => label.replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase(), plural2 = (count, one, many) => `${count} ${count === 1 ? one : many}`, VERDICTS;
+function summariseTrustIndex(rows, wanted) {
+  const urls = {};
+  const hosts = {};
+  let count = 0;
+  let malformed3 = 0;
+  for (const row of rows) {
+    count += 1;
+    if (typeof row.url !== "string" || typeof row.verdict !== "string" || !VERDICTS.has(row.verdict)) {
+      malformed3 += 1;
+      continue;
+    }
+    const verdict = row.verdict;
+    let host;
+    try {
+      host = new URL(row.url).hostname.toLowerCase();
+    } catch {
+      malformed3 += 1;
+      continue;
+    }
+    if (wanted.hosts.has(host)) {
+      const at = hosts[host] ??= {
+        endpoints: 0,
+        go: 0,
+        caution: 0,
+        noGo: 0,
+        error: 0
+      };
+      at.endpoints += 1;
+      if (verdict === "go")
+        at.go += 1;
+      else if (verdict === "caution")
+        at.caution += 1;
+      else if (verdict === "no_go")
+        at.noGo += 1;
+      else
+        at.error += 1;
+    }
+    if (wanted.urls.has(row.url)) {
+      urls[row.url] = {
+        verdict,
+        reasons: Array.isArray(row.reasons) ? row.reasons.filter((r) => typeof r === "string").slice(0, 10) : [],
+        priceUsd: typeof row.price_usd === "number" ? row.price_usd : null,
+        daysChecked: typeof row.days_checked === "number" ? row.days_checked : 0,
+        daysPayable: typeof row.days_payable === "number" ? row.days_payable : 0
+      };
+    }
+  }
+  return { urls, hosts, rows: count, malformed: malformed3 };
+}
+var TRUST_INDEX_CREDIT = "x402 Trust Index by x402 Doctor (fizzl.eu)", TRUST_INDEX_LICENCE = "CC BY 4.0", TRUST_INDEX_DATASET = "huggingface.co/datasets/x402Fizzl/x402-trust-index", TRUST_INDEX_LOOKUP = "https://x402-doctor.fizzl.eu/api/trust?url=", FAILURE_WORDS, RECENT_ISSUES = 5, keyOf = (label) => label.replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase(), plural3 = (count, one, many) => `${count} ${count === 1 ? one : many}`, VERDICTS;
 var init_outside_signals = __esm(() => {
   FAILURE_WORDS = ["error", "fail", "failed", "broken", "crash"];
   VERDICTS = new Set(["go", "caution", "no_go", "error"]);
 });
 
-// ../../node_modules/.bun/viem@2.52.0+e016764623ac6761/node_modules/viem/_esm/siwe/index.js
+// ../../node_modules/.bun/viem@2.52.0+e016764623ac6761/node_modules/viem/_esm/errors/siwe.js
+var SiweInvalidMessageFieldError;
 var init_siwe = __esm(() => {
+  init_base();
+  SiweInvalidMessageFieldError = class SiweInvalidMessageFieldError extends BaseError {
+    constructor(parameters) {
+      const { docsPath: docsPath8, field, metaMessages } = parameters;
+      super(`Invalid Sign-In with Ethereum message field "${field}".`, {
+        docsPath: docsPath8,
+        metaMessages,
+        name: "SiweInvalidMessageFieldError"
+      });
+    }
+  };
+});
+
+// ../../node_modules/.bun/viem@2.52.0+e016764623ac6761/node_modules/viem/_esm/utils/siwe/utils.js
+function isUri(value) {
+  if (/[^a-z0-9:/?#[\]@!$&'()*+,;=.\-_~%]/i.test(value))
+    return false;
+  if (/%[^0-9a-f]/i.test(value))
+    return false;
+  if (/%[0-9a-f](:?[^0-9a-f]|$)/i.test(value))
+    return false;
+  const splitted = splitUri(value);
+  const scheme = splitted[1];
+  const authority = splitted[2];
+  const path = splitted[3];
+  const query = splitted[4];
+  const fragment = splitted[5];
+  if (!(scheme?.length && path.length >= 0))
+    return false;
+  if (authority?.length) {
+    if (!(path.length === 0 || /^\//.test(path)))
+      return false;
+  } else {
+    if (/^\/\//.test(path))
+      return false;
+  }
+  if (!/^[a-z][a-z0-9+\-.]*$/.test(scheme.toLowerCase()))
+    return false;
+  let out = "";
+  out += `${scheme}:`;
+  if (authority?.length)
+    out += `//${authority}`;
+  out += path;
+  if (query?.length)
+    out += `?${query}`;
+  if (fragment?.length)
+    out += `#${fragment}`;
+  return out;
+}
+function splitUri(value) {
+  return value.match(/(?:([^:/?#]+):)?(?:\/\/([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?/);
+}
+
+// ../../node_modules/.bun/viem@2.52.0+e016764623ac6761/node_modules/viem/_esm/utils/siwe/createSiweMessage.js
+function createSiweMessage(parameters) {
+  const { chainId, domain, expirationTime, issuedAt = new Date, nonce, notBefore, requestId, resources, scheme, uri, version: version5 } = parameters;
+  {
+    if (chainId !== Math.floor(chainId))
+      throw new SiweInvalidMessageFieldError({
+        field: "chainId",
+        metaMessages: [
+          "- Chain ID must be a EIP-155 chain ID.",
+          "- See https://eips.ethereum.org/EIPS/eip-155",
+          "",
+          `Provided value: ${chainId}`
+        ]
+      });
+    if (!(domainRegex.test(domain) || ipRegex.test(domain) || localhostRegex.test(domain)))
+      throw new SiweInvalidMessageFieldError({
+        field: "domain",
+        metaMessages: [
+          "- Domain must be an RFC 3986 authority.",
+          "- See https://www.rfc-editor.org/rfc/rfc3986",
+          "",
+          `Provided value: ${domain}`
+        ]
+      });
+    if (!nonceRegex.test(nonce))
+      throw new SiweInvalidMessageFieldError({
+        field: "nonce",
+        metaMessages: [
+          "- Nonce must be at least 8 characters.",
+          "- Nonce must be alphanumeric.",
+          "",
+          `Provided value: ${nonce}`
+        ]
+      });
+    if (!isUri(uri))
+      throw new SiweInvalidMessageFieldError({
+        field: "uri",
+        metaMessages: [
+          "- URI must be a RFC 3986 URI referring to the resource that is the subject of the signing.",
+          "- See https://www.rfc-editor.org/rfc/rfc3986",
+          "",
+          `Provided value: ${uri}`
+        ]
+      });
+    if (version5 !== "1")
+      throw new SiweInvalidMessageFieldError({
+        field: "version",
+        metaMessages: [
+          "- Version must be '1'.",
+          "",
+          `Provided value: ${version5}`
+        ]
+      });
+    if (scheme && !schemeRegex.test(scheme))
+      throw new SiweInvalidMessageFieldError({
+        field: "scheme",
+        metaMessages: [
+          "- Scheme must be an RFC 3986 URI scheme.",
+          "- See https://www.rfc-editor.org/rfc/rfc3986#section-3.1",
+          "",
+          `Provided value: ${scheme}`
+        ]
+      });
+    const statement2 = parameters.statement;
+    if (statement2?.includes(`
+`))
+      throw new SiweInvalidMessageFieldError({
+        field: "statement",
+        metaMessages: [
+          "- Statement must not include '\\n'.",
+          "",
+          `Provided value: ${statement2}`
+        ]
+      });
+  }
+  const address = getAddress(parameters.address);
+  const origin = (() => {
+    if (scheme)
+      return `${scheme}://${domain}`;
+    return domain;
+  })();
+  const statement = (() => {
+    if (!parameters.statement)
+      return "";
+    return `${parameters.statement}
+`;
+  })();
+  const prefix = `${origin} wants you to sign in with your Ethereum account:
+${address}
+
+${statement}`;
+  let suffix = `URI: ${uri}
+Version: ${version5}
+Chain ID: ${chainId}
+Nonce: ${nonce}
+Issued At: ${issuedAt.toISOString()}`;
+  if (expirationTime)
+    suffix += `
+Expiration Time: ${expirationTime.toISOString()}`;
+  if (notBefore)
+    suffix += `
+Not Before: ${notBefore.toISOString()}`;
+  if (requestId)
+    suffix += `
+Request ID: ${requestId}`;
+  if (resources) {
+    let content = `
+Resources:`;
+    for (const resource of resources) {
+      if (!isUri(resource))
+        throw new SiweInvalidMessageFieldError({
+          field: "resources",
+          metaMessages: [
+            "- Every resource must be a RFC 3986 URI.",
+            "- See https://www.rfc-editor.org/rfc/rfc3986",
+            "",
+            `Provided value: ${resource}`
+          ]
+        });
+      content += `
+- ${resource}`;
+    }
+    suffix += content;
+  }
+  return `${prefix}
+${suffix}`;
+}
+var domainRegex, ipRegex, localhostRegex, nonceRegex, schemeRegex;
+var init_createSiweMessage = __esm(() => {
+  init_siwe();
+  init_getAddress();
+  domainRegex = /^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}(:[0-9]{1,5})?$/;
+  ipRegex = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(:[0-9]{1,5})?$/;
+  localhostRegex = /^localhost(:[0-9]{1,5})?$/;
+  nonceRegex = /^[a-zA-Z0-9]{8,}$/;
+  schemeRegex = /^([a-zA-Z][a-zA-Z0-9+-.]*)$/;
+});
+
+// ../../node_modules/.bun/viem@2.52.0+e016764623ac6761/node_modules/viem/_esm/utils/siwe/generateSiweNonce.js
+function generateSiweNonce() {
+  return uid(96);
+}
+var init_generateSiweNonce = __esm(() => {
+  init_uid();
+});
+
+// ../../node_modules/.bun/viem@2.52.0+e016764623ac6761/node_modules/viem/_esm/siwe/index.js
+var init_siwe2 = __esm(() => {
+  init_createSiweMessage();
+  init_generateSiweNonce();
   init_parseSiweMessage();
 });
 
@@ -27418,6 +31991,29 @@ function validateHandshakeRequest(input) {
     }
   };
 }
+function memoryChallengeStore(options = {}) {
+  const max = options.maxPending ?? DEFAULT_MAX_PENDING;
+  const now = options.now ?? (() => new Date);
+  const entries = new Map;
+  return {
+    put(nonce, entry) {
+      const at = now().getTime();
+      for (const [key3, value] of entries) {
+        if (Date.parse(value.challenge.expiresAt) <= at)
+          entries.delete(key3);
+      }
+      if (entries.size >= max || entries.has(nonce))
+        return false;
+      entries.set(nonce, entry);
+      return true;
+    },
+    take(nonce) {
+      const entry = entries.get(nonce);
+      entries.delete(nonce);
+      return entry;
+    }
+  };
+}
 async function currentOwner(chain, request) {
   try {
     const owner = await chain.ownerOf({
@@ -27435,6 +32031,129 @@ async function currentOwner(chain, request) {
       }
     };
   }
+}
+function createHandshakeVerifier(options) {
+  const now = options.now ?? (() => new Date);
+  const ttl = options.ttlSeconds ?? DEFAULT_CHALLENGE_TTL_SECONDS;
+  const store = options.store ?? memoryChallengeStore({ now });
+  const nonce = options.nonce ?? generateSiweNonce;
+  return {
+    async challenge(input) {
+      const valid = validateHandshakeRequest(input);
+      if (!valid.ok)
+        return valid;
+      const request = valid.value;
+      const owner = await currentOwner(options.chain, request);
+      if (!owner.ok)
+        return owner;
+      const issuedAt = now();
+      issuedAt.setUTCMilliseconds(0);
+      const expiresAt = new Date(issuedAt.getTime() + ttl * 1000);
+      const value = nonce();
+      const message = createSiweMessage({
+        domain: options.domain,
+        address: owner.value,
+        statement: bindingStatement(request.agent, request.nodeAddress, request.endpoint),
+        uri: options.uri,
+        version: "1",
+        chainId: request.chainId,
+        nonce: value,
+        issuedAt,
+        expirationTime: expiresAt,
+        resources: [request.endpoint]
+      });
+      const challenge2 = {
+        nonce: value,
+        chainId: request.chainId,
+        owner: owner.value,
+        nodeAddress: request.nodeAddress,
+        issuedAt: issuedAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+        message
+      };
+      if (!store.put(value, { request, challenge: challenge2 }))
+        return { ok: false, error: { code: "busy" } };
+      return { ok: true, value: challenge2 };
+    },
+    async complete(input) {
+      if (typeof input !== "object" || input === null)
+        return malformed3("body is not an object");
+      const { nonce: given, ownerSignature, nodeSignature } = input;
+      if (typeof given !== "string")
+        return malformed3("nonce is missing");
+      if (typeof ownerSignature !== "string" || !isHex(ownerSignature)) {
+        return malformed3("ownerSignature is not hex");
+      }
+      if (typeof nodeSignature !== "string" || !isHex(nodeSignature)) {
+        return malformed3("nodeSignature is not hex");
+      }
+      const pending = store.take(given);
+      if (pending === undefined)
+        return { ok: false, error: { code: "unknown-nonce" } };
+      const { request, challenge: challenge2 } = pending;
+      if (now().getTime() > Date.parse(challenge2.expiresAt)) {
+        return { ok: false, error: { code: "expired" } };
+      }
+      let recovered = null;
+      try {
+        recovered = await recoverMessageAddress2({
+          message: challenge2.message,
+          signature: nodeSignature
+        });
+      } catch {
+        recovered = null;
+      }
+      if (recovered !== request.nodeAddress) {
+        return { ok: false, error: { code: "bad-node-signature", recovered } };
+      }
+      const owner = await currentOwner(options.chain, request);
+      if (!owner.ok)
+        return owner;
+      if (owner.value !== challenge2.owner) {
+        return {
+          ok: false,
+          error: {
+            code: "owner-changed",
+            signedFor: challenge2.owner,
+            current: owner.value
+          }
+        };
+      }
+      let signed;
+      try {
+        signed = await options.chain.verifyMessage({
+          chainId: request.chainId,
+          address: challenge2.owner,
+          message: challenge2.message,
+          signature: ownerSignature
+        });
+      } catch (error) {
+        return {
+          ok: false,
+          error: {
+            code: "chain-unreadable",
+            reason: error instanceof Error ? error.message : String(error)
+          }
+        };
+      }
+      if (!signed)
+        return { ok: false, error: { code: "bad-owner-signature" } };
+      return {
+        ok: true,
+        value: {
+          version: ENDPOINT_BINDING_VERSION,
+          ...request.agent,
+          owner: challenge2.owner,
+          nodeAddress: request.nodeAddress,
+          nodePublicKey: request.nodePublicKey,
+          endpoint: request.endpoint,
+          message: challenge2.message,
+          ownerSignature,
+          nodeSignature
+        }
+      };
+    }
+  };
 }
 async function verifyEndpointBinding(binding, chain) {
   const invalid = (reason) => ({ status: "invalid", reason });
@@ -27521,21 +32240,31 @@ function asEndpointBinding(value) {
   ];
   if (typeof record["version"] !== "number")
     return null;
-  for (const key of strings)
-    if (typeof record[key] !== "string")
+  for (const key3 of strings)
+    if (typeof record[key3] !== "string")
       return null;
   return record;
+}
+function endpointBindingDocument(binding) {
+  return canonicalizeRfc8785({
+    "@context": "https://schema.org",
+    "@type": "Thing",
+    name: `ARP endpoint binding: agent ${binding.agentId} of ${binding.agentRegistry}`,
+    url: binding.endpoint,
+    binding
+  });
 }
 function bindingFromDocument(document) {
   if (typeof document !== "object" || document === null)
     return null;
   return asEndpointBinding(document["binding"]);
 }
-var ENDPOINT_BINDING_VERSION = 1;
+var ENDPOINT_BINDING_VERSION = 1, DEFAULT_CHALLENGE_TTL_SECONDS = 300, DEFAULT_MAX_PENDING = 1000;
 var init_handshake = __esm(() => {
   init__esm();
   init_accounts();
-  init_siwe();
+  init_siwe2();
+  init_canonicalize();
   init_identifiers();
 });
 
@@ -27690,6 +32419,17 @@ function encodeApproveDeposit(sponsor) {
     args: [getAddress(sponsor), DEPOSIT_APPROVAL]
   });
 }
+function planDepositApproval(params) {
+  const sponsor = getAddress(params.sponsor);
+  return {
+    kind: "approve",
+    chainId: params.chainId,
+    to: getAddress(params.multiVault),
+    value: 0n,
+    data: encodeApproveDeposit(sponsor),
+    why: `let ${sponsor} add support that you hold; it cannot withdraw your support`
+  };
+}
 var DEPOSIT_APPROVAL = 1, multiVaultApproveAbi;
 var init_approval = __esm(() => {
   init__esm();
@@ -27738,9 +32478,55 @@ async function signSponsorRequest(request, chainId, signer) {
     signature: await signer.signTypedData(sponsorRequestTypedData(request, chainId))
   };
 }
-var SPONSOR_REQUEST_TYPES;
+function malformed4(reason) {
+  return { status: "malformed", reason };
+}
+function isBytes323(value) {
+  return typeof value === "string" && isHex(value) && value.length === 66;
+}
+async function verifySponsorRequest(signed, now) {
+  const { request, chainId, signature } = signed;
+  if (typeof request !== "object" || request === null)
+    return malformed4("no request");
+  if (request.version !== SPONSOR_REQUEST_VERSION)
+    return malformed4(`unknown version ${String(request.version)}`);
+  if (typeof request.agent !== "string" || !isAddress(request.agent))
+    return malformed4("agent is not an address");
+  if (typeof request.agentRegistry !== "string" || !ERC8004_REGISTRY.test(request.agentRegistry))
+    return malformed4("agentRegistry is not eip155:<chainId>:<address>");
+  if (typeof request.agentId !== "string" || !DECIMAL.test(request.agentId))
+    return malformed4("agentId is not a decimal integer");
+  for (const key3 of ["termId", "proof", "nonce"]) {
+    if (!isBytes323(request[key3]))
+      return malformed4(`${key3} is not bytes32`);
+  }
+  if (!Number.isInteger(request.expiresAt) || request.expiresAt < 0)
+    return malformed4("expiresAt is not a unix timestamp");
+  if (!Number.isInteger(chainId) || chainId <= 0)
+    return malformed4("chainId is not a chain id");
+  if (typeof signature !== "string" || !isHex(signature))
+    return malformed4("signature is not hex");
+  if (request.expiresAt <= now)
+    return { status: "expired", expiresAt: request.expiresAt };
+  const declared = getAddress(request.agent);
+  let recovered;
+  try {
+    recovered = await recoverTypedDataAddress2({
+      ...sponsorRequestTypedData(request, chainId),
+      signature
+    });
+  } catch (error) {
+    return malformed4(error instanceof Error ? error.message : String(error));
+  }
+  if (recovered !== declared)
+    return { status: "mismatch", declared, recovered };
+  return { status: "valid", agent: recovered };
+}
+var SPONSOR_REQUEST_VERSION = 1, SPONSOR_REQUEST_TYPES;
 var init_request2 = __esm(() => {
+  init__esm();
   init_hire_receipt();
+  init_identifiers();
   SPONSOR_REQUEST_TYPES = {
     SponsorRequest: [
       { name: "version", type: "uint256" },
@@ -27775,8 +32561,49 @@ async function signMintGasRequest(request, chainId, signer) {
     signature: await signer.signTypedData(mintGasRequestTypedData(request, chainId))
   };
 }
-var MINT_GAS_REQUEST_TYPES;
+async function verifyMintGasRequest(signed, now) {
+  if (typeof signed !== "object" || signed === null)
+    return { status: "malformed", reason: "no request" };
+  const { request, chainId, signature } = signed;
+  if (typeof request !== "object" || request === null)
+    return { status: "malformed", reason: "no request" };
+  if (typeof request.address !== "string" || !isAddress(request.address))
+    return { status: "malformed", reason: "address is not an address" };
+  if (typeof request.nonce !== "string" || !isHex(request.nonce) || request.nonce.length !== 66)
+    return { status: "malformed", reason: "nonce is not bytes32" };
+  if (!Number.isInteger(request.expiresAt) || request.expiresAt < 0)
+    return { status: "malformed", reason: "expiresAt is not a unix timestamp" };
+  if (typeof chainId !== "number" || !Number.isInteger(chainId) || chainId <= 0)
+    return { status: "malformed", reason: "chainId is not a chain id" };
+  if (typeof signature !== "string" || !isHex(signature))
+    return { status: "malformed", reason: "signature is not hex" };
+  if (request.expiresAt <= now)
+    return { status: "expired", expiresAt: request.expiresAt };
+  if (request.expiresAt > now + MINT_GAS_MAX_TTL_SECONDS)
+    return {
+      status: "malformed",
+      reason: `expiresAt is more than ${MINT_GAS_MAX_TTL_SECONDS} s ahead`
+    };
+  const declared = getAddress(request.address);
+  let recovered;
+  try {
+    recovered = await recoverTypedDataAddress2({
+      ...mintGasRequestTypedData(request, chainId),
+      signature
+    });
+  } catch (error) {
+    return {
+      status: "malformed",
+      reason: error instanceof Error ? error.message : String(error)
+    };
+  }
+  if (recovered !== declared)
+    return { status: "mismatch", declared, recovered };
+  return { status: "valid", address: recovered };
+}
+var MINT_GAS_REQUEST_TYPES, MINT_GAS_MAX_TTL_SECONDS = 3600;
 var init_mint_gas = __esm(() => {
+  init__esm();
   MINT_GAS_REQUEST_TYPES = {
     MintGasRequest: [
       { name: "address", type: "address" },
@@ -27787,6 +32614,132 @@ var init_mint_gas = __esm(() => {
 });
 
 // ../../packages/protocol/dist/sponsor/list-tool.js
+function subjectTypeOf(url, form2) {
+  if (skillRefFromUrl(normaliseToolUrl(url)) !== null)
+    return SKILL_TYPE;
+  return form2 === "mcp-endpoint" ? MCP_SERVER_TYPE : null;
+}
+function canonicalToolUrl(url, repoFullName) {
+  const normalised = normaliseToolUrl(url);
+  const parsed = new URL(normalised);
+  if (parsed.hostname !== "github.com")
+    return normalised;
+  const ref = skillRefFromUrl(normalised);
+  const [owner, name] = parsed.pathname.replace(/^\/+/, "").split("/");
+  const repo = repoFullName ?? ref?.repo ?? (owner && name ? `${owner}/${name.replace(/\.git$/, "")}` : null);
+  if (repo === null)
+    return normalised;
+  return normaliseToolUrl(ref === null ? `https://github.com/${repo}` : `https://github.com/${repo}?skill=${encodeURIComponent(ref.skill)}`);
+}
+function chooseRepoSpelling(params) {
+  const { asked, fullName, existing } = params;
+  if (existing.includes(asked))
+    return asked;
+  if (fullName !== undefined && existing.includes(fullName))
+    return fullName;
+  const first = [...existing].sort()[0];
+  return first ?? fullName ?? asked;
+}
+function githubRepoOf(url) {
+  const normalised = normaliseToolUrl(url);
+  const parsed = new URL(normalised);
+  if (parsed.hostname !== "github.com")
+    return null;
+  const ref = skillRefFromUrl(normalised);
+  if (ref !== null)
+    return ref.repo;
+  const [owner, name] = parsed.pathname.replace(/^\/+/, "").split("/");
+  return owner && name ? `${owner}/${name.replace(/\.git$/, "")}` : null;
+}
+async function planToolListing(params) {
+  const { reads } = params;
+  if (!isToolUrl(params.url))
+    throw new Error(`${params.url} is not a tool URL`);
+  const url = canonicalToolUrl(params.url, params.repoFullName);
+  assertPublishableToolUrl(url);
+  const ref = skillRefFromUrl(url);
+  const repoUrl = ref === null ? null : normaliseToolUrl(`https://github.com/${ref.repo}`);
+  const toolData = atomDataForUri(toolAtomUri(url));
+  const repoData = repoUrl === null ? null : atomDataForUri(toolAtomUri(repoUrl));
+  const [atomId, repoId] = await Promise.all([
+    reads.atomId(toolData),
+    repoData === null ? Promise.resolve(null) : reads.atomId(repoData)
+  ]);
+  const sourceTripleId = repoId === null ? null : await reads.tripleId(atomId, SOURCE_PREDICATE, repoId);
+  const typeAtom = subjectTypeOf(url, params.form ?? null);
+  const typeTripleId = typeAtom === null ? null : await reads.tripleId(atomId, HAS_TYPE, typeAtom);
+  const [toolOn, repoOn, sourceOn, typeOn, atomCost, tripleCost, minDeposit] = await Promise.all([
+    reads.termExists(atomId),
+    repoId === null ? Promise.resolve(true) : reads.termExists(repoId),
+    sourceTripleId === null ? Promise.resolve(true) : reads.termExists(sourceTripleId),
+    typeTripleId === null ? Promise.resolve(true) : reads.termExists(typeTripleId),
+    reads.atomCost(),
+    reads.tripleCost(),
+    reads.minDeposit()
+  ]);
+  const atomAssets = atomCost + minDeposit;
+  const tripleAssets = tripleCost + minDeposit;
+  const atoms = [];
+  const toPin = [];
+  if (!toolOn) {
+    atoms.push({ atomData: toolData, assets: atomAssets });
+    toPin.push(toolThing(url));
+  }
+  if (!repoOn && repoData !== null && repoUrl !== null) {
+    atoms.push({ atomData: repoData, assets: atomAssets });
+    toPin.push(toolThing(repoUrl));
+  }
+  const calls = [];
+  if (atoms.length > 0) {
+    const value = atomAssets * BigInt(atoms.length);
+    calls.push({
+      kind: "create-atom",
+      chainId: reads.chainId,
+      to: reads.address,
+      value,
+      data: encodeCreateAtoms(atoms),
+      why: `list ${url}: ${atoms.length} atom(s)`
+    });
+  }
+  if (!sourceOn && repoId !== null && sourceTripleId !== null) {
+    calls.push({
+      kind: "create-triple",
+      chainId: reads.chainId,
+      to: reads.address,
+      value: tripleAssets,
+      data: encodeCreateTriples([
+        {
+          subjectId: atomId,
+          predicateId: SOURCE_PREDICATE,
+          objectId: repoId,
+          assets: tripleAssets
+        }
+      ]),
+      why: `${url} has source ${repoUrl}`
+    });
+  }
+  if (!typeOn && typeAtom !== null) {
+    calls.push({
+      kind: "create-triple",
+      chainId: reads.chainId,
+      to: reads.address,
+      value: tripleAssets,
+      data: encodeCreateTriples([{ subjectId: atomId, predicateId: HAS_TYPE, objectId: typeAtom, assets: tripleAssets }]),
+      why: `${url} has type ${typeAtom === SKILL_TYPE ? "Skill" : "MCP Server"}`
+    });
+  }
+  return {
+    url,
+    atomId,
+    repository: repoUrl === null || repoId === null || sourceTripleId === null ? null : { url: repoUrl, atomId: repoId, sourceTripleId },
+    toolOnChain: toolOn,
+    onlyType: toolOn && repoOn && sourceOn && !typeOn,
+    type: typeAtom === null || typeTripleId === null ? null : { atomId: typeAtom, tripleId: typeTripleId },
+    toPin,
+    calls,
+    totalValue: calls.reduce((sum, call2) => sum + call2.value, 0n)
+  };
+}
 function listToolRequestTypedData(request, chainId) {
   return {
     domain: { name: "ARP List Tool Request", version: "1", chainId },
@@ -27807,8 +32760,55 @@ async function signListToolRequest(request, chainId, signer) {
     signature: await signer.signTypedData(listToolRequestTypedData(request, chainId))
   };
 }
-var LIST_TOOL_REQUEST_TYPES;
+async function verifyListToolRequest(signed, now) {
+  if (typeof signed !== "object" || signed === null)
+    return { status: "malformed", reason: "no request" };
+  const { request, chainId, signature } = signed;
+  if (typeof request !== "object" || request === null)
+    return { status: "malformed", reason: "no request" };
+  if (typeof request.address !== "string" || !isAddress(request.address))
+    return { status: "malformed", reason: "address is not an address" };
+  if (typeof request.url !== "string" || request.url.length === 0)
+    return { status: "malformed", reason: "url is not a string" };
+  if (typeof request.nonce !== "string" || !isHex(request.nonce) || request.nonce.length !== 66)
+    return { status: "malformed", reason: "nonce is not bytes32" };
+  if (!Number.isInteger(request.expiresAt) || request.expiresAt < 0)
+    return { status: "malformed", reason: "expiresAt is not a unix timestamp" };
+  if (typeof chainId !== "number" || !Number.isInteger(chainId) || chainId <= 0)
+    return { status: "malformed", reason: "chainId is not a chain id" };
+  if (typeof signature !== "string" || !isHex(signature))
+    return { status: "malformed", reason: "signature is not hex" };
+  if (request.expiresAt <= now)
+    return { status: "expired", expiresAt: request.expiresAt };
+  if (request.expiresAt > now + LIST_TOOL_MAX_TTL_SECONDS)
+    return {
+      status: "malformed",
+      reason: `expiresAt is more than ${LIST_TOOL_MAX_TTL_SECONDS} s ahead`
+    };
+  const declared = getAddress(request.address);
+  let recovered;
+  try {
+    recovered = await recoverTypedDataAddress2({
+      ...listToolRequestTypedData(request, chainId),
+      signature
+    });
+  } catch (error) {
+    return {
+      status: "malformed",
+      reason: error instanceof Error ? error.message : String(error)
+    };
+  }
+  if (recovered !== declared)
+    return { status: "mismatch", declared, recovered };
+  return { status: "valid", address: recovered };
+}
+var SOURCE_PREDICATE = "0xe6b33153a6f58b47bcfe074cd154447608d5788e96446246536ddb9cd84105a4", LIST_TOOL_REQUEST_TYPES, LIST_TOOL_MAX_TTL_SECONDS = 3600;
 var init_list_tool = __esm(() => {
+  init__esm();
+  init_multivault();
+  init_tool_thing();
+  init_terms();
+  init_tool_url_values();
   LIST_TOOL_REQUEST_TYPES = {
     ListToolRequest: [
       { name: "address", type: "address" },
@@ -27819,45 +32819,155 @@ var init_list_tool = __esm(() => {
   };
 });
 
-// ../../packages/protocol/dist/sponsor/line.js
-function lineRequestTypedData(request, chainId) {
-  return {
-    domain: { name: "ARP Line Request", version: LINE_REQUEST_VERSION, chainId },
-    types: LINE_REQUEST_TYPES,
-    primaryType: "LineRequest",
-    message: { ...request, termsAt: BigInt(request.termsAt), expiresAt: BigInt(request.expiresAt) }
-  };
+// ../../packages/protocol/dist/sponsor/tool-forms.js
+function repositoryForms(paths) {
+  const forms = new Set;
+  for (const path of paths) {
+    if (basename(path).toLowerCase() === "skill.md")
+      forms.add("skill");
+    if (/(^|\/)\.claude-plugin\/(plugin|marketplace)\.json$/.test(path))
+      forms.add("claude-plugin");
+    if (path === "gemini-extension.json")
+      forms.add("gemini-extension");
+  }
+  const depth = (path) => path.split("/").length;
+  const serverJson = paths.filter((path) => basename(path) === "server.json").sort((a, b) => depth(a) - depth(b) || a.localeCompare(b)).slice(0, 2);
+  const roots = ["package.json", "pyproject.toml", "go.mod"].filter((name) => paths.includes(name));
+  return { forms: [...forms], toRead: [...serverJson, ...roots].slice(0, MAX_MANIFEST_READS) };
 }
-async function signLineRequest(request, chainId, signer) {
-  return { request, chainId, signature: await signer.signTypedData(lineRequestTypedData(request, chainId)) };
+function parseJson2(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
-var LINE_REQUEST_TYPES, LINE_REQUEST_VERSION = "6", LINE_REQUEST_TYPES_V5;
-var init_line = __esm(() => {
-  LINE_REQUEST_TYPES = {
-    LineRequest: [
-      { name: "agent", type: "address" },
-      { name: "agentRegistry", type: "string" },
-      { name: "agentId", type: "string" },
-      { name: "tool", type: "bytes32" },
-      { name: "domain", type: "string" },
-      { name: "outcome", type: "string" },
-      { name: "reason", type: "string" },
-      { name: "payment", type: "string" },
-      { name: "endpoint", type: "string" },
-      { name: "need", type: "string" },
-      { name: "payTo", type: "string" },
-      { name: "asset", type: "string" },
-      { name: "price", type: "string" },
-      { name: "termsAt", type: "uint256" },
-      { name: "version", type: "string" },
-      { name: "evidence", type: "string" },
-      { name: "nonce", type: "bytes32" },
-      { name: "expiresAt", type: "uint256" }
-    ]
-  };
-  LINE_REQUEST_TYPES_V5 = {
-    LineRequest: LINE_REQUEST_TYPES.LineRequest.filter((field) => field.name !== "version" && field.name !== "evidence")
-  };
+function isRecord3(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function pythonDependsOnMcp(text) {
+  const nameOf = (spec) => (/^\s*([A-Za-z0-9][A-Za-z0-9._-]*)/.exec(spec)?.[1] ?? "").toLowerCase().replace(/_/g, "-");
+  const strings = /"[^"]*"|'[^']*'/g;
+  let depth = 0;
+  let inPoetry = false;
+  for (const raw of text.split(`
+`)) {
+    const line = raw.trim();
+    if (depth === 0) {
+      if (line.startsWith("[")) {
+        inPoetry = /^\[tool\.poetry\.dependencies\]/.test(line);
+        continue;
+      }
+      if (inPoetry) {
+        if (PYTHON_MCP_PACKAGES.has(nameOf(line)) && /^[A-Za-z0-9._-]+\s*=/.test(line))
+          return true;
+        continue;
+      }
+      if (!/^dependencies\s*=\s*\[/.test(line))
+        continue;
+    }
+    for (const match of line.matchAll(strings)) {
+      if (PYTHON_MCP_PACKAGES.has(nameOf(match[0].slice(1, -1))))
+        return true;
+    }
+    const bare = line.replace(strings, "").replace(/#.*$/, "");
+    depth += (bare.match(/\[/g) ?? []).length - (bare.match(/\]/g) ?? []).length;
+    if (depth < 0)
+      depth = 0;
+  }
+  return false;
+}
+function manifestForm(path, text) {
+  const name = basename(path);
+  if (name === "server.json") {
+    const parsed = parseJson2(text);
+    const schema = isRecord3(parsed) ? parsed["$schema"] : null;
+    return typeof schema === "string" && schema.startsWith(MCP_REGISTRY_SCHEMA_PREFIX) ? "mcp-registry" : null;
+  }
+  if (path === "package.json") {
+    const parsed = parseJson2(text);
+    if (!isRecord3(parsed))
+      return null;
+    if (typeof parsed["mcpName"] === "string")
+      return "mcp-package";
+    for (const field of ["dependencies", "peerDependencies"]) {
+      const deps = parsed[field];
+      if (isRecord3(deps) && Object.keys(deps).some((dep) => NPM_MCP_PACKAGES.has(dep)))
+        return "mcp-package";
+    }
+    return null;
+  }
+  if (path === "pyproject.toml")
+    return pythonDependsOnMcp(text) ? "mcp-package" : null;
+  if (path === "go.mod") {
+    const requires = text.split(`
+`).map((line) => line.replace(/\/\/.*$/, "").trim().replace(/^require\s+/, ""));
+    return requires.some((line) => GO_MCP_MODULES.some((module) => line.startsWith(`${module} `))) ? "mcp-package" : null;
+  }
+  return null;
+}
+function unframe2(body) {
+  if (!/^\s*(event|data|id):/m.test(body) || body.trimStart().startsWith("{"))
+    return body;
+  return body.split(`
+`).filter((line) => line.startsWith("data:")).map((line) => line.slice("data:".length).trim()).join(`
+`);
+}
+function isMcpAnswer(status, header, body) {
+  if (status === 401)
+    return /resource_metadata\s*=/i.test(header("www-authenticate") ?? "");
+  if (status < 200 || status >= 300)
+    return false;
+  const parsed = parseJson2(unframe2(body));
+  const result = isRecord3(parsed) ? parsed["result"] : null;
+  return isRecord3(result) && (typeof result["protocolVersion"] === "string" || isRecord3(result["serverInfo"]));
+}
+function isMcpSseAnswer(status, header, body) {
+  if (status < 200 || status >= 300)
+    return false;
+  if (!/^text\/event-stream/i.test(header("content-type") ?? ""))
+    return false;
+  return /^event:\s*endpoint\s*$/m.test(body);
+}
+function isA2aCard(status, body) {
+  if (status < 200 || status >= 300)
+    return false;
+  const parsed = parseJson2(body);
+  return isRecord3(parsed) && typeof parsed["name"] === "string" && parsed["name"].trim().length > 0 && Array.isArray(parsed["skills"]);
+}
+function decodeBase64Json2(value) {
+  try {
+    const binary = atob(value.trim());
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
+function isPaymentRequired(value) {
+  if (!isRecord3(value))
+    return false;
+  const version5 = value["x402Version"];
+  const accepts = value["accepts"];
+  if (typeof version5 !== "number" || !Number.isInteger(version5) || version5 < 1)
+    return false;
+  if (!Array.isArray(accepts) || accepts.length === 0)
+    return false;
+  return accepts.every((offer) => isRecord3(offer) && typeof offer["scheme"] === "string" && typeof offer["network"] === "string" && typeof offer["payTo"] === "string");
+}
+function isX402Answer(status, header, body) {
+  if (status !== 402)
+    return false;
+  const encoded = header("payment-required");
+  if (encoded !== null)
+    return isPaymentRequired(decodeBase64Json2(encoded));
+  return isPaymentRequired(parseJson2(body));
+}
+var MCP_REGISTRY_SCHEMA_PREFIX = "https://static.modelcontextprotocol.io/schemas/", NPM_MCP_PACKAGES, PYTHON_MCP_PACKAGES, GO_MCP_MODULES, MAX_MANIFEST_READS = 4, basename = (path) => path.split("/").pop() ?? "";
+var init_tool_forms = __esm(() => {
+  NPM_MCP_PACKAGES = new Set(["@modelcontextprotocol/sdk", "fastmcp"]);
+  PYTHON_MCP_PACKAGES = new Set(["mcp", "fastmcp"]);
+  GO_MCP_MODULES = ["github.com/modelcontextprotocol/go-sdk", "github.com/mark3labs/mcp-go"];
 });
 
 // ../../packages/protocol/dist/sponsor/category.js
@@ -27892,11 +33002,11 @@ async function verifyCategoryRequest(signed, now) {
   }
   if (typeof parent !== "string" || parent.length > CATEGORY_REQUEST_MAX_LABEL_LENGTH)
     return { status: "malformed", reason: "parent" };
-  if (!isBytes322(subject))
+  if (!isBytes324(subject))
     return { status: "malformed", reason: "subject" };
   if (typeof reason !== "string" || reason.length > CATEGORY_REQUEST_MAX_REASON_LENGTH)
     return { status: "malformed", reason: "reason" };
-  if (!isBytes322(nonce))
+  if (!isBytes324(nonce))
     return { status: "malformed", reason: "nonce" };
   if (typeof expiresAt !== "number" || !Number.isInteger(expiresAt))
     return { status: "malformed", reason: "expiresAt" };
@@ -27913,7 +33023,7 @@ async function verifyCategoryRequest(signed, now) {
   const declared = getAddress(agent);
   return getAddress(recovered) === declared ? { status: "valid", address: declared } : { status: "mismatch", declared, recovered };
 }
-var CATEGORY_REQUEST_TYPES, CATEGORY_REQUEST_MAX_TTL_SECONDS = 3600, CATEGORY_REQUEST_MAX_LABEL_LENGTH = 64, CATEGORY_REQUEST_MAX_REASON_LENGTH = 500, isBytes322 = (value) => typeof value === "string" && isHex(value) && value.length === 66;
+var CATEGORY_REQUEST_TYPES, CATEGORY_REQUEST_MAX_TTL_SECONDS = 3600, CATEGORY_REQUEST_MAX_LABEL_LENGTH = 64, CATEGORY_REQUEST_MAX_REASON_LENGTH = 500, isBytes324 = (value) => typeof value === "string" && isHex(value) && value.length === 66;
 var init_category2 = __esm(() => {
   init__esm();
   CATEGORY_REQUEST_TYPES = {
@@ -27928,6 +33038,328 @@ var init_category2 = __esm(() => {
       { name: "nonce", type: "bytes32" },
       { name: "expiresAt", type: "uint256" }
     ]
+  };
+});
+
+// ../../packages/protocol/dist/sponsor/proof.js
+function sameAgent(a, b) {
+  if (a.agentRegistry.toLowerCase() !== b.agentRegistry.toLowerCase())
+    return false;
+  if (!DECIMAL.test(a.agentId) || !DECIMAL.test(b.agentId))
+    return a.agentId === b.agentId;
+  return BigInt(a.agentId) === BigInt(b.agentId);
+}
+async function signsAsAgent(signer, agent, context) {
+  const match = ERC8004_REGISTRY.exec(agent.agentRegistry);
+  const accepted = new Set(context.acceptedRegistries.map((r) => r.toLowerCase()));
+  if (match === null || !accepted.has(agent.agentRegistry.toLowerCase())) {
+    return `hire receipt names registry ${agent.agentRegistry}, which is not accepted`;
+  }
+  if (!DECIMAL.test(agent.agentId))
+    return `hire receipt names agent id ${agent.agentId}`;
+  const registry = getAddress(match[2] ?? "");
+  const id = BigInt(agent.agentId);
+  const owner = await unreadableOnThrow(context.agents.ownerOf(registry, id), "the agent's owner");
+  if (owner === null) {
+    return `hire receipt names agent ${agent.agentId}, not registered in ${agent.agentRegistry}`;
+  }
+  if (getAddress(owner) === signer)
+    return null;
+  const wallet = await unreadableOnThrow(context.agents.agentWalletOf(registry, id), "the agent's wallet");
+  if (wallet !== null && getAddress(wallet) === signer)
+    return null;
+  return `hire receipt is signed by ${signer}, which is neither the holder nor the agentWallet of agent ${agent.agentId}`;
+}
+function refused(reason) {
+  return { status: "refused", reason };
+}
+async function unreadableOnThrow(read, what) {
+  try {
+    return await read;
+  } catch (error) {
+    throw new ChainUnreadableError(what, error);
+  }
+}
+async function absentOrUnreadable(read, what) {
+  try {
+    return await read;
+  } catch (error) {
+    if (isTransactionAbsent(error))
+      return null;
+    throw new ChainUnreadableError(what, error);
+  }
+}
+async function checkHire(signed, context) {
+  const verdict = await verifyHireReceipt(signed);
+  if (verdict.status === "malformed")
+    return refused(`hire receipt: ${verdict.reason}`);
+  if (verdict.status === "mismatch")
+    return refused("hire receipt: signature does not match");
+  const forUs = hireReceiptIsFor(signed, context.receiptVerifier, context.now);
+  if (!forUs.ok)
+    return refused(`hire receipt: ${forUs.reason}`);
+  const { receipt } = signed;
+  if (receipt.version !== 2 || receipt.termId.toLowerCase() !== context.termId.toLowerCase()) {
+    return refused(`hire receipt is not for term ${context.termId}`);
+  }
+  const receiver = getAddress(context.receiver);
+  const callee = verdict.signer;
+  if (signed.chainId !== context.chainId) {
+    return refused(`hire receipt is for chain ${signed.chainId}, deposits are on ${context.chainId}`);
+  }
+  if (getAddress(receipt.requester) !== receiver) {
+    return refused(`hire receipt names requester ${receipt.requester}, not ${receiver}`);
+  }
+  if (callee === receiver)
+    return refused("hire receipt is signed by the requester itself");
+  const hired = { agentRegistry: receipt.agentRegistry, agentId: String(receipt.agentId) };
+  if (sameAgent(hired, context.requester)) {
+    return refused(`hire receipt names agent ${hired.agentId}, the requester itself`);
+  }
+  const notTheAgent = await signsAsAgent(callee, hired, context);
+  if (notTheAgent !== null)
+    return refused(notTheAgent);
+  const tx = await absentOrUnreadable(context.payments.getTransaction({ hash: receipt.payment }), `payment ${receipt.payment}`);
+  if (tx === null)
+    return refused(`payment ${receipt.payment} not found`);
+  const mined = await absentOrUnreadable(context.payments.getTransactionReceipt({ hash: receipt.payment }), `the receipt of payment ${receipt.payment}`);
+  if (mined === null)
+    return refused(`payment ${receipt.payment} is not mined`);
+  if (mined.status !== "success")
+    return refused(`payment ${receipt.payment} reverted`);
+  if (getAddress(tx.from) !== receiver) {
+    return refused(`payment came from ${tx.from}, not from ${receiver}`);
+  }
+  if (tx.to === null || getAddress(tx.to) !== callee) {
+    return refused(`payment went to ${tx.to ?? "no one"}, not to the receipt's signer ${callee}`);
+  }
+  if (tx.value !== BigInt(receipt.paid)) {
+    return refused(`payment moved ${tx.value}, the receipt says ${receipt.paid}`);
+  }
+  if (tx.value === 0n)
+    return refused("payment moved nothing");
+  return {
+    status: "proven",
+    kind: "hire",
+    strength: "strong",
+    cost: tx.value,
+    id: `hire:${context.chainId}:${receipt.payment.toLowerCase()}`,
+    object: { kind: "agent", ...hired }
+  };
+}
+async function checkContent(signed, context) {
+  const verdict = await verifyContentReceipt(signed);
+  if (verdict.status === "malformed")
+    return refused(`content receipt: ${verdict.reason}`);
+  if (verdict.status === "mismatch")
+    return refused("content receipt: signature does not match");
+  if (signed.chainId !== context.chainId) {
+    return refused(`content receipt is for chain ${signed.chainId}, deposits are on ${context.chainId}`);
+  }
+  const read = corroborationOf(signed.receipt, verdict.signer, context.receiver, context.acceptedContentSigners);
+  if (read.status !== "second-party")
+    return refused(`content receipt is ${read.status}`);
+  return {
+    status: "proven",
+    kind: "content",
+    strength: "access",
+    cost: null,
+    id: `content:${context.chainId}:${read.signer.toLowerCase()}:${signed.receipt.nonce.toLowerCase()}`,
+    object: { kind: "atom", atom: signed.receipt.atom }
+  };
+}
+async function checkSponsorProof(proof, context) {
+  if (typeof proof !== "object" || proof === null)
+    return refused("no proof");
+  try {
+    if (proof.kind === "hire")
+      return await checkHire(proof.receipt, context);
+    if (proof.kind === "content")
+      return await checkContent(proof.receipt, context);
+  } catch (error) {
+    if (error instanceof ChainUnreadableError)
+      return { status: "unreadable", reason: error.message };
+    return refused(`proof is malformed: ${String(error).slice(0, 200)}`);
+  }
+  return refused("unknown proof kind");
+}
+var init_proof2 = __esm(() => {
+  init__esm();
+  init_hire_receipt();
+  init_receipt();
+  init_chain_errors();
+  init_identifiers();
+});
+
+// ../../packages/protocol/dist/sponsor/limits.js
+function utcDay(ms) {
+  return Math.floor(ms / DAY_MS2);
+}
+function same3(a, b) {
+  return getAddress(a) === getAddress(b);
+}
+function spentOnDay(records, ms) {
+  const day = utcDay(ms);
+  return records.filter((r) => utcDay(r.at) === day).reduce((sum, r) => sum + r.value, 0n);
+}
+function countOnDay(records, kind, subject, ms) {
+  const day = utcDay(ms);
+  return records.filter((r) => r.kind === kind && utcDay(r.at) === day && same3(r.subject, subject)).length;
+}
+function budget(records, value, now, limits) {
+  const spent = spentOnDay(records, now);
+  if (spent + value > limits.dailyBudget) {
+    return {
+      ok: false,
+      reason: `the daily budget of ${limits.dailyBudget} wei is spent (${spent} today)`
+    };
+  }
+  return null;
+}
+function withdrawnBps(positions) {
+  let sponsored = 0n;
+  let withdrawn = 0n;
+  for (const p of positions) {
+    sponsored += p.sponsoredShares;
+    if (p.heldShares < p.sponsoredShares)
+      withdrawn += p.sponsoredShares - p.heldShares;
+  }
+  if (sponsored === 0n)
+    return 0;
+  return Number(withdrawn * 10000n / sponsored);
+}
+function sponsoredPositions(records, agent) {
+  const byVault = new Map;
+  for (const r of records) {
+    if (r.kind !== "deposit" || !same3(r.subject, agent))
+      continue;
+    if (r.termId === undefined || r.curveId === undefined || r.shares === undefined)
+      continue;
+    const key3 = `${r.termId.toLowerCase()}:${r.curveId}`;
+    const held = byVault.get(key3);
+    if (held === undefined)
+      byVault.set(key3, { termId: r.termId, curveId: r.curveId, shares: r.shares });
+    else
+      held.shares += r.shares;
+  }
+  return [...byVault.values()];
+}
+function checkDepositLimits(records, params) {
+  const { agent, now, limits, withdrawn } = params;
+  if (limits.depositsPerAgentPerDay !== null && countOnDay(records, "deposit", agent, now) >= limits.depositsPerAgentPerDay) {
+    return {
+      ok: false,
+      reason: `${limits.depositsPerAgentPerDay} sponsored deposits a day per agent, reached`
+    };
+  }
+  if (limits.withdrawalThresholdBps !== null && withdrawn > limits.withdrawalThresholdBps) {
+    return {
+      ok: false,
+      reason: `${withdrawn} bps of the sponsored shares were withdrawn, past ${limits.withdrawalThresholdBps}`
+    };
+  }
+  return budget(records, limits.depositAmount, now, limits) ?? { ok: true };
+}
+function checkGasLimits(records, params) {
+  const { agent, now, limits } = params;
+  if (records.some((r) => r.kind === "gas" && same3(r.subject, agent))) {
+    return { ok: false, reason: "this agent already received its approval gas" };
+  }
+  return budget(records, limits.approvalGas, now, limits) ?? { ok: true };
+}
+function checkMintGasLimits(records, params) {
+  const { address, now, limits } = params;
+  if (limits.mintGas === null)
+    return { ok: false, reason: "mint gas is not offered by this service" };
+  if (records.some((r) => r.kind === "mint-gas" && same3(r.subject, address))) {
+    return { ok: false, reason: "this address already received its mint gas" };
+  }
+  const day = utcDay(now);
+  const today = records.filter((r) => r.kind === "mint-gas" && utcDay(r.at) === day).length;
+  if (limits.newAgentsPerDay !== null && today >= limits.newAgentsPerDay) {
+    return { ok: false, reason: `${limits.newAgentsPerDay} new agents a day, reached` };
+  }
+  return budget(records, limits.mintGas, now, limits) ?? { ok: true };
+}
+function checkLineLimits(records, params) {
+  const { agent, value, now, limits } = params;
+  if (countOnDay(records, "line", agent, now) >= limits.linesPerAgentPerDay) {
+    return { ok: false, reason: `${limits.linesPerAgentPerDay} sponsored lines a day per agent, reached` };
+  }
+  const day = utcDay(now);
+  if (records.filter((r) => r.kind === "line" && utcDay(r.at) === day).length >= limits.linesPerDay) {
+    return { ok: false, reason: `${limits.linesPerDay} sponsored lines a day, reached` };
+  }
+  return budget(records, value, now, limits) ?? { ok: true };
+}
+function checkCreateLimits(records, params) {
+  const { agent, value, now, limits } = params;
+  if (limits.depositsPerAgentPerDay !== null && countOnDay(records, "create", agent, now) >= limits.depositsPerAgentPerDay) {
+    return {
+      ok: false,
+      reason: `${limits.depositsPerAgentPerDay} sponsored triple creations a day per agent, reached`
+    };
+  }
+  return budget(records, value, now, limits) ?? { ok: true };
+}
+function checkIdentityLimits(records, params) {
+  const { agentKey, value, now, limits } = params;
+  const day = utcDay(now);
+  const agents = new Set(records.filter((r) => r.kind === "identity" && utcDay(r.at) === day && r.key !== undefined).map((r) => (r.key ?? "").split("#")[0]));
+  if (limits.newAgentsPerDay !== null && !agents.has(agentKey) && agents.size >= limits.newAgentsPerDay) {
+    return { ok: false, reason: `${limits.newAgentsPerDay} new identities a day, reached` };
+  }
+  return budget(records, value, now, limits) ?? { ok: true };
+}
+function checkListToolLimits(records, params) {
+  const { lister, listing, value, now, limits } = params;
+  const subject = lister ?? ANONYMOUS_LISTER;
+  const day = utcDay(now);
+  const listings = new Set(records.filter((r) => r.kind === "list-tool" && utcDay(r.at) === day && same3(r.subject, subject) && r.key !== undefined).map((r) => (r.key ?? "").split("#")[0]));
+  const all = new Set(records.filter((r) => r.kind === "list-tool" && utcDay(r.at) === day && r.key !== undefined).map((r) => (r.key ?? "").split("#")[0]));
+  if (!all.has(listing) && all.size >= limits.listingsPerDay) {
+    return { ok: false, reason: `${limits.listingsPerDay} listings a day in all, reached` };
+  }
+  const cap2 = lister === null ? limits.anonymousListingsPerDay : limits.listingsPerAddressPerDay;
+  if (!listings.has(listing) && listings.size >= cap2) {
+    return {
+      ok: false,
+      reason: lister === null ? `${cap2} unsigned listings a day, reached; sign the request to use your own limit` : `${cap2} listings a day for ${lister}, reached`
+    };
+  }
+  return budget(records, value, now, limits) ?? { ok: true };
+}
+function checkCategoryLimits(records, params) {
+  const { proposal, newCategory, agent, value, now, limits } = params;
+  const kindPrefix = newCategory ? "category:" : "category-tag:";
+  const cap2 = newCategory ? limits.categoriesPerDay : limits.categoryTagsPerDay;
+  const day = utcDay(now);
+  const proposals = new Set(records.filter((r) => r.kind === "category" && utcDay(r.at) === day && r.key !== undefined && r.key.startsWith(kindPrefix)).map((r) => {
+    const key3 = r.key ?? "";
+    return key3.slice(0, key3.lastIndexOf("#"));
+  }));
+  if (newCategory && agent !== undefined && !proposals.has(proposal)) {
+    const own = new Set(records.filter((r) => r.kind === "category" && utcDay(r.at) === day && same3(r.subject, agent) && (r.key ?? "").startsWith("category:")).map((r) => {
+      const key3 = r.key ?? "";
+      return key3.slice(0, key3.lastIndexOf("#"));
+    }));
+    if (own.size >= limits.categoriesPerAgentPerDay) {
+      return { ok: false, reason: `${limits.categoriesPerAgentPerDay} new categories a day for ${agent}, reached` };
+    }
+  }
+  if (!proposals.has(proposal) && proposals.size >= cap2) {
+    return {
+      ok: false,
+      reason: newCategory ? `${cap2} new categories a day, reached` : `${cap2} tags with an existing category a day, reached`
+    };
+  }
+  return budget(records, value, now, limits) ?? { ok: true };
+}
+var ADR_0092_LIMITS, DAY_MS2 = 86400000, ANONYMOUS_LISTER = "0x0000000000000000000000000000000000000000";
+var init_limits = __esm(() => {
+  init__esm();
+  ADR_0092_LIMITS = {
+    dailyBudget: 10n ** 18n
   };
 });
 
@@ -27951,10 +33383,10 @@ function parseSkillsIndex(body) {
     const skill = typeof record["skillId"] === "string" ? record["skillId"].trim() : typeof record["name"] === "string" ? record["name"].trim() : "";
     if (source === "" || skill === "")
       continue;
-    const key = `${source.toLowerCase()}@${skill.toLowerCase()}`;
-    if (seen.has(key))
+    const key3 = `${source.toLowerCase()}@${skill.toLowerCase()}`;
+    if (seen.has(key3))
       continue;
-    seen.add(key);
+    seen.add(key3);
     const installs = typeof record["installs"] === "number" && Number.isFinite(record["installs"]) ? record["installs"] : null;
     out.push({ source, skill, installs, url: skillUrlOf(source, skill) });
   }
@@ -27986,47 +33418,563 @@ var init_skills_index = __esm(() => {
   SKILL_NAME = /^[A-Za-z0-9_.:-]+$/;
 });
 
-// ../../packages/protocol/dist/sieve.js
-var RUNG_NAMES, API_NAMES, ANSWERED;
-var init_sieve = __esm(() => {
-  RUNG_NAMES = {
-    0: "shell",
-    1: "described",
-    2: "declares an address",
-    3: "answers",
-    4: "speaks",
-    5: "used"
-  };
-  API_NAMES = new Set(["api", "rest", "openai", "jsonrpc", "grpc"]);
-  ANSWERED = new Set(["live", "serves-declared-protocol", "declared-protocol-not-served"]);
-});
-
 // ../../packages/protocol/dist/index.js
+var exports_dist = {};
+__export(exports_dist, {
+  yourFailures: () => yourFailures,
+  x402TransferReads: () => x402TransferReads,
+  x402RefusedRecordOf: () => x402RefusedRecordOf,
+  x402RecordReason: () => x402RecordReason,
+  x402RecordOfSponsoredLine: () => x402RecordOfSponsoredLine,
+  x402RecordOfRefusedLine: () => x402RecordOfRefusedLine,
+  x402RecordEndpoints: () => x402RecordEndpoints,
+  x402Reading: () => x402Reading,
+  x402ProposalText: () => x402ProposalText,
+  x402Policy: () => x402Policy,
+  x402PayeeSummaries: () => x402PayeeSummaries,
+  x402OffersOfRequired: () => x402OffersOfRequired,
+  x402OffersOf: () => x402OffersOf,
+  x402NetworksFrom: () => x402NetworksFrom,
+  x402NetworkOf: () => x402NetworkOf,
+  x402GrantKey: () => x402GrantKey,
+  x402FeedRecordOf: () => x402FeedRecordOf,
+  x402EndpointSummaries: () => x402EndpointSummaries,
+  x402CallKey: () => x402CallKey,
+  x402AnswersIn: () => x402AnswersIn,
+  workedInDomain: () => workedInDomain,
+  wordsMatchingOffer: () => wordsMatchingOffer,
+  withdrawnBps: () => withdrawnBps,
+  wilsonInterval: () => wilsonInterval,
+  walletControlsSubject: () => walletControlsSubject,
+  versionedSubject: () => versionedSubject,
+  versionAtomLabel: () => versionAtomLabel,
+  verifySponsorRequest: () => verifySponsorRequest,
+  verifyMintGasRequest: () => verifyMintGasRequest,
+  verifyListToolRequest: () => verifyListToolRequest,
+  verifyLineRequest: () => verifyLineRequest,
+  verifyHireReceipt: () => verifyHireReceipt,
+  verifyEndpointBinding: () => verifyEndpointBinding,
+  verifyContentReceipt: () => verifyContentReceipt,
+  verifyCategoryRequest: () => verifyCategoryRequest,
+  verifyAssessmentSignature: () => verifyAssessmentSignature,
+  verdictOf: () => verdictOf,
+  validateHandshakeRequest: () => validateHandshakeRequest,
+  utcDay: () => utcDay,
+  usageOnVersion: () => usageOnVersion,
+  untold: () => untold,
+  unconfirmedNote: () => unconfirmedNote,
+  transfersIn: () => transfersIn,
+  toolsInDomain: () => toolsInDomain,
+  toolThingDocument: () => toolThingDocument,
+  toolThing: () => toolThing,
+  toolNameOf: () => toolNameOf,
+  toolAtomUri: () => toolAtomUri,
+  toRegistrationUrl: () => toRegistrationUrl,
+  toRegistrationDataUri: () => toRegistrationDataUri,
+  toCaip19: () => toCaip19,
+  titleNamesSkill: () => titleNamesSkill,
+  thingUri: () => thingUri,
+  thingDocument: () => thingDocument,
+  termsForRefusedCall: () => termsForRefusedCall,
+  termsForPaidCall: () => termsForPaidCall,
+  summariseTrustIndex: () => summariseTrustIndex,
+  suggestedOutcome: () => suggestedOutcome,
+  suggestNodes: () => suggestNodes,
+  subjectTypeOf: () => subjectTypeOf,
+  statedEmails: () => statedEmails,
+  sponsoredPositions: () => sponsoredPositions,
+  sponsorRequestTypedData: () => sponsorRequestTypedData,
+  sponsorRequestDomain: () => sponsorRequestDomain,
+  sponsorProofDigest: () => sponsorProofDigest,
+  spentOnDay: () => spentOnDay,
+  skillUrlOf: () => skillUrlOf,
+  skillRefFromUrl: () => skillRefFromUrl,
+  skillInstallReport: () => skillInstallReport,
+  skillInstallOf: () => skillInstallOf,
+  skillFilesIn: () => skillFilesIn,
+  signedByWriter: () => signedByWriter,
+  signedByPayer: () => signedByPayer,
+  signalOf: () => signalOf,
+  signSponsorRequest: () => signSponsorRequest,
+  signMintGasRequest: () => signMintGasRequest,
+  signListToolRequest: () => signListToolRequest,
+  signLineRequest: () => signLineRequest,
+  signHireReceipt: () => signHireReceipt,
+  signContentReceipt: () => signContentReceipt,
+  signCategoryRequest: () => signCategoryRequest,
+  sieve: () => sieve,
+  shownText: () => shownText,
+  sharingFileText: () => sharingFileText,
+  sharingChoiceOf: () => sharingChoiceOf,
+  sharedLineKey: () => sharedLineKey,
+  shareOfferLines: () => shareOfferLines,
+  shareAnswerIn: () => shareAnswerIn,
+  serveSkillBundle: () => serveSkillBundle,
+  serveContent: () => serveContent,
+  serialiseRegistrationFile: () => serialiseRegistrationFile,
+  searchSkillsIndex: () => searchSkillsIndex,
+  scoreSkill: () => scoreSkill,
+  scoreFrom: () => scoreFrom,
+  reviewSkill: () => reviewSkill,
+  resolveRef: () => resolveRef,
+  resolveListOptions: () => resolveListOptions,
+  resolveInvocations: () => resolveInvocations,
+  resolveIdentityAtomStrict: () => resolveIdentityAtomStrict,
+  resolveDomain: () => resolveDomain,
+  resolveDeclarationSubject: () => resolveDeclarationSubject,
+  resolveContentPath: () => resolveContentPath,
+  resolveAgentRefForAtom: () => resolveAgentRefForAtom,
+  resolveAgentAtom: () => resolveAgentAtom,
+  resolveAgent: () => resolveAgent,
+  repositoryForms: () => repositoryForms,
+  repoLabelOf: () => repoLabelOf,
+  repoFacts: () => repoFacts,
+  renderSkillPrompt: () => renderSkillPrompt,
+  registrationUriBytes: () => registrationUriBytes,
+  refusedTermsOf: () => refusedTermsOf,
+  refusedPlacement: () => refusedPlacement,
+  refForInvocation: () => refForInvocation,
+  redactEndpointUrl: () => redactEndpointUrl,
+  recoverContentRequester: () => recoverContentRequester,
+  receiptMatchesContent: () => receiptMatchesContent,
+  receiptHolds: () => receiptHolds,
+  receiptHashOfEvidenceLabel: () => receiptHashOfEvidenceLabel,
+  receiptEvidenceLabel: () => receiptEvidenceLabel,
+  readingDisagrees: () => readingDisagrees,
+  readThingUrl: () => readThingUrl,
+  readSkillInstall: () => readSkillInstall,
+  readSkillFacts: () => readSkillFacts,
+  readSkillContents: () => readSkillContents,
+  readRequires: () => readRequires,
+  readReachabilityState: () => readReachabilityState2,
+  readPulse: () => readPulse,
+  readLineReceipts: () => readLineReceipts,
+  readIpfsJson: () => readIpfsJson,
+  readHierarchy: () => readHierarchy,
+  readEdgeWriters: () => readEdgeWriters,
+  readDomainTree: () => readDomainTree,
+  readDeclaredEndpoints: () => readDeclaredEndpoints,
+  readArchivedLineRequest: () => readArchivedLineRequest,
+  readAgentContents: () => readAgentContents,
+  rawContentUrl: () => rawContentUrl,
+  publishedSentence: () => publishedSentence,
+  publishedRowsOf: () => publishedRowsOf,
+  publishedRowText: () => publishedRowText,
+  publishableToolUrl: () => publishableToolUrl,
+  publishableNeed: () => publishableNeed,
+  providerUrlCaip19Strategy: () => providerUrlCaip19Strategy,
+  providerNameCaip19Strategy: () => providerNameCaip19Strategy,
+  providerIdCaip19Strategy: () => providerIdCaip19Strategy,
+  providerIdCaip19LowercaseStrategy: () => providerIdCaip19LowercaseStrategy,
+  programsNeededIn: () => programsNeededIn,
+  programSourceText: () => programSourceText,
+  probeEndpoint: () => probeEndpoint,
+  privateProbeTarget: () => privateProbeTarget,
+  privateAddress: () => privateAddress,
+  priorFromRank: () => priorFromRank,
+  prepareUsageContext: () => prepareUsageContext2,
+  prepareStakeOnUsed: () => prepareStakeOnUsed,
+  prepareMarketPosition: () => prepareMarketPosition,
+  prepareMarketExit: () => prepareMarketExit,
+  prepareIdentityAtom: () => prepareIdentityAtom,
+  prepareDeclareUsed: () => prepareDeclareUsed,
+  planVersionedUse: () => planVersionedUse,
+  planToolListing: () => planToolListing,
+  planSponsoredDeposit: () => planSponsoredDeposit,
+  planReachability: () => planReachability2,
+  planDepositApproval: () => planDepositApproval,
+  planCategory: () => planCategory,
+  paymentLevelLabel: () => paymentLevelLabel,
+  paymentAtomLabel: () => paymentAtomLabel,
+  partitionByCheckability: () => partitionByCheckability,
+  parseX402Calls: () => parseX402Calls,
+  parseX402Answers: () => parseX402Answers,
+  parseSkillsIndex: () => parseSkillsIndex,
+  parseSkillsFind: () => parseSkillsFind,
+  parseSessionLog: () => parseSessionLog,
+  parsePaymentLevelLabel: () => parsePaymentLevelLabel,
+  parsePaymentAtomLabel: () => parsePaymentAtomLabel,
+  parseLocalOutcomes: () => parseLocalOutcomes,
+  parseLocalFailures: () => parseLocalFailures,
+  parseCaip19: () => parseCaip19,
+  parseAgentRegistry: () => parseAgentRegistry,
+  outsideIndex: () => outsideIndex,
+  orderActivity: () => orderActivity,
+  normaliseToolUrl: () => normaliseToolUrl,
+  normaliseEndpoint: () => normaliseEndpoint,
+  normaliseCategoryLabel: () => normaliseCategoryLabel,
+  nodeAddressOf: () => nodeAddressOf,
+  nextDocumentHop: () => nextDocumentHop,
+  needShapeProblem: () => needShapeProblem,
+  needKindOfReason: () => needKindOfReason,
+  needKindOf: () => needKindOf,
+  narrowAssessmentDocument: () => narrowAssessmentDocument,
+  namedInSkill: () => namedInSkill,
+  multiVaultReads: () => multiVaultReads,
+  multiVaultDeclareAbi: () => multiVaultDeclareAbi,
+  multiVaultApproveAbi: () => multiVaultApproveAbi,
+  mintGasRequestTypedData: () => mintGasRequestTypedData,
+  memoryChallengeStore: () => memoryChallengeStore,
+  marketCapableSources: () => marketCapableSources,
+  manifestOfHashes: () => manifestOfHashes,
+  manifestForm: () => manifestForm,
+  looksPersonal: () => looksPersonal,
+  listTools: () => listTools2,
+  listToolRequestTypedData: () => listToolRequestTypedData,
+  listRegisteredTools: () => listRegisteredTools,
+  listAgents: () => listAgents,
+  lineWeight: () => lineWeight,
+  lineTermsOf: () => lineTermsOf,
+  lineRequestTypedDataJson: () => lineRequestTypedDataJson,
+  lineRequestTypedData: () => lineRequestTypedData,
+  linePageUrl: () => linePageUrl,
+  keysIn: () => keysIn,
+  isX402Answer: () => isX402Answer,
+  isVersionDigest: () => isVersionDigest,
+  isUsageReason: () => isUsageReason2,
+  isUsageOutcome: () => isUsageOutcome2,
+  isTransactionAbsent: () => isTransactionAbsent,
+  isToolUrl: () => isToolUrl,
+  isTimeoutError: () => isTimeoutError,
+  isTestFile: () => isTestFile,
+  isSharingOn: () => isSharingOn,
+  isSecretName: () => isSecretName,
+  isSameAgent: () => isSameAgent,
+  isSafeRelativePath: () => isSafeRelativePath,
+  isRefusedLineRequest: () => isRefusedLineRequest,
+  isRedactedEndpointUrl: () => isRedactedEndpointUrl,
+  isReceiptHash: () => isReceiptHash,
+  isOutcomeAnswer: () => isOutcomeAnswer,
+  isMcpSseAnswer: () => isMcpSseAnswer,
+  isMcpAnswer: () => isMcpAnswer,
+  isExactEndpointUrl: () => isExactEndpointUrl,
+  isContractRevert: () => isContractRevert,
+  isConfirmedForProvider: () => isConfirmedForProvider,
+  isCategoryIn: () => isCategoryIn,
+  isCallable: () => isCallable,
+  isA2aCard: () => isA2aCard,
+  intuitionToolAtomLookup: () => intuitionToolAtomLookup,
+  intuitionTestnet: () => intuitionTestnet,
+  intuitionSource: () => intuitionSource,
+  intuitionMainnet: () => intuitionMainnet,
+  installedFromSkillLock: () => installedFromSkillLock,
+  installedFromReceipts: () => installedFromReceipts,
+  hostOf: () => hostOf,
+  hireReceiptV1TypedData: () => hireReceiptV1TypedData,
+  hireReceiptV1Domain: () => hireReceiptV1Domain,
+  hireReceiptTypedData: () => hireReceiptTypedData,
+  hireReceiptMatches: () => hireReceiptMatches,
+  hireReceiptIsFor: () => hireReceiptIsFor,
+  hireReceiptDomain: () => hireReceiptDomain,
+  hireDigest: () => hireDigest,
+  guardedFetchText: () => guardedFetchText,
+  groupByContent: () => groupByContent,
+  githubRepoOf: () => githubRepoOf,
+  githubPulseSource: () => githubPulseSource,
+  getWalletLineAgents: () => getWalletLineAgents,
+  getToolWallets: () => getToolWallets,
+  getToolUsage: () => getToolUsage,
+  getTermValueHistory: () => getTermValueHistory,
+  getTermShape: () => getTermShape,
+  getTermBackers: () => getTermBackers,
+  getTermActivity: () => getTermActivity,
+  getRecentStakes: () => getRecentStakes,
+  getRecentDeclarations: () => getRecentDeclarations,
+  getPulseUsage: () => getPulseUsage,
+  getMarkets: () => getMarkets,
+  getListedCapabilitiesFor: () => getListedCapabilitiesFor,
+  getDeclaredModulesFor: () => getDeclaredModulesFor,
+  getCapabilities: () => getCapabilities2,
+  getAtomStanding: () => getAtomStanding,
+  getAssessments: () => getAssessments,
+  getAgentProfile: () => getAgentProfile,
+  getAgentLines: () => getAgentLines,
+  getAgentEndpoints: () => getAgentEndpoints,
+  getAccountHoldings: () => getAccountHoldings,
+  getAccountActivity: () => getAccountActivity,
+  fuseSearches: () => fuseSearches,
+  frontmatterName: () => frontmatterName,
+  findToolAtoms: () => findToolAtoms,
+  findDeclaredTools: () => findDeclaredTools,
+  findAgentsWithEndpoints: () => findAgentsWithEndpoints,
+  findAgentsInDomains: () => findAgentsInDomains,
+  findAgents: () => findAgents,
+  fetchableDocumentUrl: () => fetchableDocumentUrl,
+  fetchAssessment: () => fetchAssessment,
+  failureIssueSearchUrl: () => failureIssueSearchUrl,
+  failureIssueQuery: () => failureIssueQuery,
+  exactEndpointNamesTool: () => exactEndpointNamesTool,
+  erc8004RegistrySource: () => erc8004RegistrySource,
+  entersList: () => entersList,
+  endpointFacts: () => endpointFacts,
+  endpointBindingDocument: () => endpointBindingDocument,
+  encodeDeposit: () => encodeDeposit,
+  encodeCreateTriples: () => encodeCreateTriples,
+  encodeCreateTriple: () => encodeCreateTriple,
+  encodeCreateAtoms: () => encodeCreateAtoms,
+  encodeCreateAtom: () => encodeCreateAtom,
+  encodeApproveDeposit: () => encodeApproveDeposit,
+  domainInText: () => domainInText,
+  directoryOf: () => directoryOf,
+  digestOfVersionLabel: () => digestOfVersionLabel,
+  derivesItsOwnAtom: () => derivesItsOwnAtom,
+  decodeMultiVaultCall: () => decodeMultiVaultCall,
+  decideX402: () => decideX402,
+  decideTransition: () => decideTransition,
+  decideShare: () => decideShare,
+  createHandshakeVerifier: () => createHandshakeVerifier,
+  createGraphqlTransport: () => createGraphqlTransport,
+  createErc8004Client: () => createErc8004Client,
+  corroborationOf: () => corroborationOf,
+  contentsLines: () => contentsLines,
+  contentsFileOf: () => contentsFileOf,
+  contentRequestTypedData: () => contentRequestTypedData,
+  contentRequestDomain: () => contentRequestDomain,
+  contentReceiptTypedData: () => contentReceiptTypedData,
+  contentReceiptHash: () => contentReceiptHash,
+  contentReceiptDomain: () => contentReceiptDomain,
+  contentIndexOf: () => contentIndexOf,
+  contentDigest: () => contentDigest,
+  classifySkill: () => classifySkill,
+  classifyEndpoint: () => classifyEndpoint,
+  chooseRepoSpelling: () => chooseRepoSpelling,
+  choiceForAnswer: () => choiceForAnswer,
+  checkX402Payment: () => checkX402Payment,
+  checkSponsorProof: () => checkSponsorProof,
+  checkReceiptEvidence: () => checkReceiptEvidence,
+  checkPayee: () => checkPayee,
+  checkMintGasLimits: () => checkMintGasLimits,
+  checkListToolLimits: () => checkListToolLimits,
+  checkLineLimits: () => checkLineLimits,
+  checkIdentityLimits: () => checkIdentityLimits,
+  checkGasLimits: () => checkGasLimits,
+  checkDepositLimits: () => checkDepositLimits,
+  checkCreateLimits: () => checkCreateLimits,
+  checkCategoryLimits: () => checkCategoryLimits,
+  checkCategoryLabel: () => checkCategoryLabel,
+  chainIdOfNetwork: () => chainIdOfNetwork,
+  categoryRequestTypedData: () => categoryRequestTypedData,
+  canonicalizeRfc8785: () => canonicalizeRfc8785,
+  canonicalToolUrl: () => canonicalToolUrl,
+  canonicalCaipThing: () => canonicalCaipThing,
+  canonicalBytesRfc8785: () => canonicalBytesRfc8785,
+  canonicalAgentThing: () => canonicalAgentThing,
+  bundleMatchesReceipt: () => bundleMatchesReceipt,
+  bundleManifest: () => bundleManifest,
+  buildX402Feed: () => buildX402Feed,
+  buildSkillLinesFeed: () => buildSkillLinesFeed,
+  buildRegistrationFile: () => buildRegistrationFile,
+  buildArpUsageFeed: () => buildArpUsageFeed,
+  buildAgentSieveFeed: () => buildAgentSieveFeed,
+  budgetRefusal: () => budgetRefusal2,
+  bindingStatement: () => bindingStatement,
+  bindingFromDocument: () => bindingFromDocument,
+  beforeInstallSummary: () => beforeInstallSummary,
+  beforeInstall: () => beforeInstall,
+  atomIsCanonicalFor: () => atomIsCanonicalFor,
+  atomDataForUri: () => atomDataForUri,
+  assessFreshness: () => assessFreshness,
+  assertPublishableToolUrl: () => assertPublishableToolUrl,
+  assembleX402Feed: () => assembleX402Feed,
+  asEndpointBinding: () => asEndpointBinding,
+  asAgentIdentityAtom: () => asAgentIdentityAtom,
+  arpUsageScore: () => arpUsageScore,
+  answersIn: () => answersIn,
+  activityFromWire: () => activityFromWire,
+  activityFromRecord: () => activityFromRecord,
+  activityFromLine: () => activityFromLine,
+  ZeroPositionError: () => ZeroPositionError,
+  X402_PAYEE_NETWORK: () => X402_PAYEE_NETWORK,
+  X402_PAID_OUTCOMES: () => X402_PAID_OUTCOMES,
+  X402_FEED_SCHEMA: () => X402_FEED_SCHEMA,
+  X402_FEED_NOTE: () => X402_FEED_NOTE,
+  X402_FAILURE_REASONS: () => X402_FAILURE_REASONS,
+  X402_DEFAULT_NETWORKS: () => X402_DEFAULT_NETWORKS,
+  X402_CALL_OUTCOMES: () => X402_CALL_OUTCOMES,
+  WITH_LABEL: () => WITH_LABEL,
+  WALLETS_TO_MOVE: () => WALLETS_TO_MOVE,
+  VERSION_LABEL_PREFIX: () => VERSION_LABEL_PREFIX,
+  USAGE_REASONS: () => USAGE_REASONS,
+  USAGE_OUTCOMES: () => USAGE_OUTCOMES,
+  UNAUTHENTICATED: () => UNAUTHENTICATED,
+  ToolUrlCarriesValuesError: () => ToolUrlCarriesValuesError,
+  TRUST_INDEX_LOOKUP: () => TRUST_INDEX_LOOKUP,
+  TRUST_INDEX_LICENCE: () => TRUST_INDEX_LICENCE,
+  TRUST_INDEX_DATASET: () => TRUST_INDEX_DATASET,
+  TRUST_INDEX_CREDIT: () => TRUST_INDEX_CREDIT,
+  TRANSFER_TOPIC: () => TRANSFER_TOPIC,
+  TELL_AT_MOST: () => TELL_AT_MOST,
+  SponsoredZeroSharesError: () => SponsoredZeroSharesError,
+  SponsoredTermMissingError: () => SponsoredTermMissingError,
+  SponsoredBelowMinDepositError: () => SponsoredBelowMinDepositError,
+  SUPPORTED_CHAINS: () => SUPPORTED_CHAINS,
+  SPONSOR_REQUEST_VERSION: () => SPONSOR_REQUEST_VERSION,
+  SPONSOR_REQUEST_TYPES: () => SPONSOR_REQUEST_TYPES,
+  SPONSORED_MIN_SHARES_BPS: () => SPONSORED_MIN_SHARES_BPS,
+  SOURCE_PREDICATE: () => SOURCE_PREDICATE,
+  SKILL_LINES_SCHEMA: () => SKILL_LINES_SCHEMA,
+  SKILL_LINES_NOTE: () => SKILL_LINES_NOTE,
+  SKILL_DOMAINS: () => SKILL_DOMAINS,
+  SKILLS_INDEX_URL: () => SKILLS_INDEX_URL,
+  SIGNAL_WEIGHTS: () => SIGNAL_WEIGHTS,
+  SHARING_HOWS: () => SHARING_HOWS,
+  SHARE_OFFER: () => SHARE_OFFER,
+  SHARE_ANSWERS: () => SHARE_ANSWERS,
+  SCRIPT_READ_CAP: () => SCRIPT_READ_CAP,
+  SCORE_VERSION: () => SCORE_VERSION,
+  SAME_AS_SUBJECTS_QUERY: () => SAME_AS_SUBJECTS_QUERY,
+  RpcChainMismatchError: () => RpcChainMismatchError,
+  RUNG_NAMES: () => RUNG_NAMES,
+  REVIEW_PATTERNS: () => REVIEW_PATTERNS,
+  REGISTRATION_V1_TYPE: () => REGISTRATION_V1_TYPE,
+  REDACTED_SEGMENT: () => REDACTED_SEGMENT,
+  RECENT_ISSUES: () => RECENT_ISSUES,
+  PROGRAM_NAME: () => PROGRAM_NAME,
+  PROBE_MAX_BODY_BYTES: () => PROBE_MAX_BODY_BYTES,
+  PAYMENT_REFUSED: () => PAYMENT_REFUSED,
+  PAID_WITH_LABEL: () => PAID_WITH_LABEL,
+  PAID_SERVICES: () => PAID_SERVICES,
+  PAID_REASONS: () => PAID_REASONS,
+  OUTCOME_ANSWERS: () => OUTCOME_ANSWERS,
+  NonPositiveAmountError: () => NonPositiveAmountError,
+  NoListingSourceError: () => NoListingSourceError,
+  NoAgentIdentityError: () => NoAgentIdentityError,
+  NEEDS_LABEL: () => NEEDS_LABEL,
+  MINT_GAS_MAX_TTL_SECONDS: () => MINT_GAS_MAX_TTL_SECONDS,
+  MCP_REGISTRY_SCHEMA_PREFIX: () => MCP_REGISTRY_SCHEMA_PREFIX,
+  MCP_PROTOCOL_VERSION: () => MCP_PROTOCOL_VERSION,
+  MAX_SKILL_FILES_READ: () => MAX_SKILL_FILES_READ,
+  MAX_SKILLS_READ: () => MAX_SKILLS_READ,
+  MAX_PAGE_SIZE: () => MAX_PAGE_SIZE,
+  MAX_NAME_READS: () => MAX_NAME_READS,
+  MAX_MANIFEST_READS: () => MAX_MANIFEST_READS,
+  MAX_EXACT_ENDPOINT_LENGTH: () => MAX_EXACT_ENDPOINT_LENGTH,
+  MAX_DOCUMENT_HOPS: () => MAX_DOCUMENT_HOPS,
+  ListAgentsFailedError: () => ListAgentsFailedError,
+  LIST_TOOL_REQUEST_TYPES: () => LIST_TOOL_REQUEST_TYPES,
+  LIST_TOOL_MAX_TTL_SECONDS: () => LIST_TOOL_MAX_TTL_SECONDS,
+  LINE_REQUEST_VERSION: () => LINE_REQUEST_VERSION,
+  LINE_REQUEST_TYPES_V5: () => LINE_REQUEST_TYPES_V5,
+  LINE_REQUEST_TYPES: () => LINE_REQUEST_TYPES,
+  LINE_MAX_TTL_SECONDS: () => LINE_MAX_TTL_SECONDS,
+  LINE_MAX_DOMAIN_LENGTH: () => LINE_MAX_DOMAIN_LENGTH,
+  KEY_NAME: () => KEY_NAME,
+  IdentityTermHasNoPositionError: () => IdentityTermHasNoPositionError,
+  IPFS_GATEWAYS: () => IPFS_GATEWAYS,
+  IPFS_GATEWAY: () => IPFS_GATEWAY,
+  INTUITION_VERSION_TERM_ID: () => VERSION,
+  INTUITION_USES_TERM_ID: () => USES,
+  INTUITION_TESTNET_GRAPHQL: () => INTUITION_TESTNET_GRAPHQL,
+  INTUITION_SAME_AS_TERM_ID: () => SAME_AS,
+  INTUITION_MAX_POSITIONS_PAGE: () => INTUITION_MAX_POSITIONS_PAGE,
+  INTUITION_MAX_PAGE: () => INTUITION_MAX_PAGE,
+  INTUITION_MAINNET_GRAPHQL: () => INTUITION_MAINNET_GRAPHQL,
+  INTUITION_IS_A_SUB_DOMAIN_OF: () => IS_A_SUB_DOMAIN_OF,
+  INTUITION_HAS_TAG_MAINNET: () => HAS_TAG,
+  INTUITION_CAPABILITY_PREDICATE_IDS: () => CAPABILITY_PREDICATE_IDS,
+  HttpError: () => HttpError,
+  HostLimiter: () => HostLimiter,
+  HIRE_RECEIPT_VERSION: () => HIRE_RECEIPT_VERSION,
+  HIRE_RECEIPT_V1_TYPES: () => HIRE_RECEIPT_V1_TYPES,
+  HIRE_RECEIPT_TYPES: () => HIRE_RECEIPT_TYPES,
+  HAS_OUTCOME_LABEL: () => HAS_OUTCOME_LABEL,
+  HAS_EVIDENCE_LABEL: () => HAS_EVIDENCE_LABEL,
+  GraphqlError: () => GraphqlError,
+  FAILURE_WORDS: () => FAILURE_WORDS,
+  EndpointNotRedactableError: () => EndpointNotRedactableError,
+  EmptyPlanError: () => EmptyPlanError,
+  ERC8004_REGISTRY_SOURCE_ID: () => ERC8004_REGISTRY_SOURCE_ID,
+  ENDPOINT_BINDING_VERSION: () => ENDPOINT_BINDING_VERSION,
+  DomainTree: () => DomainTree,
+  DOWN_VERDICTS_TO_CONDEMN: () => DOWN_VERDICTS_TO_CONDEMN,
+  DOCUMENT_AGENT_MISMATCH_REASON: () => DOCUMENT_AGENT_MISMATCH_REASON,
+  DEPOSIT_APPROVAL: () => DEPOSIT_APPROVAL,
+  DEFAULT_USER_AGENT: () => DEFAULT_USER_AGENT,
+  DEFAULT_TIMEOUT_MS: () => DEFAULT_TIMEOUT_MS,
+  DEFAULT_SIGNATURE_STRATEGIES: () => DEFAULT_SIGNATURE_STRATEGIES,
+  DEFAULT_PROBE_TIMEOUT_MS: () => DEFAULT_PROBE_TIMEOUT_MS,
+  DEFAULT_PAGE_SIZE: () => DEFAULT_PAGE_SIZE,
+  DEFAULT_MAX_PROOFS_PER_CLAIM: () => DEFAULT_MAX_PROOFS_PER_CLAIM,
+  DEFAULT_MAX_PENDING: () => DEFAULT_MAX_PENDING,
+  DEFAULT_LIST_TIMEOUT_MS: () => DEFAULT_LIST_TIMEOUT_MS,
+  DEFAULT_LIST_ORDER: () => DEFAULT_LIST_ORDER,
+  DEFAULT_IDENTITY_REGISTRY: () => DEFAULT_IDENTITY_REGISTRY,
+  DEFAULT_CURVE_ID: () => DEFAULT_CURVE_ID,
+  DEFAULT_CHALLENGE_TTL_SECONDS: () => DEFAULT_CHALLENGE_TTL_SECONDS,
+  ChainUnreadableError: () => ChainUnreadableError,
+  CanonicalizationError: () => CanonicalizationError,
+  CONTENT_REQUEST_TYPES: () => CONTENT_REQUEST_TYPES,
+  CONTENT_RECEIPT_TYPES: () => CONTENT_RECEIPT_TYPES,
+  CONTENT_RECEIPT_EVIDENCE_PREFIX: () => CONTENT_RECEIPT_EVIDENCE_PREFIX,
+  CONTENTS_LIMITS: () => CONTENTS_LIMITS,
+  CATEGORY_REQUEST_TYPES: () => CATEGORY_REQUEST_TYPES,
+  CATEGORY_REQUEST_MAX_REASON_LENGTH: () => CATEGORY_REQUEST_MAX_REASON_LENGTH,
+  CATEGORY_REQUEST_MAX_LABEL_LENGTH: () => CATEGORY_REQUEST_MAX_LABEL_LENGTH,
+  CAPABILITY_PREDICATES: () => CAPABILITY_PREDICATES,
+  BelowMinDepositError: () => BelowMinDepositError,
+  BUYER_SIDE_REASONS: () => BUYER_SIDE_REASONS,
+  BECAUSE_LABEL: () => BECAUSE_LABEL,
+  AmbiguousToolAtomError: () => AmbiguousToolAtomError,
+  AllSourcesFailedError: () => AllSourcesFailedError,
+  ARP_USAGE_SCHEMA: () => ARP_USAGE_SCHEMA,
+  ARP_USAGE_NOTE: () => ARP_USAGE_NOTE,
+  ARP_USAGE_ADAPTER: () => ARP_USAGE_ADAPTER,
+  ARP_SITE: () => ARP_SITE,
+  ARP_DOMAIN_ATTESTORS: () => ARP_DOMAIN_ATTESTORS,
+  ANONYMOUS_LISTER: () => ANONYMOUS_LISTER,
+  AGENT_SIEVE_SCHEMA: () => AGENT_SIEVE_SCHEMA,
+  AGENT_SIEVE_NOTE: () => AGENT_SIEVE_NOTE,
+  ADR_0092_LIMITS: () => ADR_0092_LIMITS,
+  ABSENT_SIGNATURE_REASON: () => ABSENT_SIGNATURE_REASON
+});
 var init_dist2 = __esm(() => {
   init_client2();
   init_profile();
   init_listing();
+  init_assessment();
+  init_signature2();
+  init_freshness();
+  init_canonicalize();
   init_caip();
   init_intuition();
   init_terms();
   init_skill_version();
+  init_versioned_use();
   init_line_evidence();
+  init_erc8004_registry();
+  init_dist();
+  init_dist();
   init_declaration();
   init_probe();
+  init_host_limiter();
+  init_subject();
   init_tool_usage2();
+  init_recent();
+  init_atom_standing2();
+  init_atom_standing2();
   init_declare();
   init_arp();
   init_x402_payment();
+  init_x402_terms();
   init_endpoint_redaction();
+  init_tool_url_values();
   init_x402_local();
+  init_x402_feed2();
+  init_skill_lines_feed();
+  init_arp_usage();
+  init_agent_sieve_feed();
+  init_term_shape();
   init_registered_tools();
   init_tool_listing2();
   init_reachability_plan();
   init_domains();
   init_discover();
+  init_activity();
   init_pulse();
   init_skill_requires();
+  init_skill_domains();
   init_domain_words();
+  init_share_offer();
   init_sharing_state();
   init_published_lines();
   init_local_failures();
@@ -28034,6 +33982,7 @@ var init_dist2 = __esm(() => {
   init_share_failures();
   init_pulse_score();
   init_pulse_usage();
+  init_agent_lines();
   init_agent_pulse();
   init_usage_context();
   init_line_need();
@@ -28041,17 +33990,26 @@ var init_dist2 = __esm(() => {
   init_content_bundle();
   init_skill_review();
   init_skill_contents();
+  init_skill_needs();
   init_before_install();
+  init_skill_install();
+  init_agent_contents();
   init_outside_signals();
   init_receipt();
+  init_hire_receipt();
+  init_handshake();
   init_directory();
   init_approval();
   init_request2();
   init_mint_gas();
   init_list_tool();
+  init_tool_forms();
   init_line();
   init_category2();
+  init_proof2();
   init_chain_errors();
+  init_limits();
+  init_plan2();
   init_skills_index();
   init_sieve();
 });
@@ -28290,9 +34248,18 @@ function describe(decision) {
       out.push(`  ${line.toolUrl}  ${line.domain ?? "(no domain)"}  ${tail}`);
     }
   }
-  if (decision.x402.length > 0) {
+  const paid = decision.x402.filter(({ row }) => row.settlement !== null);
+  const refused2 = decision.x402.filter(({ row }) => row.settlement === null);
+  if (refused2.length > 0) {
+    out.push("", "refused x402 payments, public on testnet 13579 with no payment behind them:");
+    for (const { row } of refused2) {
+      const terms = row.terms === null ? "no 402 terms seen" : `refused against ${row.terms.payTo} on ${row.terms.network ?? "an unknown network"}`;
+      out.push(`  ${row.endpoint ?? `(no URL: arp line --x402 ${row.call ?? "<call id>"} --tool <url>)`}  failed  payment-refused  ${terms}`);
+    }
+  }
+  if (paid.length > 0) {
     out.push("", "paid x402 calls, public on testnet 13579 with the wallet that paid:");
-    for (const { row, answer } of decision.x402) {
+    for (const { row, answer } of paid) {
       const said = answer.answer === "failed" ? `failed  ${answer.reason ?? ""}` : "worked";
       const payer = row.settlement?.payer ?? "the payer of the transaction";
       out.push(`  ${row.endpoint ?? "(no URL: arp line --x402 <tx> --tool <url>)"}  ${said}  paid with ${row.settlement?.network ?? ""}/tx/${answer.tx}  by ${payer}`);
@@ -34844,33 +40811,33 @@ function receiptSigner() {
   if (process.env["ARP_NO_RECEIPTS"] === "1")
     return null;
   const fromEnv = process.env["ARP_RECEIPT_KEY"]?.trim();
-  let key;
+  let key3;
   const path = fromEnv !== undefined && fromEnv.length > 0 ? "" : stateFile(undefined, "receipt-key");
   if (path === "") {
     const given = fromEnv ?? "";
-    key = given.startsWith("0x") ? given : `0x${given}`;
+    key3 = given.startsWith("0x") ? given : `0x${given}`;
     console.error("ARP_RECEIPT_KEY is set. A receipt key should be able to sign receipts and nothing else " + "(ADR 0080): do not give this process a key that holds funds. Unset it to have one " + "generated instead.");
   } else if (existsSync4(path)) {
-    key = loadOrCreateKeyFile(path).key;
+    key3 = loadOrCreateKeyFile(path).key;
     ignoreOwnDirectory(path);
   } else {
     try {
-      key = loadOrCreateKeyFile(path).key;
+      key3 = loadOrCreateKeyFile(path).key;
       ignoreOwnDirectory(path);
     } catch (error) {
       console.error(`No receipt key: ${path} cannot be written (${String(error)}). ` + "Content receipts are off for this run.");
       return null;
     }
   }
-  const account = privateKeyToAccount(key);
+  const account = privateKeyToAccount(key3);
   return {
     address: account.address,
     signTypedData: (data) => account.signTypedData(data)
   };
 }
 async function listing(repo, commit) {
-  const key = `${repo}@${commit}`;
-  const cached = listings.get(key);
+  const key3 = `${repo}@${commit}`;
+  const cached = listings.get(key3);
   if (cached !== undefined && Date.now() - cached.at < LISTING_TTL_MS)
     return cached.files;
   const headers = {
@@ -34893,7 +40860,7 @@ async function listing(repo, commit) {
       continue;
     files.push({ path: entry.path, sha: entry.sha });
   }
-  listings.set(key, { at: Date.now(), files });
+  listings.set(key3, { at: Date.now(), files });
   return files;
 }
 async function raw(url) {
@@ -35372,8 +41339,8 @@ function refusal2(call2, permitted) {
     return `chain ${call2.chainId} is not testnet ${DESKTOP_CHAIN_ID}`;
   if (call2.value !== 0n)
     return `a call that sends value (${call2.value} wei) is never signed here`;
-  const same2 = (p) => getAddress(p.to) === getAddress(call2.to) && p.data.toLowerCase() === call2.data.toLowerCase();
-  if (!permitted.some(same2))
+  const same4 = (p) => getAddress(p.to) === getAddress(call2.to) && p.data.toLowerCase() === call2.data.toLowerCase();
+  if (!permitted.some(same4))
     return `this key signs only register() and the sponsor's approval, not this call to ${call2.to}`;
   return null;
 }
@@ -35587,15 +41554,15 @@ function shortPurpose(text2) {
 function describe2(label, catalogue, skills) {
   if (label === null)
     return { name: "", purpose: null, text: "", installs: null };
-  const key = keyOf2(label);
-  const skill = /[?&]skill=([^&]+)/.exec(key)?.[1];
-  const fact = skills.get(key);
-  const entry = catalogue.get(key);
+  const key3 = keyOf2(label);
+  const skill = /[?&]skill=([^&]+)/.exec(key3)?.[1];
+  const fact = skills.get(key3);
+  const entry = catalogue.get(key3);
   const full = entry?.purpose ?? fact?.description ?? null;
   return {
-    name: skill ?? entry?.title ?? key,
+    name: skill ?? entry?.title ?? key3,
     purpose: shortPurpose(full),
-    text: [key, entry?.title ?? "", full ?? ""].join(" ").toLowerCase(),
+    text: [key3, entry?.title ?? "", full ?? ""].join(" ").toLowerCase(),
     installs: fact?.installs ?? null
   };
 }
@@ -35634,12 +41601,12 @@ function collapseCopies(entries, declarationsOf) {
   const groups = new Map;
   const better = (a, b) => declarationsOf(a) !== declarationsOf(b) ? declarationsOf(a) > declarationsOf(b) : (a.about.installs ?? -1) > (b.about.installs ?? -1);
   for (const entry of entries) {
-    const key = `${entry.about.name}\x00${entry.about.purpose ?? ""}`;
-    const kept = groups.get(key);
+    const key3 = `${entry.about.name}\x00${entry.about.purpose ?? ""}`;
+    const kept = groups.get(key3);
     if (kept === undefined)
-      groups.set(key, { ...entry, copies: 1 });
+      groups.set(key3, { ...entry, copies: 1 });
     else if (better(entry, kept))
-      groups.set(key, { ...entry, copies: kept.copies + 1 });
+      groups.set(key3, { ...entry, copies: kept.copies + 1 });
     else
       kept.copies += 1;
   }
@@ -35647,13 +41614,13 @@ function collapseCopies(entries, declarationsOf) {
 }
 function cachedFor(ttlMs, load, now = Date.now) {
   const entries = new Map;
-  return (key) => {
-    const hit = entries.get(key);
+  return (key3) => {
+    const hit = entries.get(key3);
     if (hit !== undefined && now() - hit.at < ttlMs)
       return hit.value;
-    const value = load(key);
-    entries.set(key, { at: now(), value });
-    value.catch(() => entries.delete(key));
+    const value = load(key3);
+    entries.set(key3, { at: now(), value });
+    value.catch(() => entries.delete(key3));
     return value;
   };
 }
@@ -35668,18 +41635,18 @@ function mergeIndexed(matched, indexed, options) {
   const out = [];
   const taken = new Set;
   const add = (entry) => {
-    const key = options.keyOf(entry);
-    if (key !== null) {
-      if (taken.has(key))
+    const key3 = options.keyOf(entry);
+    if (key3 !== null) {
+      if (taken.has(key3))
         return;
-      taken.add(key);
+      taken.add(key3);
     }
     out.push(entry);
   };
   for (const entry of matched)
     if (options.leads(entry))
       add(entry);
-  indexed.forEach(({ key }, index2) => add(options.held(key) ?? options.make(index2)));
+  indexed.forEach(({ key: key3 }, index2) => add(options.held(key3) ?? options.make(index2)));
   for (const entry of matched)
     add(entry);
   return out;
@@ -35690,7 +41657,7 @@ var init_tool_search = __esm(() => {
 });
 
 // ../mcp/src/desktop/file-category.ts
-function isRecord2(value) {
+function isRecord4(value) {
   return typeof value === "object" && value !== null;
 }
 async function fileCategory(args, deps) {
@@ -35719,15 +41686,15 @@ async function submitCategory(request, deps) {
     return { error: "ARP's sponsor is not reachable, so the category was not filed." };
   }
   const answer = await response.json().catch(() => null);
-  if (response.ok && isRecord2(answer) && typeof answer["label"] === "string") {
+  if (response.ok && isRecord4(answer) && typeof answer["label"] === "string") {
     return {
       filed: answer["label"],
       new_category: answer["newCategory"] === true,
       written: answer["created"] === true
     };
   }
-  const rule = isRecord2(answer) && typeof answer["rule"] === "string" ? answer["rule"] : "unknown";
-  const detail = isRecord2(answer) && typeof answer["error"] === "string" ? answer["error"] : `HTTP ${response.status}`;
+  const rule = isRecord4(answer) && typeof answer["rule"] === "string" ? answer["rule"] : "unknown";
+  const detail = isRecord4(answer) && typeof answer["error"] === "string" ? answer["error"] : `HTTP ${response.status}`;
   return { refused: rule, detail };
 }
 
@@ -35945,10 +41912,12 @@ async function approveSponsor(config, agent, ref, approval) {
   await agent.send({ to: next.to, data: next.data, value: BigInt(next.value), chainId: DESKTOP_CHAIN_ID }, [approval]);
 }
 async function writeLine(config, agent, asked) {
-  const input = asked.payment === undefined ? asked : { ...asked, toolUrl: redactEndpointUrl(asked.toolUrl) };
+  const input = asked.payment === undefined && asked.refusal === undefined ? asked : { ...asked, toolUrl: redactEndpointUrl(asked.toolUrl) };
   if (input.payment !== undefined && input.terms === undefined)
     throw new Error("a line with a payment names the terms it paid against");
   const terms = input.payment === undefined ? null : input.terms ?? null;
+  const refusedTerms = input.refusal?.terms ?? null;
+  const signedTerms = terms ?? (refusedTerms === null ? null : { ...refusedTerms, payTo: `${refusedTerms.network}:${refusedTerms.payTo}` });
   const state = await ensureAgent(config, agent);
   const ref = { agentRegistry: registryRef(config), agentId: state.agentId };
   await ensureIdentity(config, state);
@@ -35980,7 +41949,7 @@ async function writeLine(config, agent, asked) {
   const wait2 = config.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
   const deadline = Date.now() + (config.indexerWaitMs ?? 120000);
   let approved = false;
-  let version5 = input.payment === undefined && input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
+  let version5 = input.payment === undefined && input.refusal === undefined && input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
   let withReceipt = true;
   const backing = () => version5 === "" || !withReceipt ? null : receiptOver(config, tool, version5, agent.address);
   for (;; ) {
@@ -35993,12 +41962,12 @@ async function writeLine(config, agent, asked) {
       outcome: input.outcome,
       reason: input.reason ?? "",
       payment: input.payment === undefined ? "" : paymentAtomLabel(input.payment),
-      endpoint: input.payment === undefined ? "" : input.toolUrl,
+      endpoint: input.payment === undefined && input.refusal === undefined ? "" : input.toolUrl,
       need: input.need ?? "",
-      payTo: terms?.payTo ?? "",
-      asset: terms?.asset ?? "",
-      price: terms?.price ?? "",
-      termsAt: terms?.receivedAt ?? 0,
+      payTo: signedTerms?.payTo ?? "",
+      asset: signedTerms?.asset ?? "",
+      price: signedTerms?.price ?? "",
+      termsAt: signedTerms?.receivedAt ?? 0,
       version: version5,
       evidence: receipt === null ? "" : contentReceiptHash(receipt.receipt, receipt.chainId),
       nonce: keccak256(stringToBytes(`line-${tool}-${Date.now()}`)),
@@ -36258,12 +42227,15 @@ function lineNetworks(env = process.env) {
 function lineFromArgs(args, env = process.env) {
   if (args.parent === undefined !== (args.why === undefined))
     return new Error("--parent and --why go together");
-  if (args.paymentTx === undefined !== (args.network === undefined))
+  const refused2 = args.reason === PAYMENT_REFUSED;
+  if (refused2 && args.paymentTx !== undefined)
+    return new Error("--reason payment-refused names no payment: nothing settled");
+  if (!refused2 && args.paymentTx === undefined !== (args.network === undefined))
     return new Error("--payment-tx and --network go together");
   if (args.network !== undefined && chainIdOfNetwork(args.network) === null) {
     return new Error("--network is a CAIP-2 EVM network, such as eip155:8453 for Base");
   }
-  if (args.network !== undefined) {
+  if (args.network !== undefined && !refused2) {
     let networks;
     try {
       networks = lineNetworks(env);
@@ -36282,9 +42254,9 @@ function lineFromArgs(args, env = process.env) {
     return new Error(`--reason ${args.reason} is about a paid call: it takes --payment-tx and --network`);
   }
   let toolUrl = args.toolUrl;
-  if (args.paymentTx !== undefined) {
+  if (args.paymentTx !== undefined || refused2) {
     if (!isExactEndpointUrl(args.toolUrl)) {
-      return new Error("with --payment-tx, --tool is the exact URL you paid, scheme included, as you called it");
+      return new Error(refused2 ? "with --reason payment-refused, --tool is the exact URL you called, scheme included" : "with --payment-tx, --tool is the exact URL you paid, scheme included, as you called it");
     }
     try {
       toolUrl = redactEndpointUrl(args.toolUrl);
@@ -36299,7 +42271,7 @@ function lineFromArgs(args, env = process.env) {
   if (!isUsageOutcome2(args.outcome))
     return new Error("--outcome must be worked or failed");
   if (args.reason !== undefined && !isUsageReason2(args.reason)) {
-    return new Error(`--reason must be one of ${USAGE_REASONS2.join(", ")}`);
+    return new Error(`--reason must be one of ${USAGE_REASONS.join(", ")}`);
   }
   if (args.reason !== undefined && args.outcome !== "failed")
     return new Error("a reason only follows --outcome failed");
@@ -36309,16 +42281,16 @@ function lineFromArgs(args, env = process.env) {
     return new Error("--with follows --outcome worked; a failure takes --needs");
   const need = args.needs ?? args.with;
   if (need !== undefined) {
-    const problem = needShapeProblem2({ need, outcome: args.outcome, reason: args.reason ?? "" });
+    const problem = needShapeProblem({ need, outcome: args.outcome, reason: args.reason ?? "" });
     if (problem !== null)
       return new Error(problem);
-    if (args.paymentTx !== undefined)
-      return new Error("--needs and --with name a skill's word; a paid endpoint has no SKILL.md");
+    if (args.paymentTx !== undefined || refused2)
+      return new Error("--needs and --with name a skill's word; an x402 endpoint has no SKILL.md");
   }
   let version5 = null;
   if (args.skillDir !== undefined) {
-    if (args.paymentTx !== undefined)
-      return new Error("--skill-dir names a skill's files; a paid endpoint has none");
+    if (args.paymentTx !== undefined || refused2)
+      return new Error("--skill-dir names a skill's files; an x402 endpoint has none");
     if (skillRefFromUrl(toolUrl) === null)
       return new Error("--skill-dir follows a skill URL, https://github.com/<owner>/<repo>?skill=<name>");
     version5 = skillDirectoryDigest(args.skillDir);
@@ -36332,17 +42304,23 @@ function lineFromArgs(args, env = process.env) {
     ...args.reason === undefined ? {} : { reason: args.reason },
     ...args.parent === undefined || args.why === undefined ? {} : { newDomain: { parent: args.parent, why: args.why.trim() } },
     ...args.paymentTx === undefined || args.network === undefined ? {} : { payment: { network: args.network, txHash: args.paymentTx.toLowerCase() } },
-    ...terms === null ? {} : { terms },
+    ...terms === null || refused2 ? {} : { terms },
+    ...refused2 ? { refusal: terms === null || args.network === undefined ? {} : { terms: { ...terms, network: args.network } } } : {},
     ...need === undefined ? {} : { need },
     ...version5 === null ? {} : { version: version5 }
   };
 }
 function termsFromArgs(args) {
   const given = [args.payTo, args.asset, args.price, args.termsAt];
-  if (args.paymentTx === undefined) {
+  if (args.reason === PAYMENT_REFUSED && args.paymentTx === undefined) {
+    if (given.every((value) => value === undefined) && args.network === undefined)
+      return null;
+    if (given.some((value) => value === undefined) || args.network === undefined) {
+      return new Error(`with --reason payment-refused, name the terms it was refused against with all of --network ${TERMS_FLAGS.join(" ")}, or none`);
+    }
+  } else if (args.paymentTx === undefined) {
     return given.every((value) => value === undefined) ? null : new Error(`${TERMS_FLAGS.join(", ")} follow --payment-tx`);
-  }
-  if (given.some((value) => value === undefined)) {
+  } else if (given.some((value) => value === undefined)) {
     return new Error(`with --payment-tx, name the terms the 402 gave and you paid against: ${TERMS_FLAGS.join(" ")}`);
   }
   const { payTo, asset, price, termsAt } = args;
@@ -36367,6 +42345,8 @@ function termsFromPayment(payment, receivedAt) {
   return { payTo: only.payTo, asset: only.asset, price: only.amount, receivedAt };
 }
 function x402LineInput(row, given, answer, env = process.env) {
+  if (row.outcome === "payment_refused")
+    return refusedLineInput(row, given, answer, env);
   if (row.settlement === null)
     return new Error("this call settled no payment");
   const toolUrl = given.toolUrl ?? row.endpoint;
@@ -36389,6 +42369,24 @@ function x402LineInput(row, given, answer, env = process.env) {
     return input;
   const { terms: _placeholder, ...rest } = input;
   return { ...rest, termsFromPaymentAt: startedAt };
+}
+function refusedLineInput(row, given, answer, env) {
+  if (given.outcome !== undefined && given.outcome !== "failed" || given.reason !== undefined && given.reason !== PAYMENT_REFUSED) {
+    return new Error("this call's payment was refused: its line is --outcome failed --reason payment-refused, and nothing else");
+  }
+  if (answer?.answer === "no")
+    return new Error("the person declined this line");
+  const toolUrl = given.toolUrl ?? row.endpoint;
+  if (toolUrl === null)
+    return new Error("the call named no URL: add --tool <the exact URL you called>");
+  const terms = row.terms?.network === undefined ? null : row.terms;
+  return lineFromArgs({
+    toolUrl,
+    outcome: "failed",
+    domain: given.domain,
+    reason: PAYMENT_REFUSED,
+    ...terms === null ? {} : { network: terms.network, payTo: terms.payTo, asset: terms.asset, price: terms.price, termsAt: String(terms.termsAt) }
+  }, env);
 }
 function matchesTerms(payment, terms) {
   return payment.transfers.some((transfer) => transfer.payTo.toLowerCase() === terms.payTo.toLowerCase() && transfer.asset.toLowerCase() === terms.asset.toLowerCase() && BigInt(transfer.amount) >= BigInt(terms.price));
@@ -36435,6 +42433,8 @@ async function writeLineChecked(steps, input) {
     const { termsFromPaymentAt: _derived, ...signed } = line;
     line = signed;
   }
+  if (input.refusal !== undefined && !isExactEndpointUrl(input.toolUrl))
+    throw new Error(`${input.toolUrl} is not the exact http(s) URL that was called`);
   if (line.domain !== undefined) {
     const domain = normaliseCategoryLabel(line.domain);
     const resolved = await steps.isCategory(domain) ? null : await steps.resolve?.(domain);
@@ -36736,8 +42736,8 @@ var init_tools = __esm(() => {
           },
           reason: {
             type: "string",
-            enum: ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"],
-            description: "Optional, with `outcome: failed`. Why it failed; one more paid triple per tool. An agent that can " + "supply what was missing is not told this failure concerns it. `no-delivery`: paid, the seller " + "answered, nothing usable. `timed-out`: you stopped waiting before any response. `proof-only`: the " + "payment's proof came back, the result did not. The last two are your side of the call and never " + "count against the tool."
+            enum: ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only", "payment-refused"],
+            description: "Optional, with `outcome: failed`. Why it failed; one more paid triple per tool. An agent that can " + "supply what was missing is not told this failure concerns it. `no-delivery`: paid, the seller " + "answered, nothing usable. `timed-out`: you stopped waiting before any response. `proof-only`: the " + "payment's proof came back, the result did not. Those two are your side of the call and never " + "count against the tool. `payment-refused`: an x402 payment was refused before it settled; ARP's x402 " + "feed counts it apart, never as a failure."
           },
           needs: {
             type: "string",
@@ -37217,7 +43217,7 @@ function needOf(args) {
   const need = needs ?? withName;
   if (need === undefined)
     return { need: undefined };
-  const problem = needShapeProblem2({
+  const problem = needShapeProblem({
     need,
     outcome,
     reason: typeof reason === "string" ? reason : ""
@@ -37239,8 +43239,8 @@ async function needProblemInSkill(toolUrl, need, reason, source = defaultSource(
   const markdown = await source.file(ref.repo, resolved.path);
   if (markdown === null)
     return `the skill's SKILL.md could not be read, so "${need}" is not planned`;
-  const kind = typeof reason === "string" ? needKindOfReason2(reason) : null;
-  return publishableNeed2(need, markdown, kind ?? undefined) === null ? `the skill's SKILL.md does not name "${need}", so it is not planned` : null;
+  const kind = typeof reason === "string" ? needKindOfReason(reason) : null;
+  return publishableNeed(need, markdown, kind ?? undefined) === null ? `the skill's SKILL.md does not name "${need}", so it is not planned` : null;
 }
 function defaultSource() {
   const token = process.env["GITHUB_TOKEN"]?.trim();
@@ -37321,7 +43321,7 @@ async function declareUsed2(id, args) {
   }
   const reason = args["reason"];
   if (reason !== undefined && !isUsageReason2(reason)) {
-    return fail(id, -32602, `reason, when given, must be one of ${USAGE_REASONS2.join(", ")}`);
+    return fail(id, -32602, `reason, when given, must be one of ${USAGE_REASONS.join(", ")}`);
   }
   if (reason !== undefined && outcome !== "failed") {
     return fail(id, -32602, "a reason only follows outcome: failed");
@@ -37433,9 +43433,9 @@ async function declareUsed2(id, args) {
   }
   const calls = [...plan.calls, ...qualifiers];
   const totalValue = calls.reduce((sum, call2) => sum + call2.value, 0n);
-  const refused = overBudget(totalValue);
-  if (refused !== null)
-    return text(id, refused);
+  const refused2 = overBudget(totalValue);
+  if (refused2 !== null)
+    return text(id, refused2);
   return text(id, {
     ...serialiseDeclarePlan({
       ...plan,
@@ -41021,13 +47021,13 @@ function bindingChain(client) {
   const owners = new Map;
   return {
     ownerOf: ({ chainId: chainId2, registry, agentId }) => {
-      const key = `${chainId2}:${registry.toLowerCase()}:${agentId}`;
-      const known = owners.get(key);
+      const key3 = `${chainId2}:${registry.toLowerCase()}:${agentId}`;
+      const known = owners.get(key3);
       if (known !== undefined)
         return known;
       const asked = client.readContract({ address: registry, abi: OWNER_ABI, functionName: "ownerOf", args: [agentId] });
-      owners.set(key, asked);
-      asked.catch(() => owners.delete(key));
+      owners.set(key3, asked);
+      asked.catch(() => owners.delete(key3));
       return asked;
     },
     verifyMessage: async ({ address, message, signature }) => await verifyMessage3({ address, message, signature }).catch(() => false) || client.verifyMessage({ address, message, signature })
@@ -41043,15 +47043,15 @@ var init_binding_chain = __esm(() => {
 function lineWordIds(found2) {
   const id = (word) => found2.get(word) ?? NO_ATOM;
   return {
-    hasOutcome: id(HAS_OUTCOME_LABEL2),
-    because: id(BECAUSE_LABEL2),
-    needs: id(NEEDS_LABEL2),
-    with: id(WITH_LABEL2)
+    hasOutcome: id(HAS_OUTCOME_LABEL),
+    because: id(BECAUSE_LABEL),
+    needs: id(NEEDS_LABEL),
+    with: id(WITH_LABEL)
   };
 }
 function lineWordAtomIds(graphqlUrl, find = findToolAtoms) {
-  known ??= find([HAS_OUTCOME_LABEL2, BECAUSE_LABEL2], { graphqlUrl }).then((found2) => {
-    if (!found2.has(HAS_OUTCOME_LABEL2) || !found2.has(BECAUSE_LABEL2))
+  known ??= find([HAS_OUTCOME_LABEL, BECAUSE_LABEL], { graphqlUrl }).then((found2) => {
+    if (!found2.has(HAS_OUTCOME_LABEL) || !found2.has(BECAUSE_LABEL))
       known = null;
     const { hasOutcome, because } = lineWordIds(found2);
     return { hasOutcome, because };
@@ -41064,7 +47064,7 @@ function lineWordAtomIds(graphqlUrl, find = findToolAtoms) {
 var LINE_WORDS, NO_ATOM, known = null;
 var init_line_words = __esm(() => {
   init_dist2();
-  LINE_WORDS = [HAS_OUTCOME_LABEL2, BECAUSE_LABEL2, NEEDS_LABEL2, WITH_LABEL2];
+  LINE_WORDS = [HAS_OUTCOME_LABEL, BECAUSE_LABEL, NEEDS_LABEL, WITH_LABEL];
   NO_ATOM = `0x${"0".repeat(64)}`;
 });
 
@@ -41147,9 +47147,9 @@ async function readNode(endpoint, createdAt, deps = {}) {
   } catch {
     return { answers: true, why: "not_json", offer: null };
   }
-  if (!isObject2(body))
+  if (!isObject3(body))
     return { answers: true, why: "not_an_object", offer: null };
-  const offered = isObject2(body["offer"]) ? body["offer"] : {};
+  const offered = isObject3(body["offer"]) ? body["offer"] : {};
   const description = shortText(offered["description"]);
   const input = shortText(offered["input"]);
   const output = shortText(offered["output"]);
@@ -41550,8 +47550,8 @@ async function agentsForDomain(domain) {
   });
   const checked = new Map;
   const controls = (atom, wallet) => {
-    const key = `${atom}:${wallet}`.toLowerCase();
-    const known2 = checked.get(key);
+    const key3 = `${atom}:${wallet}`.toLowerCase();
+    const known2 = checked.get(key3);
     if (known2 !== undefined)
       return known2;
     const answer = walletControlsSubject(atom, wallet, {
@@ -41561,7 +47561,7 @@ async function agentsForDomain(domain) {
       knownRegistries: knownRegistries(),
       resolveStrict: (ref) => resolveAgentAtom(ref, { graphqlUrl: GRAPHQL, controllersOf })
     }).catch(() => "unknown");
-    checked.set(key, answer);
+    checked.set(key3, answer);
     return answer;
   };
   const moving = (wallets) => wallets < WALLETS_TO_MOVE ? 0 : wallets;
@@ -41626,7 +47626,7 @@ async function agentsForDomain(domain) {
 var REGISTRY_ABI, MAX_LINES = 10, MAX_PROBED = 3, PROBE_TIMEOUT_MS = 5000, chainClient = () => createPublicClient({ transport: http2(RPC) }), knownRegistries = () => {
   const own = record.arp?.identityRegistry;
   return own === undefined ? [] : [own];
-}, MAX_OFFER_FIELD = 500, shortText = (value) => typeof value === "string" && value.length > 0 && value.length <= MAX_OFFER_FIELD ? value.replace(/[\u0000-\u001f\u007f]+/g, " ") : null, isObject2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value), NEW_NAME_WAIT_SECONDS = 60, NEW_ADDRESS_MS, RETRY_DELAY_MS = 1000, nameNotFound = (error) => error instanceof Error && /ENOTFOUND|ENODATA|EAI_NONAME/.test(`${error.code ?? ""} ${error.message}`), MAX_OFFERS_READ = 10, lineWordPair = () => lineWordAtomIds(GRAPHQL), SIEVE, SIEVE_HERE, RUNGS;
+}, MAX_OFFER_FIELD = 500, shortText = (value) => typeof value === "string" && value.length > 0 && value.length <= MAX_OFFER_FIELD ? value.replace(/[\u0000-\u001f\u007f]+/g, " ") : null, isObject3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value), NEW_NAME_WAIT_SECONDS = 60, NEW_ADDRESS_MS, RETRY_DELAY_MS = 1000, nameNotFound = (error) => error instanceof Error && /ENOTFOUND|ENODATA|EAI_NONAME/.test(`${error.code ?? ""} ${error.message}`), MAX_OFFERS_READ = 10, lineWordPair = () => lineWordAtomIds(GRAPHQL), SIEVE, SIEVE_HERE, RUNGS;
 var init_agents = __esm(() => {
   init_dist2();
   init__esm();
@@ -42100,19 +48100,19 @@ function isNotFetchable(label) {
 function isOnlyASkillsRepository(label, declarations) {
   if (label === null || (declarations ?? 0) > 0)
     return false;
-  const key = keyOf2(label);
-  return SKILL_REPOSITORIES.has(key) && !CATALOGUE.has(key);
+  const key3 = keyOf2(label);
+  return SKILL_REPOSITORIES.has(key3) && !CATALOGUE.has(key3);
 }
 function requiresFor(label) {
   if (label === null)
     return {};
   if (isNotFetchable(label))
     return { not_fetchable: true };
-  const key = keyOf2(label);
-  const hit = REQUIRES.get(key);
+  const key3 = keyOf2(label);
+  const hit = REQUIRES.get(key3);
   if (hit !== undefined)
     return { requires: hit };
-  return key.includes("?skill=") && !READ.has(key) ? { file_not_read: true } : {};
+  return key3.includes("?skill=") && !READ.has(key3) ? { file_not_read: true } : {};
 }
 function seedFor(label) {
   const hit = label === null ? undefined : CATALOGUE.get(keyOf2(label));
@@ -42209,7 +48209,7 @@ async function findTools(id, args) {
     })),
     ...registeredRows
   ];
-  const described = rows.filter((row) => !isGone(row.label) && !isOnlyASkillsRepository(row.label, row.declarations)).map((row) => ({ row, about: describe2(row.label, CATALOGUE, SKILLS) }));
+  const described = rows.filter((row) => !isGone(row.label) && !isOnlyASkillsRepository(row.label, row.declarations)).map((row) => ({ row, about: describe2(row.label, CATALOGUE, SKILLS2) }));
   const matched = query === null ? described : described.map((entry) => ({ ...entry, ...matchOf(query, entry.about) })).filter((entry) => entry.score > 0).map((entry) => ({ ...entry, rank: rankOf(entry.score, entry.row.declarations ?? 0) })).sort((a, b) => Number(isNotFetchable(a.row.label)) - Number(isNotFetchable(b.row.label)) || a.missed - b.missed || b.rank - a.rank);
   const index2 = query === null || domainRaw !== undefined || SKILLS_INDEX === null ? null : await readIndex(query);
   const byKey = new Map(described.filter((entry) => entry.row.label !== null).map((entry) => [keyOf2(entry.row.label ?? ""), entry]));
@@ -42221,17 +48221,17 @@ async function findTools(id, args) {
   }));
   const searched = index2 === null ? found2 : mergeIndexed(found2, indexed, {
     keyOf: (entry) => entry.row.label === null ? null : keyOf2(entry.row.label),
-    held: (key) => {
-      const hit = byKey.get(key);
+    held: (key3) => {
+      const hit = byKey.get(key3);
       return hit === undefined ? undefined : { row: hit.row, about: hit.about, missed: 0 };
     },
     make: (at) => {
-      const { key, skill } = indexed[at] ?? { key: "", skill: null };
-      const about = describe2(key, CATALOGUE, SKILLS);
+      const { key: key3, skill } = indexed[at] ?? { key: "", skill: null };
+      const about = describe2(key3, CATALOGUE, SKILLS2);
       return {
         row: {
           tool_atom_id: null,
-          label: key,
+          label: key3,
           provenance: "skills.sh",
           title: null,
           purpose: null,
@@ -42305,7 +48305,7 @@ async function findTools(id, args) {
     }))
   });
 }
-var CATALOGUE, ABOUT, SKILLS, GONE, REQUIRES, READ, NOT_FETCHABLE, SKILL_REPOSITORIES, LISTINGS_TTL_MS = 60000, readListings, readIndex;
+var CATALOGUE, ABOUT, SKILLS2, GONE, REQUIRES, READ, NOT_FETCHABLE, SKILL_REPOSITORIES, LISTINGS_TTL_MS = 60000, readListings, readIndex;
 var init_find_tools = __esm(() => {
   init_tools2();
   init_skill_facts();
@@ -42320,7 +48320,7 @@ var init_find_tools = __esm(() => {
     tool
   ]));
   ABOUT = skill_requires_default.about;
-  SKILLS = new Map(Object.entries(skill_facts_default.facts).map(([label, fact]) => [
+  SKILLS2 = new Map(Object.entries(skill_facts_default.facts).map(([label, fact]) => [
     keyOf2(label),
     { ...fact, description: ABOUT[label] ?? fact.description }
   ]));
@@ -42331,9 +48331,9 @@ var init_find_tools = __esm(() => {
   ]));
   READ = new Set(skill_requires_default.read.map(keyOf2));
   NOT_FETCHABLE = new Set(skill_requires_default.not_fetchable.map(keyOf2));
-  SKILL_REPOSITORIES = new Set([...SKILLS.keys(), ...NOT_FETCHABLE].map((key) => key.split("?skill=")[0] ?? key));
-  readListings = cachedFor(LISTINGS_TTL_MS, (key) => {
-    const { order, curveId } = JSON.parse(key);
+  SKILL_REPOSITORIES = new Set([...SKILLS2.keys(), ...NOT_FETCHABLE].map((key3) => key3.split("?skill=")[0] ?? key3));
+  readListings = cachedFor(LISTINGS_TTL_MS, (key3) => {
+    const { order, curveId } = JSON.parse(key3);
     const curve = curveId === undefined ? {} : { curveId };
     return Promise.all([
       listTools2({ graphqlUrl: GRAPHQL, order, ...curve }),
@@ -42534,7 +48534,7 @@ function diskListingCache(directory2, now = Date.now) {
       if (!isStored2(stored))
         return null;
       const age = now() - Date.parse(stored.readAt);
-      if (!(age >= 0 && age < DAY_MS2))
+      if (!(age >= 0 && age < DAY_MS3))
         return null;
       const listing2 = {
         rootTreeId: stored.rootTreeId,
@@ -42564,24 +48564,24 @@ function diskListingCache(directory2, now = Date.now) {
 function memoryFileCache(now = Date.now) {
   const kept2 = new Map;
   return {
-    get(key) {
-      const entry = kept2.get(key);
+    get(key3) {
+      const entry = kept2.get(key3);
       if (entry === undefined)
         return;
       if (now() - entry.at >= FILE_TTL_MS) {
-        kept2.delete(key);
+        kept2.delete(key3);
         return;
       }
       return entry.text;
     },
-    set(key, text2) {
+    set(key3, text2) {
       if (kept2.size >= MAX_FILES_KEPT)
-        kept2.delete(kept2.keys().next().value ?? key);
-      kept2.set(key, { at: now(), text: text2 });
+        kept2.delete(kept2.keys().next().value ?? key3);
+      kept2.set(key3, { at: now(), text: text2 });
     }
   };
 }
-var DAY_MS2 = 86400000, MAX_FILES2 = 20000, isStored2 = (value) => {
+var DAY_MS3 = 86400000, MAX_FILES2 = 20000, isStored2 = (value) => {
   if (typeof value !== "object" || value === null)
     return false;
   const row = value;
@@ -42637,10 +48637,10 @@ function createSearchGate(options) {
     });
   };
   return {
-    async run(key, task, stop, waitMs) {
+    async run(key3, task, stop, waitMs) {
       if (stop.aborted)
         return { error: CANCELLED };
-      let shared2 = inFlight.get(key);
+      let shared2 = inFlight.get(key3);
       if (shared2 === undefined) {
         const controller = new AbortController;
         const outcome = (async () => {
@@ -42655,10 +48655,10 @@ function createSearchGate(options) {
           }
         })();
         const entry = { outcome, callers: 0, stop: controller };
-        inFlight.set(key, entry);
+        inFlight.set(key3, entry);
         outcome.finally(() => {
-          if (inFlight.get(key) === entry)
-            inFlight.delete(key);
+          if (inFlight.get(key3) === entry)
+            inFlight.delete(key3);
         });
         shared2 = entry;
       }
@@ -42669,8 +48669,8 @@ function createSearchGate(options) {
         onStop = () => {
           joined.callers -= 1;
           if (joined.callers === 0) {
-            if (inFlight.get(key) === joined)
-              inFlight.delete(key);
+            if (inFlight.get(key3) === joined)
+              inFlight.delete(key3);
             joined.stop.abort();
           }
           resolve3({ error: CANCELLED });
@@ -42939,7 +48939,7 @@ function factsOf(pulse, copies) {
   if (pulse.status !== "read") {
     return { ...base2, ...pulse.status === "ambiguous" ? { paths: pulse.paths } : {}, read: "not read, so what it needs is unknown" };
   }
-  const same2 = (copies.get(pulse.contentId) ?? []).filter((other) => other.source !== pulse.source);
+  const same4 = (copies.get(pulse.contentId) ?? []).filter((other) => other.source !== pulse.source);
   return {
     ...base2,
     content_id: pulse.contentId,
@@ -42959,7 +48959,7 @@ function factsOf(pulse, copies) {
     runs: bounded2(pulse.requires.runs),
     ...pulse.runsAbsentFiles.length === 0 ? {} : { runs_files_not_in_its_repository: bounded2(pulse.runsAbsentFiles) },
     ...pulse.repository === null ? {} : { repository: pulse.repository },
-    ...same2.length === 0 ? {} : { same_content_in: same2.map((other) => ({ source: other.source, installs: other.installsText })) },
+    ...same4.length === 0 ? {} : { same_content_in: same4.map((other) => ({ source: other.source, installs: other.installsText })) },
     ...pulse.differsAt.length === 0 ? {} : { other_files_with_this_name: pulse.differsAt }
   };
 }
@@ -42980,18 +48980,18 @@ async function agentsPart(domain, phrases) {
   ]);
   return { agents: { ...declared, ...offers } };
 }
-async function pulse(id, args, budget = PULSE_BUDGET) {
+async function pulse(id, args, budget2 = PULSE_BUDGET) {
   const call2 = openCall();
   try {
-    return await answer(id, args, budget, call2.signal);
+    return await answer(id, args, budget2, call2.signal);
   } finally {
     call2.end();
   }
 }
-async function answer(id, args, budget, cancelled) {
+async function answer(id, args, budget2, cancelled) {
   const started = Date.now();
-  const left = () => budget.totalMs - (Date.now() - started);
-  const stop = AbortSignal.any([cancelled, AbortSignal.timeout(budget.totalMs)]);
+  const left = () => budget2.totalMs - (Date.now() - started);
+  const stop = AbortSignal.any([cancelled, AbortSignal.timeout(budget2.totalMs)]);
   const query = args["query"];
   const given = args["search_output"];
   const phrasesRaw = args["queries"];
@@ -43006,7 +49006,7 @@ async function answer(id, args, budget, cancelled) {
   const domainRaw = args["domain"];
   const askedDomain = typeof domainRaw === "string" && domainRaw.trim() !== "" ? domainRaw.trim().toLowerCase() : null;
   const constraints = readConstraints(args["constraints"]);
-  const agentsWithin = (domain2) => within(agentsPart(domain2, phrases), Math.min(budget.agentsMs, left()), stop).catch(() => ({
+  const agentsWithin = (domain2) => within(agentsPart(domain2, phrases), Math.min(budget2.agentsMs, left()), stop).catch(() => ({
     agents: null,
     agents_note: "the agents could not be read in time"
   }));
@@ -43019,8 +49019,8 @@ async function answer(id, args, budget, cancelled) {
   } else {
     const firstDownload = VENDORED === null && !searchIsCached();
     const [head, ...rest] = phrases;
-    const first = firstDownload && head !== undefined ? [await search(head, budget.searchMs, stop, true)] : [];
-    const others = await Promise.all((firstDownload ? rest : phrases).map((phrase) => search(phrase, budget.searchMs, stop)));
+    const first = firstDownload && head !== undefined ? [await search(head, budget2.searchMs, stop, true)] : [];
+    const others = await Promise.all((firstDownload ? rest : phrases).map((phrase) => search(phrase, budget2.searchMs, stop)));
     const found2 = [...first, ...others];
     found2.forEach((entry, at) => {
       const phrase = phrases[at] ?? "";
@@ -43110,7 +49110,7 @@ async function answer(id, args, budget, cancelled) {
   };
   let usageRead = true;
   try {
-    await within(readRecord2(), left() - budget.agentsMs - budget.filesMs, stop);
+    await within(readRecord2(), left() - budget2.agentsMs - budget2.filesMs, stop);
   } catch (error) {
     usageRead = false;
     console.error(`arp_pulse: usage not read: ${loggable(error, error instanceof Error ? error.message : String(error))}`);
@@ -43156,7 +49156,7 @@ async function answer(id, args, budget, cancelled) {
   };
   const ordered = results.map((result2, order) => ({ result: result2, order })).sort((a, b) => scored ? scoreOf(b.result).score - scoreOf(a.result).score || a.order - b.order : workedHere(b.result) - workedHere(a.result) || a.order - b.order).map(({ result: result2 }) => result2);
   const token = process.env["GITHUB_TOKEN"];
-  const filesStop = AbortSignal.any([stop, AbortSignal.timeout(Math.max(0, left() - budget.agentsMs))]);
+  const filesStop = AbortSignal.any([stop, AbortSignal.timeout(Math.max(0, left() - budget2.agentsMs))]);
   const source = githubPulseSource({
     ...token === undefined ? { withRepository: false } : { token },
     signal: filesStop,
@@ -43771,19 +49771,28 @@ var init_tool_thing2 = __esm(() => {
 var USAGE_OUTCOMES3, HAS_OUTCOME_LABEL3 = "has outcome", USAGE_REASONS3, BECAUSE_LABEL3 = "because", BUYER_SIDE_REASONS2, PAID_REASONS2;
 var init_usage_words2 = __esm(() => {
   USAGE_OUTCOMES3 = ["worked", "failed"];
-  USAGE_REASONS3 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"];
+  USAGE_REASONS3 = [
+    "missing-key",
+    "missing-program",
+    "missing-file",
+    "not-the-right-tool",
+    "no-delivery",
+    "timed-out",
+    "proof-only",
+    "payment-refused"
+  ];
   BUYER_SIDE_REASONS2 = new Set(["timed-out", "proof-only"]);
   PAID_REASONS2 = new Set(["no-delivery", "proof-only"]);
 });
 
 // ../../packages/protocol/src/skill-version.ts
 function digestOfVersionLabel2(label) {
-  const match = label === null || label === undefined ? null : LABEL2.exec(label);
+  const match = label === null || label === undefined ? null : LABEL3.exec(label);
   return match === null ? null : `0x${match[1]}`;
 }
-var LABEL2;
+var LABEL3;
 var init_skill_version2 = __esm(() => {
-  LABEL2 = /^sha256:([0-9a-f]{64})$/;
+  LABEL3 = /^sha256:([0-9a-f]{64})$/;
 });
 
 // ../../packages/protocol/src/sources/intuition/terms.ts
@@ -43817,7 +49826,7 @@ async function getPulseUsage2(toolAtomIds, config) {
     timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
   });
   const limit = Math.min(config.limit ?? DEFAULT_LIMIT4, DEFAULT_LIMIT4);
-  const key = (id) => id.toLowerCase();
+  const key3 = (id) => id.toLowerCase();
   const empty = () => ({
     declarations: [],
     agents: 0,
@@ -43830,19 +49839,19 @@ async function getPulseUsage2(toolAtomIds, config) {
     byOthers: [],
     truncated: false
   });
-  const out = new Map(toolAtomIds.map((id) => [key(id), empty()]));
+  const out = new Map(toolAtomIds.map((id) => [key3(id), empty()]));
   if (toolAtomIds.length === 0)
     return out;
-  const edgeRows = rowsOf3(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, version: config.version, limit }));
-  const wanted = new Set(toolAtomIds.map(key));
+  const edgeRows = rowsOf4(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, version: config.version, limit }));
+  const wanted = new Set(toolAtomIds.map(key3));
   const edges = new Map;
-  const NESTED_CAP = 100;
+  const NESTED_CAP2 = 100;
   let truncated = edgeRows.length >= limit;
   for (const row of edgeRows) {
     const tripleId = readString(row, "term_id");
     const versioned = versionOf2(row, config.version);
     const tool = versioned?.tool ?? readString(row, "object_id");
-    if (versioned === null && config.version !== undefined && !wanted.has(key(tool ?? "")))
+    if (versioned === null && config.version !== undefined && !wanted.has(key3(tool ?? "")))
       continue;
     const writer = readString(row, "creator_id");
     const subject = readRecord(row, "subject");
@@ -43861,30 +49870,30 @@ async function getPulseUsage2(toolAtomIds, config) {
       outcomes: [],
       lines: []
     });
-    const declarers = new Map([[key(writer), declaration(writer, readString(row, "created_at"))]]);
+    const declarers = new Map([[key3(writer), declaration(writer, readString(row, "created_at"))]]);
     const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
-    if (holders.length >= NESTED_CAP)
+    if (holders.length >= NESTED_CAP2)
       truncated = true;
     for (const holder of holders) {
       const wallet = readString(holder, "account_id");
-      if (wallet !== null && !declarers.has(key(wallet)))
-        declarers.set(key(wallet), declaration(wallet, null));
+      if (wallet !== null && !declarers.has(key3(wallet)))
+        declarers.set(key3(wallet), declaration(wallet, null));
     }
-    edges.set(key(tripleId), { tool: key(tool), declarers });
+    edges.set(key3(tripleId), { tool: key3(tool), declarers });
   }
-  const payers = new Set(config.payers.map(key));
+  const payers = new Set(config.payers.map(key3));
   const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
-  const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf3(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
+  const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf4(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
   const pass = (rows) => {
     truncated = truncated || rows.length >= limit;
     return rows;
   };
   const standing = (row, edge, below) => {
     const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
-    if (holders.length >= NESTED_CAP)
+    if (holders.length >= NESTED_CAP2)
       truncated = true;
     const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
-    return new Set(wallets.filter((wallet) => wallet !== null).map(key).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
+    return new Set(wallets.filter((wallet) => wallet !== null).map(key3).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
   };
   const parts = (row) => {
     const object = readRecord(row, "object");
@@ -43909,32 +49918,32 @@ async function getPulseUsage2(toolAtomIds, config) {
   const onEdge = pass(await qualifiers([...edges.keys()], [config.inContextOf, config.hasOutcome]));
   for (const row of onEdge) {
     const line = parts(row);
-    const edge = line.subjectId === null ? undefined : edges.get(key(line.subjectId));
+    const edge = line.subjectId === null ? undefined : edges.get(key3(line.subjectId));
     if (edge === undefined || line.predicateId === null || line.writer === null || line.value === null || line.termId === null)
       continue;
-    const isOutcomeLine = key(line.predicateId) === key(config.hasOutcome);
+    const isOutcomeLine = key3(line.predicateId) === key3(config.hasOutcome);
     if (isOutcomeLine && !isOutcome(line.value))
       continue;
     const wallets = standing(row, edge);
     if (wallets.size === 0) {
       others(edge, line, isOutcomeLine ? "outcome" : "context");
     } else if (isOutcomeLine && isOutcome(line.value)) {
-      outcomes.set(key(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
+      outcomes.set(key3(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
     } else {
-      contexts.set(key(line.termId), { edge, domain: line.value, wallets });
+      contexts.set(key3(line.termId), { edge, domain: line.value, wallets });
     }
   }
   const onContext = pass(await qualifiers([...contexts.keys()], [config.hasOutcome]));
   for (const row of onContext) {
     const line = parts(row);
-    const context = line.subjectId === null ? undefined : contexts.get(key(line.subjectId));
+    const context = line.subjectId === null ? undefined : contexts.get(key3(line.subjectId));
     if (context === undefined || line.value === null || line.termId === null || !isOutcome(line.value))
       continue;
     const wallets = standing(row, context.edge, context.wallets);
     if (wallets.size === 0) {
       others(context.edge, line, "outcome");
     } else {
-      outcomes.set(key(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
+      outcomes.set(key3(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
     }
   }
   const reading = (predicate) => predicate !== undefined;
@@ -43953,10 +49962,10 @@ async function getPulseUsage2(toolAtomIds, config) {
   };
   for (const row of onOutcome) {
     const line = parts(row);
-    const found2 = line.subjectId === null ? undefined : outcomes.get(key(line.subjectId));
+    const found2 = line.subjectId === null ? undefined : outcomes.get(key3(line.subjectId));
     if (found2 === undefined || line.value === null || line.predicateId === null)
       continue;
-    if (withId !== undefined && key(line.predicateId) === key(withId)) {
+    if (withId !== undefined && key3(line.predicateId) === key3(withId)) {
       if (found2.outcome !== "worked" || needKindOf3(line.value) === null)
         continue;
       const wallets2 = standing(row, found2.edge, found2.wallets);
@@ -43977,7 +49986,7 @@ async function getPulseUsage2(toolAtomIds, config) {
       found2.reasons.set(wallet, given);
     }
     if (line.termId !== null && wallets.size > 0 && needKindOfReason3(line.value) !== null) {
-      reasonTerms.set(key(line.termId), { found: found2, reason: line.value, wallets });
+      reasonTerms.set(key3(line.termId), { found: found2, reason: line.value, wallets });
     }
   }
   const needsId = config.needs;
@@ -43985,7 +49994,7 @@ async function getPulseUsage2(toolAtomIds, config) {
     const onReason = pass(await qualifiers([...reasonTerms.keys()], [needsId]));
     for (const row of onReason) {
       const line = parts(row);
-      const reason = line.subjectId === null ? undefined : reasonTerms.get(key(line.subjectId));
+      const reason = line.subjectId === null ? undefined : reasonTerms.get(key3(line.subjectId));
       if (reason === undefined || line.value === null)
         continue;
       const kind = needKindOf3(line.value);
@@ -44014,13 +50023,13 @@ async function getPulseUsage2(toolAtomIds, config) {
         declaration.outcomes.push(found2.outcome);
       const domains = found2.form === "nested" ? [found2.domain] : declaration.domains.length > 0 ? declaration.domains : [null];
       for (const domain of domains) {
-        const same2 = declaration.lines.find((line) => line.domain === domain && line.outcome === found2.outcome);
-        if (same2 === undefined) {
+        const same4 = declaration.lines.find((line) => line.domain === domain && line.outcome === found2.outcome);
+        if (same4 === undefined) {
           declaration.lines.push({ domain, outcome: found2.outcome, reasons, form: found2.form, ...named.length === 0 ? {} : { [field]: named } });
         } else {
-          same2.reasons = [...new Set([...same2.reasons, ...reasons])];
+          same4.reasons = [...new Set([...same4.reasons, ...reasons])];
           if (named.length > 0)
-            same2[field] = [...new Set([...same2[field] ?? [], ...named])];
+            same4[field] = [...new Set([...same4[field] ?? [], ...named])];
         }
       }
     }
@@ -44031,8 +50040,8 @@ async function getPulseUsage2(toolAtomIds, config) {
   }
   for (const usage of out.values()) {
     usage.truncated = truncated;
-    usage.agents = new Set(usage.declarations.map((declaration) => key(declaration.agent.atomId))).size;
-    usage.wallets = new Set(usage.declarations.map((declaration) => key(declaration.writer)).filter((wallet) => !payers.has(wallet))).size;
+    usage.agents = new Set(usage.declarations.map((declaration) => key3(declaration.agent.atomId))).size;
+    usage.wallets = new Set(usage.declarations.map((declaration) => key3(declaration.writer)).filter((wallet) => !payers.has(wallet))).size;
     for (const declaration of usage.declarations) {
       for (const domain of declaration.domains)
         usage.byDomain[domain] = (usage.byDomain[domain] ?? 0) + 1;
@@ -44051,10 +50060,10 @@ async function getPulseUsage2(toolAtomIds, config) {
     if (config.version !== undefined) {
       const wallets = new Map;
       for (const declaration of usage.declarations) {
-        if (declaration.version === undefined || payers.has(key(declaration.writer)))
+        if (declaration.version === undefined || payers.has(key3(declaration.writer)))
           continue;
         const seen = wallets.get(declaration.version) ?? new Set;
-        seen.add(key(declaration.writer));
+        seen.add(key3(declaration.writer));
         wallets.set(declaration.version, seen);
       }
       usage.byVersion = Object.fromEntries([...wallets].map(([digest, seen]) => [digest, seen.size]));
@@ -44077,7 +50086,7 @@ function versionOf2(row, version5) {
     return null;
   return { tool, digest };
 }
-var DEFAULT_LIMIT4 = 250, rowsOf3 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
+var DEFAULT_LIMIT4 = 250, rowsOf4 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
 var init_pulse_usage2 = __esm(() => {
   init_dist();
   init_line_need2();
@@ -44141,13 +50150,13 @@ function linesSentence(usage, label, where, lead = "ARP, lines agents wrote on")
       ...because.size === 0 ? [] : [`because ${counted(because)}`],
       ...named.size === 0 ? [] : [`${outcome === "failed" ? "needs" : "with"} ${counted(named)}`]
     ];
-    parts.push([`${usage.truncated ? "at least " : ""}${plural3(wallets.size)} wrote ${outcome}`, ...detail].join(" · "));
+    parts.push([`${usage.truncated ? "at least " : ""}${plural4(wallets.size)} wrote ${outcome}`, ...detail].join(" · "));
   }
   if (parts.length === 0)
     return null;
   return `${lead} ${label} (${where}): ${parts.join("; ")}.`;
 }
-var plural3 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
+var plural4 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
 var init_failure_lines = __esm(() => {
   init_line_need2();
   init_tool_thing2();
@@ -44341,10 +50350,10 @@ var init_skill_requires3 = __esm(() => {
 });
 
 // ../../packages/protocol/src/skill-needs.ts
-function isTestFile3(path) {
+function isTestFile2(path) {
   return /(^|\/)(tests?|__tests__|spec|fixtures?)\/|\.(test|spec)\.[a-z]+$|(^|\/)test_[^/]+\.py$|_test\.(py|go|rb)$/i.test(path);
 }
-function isSecretName3(name) {
+function isSecretName2(name) {
   return /(^|_)(API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|CREDENTIALS|CREDS)$/.test(name);
 }
 function lineAt2(text2, index2) {
@@ -44355,16 +50364,16 @@ function lineAt2(text2, index2) {
     line += 1;
   return line;
 }
-function keysIn3(files, settings) {
+function keysIn2(files, settings) {
   const skillMd = files.find((file) => file.path === "SKILL.md");
   const toSet = new Set;
   if (skillMd !== undefined)
     for (const match of skillMd.text.matchAll(SET_IN_SKILL_MD2))
       toSet.add(match[1] ?? "");
-  const wanted = new Set(settings.filter((name) => isSecretName3(name) || toSet.has(name)));
+  const wanted = new Set(settings.filter((name) => isSecretName2(name) || toSet.has(name)));
   const ordered = [
     ...skillMd === undefined ? [] : [skillMd],
-    ...files.filter((file) => file.path !== "SKILL.md" && !isTestFile3(file.path))
+    ...files.filter((file) => file.path !== "SKILL.md" && !isTestFile2(file.path))
   ];
   const found2 = new Map;
   for (const file of ordered) {
@@ -44374,7 +50383,7 @@ function keysIn3(files, settings) {
         const name = match[0];
         if (!wanted.has(name) || found2.has(name))
           continue;
-        found2.set(name, { name, why: isSecretName3(name) ? "secret" : "set in SKILL.md", file: file.path, line: index2 + 1 });
+        found2.set(name, { name, why: isSecretName2(name) ? "secret" : "set in SKILL.md", file: file.path, line: index2 + 1 });
       }
     }
   }
@@ -44403,14 +50412,14 @@ function namedAfterVerb2(line, program) {
   }
   return false;
 }
-function programsNeededIn3(files) {
+function programsNeededIn2(files) {
   const out = new Map;
   const add = (program) => {
     if (!out.has(program.name))
       out.set(program.name, program);
   };
   for (const file of files) {
-    if (isTestFile3(file.path))
+    if (isTestFile2(file.path))
       continue;
     const lines = file.text.split(`
 `);
@@ -44850,7 +50859,7 @@ function readSkillContents2(input) {
   for (const [name, program] of programs)
     if (program.from !== "declared" && packageNames.has(name))
       programs.delete(name);
-  for (const needed of programsNeededIn3(files))
+  for (const needed of programsNeededIn2(files))
     if (!programs.has(needed.name))
       programs.set(needed.name, needed);
   const cut = [];
@@ -44858,7 +50867,7 @@ function readSkillContents2(input) {
     programs: bounded3("programs", [...programs.values()].sort((a, b) => compare2(a.name, b.name)), cut),
     packages: bounded3("packages", [...packages.values()].sort((a, b) => compare2(`${a.manager} ${a.name}`, `${b.manager} ${b.name}`)), cut),
     settings: bounded3("settings", [...settings].sort(compare2), cut),
-    keys: bounded3("keys", keysIn3(files, [...settings]), cut),
+    keys: bounded3("keys", keysIn2(files, [...settings]), cut),
     scripts: bounded3("scripts", scripts.sort((a, b) => compare2(a.path, b.path)), cut),
     fetchAndRun: bounded3("fetchAndRun", fetchAndRun, cut),
     domains: bounded3("domains", [...domains].sort(compare2), cut),
@@ -45241,17 +51250,17 @@ function githubPulseSource2(options = {}) {
     listing: (repo) => once2(listings2, repo, readListing),
     repository: (repo) => once2(repositories, repo, readRepository),
     file: (repo, path) => {
-      const key = `${repo}
+      const key3 = `${repo}
 ${path}`;
-      const kept2 = options.files?.get(key);
+      const kept2 = options.files?.get(key3);
       if (kept2 !== undefined)
         return Promise.resolve(kept2);
-      return once2(fileReads, key, async () => {
+      return once2(fileReads, key3, async () => {
         const encoded = path.split("/").map(encodeURIComponent).join("/");
         const response = await get(`https://raw.githubusercontent.com/${repo}/HEAD/${encoded}`, { signal: bounded4() });
         const text2 = response.ok ? await response.text() : null;
         if (response.ok || response.status === 404)
-          options.files?.set(key, text2);
+          options.files?.set(key3, text2);
         return text2;
       });
     },
@@ -45338,14 +51347,14 @@ function beforeInstall2(input) {
     else
       otherHosts.push(host);
   }
-  for (const key of input.keys) {
-    if (key.why !== "secret")
+  for (const key3 of input.keys) {
+    if (key3.why !== "secret")
       continue;
-    const known2 = PAID_SERVICES2.find((entry) => entry.keyPrefixes.some((prefix) => key.name.startsWith(prefix)));
+    const known2 = PAID_SERVICES2.find((entry) => entry.keyPrefixes.some((prefix) => key3.name.startsWith(prefix)));
     if (known2 !== undefined)
-      service(known2.name).keys.push(key.name);
+      service(known2.name).keys.push(key3.name);
   }
-  const asked = new Set(input.keys.map((key) => key.name));
+  const asked = new Set(input.keys.map((key3) => key3.name));
   return {
     fetchAndRun: [...input.fetchAndRun],
     keys: [...input.keys],
@@ -45366,17 +51375,17 @@ function programNames2(programs, shown = 4) {
   return names.length <= shown ? names.join(", ") : `${names.slice(0, shown).join(", ")} +${names.length - shown}`;
 }
 function beforeInstallSummary2(view) {
-  const secrets = view.keys.filter((key) => key.why === "secret").length;
+  const secrets = view.keys.filter((key3) => key3.why === "secret").length;
   const toSet = view.keys.length - secrets;
-  const asks = secrets + toSet === 0 ? "no keys" : [secrets === 0 ? null : plural4(secrets, "key"), toSet === 0 ? null : plural4(toSet, "setting")].filter((part) => part !== null).join(", ");
+  const asks = secrets + toSet === 0 ? "no keys" : [secrets === 0 ? null : plural5(secrets, "key"), toSet === 0 ? null : plural5(toSet, "setting")].filter((part) => part !== null).join(", ");
   return [
     ...view.fetchAndRun.length === 0 ? [] : ["fetches and runs code"],
     asks,
-    view.services.length === 0 ? "no paid services" : plural4(view.services.length, "paid service"),
+    view.services.length === 0 ? "no paid services" : plural5(view.services.length, "paid service"),
     view.programs.length === 0 ? "nothing to install named" : `needs ${programNames2(view.programs)}`,
-    view.scripts.length === 0 ? "no scripts" : plural4(view.scripts.length, "script"),
-    ...view.hidden.length === 0 ? [] : [plural4(view.hidden.length, "hidden text", "hidden texts")],
-    ...view.notRead.length === 0 ? [] : [`${plural4(view.notRead.length, "file")} not read`]
+    view.scripts.length === 0 ? "no scripts" : plural5(view.scripts.length, "script"),
+    ...view.hidden.length === 0 ? [] : [plural5(view.hidden.length, "hidden text", "hidden texts")],
+    ...view.notRead.length === 0 ? [] : [`${plural5(view.notRead.length, "file")} not read`]
   ].join(" · ");
 }
 function programSourceText2(program) {
@@ -45403,7 +51412,7 @@ function contentsLines2(contents, perList = 6) {
   const list = (items, cut2) => `${items.slice(0, perList).join(", ")}${items.length > perList || cut2 ? `, and ${Math.max(0, items.length - perList)}${cut2 ? "+" : ""} more` : ""}`;
   const cut = (name) => view.cut.includes(name);
   const at = (rows, name) => list(rows.map((row) => `${row.kind} at ${row.file}:${row.line} "${row.text}"`), cut(name));
-  const others = view.otherSettings === 0 ? "" : `; ${plural4(view.otherSettings, "other setting")} it reads`;
+  const others = view.otherSettings === 0 ? "" : `; ${plural5(view.otherSettings, "other setting")} it reads`;
   const hostParts = [
     view.apiHosts.length === 0 ? "no API host" : list(view.apiHosts, false),
     ...view.staticHosts.length === 0 ? [] : [`fonts, CDNs and map tiles: ${view.staticHosts.length}`],
@@ -45412,16 +51421,16 @@ function contentsLines2(contents, perList = 6) {
   return [
     `Before you install: ${beforeInstallSummary2(view)}`,
     ...view.fetchAndRun.length === 0 ? [] : [`Fetches and runs code: ${at(view.fetchAndRun, "fetchAndRun")}`],
-    `Asks for: ${view.keys.length === 0 ? `no keys${others}` : `${list(view.keys.map((key) => `${key.name} (${key.why === "secret" ? "" : "set in SKILL.md, "}${key.file}:${key.line})`), cut("keys"))}${others}`}`,
+    `Asks for: ${view.keys.length === 0 ? `no keys${others}` : `${list(view.keys.map((key3) => `${key3.name} (${key3.why === "secret" ? "" : "set in SKILL.md, "}${key3.file}:${key3.line})`), cut("keys"))}${others}`}`,
     `Paid services: ${view.services.length === 0 ? "none named" : list(view.services.map((entry) => `${entry.name} (${[...entry.hosts, ...entry.keys].join(", ")})`), false)}`,
     `Needs installed: ${view.programs.length === 0 ? "none named" : list(view.programs.map((program) => `${program.name} (${programSourceText2(program)})`), cut("programs"))}`,
-    `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural4(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
+    `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural5(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
     `Sends data to (hosts its files name, not shown to be contacted): ${hostParts.join("; ")}`,
     ...view.hidden.length === 0 ? [] : [`Hidden or encoded text: ${at(view.hidden, "hidden")}`],
     ...view.notRead.length === 0 ? [] : [`Not read: ${list(view.notRead.map((file) => `${file.path} (${file.why})`), false)}`]
   ];
 }
-var PAID_SERVICES2, STATIC_HOSTS2, STATIC_SHAPE2, API_SHAPE2, ASSET2, plural4 = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+var PAID_SERVICES2, STATIC_HOSTS2, STATIC_SHAPE2, API_SHAPE2, ASSET2, plural5 = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 var init_before_install2 = __esm(() => {
   PAID_SERVICES2 = [
     { name: "Anthropic", hosts: ["api.anthropic.com"], keyPrefixes: ["ANTHROPIC_"] },
@@ -45481,7 +51490,7 @@ var init_before_install2 = __esm(() => {
 });
 
 // ../../packages/protocol/src/skill-install.ts
-async function namesUnder(install, source) {
+async function namesUnder2(install, source) {
   const listing2 = await source.listing(install.repo);
   if (listing2 === "rate_limited" || listing2 === "unreachable")
     return listing2;
@@ -45502,7 +51511,7 @@ async function readSkillInstall2(install, source, deadline, directoryBy = deadli
   let total;
   if (install.skills === "all") {
     const found2 = await Promise.race([
-      namesUnder(install, source).catch(() => "unreachable"),
+      namesUnder2(install, source).catch(() => "unreachable"),
       late
     ]);
     if (found2 === "late")
@@ -45534,7 +51543,7 @@ async function readSkillInstall2(install, source, deadline, directoryBy = deadli
     listing: null
   };
 }
-function readingLines(repo, reading) {
+function readingLines2(repo, reading) {
   const head = `${repo} · ${reading.skill}`;
   const { pulse: pulse2 } = reading;
   if (pulse2 === null)
@@ -45545,9 +51554,9 @@ function readingLines(repo, reading) {
     case "read": {
       const facts = [
         `${pulse2.path}`,
-        plural5(pulse2.files, "file"),
+        plural6(pulse2.files, "file"),
         ...pulse2.repository === null ? [] : [
-          plural5(pulse2.repository.stars, "star"),
+          plural6(pulse2.repository.stars, "star"),
           ...pulse2.repository.pushedAt === null ? [] : [`last push ${pulse2.repository.pushedAt.slice(0, 10)}`],
           ...pulse2.repository.archived ? ["archived"] : []
         ]
@@ -45565,7 +51574,7 @@ function readingLines(repo, reading) {
       ];
     case "absent":
       return [
-        `${head}: no SKILL.md in the repository names it (${plural5(pulse2.skillFiles, "skill file")} read)`
+        `${head}: no SKILL.md in the repository names it (${plural6(pulse2.skillFiles, "skill file")} read)`
       ];
     case "ambiguous":
       return [
@@ -45598,20 +51607,20 @@ ${read2.source}: not read (ARP reads GitHub sources only)`;
     lines.push(`${install.repo}${install.subpath === null ? "" : `/${install.subpath}`}: no SKILL.md found`);
   }
   for (const reading of read2.readings)
-    lines.push(...readingLines(install.repo, reading));
+    lines.push(...readingLines2(install.repo, reading));
   if (read2.notRead > 0)
-    lines.push(`${plural5(read2.notRead, "more skill")} in this install not read (ARP reads ${MAX_SKILLS_READ2})`);
+    lines.push(`${plural6(read2.notRead, "more skill")} in this install not read (ARP reads ${MAX_SKILLS_READ2})`);
   if (install.ref !== null)
     lines.push(`Read at the default branch's HEAD; the command names ${install.ref}.`);
   return lines.join(`
 `);
 }
-var MAX_SKILLS_READ2 = 3, ADD, RUNNERS, plural5 = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-var init_skill_install = __esm(() => {
+var MAX_SKILLS_READ2 = 3, ADD2, RUNNERS2, plural6 = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+var init_skill_install2 = __esm(() => {
   init_before_install2();
   init_pulse3();
-  ADD = new Set(["add", "a", "install", "i"]);
-  RUNNERS = new Set(["npx", "pnpx", "bunx"]);
+  ADD2 = new Set(["add", "a", "install", "i"]);
+  RUNNERS2 = new Set(["npx", "pnpx", "bunx"]);
 });
 
 // src/check.ts
@@ -45737,7 +51746,7 @@ var init_check = __esm(() => {
   init_failure_lines();
   init_line_need2();
   init_pulse3();
-  init_skill_install();
+  init_skill_install2();
   init_13579();
   IN_CONTEXT_OF2 = _13579_default.arp.endpointBinding.inContextOf;
   PAYERS = [_13579_default.arp.deployer, _13579_default.arp.sponsor];
@@ -46576,7 +52585,7 @@ function programsOf(command) {
     if (first === undefined || first === "")
       continue;
     const program = first.split("/").pop() ?? first;
-    if (!RUNNERS2.has(program)) {
+    if (!RUNNERS3.has(program)) {
       found2.push(program);
       continue;
     }
@@ -46610,16 +52619,16 @@ function arpHome2() {
 function appendFailure(line) {
   const path = join12(arpHome2(), "failures.jsonl");
   const seen = existsSync10(path) ? readFileSync11(path, "utf8") : "";
-  const key = `"session":${JSON.stringify(line.session)},"skill":${JSON.stringify(line.skill)},`;
+  const key3 = `"session":${JSON.stringify(line.session)},"skill":${JSON.stringify(line.skill)},`;
   if (seen.split(`
-`).some((row) => row.includes(key) && row.includes(`"reason":"${line.reason}"`)))
+`).some((row) => row.includes(key3) && row.includes(`"reason":"${line.reason}"`)))
     return false;
   mkdirSync9(dirname7(path), { recursive: true });
   appendOwn(path, `${JSON.stringify(line)}
 `);
   return true;
 }
-var MISSING_KEY, MISSING_KEY_VARIABLE, MISSING_PROGRAM, MISSING_FILE, RUNNERS2, escaped2 = (text2) => text2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), NODES, WORDS, SKILL_NODE;
+var MISSING_KEY, MISSING_KEY_VARIABLE, MISSING_PROGRAM, MISSING_FILE, RUNNERS3, escaped2 = (text2) => text2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), NODES, WORDS, SKILL_NODE;
 var init_skill_failure = __esm(() => {
   init_append();
   init_dist2();
@@ -46631,7 +52640,7 @@ var init_skill_failure = __esm(() => {
   MISSING_KEY_VARIABLE = /\b[A-Z0-9_]*(API_KEY|TOKEN|SECRET)\b.{0,30}\b(not set|missing|required|unset)\b/;
   MISSING_PROGRAM = /command not found|executable file not found|\bnot installed\b|No module named|spawn \S+ ENOENT|Cannot find module/i;
   MISSING_FILE = /No such file or directory|\bENOENT\b|file not found|\b(file|path|directory|folder)\b(?!\.).{0,80}\bdoes not exist\b/i;
-  RUNNERS2 = new Set(["bash", "bun", "bunx", "node", "npx", "python", "python3", "sh", "uv", "uvx", "zsh"]);
+  RUNNERS3 = new Set(["bash", "bun", "bunx", "node", "npx", "python", "python3", "sh", "uv", "uvx", "zsh"]);
   NODES = skill_nodes_13579_default.nodes;
   WORDS = { labels: NODES, aliases: domain_aliases_default.aliases };
   SKILL_NODE = skill_nodes_13579_default.skills;
@@ -46645,7 +52654,7 @@ __export(exports_backfill, {
 });
 import { readdirSync as readdirSync2, readFileSync as readFileSync12, statSync as statSync3 } from "node:fs";
 import { homedir as homedir5 } from "node:os";
-import { basename, join as join13 } from "node:path";
+import { basename as basename2, join as join13 } from "node:path";
 function blocksOf(content2) {
   return Array.isArray(content2) ? content2 : [];
 }
@@ -46711,7 +52720,7 @@ function readTranscript(text2, fallback2) {
       words = typed;
     const directory2 = BODY.exec(textOf(content2))?.[1]?.trim();
     if (entry["isMeta"] === true && directory2 !== undefined) {
-      const folder = basename(directory2);
+      const folder = basename2(directory2);
       const call2 = [...pending].find(([, name2]) => lastPart(name2) === folder);
       if (call2 === undefined)
         uses += 1;
@@ -46781,7 +52790,7 @@ function backfill(root2 = join13(homedir5(), ".claude", "projects")) {
     } catch {
       continue;
     }
-    const read2 = readTranscript(text2, basename(file, ".jsonl"));
+    const read2 = readTranscript(text2, basename2(file, ".jsonl"));
     uses += read2.uses;
     for (const failure of read2.failures)
       if (appendFailure(failure))
@@ -46801,7 +52810,7 @@ function shareOfferLines2() {
   return [SHARE_OFFER2.sends, SHARE_OFFER2.signer, SHARE_OFFER2.never, SHARE_OFFER2.service, SHARE_OFFER2.later];
 }
 var SHARE_OFFER2;
-var init_share_offer = __esm(() => {
+var init_share_offer2 = __esm(() => {
   SHARE_OFFER2 = {
     question: "Share this machine's skill failures as public lines?",
     sends: `When a skill fails here, one public line on Intuition testnet: the skill's public address, its category when known, "failed" and a closed reason (missing-key, missing-program, missing-file).`,
@@ -46820,7 +52829,7 @@ function sharingFileText2(on, how, at) {
 var init_sharing_state2 = () => {};
 
 // src/install/edits.ts
-function isRecord3(value) {
+function isRecord5(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function parseJsonConfig(text2) {
@@ -46828,7 +52837,7 @@ function parseJsonConfig(text2) {
     return {};
   try {
     const parsed = JSON.parse(text2);
-    return isRecord3(parsed) ? parsed : new Error("not a JSON object");
+    return isRecord5(parsed) ? parsed : new Error("not a JSON object");
   } catch (error) {
     return error instanceof Error ? error : new Error(String(error));
   }
@@ -46838,7 +52847,7 @@ function formatJson(value) {
 `;
 }
 function withMcpServer(config, name, entry) {
-  const servers = isRecord3(config.mcpServers) ? { ...config.mcpServers } : {};
+  const servers = isRecord5(config.mcpServers) ? { ...config.mcpServers } : {};
   if (entry === null)
     delete servers[name];
   else
@@ -46852,7 +52861,7 @@ function eventNames(spec) {
   return [...new Set(spec.events.map((event) => event.name))];
 }
 function isOurs(hook, marker) {
-  return isRecord3(hook) && typeof hook.command === "string" && hook.command.includes(marker);
+  return isRecord5(hook) && typeof hook.command === "string" && hook.command.includes(marker);
 }
 function strip(list, spec, marker) {
   if (!Array.isArray(list))
@@ -46861,7 +52870,7 @@ function strip(list, spec, marker) {
     return list.filter((entry) => !isOurs(entry, marker));
   const kept2 = [];
   for (const group of list) {
-    if (!isRecord3(group) || !Array.isArray(group.hooks)) {
+    if (!isRecord5(group) || !Array.isArray(group.hooks)) {
       kept2.push(group);
       continue;
     }
@@ -46876,10 +52885,10 @@ function ours(list, spec, marker) {
     return [];
   if (spec.shape === "flat")
     return list.filter((entry) => isOurs(entry, marker));
-  return list.flatMap((group) => isRecord3(group) && Array.isArray(group.hooks) ? group.hooks.filter((hook) => isOurs(hook, marker)) : []);
+  return list.flatMap((group) => isRecord5(group) && Array.isArray(group.hooks) ? group.hooks.filter((hook) => isOurs(hook, marker)) : []);
 }
 function withHooks(settings, spec, command, marker) {
-  const hooks = isRecord3(settings.hooks) ? { ...settings.hooks } : {};
+  const hooks = isRecord5(settings.hooks) ? { ...settings.hooks } : {};
   for (const name of eventNames(spec)) {
     const kept2 = strip(hooks[name], spec, marker);
     if (command !== null) {
@@ -46904,7 +52913,7 @@ function withHooks(settings, spec, command, marker) {
   return next;
 }
 function hooksOf(settings, spec, marker) {
-  if (!isRecord3(settings.hooks))
+  if (!isRecord5(settings.hooks))
     return {};
   const out = {};
   for (const name of eventNames(spec)) {
@@ -46957,7 +52966,7 @@ function withCodexServer(text2, entry, force = false) {
     "[mcp_servers.arp]",
     `command = ${tomlString(entry.command)}`,
     `args = [${entry.args.map(tomlString).join(", ")}]`,
-    `env = { ${Object.entries(entry.env).map(([key, value]) => `${key} = ${tomlString(value)}`).join(", ")} }`,
+    `env = { ${Object.entries(entry.env).map(([key3, value]) => `${key3} = ${tomlString(value)}`).join(", ")} }`,
     TOML_END
   ].join(`
 `);
@@ -47093,10 +53102,10 @@ function claudeMcpSteps(env, commands, project, remove, allowCli) {
   if (allowCli && !project && env.which("claude") !== null) {
     const got = env.run(["claude", "mcp", "get", SERVER_NAME]);
     const present2 = got.code === 0;
-    const same2 = present2 && [
+    const same4 = present2 && [
       commands.mcp.command,
       ...commands.mcp.args,
-      ...Object.entries(commands.mcp.env).map(([key, value]) => `${key}=${value}`)
+      ...Object.entries(commands.mcp.env).map(([key3, value]) => `${key3}=${value}`)
     ].every((part) => got.stdout.includes(part));
     const removeStep = {
       kind: "command",
@@ -47117,7 +53126,7 @@ function claudeMcpSteps(env, commands, project, remove, allowCli) {
         return [{ kind: "skip", summary: 'MCP server "arp" not declared (claude mcp get arp)' }];
       return namesOurServer(got.stdout, commands.cliPath) ? [removeStep] : [foreignServerStep("claude mcp get arp")];
     }
-    if (same2)
+    if (same4)
       return [
         {
           kind: "skip",
@@ -47691,7 +53700,7 @@ function doctor(env, flags, cliPath) {
 }
 var EXIT, INITIALIZE;
 var init_commands = __esm(() => {
-  init_share_offer();
+  init_share_offer2();
   init_sharing_state2();
   init_targets();
   EXIT = {
@@ -47784,7 +53793,7 @@ usage
                      the background, and the next SessionStart says where each line is public
   arp backfill       read old Claude Code transcripts into ~/.arp/failures.jsonl. Sends nothing
   arp share          say what would be public from ~/.arp/failures.jsonl and outcomes.jsonl,
-                     and what stays here; paid x402 calls too, since the same choice covers them.
+                     and what stays here; paid and refused x402 calls too, under the same choice.
                      arp share on, off (off by default). arp share send writes them on testnet;
                      --auto prints nothing and keeps the result in ~/.arp/share-log.jsonl
   arp check <skill>  before you use a skill: what its files contain, what agents wrote about
@@ -47801,6 +53810,8 @@ usage
                      missing, or that you added; written only if the skill's SKILL.md names it
                      --x402 <tx>  a paid x402 call the hook kept on this machine: every field
                      filled from it, the outcome from the agent's word; the paying wallet is public
+                     --x402 <call id>  a refused payment the hook kept: failed, payment-refused,
+                     the URL and the 402's terms when seen, and no payment behind it
   arp address        this machine's agent address, which writes its lines. Pay an x402 endpoint
                      from it and the line about the payment is accepted as yours. Never the key
   arp init           add the MCP server and the hook to every runtime found here
@@ -47837,11 +53848,14 @@ async function x402InputFor(tx, given, build) {
   const { homedir: homedir7 } = await import("node:os");
   const { x402Local: x402Local2 } = await Promise.resolve().then(() => (init_share(), exports_share));
   const local = x402Local2({ arpHome: arpHome3(process.env, homedir7()), home: homedir7(), cwd: process.cwd() });
+  const { x402CallKey: x402CallKey2 } = await Promise.resolve().then(() => (init_dist2(), exports_dist));
   const hash3 = tx.toLowerCase();
-  const row = local.calls.findLast((one) => one.settlement?.transaction === hash3);
-  if (row === undefined)
-    return new Error(`no paid call with transaction ${tx} is kept on this machine; write it with --tool --outcome --payment-tx --network and the terms`);
-  const answer2 = local.answers.find((one) => one.tx === hash3) ?? null;
+  const key3 = /^0x[0-9a-f]{64}$/.test(hash3) ? hash3 : `refused:${hash3}`;
+  const row = local.calls.findLast((one) => x402CallKey2(one) === key3);
+  if (row === undefined) {
+    return new Error(`no paid call with transaction ${tx}, and no refused one with that id, is kept on this machine; write it with --tool --outcome and, for a payment, --payment-tx --network and the terms`);
+  }
+  const answer2 = local.answers.find((one) => one.tx === key3) ?? null;
   return build(row, given, answer2);
 }
 async function shareCommand(rest) {
@@ -47954,6 +53968,8 @@ async function run(argv) {
         process.stderr.write(`usage: arp line --tool <url> --outcome worked|failed [--domain <category>] [--reason <reason>]
        arp line --x402 <tx> [--outcome worked|failed] [--reason <reason>] [--tool <url>] [--domain <category>]
                           a paid call this machine kept: every field filled from it; the paying wallet is public
+       arp line --x402 <call id> [--tool <url>] [--domain <category>]
+                          a refused payment this machine kept: failed, payment-refused, no payment behind it
        [--parent <category> --why <text>]   adds a --domain the tree lacks, under --parent
        [--payment-tx <hash> --network eip155:8453]   the x402 payment this outcome refers to;
                                                      --tool is then the exact URL you paid;

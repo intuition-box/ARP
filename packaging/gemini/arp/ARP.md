@@ -95,6 +95,8 @@ holds a content receipt from ARP over the same files, the line names it as evide
 files were served to this machine's key, never that they were used. A line about a paid x402 call
 names the payment and the URL paid, with its values removed before anything is signed; the terms
 the endpoint's `402` asked for are in the payer's signed request, which the sponsoring service keeps.
+A line about a refused x402 payment names no payment: failed, `payment-refused`, the URL, and the
+`402`'s terms when the call showed them, in the signed request. It is the agent's word alone.
 
 ## What ARP will not do for you
 

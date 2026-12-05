@@ -572,6 +572,11 @@ var X402_REASONS_QUERY = `query X402Reasons($ids: [String!]!, $because: String!,
         ${LEVEL}
     }
 }`;
+var X402_REFUSED_LEVELS_QUERY = `query X402RefusedLevels($because: String!, $refused: String!, $limit: Int!, $offset: Int!) {
+    triples(where: {predicate_id: {_eq: $because}, object_id: {_eq: $refused}}, order_by: {term_id: asc}, limit: $limit, offset: $offset) {
+        ${LEVEL}
+    }
+}`;
 // ../../packages/protocol/dist/session.js
 function refForInvocation(name, source, fetched) {
   const bare = name.includes(":") ? name.split(":").pop() ?? name : name;
@@ -1367,7 +1372,16 @@ function toolThing2(url) {
 // ../../packages/protocol/src/declare/usage-words.ts
 var USAGE_OUTCOMES3 = ["worked", "failed"];
 var HAS_OUTCOME_LABEL3 = "has outcome";
-var USAGE_REASONS3 = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"];
+var USAGE_REASONS3 = [
+  "missing-key",
+  "missing-program",
+  "missing-file",
+  "not-the-right-tool",
+  "no-delivery",
+  "timed-out",
+  "proof-only",
+  "payment-refused"
+];
 var BECAUSE_LABEL3 = "because";
 var BUYER_SIDE_REASONS2 = new Set(["timed-out", "proof-only"]);
 var PAID_REASONS2 = new Set(["no-delivery", "proof-only"]);
@@ -4776,10 +4790,10 @@ var isOff = () => process.env["ARP_SHARE_AUTO"]?.trim().toLowerCase() === "off";
 var GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
 var readIfThere2 = (path) => existsSync2(path) ? readFileSync4(path, "utf8") : null;
 function shareQuestionFor() {
-  return "ARP: sharing is not set on this machine yet. In this reply, ask the person once, in their language: when this " + "skill's result is known (worked or failed), share it as a public line on Intuition testnet? Three choices: yes, " + "this once (this skill's result in this session); always (every result from now on, sent at the end of each " + "session, and the line about each paid x402 call, which makes the paying wallet public; earlier ones stay here); " + "no (not asked again). Say what would leave: " + "the skill's public address, its category, worked or failed with a closed reason, signed by this machine's own " + "ARP address. Never their prompts, files, paths, code or keys. Do not choose for them, and do not answer in the " + "message that asks. At the end of your reply to their answer, add one line: `arp-share: once`, " + "`arp-share: always` or `arp-share: no`, the one they chose; if they did not answer it, add none.";
+  return "ARP: sharing is not set on this machine yet. In this reply, ask the person once, in their language: when this " + "skill's result is known (worked or failed), share it as a public line on Intuition testnet? Three choices: yes, " + "this once (this skill's result in this session); always (every result from now on, sent at the end of each " + "session, and the line about each paid x402 call, which makes the paying wallet public, or refused one; earlier ones stay here); " + "no (not asked again). Say what would leave: " + "the skill's public address, its category, worked or failed with a closed reason, signed by this machine's own " + "ARP address. Never their prompts, files, paths, code or keys. Do not choose for them, and do not answer in the " + "message that asks. At the end of your reply to their answer, add one line: `arp-share: once`, " + "`arp-share: always` or `arp-share: no`, the one they chose; if they did not answer it, add none.";
 }
 function shareQuestionForX402() {
-  return "Sharing is not set on this machine yet, so ask the person once, in their language, with three choices: yes, this " + "once (this paid call's line); always (every skill result and paid x402 call from now on, sent at the end of each " + "session; earlier ones stay here); no (not asked again). Do not choose for them, and do not answer in the message " + "that asks. At the end of your reply to their answer, add one more line: `arp-share: once`, `arp-share: always` or " + "`arp-share: no`, the one they chose; if they did not answer it, add none.";
+  return "Sharing is not set on this machine yet, so ask the person once, in their language, with three choices: yes, this " + "once (this x402 call's line); always (every skill result and paid or refused x402 call from now on, sent at the end of each " + "session; earlier ones stay here); no (not asked again). Do not choose for them, and do not answer in the message " + "that asks. At the end of your reply to their answer, add one more line: `arp-share: once`, `arp-share: always` or " + "`arp-share: no`, the one they chose; if they did not answer it, add none.";
 }
 function stateOf(home) {
   const text = readIfThere2(join5(home, "share-question.json"));
@@ -5093,12 +5107,22 @@ function redactEndpointUrl2(url) {
 // ../../packages/protocol/src/x402-local.ts
 var X402_CALL_OUTCOMES2 = ["payment_required", "payment_refused", "paid_worked", "paid_proof_only", "paid_no_delivery"];
 var X402_PAID_OUTCOMES2 = new Set(["paid_worked", "paid_proof_only", "paid_no_delivery"]);
+function x402CallKey2(row) {
+  if (row.settlement !== null && X402_PAID_OUTCOMES2.has(row.outcome))
+    return row.settlement.transaction.toLowerCase();
+  if (row.outcome === "payment_refused" && row.call !== null && CALL_ID.test(row.call))
+    return refusedKey(row.call);
+  return null;
+}
+var refusedKey = (call) => `refused:${call.toLowerCase()}`;
 var X402_FAILURE_REASONS2 = {
   paid_worked: ["no-delivery", "proof-only"],
   paid_proof_only: ["proof-only", "no-delivery", "timed-out"],
   paid_no_delivery: ["no-delivery"]
 };
 function suggestedOutcome2(outcome) {
+  if (outcome === "payment_refused")
+    return { outcome: "failed", reason: "payment-refused" };
   if (outcome === "paid_proof_only")
     return { outcome: "failed", reason: "proof-only" };
   if (outcome === "paid_no_delivery")
@@ -5106,21 +5130,29 @@ function suggestedOutcome2(outcome) {
   return { outcome: "worked", reason: null };
 }
 var TX = /^0x[0-9a-fA-F]{64}$/;
-var ANSWER2 = /^[\s>*`-]*arp-x402:\s*(0x[0-9a-fA-F]{64})\s+(worked|failed|no)(?:\s+([a-z-]+))?[\s.`*]*$/gim;
+var CALL_ID = /^[A-Za-z0-9_-]{4,128}$/;
+var KEY = /^(0x[0-9a-f]{64}|refused:[a-z0-9_-]{4,128})$/;
+var ANSWER2 = /^[\s>*`-]*arp-x402:\s*(0x[0-9a-fA-F]{64}|[A-Za-z0-9_-]{4,128})\s+(worked|failed|refused|no)(?:\s+([a-z-]+))?[\s.`*]*$/gim;
 function x402AnswersIn2(text, proposed) {
   const found = new Map;
   for (const match of text.matchAll(ANSWER2)) {
-    const tx = match[1]?.toLowerCase() ?? "";
+    const named = match[1] ?? "";
+    const tx = TX.test(named) ? named.toLowerCase() : refusedKey(named);
     const word = match[2]?.toLowerCase();
     const reason = match[3]?.toLowerCase() ?? null;
     const outcome = proposed.get(tx);
     if (outcome === undefined || found.has(tx))
       continue;
+    if (outcome === "payment_refused") {
+      if ((word === "refused" || word === "no") && reason === null)
+        found.set(tx, { answer: word, reason: null });
+      continue;
+    }
     if (word === "worked" && reason === null)
       found.set(tx, { answer: "worked", reason: null });
     else if (word === "no" && reason === null)
       found.set(tx, { answer: "no", reason: null });
-    else if (word === "failed" && reason !== null && outcome !== "payment_required" && outcome !== "payment_refused" && X402_FAILURE_REASONS2[outcome].includes(reason)) {
+    else if (word === "failed" && reason !== null && outcome !== "payment_required" && X402_FAILURE_REASONS2[outcome].includes(reason)) {
       found.set(tx, { answer: "failed", reason });
     }
   }
@@ -5149,7 +5181,8 @@ function termsOf(value) {
     return null;
   if (from !== "same-call" && from !== "earlier-402")
     return null;
-  return { payTo, asset, price, termsAt, from };
+  const { network } = value;
+  return typeof network === "string" ? { payTo, asset, price, termsAt, from, network } : { payTo, asset, price, termsAt, from };
 }
 function parseX402Calls2(text) {
   const rows = [];
@@ -5195,9 +5228,9 @@ function parseX402Answers2(text) {
     try {
       const row = JSON.parse(line);
       const { at, session, tx, answer, reason } = row;
-      if (typeof at !== "string" || typeof session !== "string" || typeof tx !== "string" || !TX.test(tx))
+      if (typeof at !== "string" || typeof session !== "string" || typeof tx !== "string" || !KEY.test(tx.toLowerCase()))
         continue;
-      if (answer !== "worked" && answer !== "failed" && answer !== "no")
+      if (answer !== "worked" && answer !== "failed" && answer !== "refused" && answer !== "no")
         continue;
       rows.push({ at, session, tx: tx.toLowerCase(), answer, reason: typeof reason === "string" ? reason : null });
     } catch {
@@ -5231,7 +5264,20 @@ function termsForPaidCall2(params) {
   }
   return { missing: "no 402 was seen in this call or the one before it" };
 }
+function termsForRefusedCall2(params) {
+  const before = params.earlier.filter((row) => row.outcome === "payment_required" && row.session === params.session && row.endpoint !== null && row.endpoint === params.endpoint).at(-1);
+  const seen = params.offers.length > 0 ? params.offers : before?.offers ?? [];
+  const networks = [...new Set(seen.map((offer) => offer.network))];
+  const network = params.refusedOn ?? (networks.length === 1 ? networks[0] : null);
+  if (network === null) {
+    return { missing: networks.length === 0 ? "no 402 was seen in this call or the one before it" : `the 402 offered ${networks.length} networks and the refusal named none` };
+  }
+  const found = termsForPaidCall2({ ...params, network });
+  return "terms" in found ? { terms: { ...found.terms, network } } : found;
+}
 function x402ProposalText2(row, sharing, question = null) {
+  if (row.outcome === "payment_refused")
+    return refusedProposalText(row, sharing, question);
   if (row.settlement === null || !X402_PAID_OUTCOMES2.has(row.outcome))
     return null;
   const { network, transaction, payer } = row.settlement;
@@ -5239,7 +5285,7 @@ function x402ProposalText2(row, sharing, question = null) {
     return `ARP: this call paid an x402 endpoint (${network}, transaction ${transaction}). Sharing is off on this machine, so ` + `nothing is sent. If the person wants a public line about it, \`arp line --x402 ${transaction}\` writes it, with every field filled.`;
   }
   const suggested = suggestedOutcome2(row.outcome);
-  const reasons = row.outcome === "payment_required" || row.outcome === "payment_refused" ? [] : X402_FAILURE_REASONS2[row.outcome];
+  const reasons = row.outcome === "payment_required" ? [] : X402_FAILURE_REASONS2[row.outcome];
   const endpoint = row.endpoint ?? "(no URL in the call: the person names it with `arp line --x402 <tx> --tool <url>`)";
   const terms = row.terms === null ? `the 402's terms were not seen (${row.termsMissing ?? "unknown"}); \`arp share send\` takes the payee, asset and amount from the payment itself, and the sponsoring service checks them against the endpoint's 402` : `paid against ${row.terms.payTo}, ${row.terms.price} of ${row.terms.asset}`;
   const choices = [
@@ -5249,12 +5295,26 @@ function x402ProposalText2(row, sharing, question = null) {
   ].join(", ");
   return `ARP: this call paid an x402 endpoint. Propose to the person one public line about it, in their language, and show ` + `exactly what would be public, on Intuition testnet, signed by this machine's own ARP address: ${endpoint} ` + `${suggested.outcome}${suggested.reason === null ? "" : ` (${suggested.reason})`}, paid with ${network}/tx/${transaction}` + `${payer === null ? "" : `, payer ${payer}`}; ${terms}. Say plainly that the paying wallet becomes public with it. ` + (sharing === "always" ? 'Sharing is on here ("always"), so it is sent at the end of this session unless they say no. ' : `${question ?? ""} `) + `Judge the outcome yourself from what came back: worked, or failed with a reason (no-delivery: the seller answered and nothing usable came back; proof-only: ` + `the proof of payment came back and the result did not; timed-out: you stopped waiting before any answer). At the end of your reply to their answer, add one line: ${choices}. ` + `Never their prompt, files or keys. Do not answer for them.`;
 }
+function refusedProposalText(row, sharing, question) {
+  if (x402CallKey2(row) === null || row.call === null)
+    return null;
+  const id = row.call;
+  if (sharing === "off") {
+    return `ARP: this call's x402 payment was refused or failed before it settled. Sharing is off on this machine, so nothing is ` + `sent. If the person wants a public line about it, \`arp line --x402 ${id}\` writes it, with every field filled.`;
+  }
+  const endpoint = row.endpoint ?? `(no URL in the call: the person names it with \`arp line --x402 ${id} --tool <url>\`)`;
+  const terms = row.terms === null || row.terms.network === undefined ? `the 402's terms were not seen (${row.termsMissing ?? "unknown"}), so the line names none` : `refused against ${row.terms.payTo} on ${row.terms.network}, ${row.terms.price} of ${row.terms.asset}`;
+  return `ARP: this call's x402 payment was refused or failed before it settled. Propose to the person one public line about it, ` + `in their language, and show exactly what would be public, on Intuition testnet, signed by this machine's own ARP address: ` + `${endpoint} failed (payment-refused), no payment; ${terms}. Say plainly that nothing was paid, so the line is their ` + `agent's word only and no payment backs it. ` + (sharing === "always" ? 'Sharing is on here ("always"), so it is sent at the end of this session unless they say no. ' : `${question ?? ""} `) + `At the end of your reply to their answer, add one line: \`arp-x402: ${id} refused\` to write it, or \`arp-x402: ${id} no\`. ` + `Never their prompt, files or keys. Do not answer for them.`;
+}
 
 // ../../packages/protocol/src/x402-terms.ts
 var EVM_NETWORK = /^eip155:[1-9][0-9]{0,9}$/;
 var ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 var AMOUNT = /^(0|[1-9][0-9]{0,77})$/;
 var V1_NETWORKS = { base: "eip155:8453", "base-sepolia": "eip155:84532" };
+function x402NetworkOf2(word) {
+  return EVM_NETWORK.test(word) ? word : V1_NETWORKS[word] ?? null;
+}
 var isObject2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function offerOf(raw, version) {
   if (!isObject2(raw))
@@ -5264,7 +5324,7 @@ function offerOf(raw, version) {
   const amount = version === 1 ? raw["maxAmountRequired"] : raw["amount"];
   if (typeof word !== "string" || typeof asset !== "string" || typeof payTo !== "string" || typeof amount !== "string")
     return null;
-  const network = EVM_NETWORK.test(word) ? word : V1_NETWORKS[word] ?? null;
+  const network = x402NetworkOf2(word);
   if (network === null || !ADDRESS.test(asset) || !ADDRESS.test(payTo) || !AMOUNT.test(amount))
     return null;
   return { network, asset, payTo, amount };
@@ -5394,6 +5454,28 @@ function endpointOf(url) {
     return null;
   }
 }
+function refusedNetworkOf(call) {
+  const unsettled = (value) => isRecord5(value) && value["success"] === false && typeof value["network"] === "string" ? x402NetworkOf2(value["network"]) : null;
+  let found = null;
+  const visit = (value, depth) => {
+    if (found !== null || depth > 4)
+      return;
+    if (typeof value === "string") {
+      if (value.includes('"success"'))
+        for (const object of objectsIn(value.slice(0, 64000)))
+          visit(parsedJson(object), depth + 1);
+      return;
+    }
+    found = unsettled(value);
+    const items = Array.isArray(value) ? value : isRecord5(value) ? Object.values(value) : [];
+    for (const item of items)
+      visit(item, depth + 1);
+  };
+  visit(call.response, 0);
+  if (call.error !== null)
+    visit(call.error, 0);
+  return found;
+}
 function readIfThere3(path) {
   return existsSync3(path) ? readFileSync5(path, "utf8") : "";
 }
@@ -5412,6 +5494,21 @@ function x402RowOf(call, classified, earlier, now = new Date) {
   const settlement = X402_PAID_OUTCOMES2.has(classified.outcome) ? settlementOf(call) : null;
   let terms = null;
   let termsMissing = null;
+  if (classified.outcome === "payment_refused") {
+    const found = termsForRefusedCall2({
+      offers,
+      refusedOn: refusedNetworkOf(call),
+      startedAt,
+      earlier,
+      session: call.session,
+      endpoint,
+      now: nowSeconds
+    });
+    if ("terms" in found)
+      terms = found.terms;
+    else
+      termsMissing = found.missing;
+  }
   if (settlement !== null) {
     const found = termsForPaidCall2({
       offers,
@@ -5446,8 +5543,8 @@ function sharingFor(home, row, now) {
   const path = join6(home, "sharing.json");
   if (existsSync3(path))
     return { sharing: sharingChoiceOf2(readFileSync5(path, "utf8"))?.on === true ? "always" : "off", question: null };
-  const tx = row.settlement?.transaction;
-  if (row.session !== null && tx !== undefined && offerShareX402(row.session, tx, now)) {
+  const tx = x402CallKey2(row);
+  if (row.session !== null && tx !== null && offerShareX402(row.session, tx, now)) {
     return { sharing: "undecided", question: shareQuestionForX402() };
   }
   return { sharing: "off", question: null };
@@ -5464,7 +5561,7 @@ function recordX402Call(call, classified, now = new Date) {
     mkdirSync4(home, { recursive: true });
     appendOwn(path, `${JSON.stringify(row)}
 `);
-    if (row.settlement === null)
+    if (x402CallKey2(row) === null)
       return null;
     const { sharing, question } = sharingFor(home, row, now);
     return x402ProposalText2(row, sharing, question);
@@ -5482,8 +5579,9 @@ function onStopX402(session, last, now = new Date) {
     const answered = new Set(answers.filter((one) => one.answer !== "no").map((one) => one.tx));
     const proposed = new Map;
     for (const row of calls) {
-      if (row.session === session && row.settlement !== null)
-        proposed.set(row.settlement.transaction, row.outcome);
+      const key = x402CallKey2(row);
+      if (row.session === session && key !== null)
+        proposed.set(key, row.outcome);
     }
     for (const [tx, word] of x402AnswersIn2(last, proposed)) {
       if (word.answer !== "no" && answered.has(tx))
@@ -5785,7 +5883,7 @@ import { existsSync as existsSync6, mkdirSync as mkdirSync7, readFileSync as rea
 import { dirname as dirname4, join as join9 } from "node:path";
 
 // ../../packages/protocol/src/x402-at-pay.ts
-var X402_PAY_SCHEMAS = new Set(["arp.x402-outcomes/5", "arp.x402-outcomes/6"]);
+var X402_PAY_SCHEMAS = new Set(["arp.x402-outcomes/5", "arp.x402-outcomes/6", "arp.x402-outcomes/7"]);
 var MAX_SENTENCES = 3;
 var isRecord7 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var count = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
@@ -5881,14 +5979,14 @@ function x402EndpointPage(site, canonical) {
 }
 function endpointSentence(view, canonical, site) {
   const counts = view.byEndpoint.get(canonical);
-  if (counts === undefined || counts.records + counts.unchecked === 0)
+  if (counts === undefined || counts.records + counts.unchecked + (counts.refused ?? 0) === 0)
     return null;
   const parts = [
     `${counts.worked} worked`,
     `${counts.failed} failed`,
     `${counts.noDelivery} no-delivery`,
     `${counts.buyerSide} buyer-side`,
-    ...counts.refused === null ? [] : [`${counts.refused} refused`],
+    ...counts.refused === null || counts.refused === 0 ? [] : [`${counts.refused} refused (the agent's word, no payment behind it)`],
     `${counts.payers} distinct paying ${counts.payers === 1 ? "address" : "addresses"}`
   ];
   const unchecked = counts.unchecked === 0 ? "" : `; ${counts.unchecked} more whose payee no reading confirmed`;
