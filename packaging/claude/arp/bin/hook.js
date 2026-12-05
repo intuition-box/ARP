@@ -3527,7 +3527,7 @@ var arp_test_identities_default = {
     from: 1,
     to: 46,
     shown: [
-      { id: 12, why: "the user's own agent, used for real since 2026-12-05; its earlier test lines (the demo seller's x402-demo/no-delivery, OneSource) are shown with it (ADR 0207)" }
+      { id: 12, why: "the agent of ARP's author, in real use since 2026-12-05; its earlier test lines are shown with it" }
     ]
   },
   addresses: [

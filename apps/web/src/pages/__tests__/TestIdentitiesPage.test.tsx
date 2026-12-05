@@ -14,6 +14,6 @@ describe("/test-identities", () => {
         expect(screen.getByText("13579:1 to 13579:46")).toBeTruthy();
         expect(screen.getByRole("heading", {name: "Shown, inside that range"})).toBeTruthy();
         expect(screen.getByText("13579:12")).toBeTruthy();
-        expect(screen.getByText(/the user's own agent, used for real since 2026-12-05/)).toBeTruthy();
+        expect(screen.getByText(/the agent of ARP's author, in real use since 2026-12-05/)).toBeTruthy();
     });
 });
