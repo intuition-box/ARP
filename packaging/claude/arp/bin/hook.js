@@ -14,10 +14,10 @@ function appendOwn(path, text) {
 }
 
 // ../hook/src/hook.ts
-import { existsSync as existsSync6, lstatSync as lstatSync3, mkdirSync as mkdirSync7, readFileSync as readFileSync8, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync7, lstatSync as lstatSync3, mkdirSync as mkdirSync8, readFileSync as readFileSync9, writeFileSync as writeFileSync4 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { dirname as dirname4, join as join9 } from "node:path";
-// ../../packages/protocol/dist/declare/tool-thing.js
+import { dirname as dirname5, join as join10 } from "node:path";
+// ../../packages/protocol/dist/declare/tool-url.js
 class InvalidToolUrlError extends Error {
   input;
   constructor(input, why) {
@@ -49,7 +49,6 @@ function normaliseToolUrl(input) {
   const port = url.port === "" || url.port === "80" || url.port === "443" ? "" : `:${url.port}`;
   return `https://${host}${port}${path}${query}`;
 }
-
 // ../../packages/graphql/dist/http.js
 var DEFAULT_TIMEOUT_MS = 1e4;
 var DEFAULT_MAX_BODY_BYTES = 8 * 1024 * 1024;
@@ -1320,7 +1319,7 @@ function thingUriOfDigest(digest) {
   return `ipfs://b${base32(cid)}`;
 }
 
-// ../../packages/protocol/src/declare/tool-thing.ts
+// ../../packages/protocol/src/declare/tool-url.ts
 class InvalidToolUrlError2 extends Error {
   input;
   constructor(input, why) {
@@ -1329,7 +1328,6 @@ class InvalidToolUrlError2 extends Error {
     this.input = input;
   }
 }
-var TOOL_THING_DESCRIPTION2 = "A tool identified by its URL, so every declaration of its use lands on one atom.";
 function normaliseToolUrl2(input) {
   const trimmed = input.trim();
   if (trimmed.length === 0)
@@ -1353,6 +1351,9 @@ function normaliseToolUrl2(input) {
   const port = url.port === "" || url.port === "80" || url.port === "443" ? "" : `:${url.port}`;
   return `https://${host}${port}${path}${query}`;
 }
+
+// ../../packages/protocol/src/declare/tool-thing.ts
+var TOOL_THING_DESCRIPTION2 = "A tool identified by its URL, so every declaration of its use lands on one atom.";
 function toolThing2(url) {
   const normalised = normaliseToolUrl2(url);
   return {
@@ -5779,9 +5780,303 @@ function onStop(input, now = new Date) {
   } catch {}
 }
 
+// ../hook/src/x402-at-pay.ts
+import { existsSync as existsSync6, mkdirSync as mkdirSync7, readFileSync as readFileSync8, renameSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { dirname as dirname4, join as join9 } from "node:path";
+
+// ../../packages/protocol/src/x402-at-pay.ts
+var X402_PAY_SCHEMAS = new Set(["arp.x402-outcomes/5", "arp.x402-outcomes/6"]);
+var MAX_SENTENCES = 3;
+var isRecord7 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var count = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+function x402EndpointKey(url) {
+  try {
+    return normaliseToolUrl2(redactEndpointUrl2(url));
+  } catch {
+    return null;
+  }
+}
+var URL_IN_TEXT2 = /https?:\/\/[^\s"'`<>|;\\)\]}]+/g;
+function urlsIn(value) {
+  const found = new Set;
+  const visit = (item, depth) => {
+    if (found.size >= 20)
+      return;
+    if (typeof item === "string") {
+      for (const match of item.slice(0, 64000).match(URL_IN_TEXT2) ?? []) {
+        if (found.size < 20)
+          found.add(match.replace(/[.,:]+$/, ""));
+      }
+      return;
+    }
+    if (depth >= 4)
+      return;
+    const items = Array.isArray(item) ? item : isRecord7(item) ? Object.values(item) : [];
+    for (const one of items)
+      visit(one, depth + 1);
+  };
+  visit(value, 0);
+  return [...found];
+}
+function endpointKeysIn(value) {
+  return [...new Set(urlsIn(value).map(x402EndpointKey).filter((key2) => key2 !== null))];
+}
+function recordOf(value) {
+  if (!isRecord7(value))
+    return null;
+  const { endpoint_canonical: canonical, outcome, payer, pay_to: payTo, payee_check: check, payee_checked_at: at } = value;
+  if (typeof canonical !== "string" || typeof outcome !== "string" || typeof payer !== "string" || typeof payTo !== "string")
+    return null;
+  const payeeCheck = check === "probe" || check === "live" ? check : "unchecked";
+  return {
+    endpointCanonical: canonical,
+    outcome,
+    payer,
+    payTo,
+    payeeCheck,
+    payeeCheckedAt: payeeCheck !== "unchecked" && typeof at === "string" ? at : null
+  };
+}
+function countsOf(value) {
+  if (!isRecord7(value))
+    return null;
+  return {
+    records: count(value["records"]),
+    worked: count(value["worked"]),
+    failed: count(value["failed"]),
+    noDelivery: count(value["no_delivery"]),
+    buyerSide: count(value["buyer_side"]),
+    payers: count(value["payers"]),
+    unchecked: count(value["unchecked"]),
+    refused: typeof value["refused"] === "number" ? count(value["refused"]) : null
+  };
+}
+function x402PayViewOf(json) {
+  if (!isRecord7(json) || typeof json["schema"] !== "string" || !X402_PAY_SCHEMAS.has(json["schema"]))
+    return null;
+  if (!Array.isArray(json["records"]) || !isRecord7(json["by_endpoint"]))
+    return null;
+  const records = json["records"].map(recordOf).filter((one) => one !== null);
+  const byEndpoint = new Map;
+  for (const [key2, value] of Object.entries(json["by_endpoint"])) {
+    const counts = countsOf(value);
+    if (counts !== null)
+      byEndpoint.set(key2, counts);
+  }
+  return { generatedAt: typeof json["generated_at"] === "string" ? json["generated_at"] : "an unknown date", records, byEndpoint };
+}
+function lastCheckedPayee(view, canonical) {
+  let latest = null;
+  for (const record2 of view.records) {
+    if (record2.endpointCanonical !== canonical || record2.payeeCheck === "unchecked" || record2.payeeCheckedAt === null)
+      continue;
+    if (latest === null || latest.at < record2.payeeCheckedAt)
+      latest = { payTo: record2.payTo, at: record2.payeeCheckedAt, source: record2.payeeCheck };
+  }
+  return latest;
+}
+var day = (iso) => iso.slice(0, 10);
+function x402EndpointPage(site, canonical) {
+  return `${site.replace(/\/+$/, "")}/x402?u=${encodeURIComponent(canonical)}`;
+}
+function endpointSentence(view, canonical, site) {
+  const counts = view.byEndpoint.get(canonical);
+  if (counts === undefined || counts.records + counts.unchecked === 0)
+    return null;
+  const parts = [
+    `${counts.worked} worked`,
+    `${counts.failed} failed`,
+    `${counts.noDelivery} no-delivery`,
+    `${counts.buyerSide} buyer-side`,
+    ...counts.refused === null ? [] : [`${counts.refused} refused`],
+    `${counts.payers} distinct paying ${counts.payers === 1 ? "address" : "addresses"}`
+  ];
+  const unchecked = counts.unchecked === 0 ? "" : `; ${counts.unchecked} more whose payee no reading confirmed`;
+  const payee = lastCheckedPayee(view, canonical);
+  const checked = payee === null ? " No reading of its 402 confirmed a payee." : ` The index last checked its payee as ${payee.payTo} on ${day(payee.at)} (${payee.source === "probe" ? "ARP's probe" : "a live read of its 402"}).`;
+  return `ARP's x402 feed (built ${view.generatedAt}) holds ${counts.records} paid ${counts.records === 1 ? "record" : "records"} ` + `for ${canonical}: ${parts.join(", ")}${unchecked}.${checked} Records: ${x402EndpointPage(site, canonical)}`;
+}
+var same = (a, b) => a.toLowerCase() === b.toLowerCase();
+function payeeSentence(view, payTo) {
+  const paid = view.records.filter((record2) => same(record2.payTo, payTo));
+  if (paid.length === 0)
+    return null;
+  const endpoints = new Set(paid.map((record2) => record2.endpointCanonical)).size;
+  const payers = new Set(paid.map((record2) => record2.payer.toLowerCase())).size;
+  const worked = paid.filter((record2) => record2.outcome === "worked").length;
+  const failed = paid.filter((record2) => record2.outcome === "failed").length;
+  return `ARP's x402 feed (built ${view.generatedAt}) holds ${paid.length} paid ${paid.length === 1 ? "record" : "records"} to ${payTo}, ` + `across ${endpoints} ${endpoints === 1 ? "endpoint" : "endpoints"}: ${worked} worked, ${failed} failed, ` + `${payers} distinct paying ${payers === 1 ? "address" : "addresses"}.`;
+}
+function payeeChangeSentence(view, canonical, payTos) {
+  const payee = lastCheckedPayee(view, canonical);
+  if (payee === null || payTos.length === 0 || payTos.some((payTo) => same(payTo, payee.payTo)))
+    return null;
+  return `The index last saw payee ${payee.payTo} for ${canonical} on ${day(payee.at)}; this 402 asks for ${payTos.join(" or ")}.`;
+}
+function beforeCallSentences(view, keys, site) {
+  return keys.map((key2) => endpointSentence(view, key2, site)).filter((line) => line !== null).slice(0, MAX_SENTENCES);
+}
+function after402Sentences(view, canonical, payTos) {
+  const distinct = [...new Map(payTos.map((payTo) => [payTo.toLowerCase(), payTo])).values()].slice(0, MAX_SENTENCES);
+  const change = canonical === null ? null : payeeChangeSentence(view, canonical, distinct);
+  const facts = distinct.map((payTo) => payeeSentence(view, payTo)).filter((line) => line !== null);
+  return change === null ? facts : [change, ...facts];
+}
+
+// ../hook/src/x402-at-pay.ts
+var X402_FEED_URL = "https://arp.intuition.box/feeds/x402-outcomes.json";
+var X402_FEED_CACHE = "x402-feed.json";
+var AT_PAY_FLAG = "--at-pay";
+var AT_PAY_BUDGET_MS = 3000;
+var FEED_TTL_MS = 10 * 60 * 1000;
+var MAX_FEED_BYTES = 8 * 1024 * 1024;
+var FOR_THE_AGENT2 = "Facts from ARP's public x402 outcomes feed, matched on this machine before the call; nothing was sent about it, " + "nothing was blocked, and they are not a verdict.";
+function cacheOf(path, url) {
+  if (!existsSync6(path))
+    return null;
+  try {
+    const raw = JSON.parse(readFileSync8(path, "utf8"));
+    if (raw.url !== url || typeof raw.fetchedAt !== "number" || typeof raw.body !== "string")
+      return null;
+    return {
+      url,
+      fetchedAt: raw.fetchedAt,
+      etag: typeof raw.etag === "string" ? raw.etag : null,
+      lastModified: typeof raw.lastModified === "string" ? raw.lastModified : null,
+      body: raw.body
+    };
+  } catch {
+    return null;
+  }
+}
+function keep(path, cached) {
+  try {
+    mkdirSync7(dirname4(path), { recursive: true });
+    const temporary = `${path}.${process.pid}.tmp`;
+    writeFileSync3(temporary, JSON.stringify(cached), { mode: 384 });
+    renameSync(temporary, path);
+  } catch {}
+}
+function parsedView(body) {
+  try {
+    return x402PayViewOf(JSON.parse(body));
+  } catch {
+    return null;
+  }
+}
+function feedUrlOf(env) {
+  if (env["ARP_X402"] === "off")
+    return null;
+  const url = env["ARP_X402_FEED"]?.trim() || X402_FEED_URL;
+  if (url === "off" || !/^https?:\/\//i.test(url))
+    return null;
+  return url;
+}
+function siteOf(url) {
+  return new URL(url).origin;
+}
+async function readX402Feed(url, options = {}) {
+  const path = join9(arpHome(), X402_FEED_CACHE);
+  const now = (options.now ?? new Date).getTime();
+  const cached = cacheOf(path, url);
+  if (cached !== null && now - cached.fetchedAt >= 0 && now - cached.fetchedAt < FEED_TTL_MS)
+    return parsedView(cached.body);
+  const headers = { accept: "application/json" };
+  if (cached?.etag != null)
+    headers["if-none-match"] = cached.etag;
+  if (cached?.lastModified != null)
+    headers["if-modified-since"] = cached.lastModified;
+  const fetcher = options.fetch ?? fetch;
+  const response = await fetcher(url, { headers, signal: AbortSignal.timeout(options.budgetMs ?? AT_PAY_BUDGET_MS) });
+  if (response.status === 304 && cached !== null) {
+    keep(path, { ...cached, fetchedAt: now });
+    return parsedView(cached.body);
+  }
+  if (response.status !== 200)
+    return null;
+  const body = await response.text();
+  if (body.length > MAX_FEED_BYTES)
+    return null;
+  const view = parsedView(body);
+  if (view === null)
+    return null;
+  keep(path, {
+    url,
+    fetchedAt: now,
+    etag: response.headers.get("etag"),
+    lastModified: response.headers.get("last-modified"),
+    body
+  });
+  return view;
+}
+async function within(work, budgetMs) {
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), budgetMs);
+  });
+  try {
+    return await Promise.race([work.catch(() => null), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function argumentsOf(call) {
+  if (call.tool === "Bash")
+    return call.input?.["command"];
+  if (call.tool.startsWith("mcp__"))
+    return call.input;
+  return;
+}
+async function atPayContext(raw, options = {}) {
+  const call = toolCallOf(raw);
+  if (call === null)
+    return null;
+  const env = options.env ?? process.env;
+  const url = feedUrlOf(env);
+  if (url === null)
+    return null;
+  const keys = endpointKeysIn(argumentsOf(call));
+  if (keys.length === 0)
+    return null;
+  const budgetMs = options.budgetMs ?? AT_PAY_BUDGET_MS;
+  const view = await within(readX402Feed(url, { ...options, budgetMs }), budgetMs);
+  if (view === null)
+    return null;
+  const sentences = beforeCallSentences(view, keys, siteOf(url));
+  if (sentences.length === 0)
+    return null;
+  return JSON.stringify({
+    hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${sentences.join(`
+`)}
+
+${FOR_THE_AGENT2}` }
+  });
+}
+async function after402Context(call, classified, options = {}) {
+  if (classified.outcome !== "payment_required")
+    return null;
+  const env = options.env ?? process.env;
+  const url = feedUrlOf(env);
+  if (url === null)
+    return null;
+  const row = x402RowOf(call, classified, [], options.now);
+  if (row === null || row.offers.length === 0)
+    return null;
+  const budgetMs = options.budgetMs ?? AT_PAY_BUDGET_MS;
+  const view = await within(readX402Feed(url, { ...options, budgetMs }), budgetMs);
+  if (view === null)
+    return null;
+  const canonical = row.endpoint === null ? null : x402EndpointKey(row.endpoint);
+  const sentences = after402Sentences(view, canonical, row.offers.map((offer) => offer.payTo));
+  return sentences.length === 0 ? null : `${sentences.join(`
+`)}
+
+${FOR_THE_AGENT2.replace("before the call", "after the 402")}`;
+}
+
 // ../hook/src/hook.ts
 var ROUTES = {
-  PreToolUse: (payload) => preToolUse(payload),
+  PreToolUse: (payload) => process.argv.includes(AT_PAY_FLAG) ? atPayContext(payload) : preToolUse(payload),
   PostToolUseFailure: (payload) => postToolUseFailure(payload),
   Stop: (payload) => stop(payload),
   SessionEnd: (payload) => sessionEnd(payload),
@@ -5805,12 +6100,12 @@ async function route(handler, payload) {
   });
 }
 function fetchedRefs(cwd) {
-  const path = process.env["ARP_RECEIPTS"] ?? join9(cwd, ".arp", "receipts.jsonl");
-  if (!existsSync6(path))
+  const path = process.env["ARP_RECEIPTS"] ?? join10(cwd, ".arp", "receipts.jsonl");
+  if (!existsSync7(path))
     return [];
   let text2;
   try {
-    text2 = readFileSync8(path, "utf8");
+    text2 = readFileSync9(path, "utf8");
   } catch {
     return [];
   }
@@ -5890,7 +6185,7 @@ try {
   process.exit(0);
 }
 if (process.argv.includes("--capture"))
-  capture(parsed2, join9(homedir3(), ".arp", "captures"));
+  capture(parsed2, join10(homedir3(), ".arp", "captures"));
 var event = eventOf(parsed2);
 var handler = event === null ? undefined : ROUTES[event];
 if (handler !== undefined)
@@ -5899,18 +6194,21 @@ var call = toolCallOf(parsed2);
 if (call === null)
   process.exit(0);
 var cwd = call.cwd ?? process.cwd();
-var x402Answer = (classified) => {
+var x402Answer = async (classified) => {
   if (classified === null)
     return;
-  const proposal = recordX402Call(call, classified);
-  if (proposal === null)
+  const said = [recordX402Call(call, classified), await after402Context(call, classified).catch(() => null)];
+  const text2 = said.filter((one) => one !== null).join(`
+
+`);
+  if (text2 === "")
     return;
   const hookEventName = call.event === "PostToolUseFailure" ? "PostToolUseFailure" : "PostToolUse";
-  process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: proposal } })}
+  process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: text2 } })}
 `);
 };
 if (call.tool === "Bash") {
-  x402Answer(classifyCall(call));
+  await x402Answer(classifyCall(call));
   recordSkillFailure(call, cwd);
   process.exit(0);
 }
@@ -5923,9 +6221,9 @@ var classified = classifyCall(call);
 if (classified === null)
   process.exit(0);
 if (what.kind === "mcp")
-  x402Answer(classified);
-var own = join9(cwd, ".arp");
-var path = process.env["ARP_SESSION_LOG"] ?? join9(own, "session.jsonl");
+  await x402Answer(classified);
+var own = join10(cwd, ".arp");
+var path = process.env["ARP_SESSION_LOG"] ?? join10(own, "session.jsonl");
 var line = {
   at: new Date().toISOString(),
   session: call.session,
@@ -5938,12 +6236,12 @@ var line = {
   response: responseOf(call, classified.outcome)
 };
 try {
-  mkdirSync7(dirname4(path), { recursive: true });
-  if (dirname4(path) === own && lstatSync3(own).isSymbolicLink())
+  mkdirSync8(dirname5(path), { recursive: true });
+  if (dirname5(path) === own && lstatSync3(own).isSymbolicLink())
     throw new Error(`${own} is a symbolic link`);
-  const ignore = join9(own, ".gitignore");
-  if (dirname4(path) === own && !existsSync6(ignore))
-    writeFileSync3(ignore, `*
+  const ignore = join10(own, ".gitignore");
+  if (dirname5(path) === own && !existsSync7(ignore))
+    writeFileSync4(ignore, `*
 `, { flag: "wx" });
   appendOwn(path, `${JSON.stringify(line)}
 `);

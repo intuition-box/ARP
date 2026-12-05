@@ -5,6 +5,17 @@
 
 ## Unreleased
 
+- **What ARP's x402 feed holds, at the moment of paying** (task 157, ADR `0209`). Before an MCP call, or a shell
+  command that names a URL, the hook matches every URL in its arguments against ARP's x402 outcomes feed and, when
+  the feed holds records for that endpoint, gives the agent one sentence: records, worked, failed, no-delivery,
+  buyer-side, distinct payers, the payee the index last checked and when, and the endpoint's page. When a call's
+  result is a `402`, it adds what the feed holds on the payee it asks for, and says so when that is not the payee
+  the index last checked for the endpoint. The hook downloads the whole feed (one file, the same for everyone),
+  keeps it in `~/.arp/x402-feed.json` for ten minutes, and matches on your machine: the URL you are about to pay is
+  never sent. It never blocks or asks, gives up at 3 s and adds nothing on any failure. `ARP_X402=off` reads and
+  adds nothing. Two new `PreToolUse` rows: `Bash` filtered by `Bash(*http*)`, and `^mcp__`, both waited on, 5 s.
+  A client that pays inside one call never shows the `402` to the agent: there only the sentence before the call
+  applies.
 - **Agent 13579:12 counts in "What agents wrote on" before an install** (task 155, ADR `0207`). It is the user's own
   agent, used for real since 2026-12-05, so the hook no longer leaves its lines out with ARP's tests; agents 1 to 46
   otherwise still are.

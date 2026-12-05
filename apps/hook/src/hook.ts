@@ -8,9 +8,12 @@
  *
  * ```
  * PreToolUse          pre-install.ts   a skills install, read before it runs (task 98)
+ *   with --at-pay     x402-at-pay.ts   an MCP call or a shell command naming a URL: what ARP's x402 feed holds on that
+ *                                      endpoint, matched on this machine (task 157, ADR `0209`)
  * PostToolUse         the recording    below; on a `Skill` call it also asks, once per skill per session, for
  *                                      one closed line at the end of the final reply (worked.ts, task 109); on
- *                                      a paid x402 call, keeps it and proposes its line (x402-call.ts, task 154)
+ *                                      a paid x402 call, keeps it and proposes its line (x402-call.ts, task 154);
+ *                                      on a `402`, what the feed holds on the payee it asks for (task 157)
  * PostToolUseFailure  failure-answer.ts  a skill's failure, recorded then answered with its lines (task 99);
  *                                       any other call is handed to the recording
  * Stop                worked.ts        reads that line from the last message into outcomes.jsonl; prints
@@ -128,6 +131,7 @@ import { sessionStart } from './published.ts';
 import { sessionEnd } from './share-ask.ts';
 import { askOnSkill, requestOutput, stop } from './worked.ts';
 import { recordX402Call } from './x402-call.ts';
+import { after402Context, AT_PAY_FLAG, atPayContext } from './x402-at-pay.ts';
 
 /**
  * An event's answer: the text for stdout, or `null` for none. `RECORD` hands the call to the recording
@@ -137,7 +141,8 @@ type Route = (payload: unknown) => Promise<string | null | typeof RECORD>;
 
 /** One line per event that answers. An event not named here is recorded, below. */
 const ROUTES: Readonly<Record<string, Route>> = {
-  PreToolUse: (payload) => preToolUse(payload),
+  // Two kinds of rows call `PreToolUse`: the skills install's, and the x402 rows, which pass `--at-pay` (task 157).
+  PreToolUse: (payload) => (process.argv.includes(AT_PAY_FLAG) ? atPayContext(payload) : preToolUse(payload)),
   PostToolUseFailure: (payload) => postToolUseFailure(payload),
   Stop: (payload) => stop(payload),
   SessionEnd: (payload) => sessionEnd(payload),
@@ -355,16 +360,18 @@ const cwd = call.cwd ?? process.cwd();
 // asked for that command (`skill-failure.ts`). The command and its output are never kept.
 // A paid x402 call is kept on this machine whatever ran it, and its line proposed (task 154, ADR `0206`). The
 // proposal answers the event that fired: a waited-on MCP call's reaches the model now, a shell command's next turn.
-const x402Answer = (classified: Classified | null): void => {
+// A `402` gets what ARP's x402 feed holds on the payee it asks for (task 157, ADR `0209`), within 3 s.
+const x402Answer = async (classified: Classified | null): Promise<void> => {
   if (classified === null) return;
-  const proposal = recordX402Call(call, classified);
-  if (proposal === null) return;
+  const said = [recordX402Call(call, classified), await after402Context(call, classified).catch(() => null)];
+  const text = said.filter((one): one is string => one !== null).join('\n\n');
+  if (text === '') return;
   const hookEventName = call.event === 'PostToolUseFailure' ? 'PostToolUseFailure' : 'PostToolUse';
-  process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: proposal } })}\n`);
+  process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: text } })}\n`);
 };
 
 if (call.tool === 'Bash') {
-  x402Answer(classifyCall(call));
+  await x402Answer(classifyCall(call));
   recordSkillFailure(call, cwd);
   process.exit(0);
 }
@@ -377,7 +384,7 @@ if (what === null) process.exit(0);
 // Cancelled or interrupted: nothing was used, so nothing is recorded.
 const classified = classifyCall(call);
 if (classified === null) process.exit(0);
-if (what.kind === 'mcp') x402Answer(classified);
+if (what.kind === 'mcp') await x402Answer(classified);
 
 const own = join(cwd, '.arp');
 const path = process.env['ARP_SESSION_LOG'] ?? join(own, 'session.jsonl');

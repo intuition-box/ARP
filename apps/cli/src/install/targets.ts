@@ -332,6 +332,7 @@ function claudeMcpSteps(
 /** How `init` names a waited-on row: the background rows get nothing, a filtered one says on what. */
 function waitedLabel(event: HookEvent): string {
   if (event.sync !== true) return '';
+  if (event.label !== undefined) return ` (waited on, ${event.label} only)`;
   if (event.if !== undefined) return ' (waited on, Bash skills installs only)';
   if (event.matcher !== undefined && event.matcher !== '*') return ` (waited on, ${event.matcher} calls only)`;
   return ' (waited on)';

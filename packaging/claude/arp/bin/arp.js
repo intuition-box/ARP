@@ -22490,7 +22490,7 @@ var init_agent_atom = __esm(() => {
   init__esm();
 });
 
-// ../../packages/protocol/dist/declare/tool-thing.js
+// ../../packages/protocol/dist/declare/tool-url.js
 function normaliseToolUrl(input) {
   const trimmed = input.trim();
   if (trimmed.length === 0)
@@ -22514,6 +22514,19 @@ function normaliseToolUrl(input) {
   const port = url.port === "" || url.port === "80" || url.port === "443" ? "" : `:${url.port}`;
   return `https://${host}${port}${path}${query}`;
 }
+var InvalidToolUrlError;
+var init_tool_url = __esm(() => {
+  InvalidToolUrlError = class InvalidToolUrlError extends Error {
+    input;
+    constructor(input, why) {
+      super(`${JSON.stringify(input)} is not a usable tool URL: ${why}`);
+      this.name = "InvalidToolUrlError";
+      this.input = input;
+    }
+  };
+});
+
+// ../../packages/protocol/dist/declare/tool-thing.js
 function toolThing(url) {
   const normalised = normaliseToolUrl(url);
   return {
@@ -22537,17 +22550,11 @@ function isToolUrl(uri) {
     return false;
   }
 }
-var InvalidToolUrlError, TOOL_THING_DESCRIPTION = "A tool identified by its URL, so every declaration of its use lands on one atom.";
+var TOOL_THING_DESCRIPTION = "A tool identified by its URL, so every declaration of its use lands on one atom.";
 var init_tool_thing = __esm(() => {
   init_agent_atom();
-  InvalidToolUrlError = class InvalidToolUrlError extends Error {
-    input;
-    constructor(input, why) {
-      super(`${JSON.stringify(input)} is not a usable tool URL: ${why}`);
-      this.name = "InvalidToolUrlError";
-      this.input = input;
-    }
-  };
+  init_tool_url();
+  init_tool_url();
 });
 
 // ../../packages/protocol/dist/endpoint-redaction.js
@@ -43709,7 +43716,7 @@ function thingUriOfDigest2(digest) {
   return `ipfs://b${base322(cid)}`;
 }
 
-// ../../packages/protocol/src/declare/tool-thing.ts
+// ../../packages/protocol/src/declare/tool-url.ts
 function normaliseToolUrl2(input) {
   const trimmed = input.trim();
   if (trimmed.length === 0)
@@ -43733,6 +43740,19 @@ function normaliseToolUrl2(input) {
   const port = url.port === "" || url.port === "80" || url.port === "443" ? "" : `:${url.port}`;
   return `https://${host}${port}${path}${query}`;
 }
+var InvalidToolUrlError2;
+var init_tool_url2 = __esm(() => {
+  InvalidToolUrlError2 = class InvalidToolUrlError2 extends Error {
+    input;
+    constructor(input, why) {
+      super(`${JSON.stringify(input)} is not a usable tool URL: ${why}`);
+      this.name = "InvalidToolUrlError";
+      this.input = input;
+    }
+  };
+});
+
+// ../../packages/protocol/src/declare/tool-thing.ts
 function toolThing2(url) {
   const normalised = normaliseToolUrl2(url);
   return {
@@ -43742,16 +43762,9 @@ function toolThing2(url) {
     url: normalised
   };
 }
-var InvalidToolUrlError2, TOOL_THING_DESCRIPTION2 = "A tool identified by its URL, so every declaration of its use lands on one atom.";
+var TOOL_THING_DESCRIPTION2 = "A tool identified by its URL, so every declaration of its use lands on one atom.";
 var init_tool_thing2 = __esm(() => {
-  InvalidToolUrlError2 = class InvalidToolUrlError2 extends Error {
-    input;
-    constructor(input, why) {
-      super(`${JSON.stringify(input)} is not a usable tool URL: ${why}`);
-      this.name = "InvalidToolUrlError";
-      this.input = input;
-    }
-  };
+  init_tool_url2();
 });
 
 // ../../packages/protocol/src/declare/usage-words.ts
@@ -46975,13 +46988,15 @@ var init_edits = __esm(() => {
       { name: "PostToolUse", matcher: "^mcp__", sync: true, timeout: 5 },
       { name: "PostToolUseFailure", matcher: "*", sync: true },
       { name: "PreToolUse", matcher: "Bash", sync: true, timeout: 15, if: "Bash(*skills*)" },
+      { name: "PreToolUse", matcher: "Bash", sync: true, timeout: 5, if: "Bash(*http*)", args: "--at-pay", label: "Bash calls naming a URL" },
+      { name: "PreToolUse", matcher: "^mcp__", sync: true, timeout: 5, args: "--at-pay" },
       { name: "Stop", sync: true, timeout: 10 },
       { name: "SessionEnd", sync: true, timeout: 5 },
       { name: "SessionStart", sync: true, timeout: 5 }
     ],
     entry: (command, event) => ({
       type: "command",
-      command,
+      command: event.args === undefined ? command : `${command} ${event.args}`,
       ...event.if === undefined ? {} : { if: event.if },
       ...event.sync === true ? {} : { async: true },
       timeout: event.timeout ?? 10
@@ -47126,6 +47141,8 @@ function claudeMcpSteps(env, commands, project, remove, allowCli) {
 function waitedLabel(event) {
   if (event.sync !== true)
     return "";
+  if (event.label !== undefined)
+    return ` (waited on, ${event.label} only)`;
   if (event.if !== undefined)
     return " (waited on, Bash skills installs only)";
   if (event.matcher !== undefined && event.matcher !== "*")
