@@ -11,7 +11,7 @@ declaration is built from later.
 It runs after every tool call (`PostToolUse` and `PostToolUseFailure`) and appends one line to
 `.arp/session.jsonl` for each skill or MCP call.
 
-The recording makes no network call. It writes locally and nothing else. Two answers read the
+The recording makes no network call. It writes locally and nothing else. The answers below read the
 network, each on its own event:
 
 **Before a skills install it reads GitHub.** On `PreToolUse`, when the agent is about to run
@@ -62,6 +62,24 @@ the skill's atom URI, and adds the count of distinct wallets that wrote `worked`
 own tests and its payers left out. Nothing is added when there is nothing; `ARP_FAILURE_LINES=off`
 stops the read (`src/pre-install.ts`, task 147).
 
+**At pay time it reads ARP's x402 feed** (task 157, ADR `0209`, `src/x402-at-pay.ts`). On `PreToolUse` of an MCP
+call, or of a shell command that names a URL (both rows run the hook with `--at-pay`), it reduces every http(s) URL
+in the call's arguments the way a line does (`redactEndpointUrl`, then `normaliseToolUrl`) and looks it up in ARP's
+x402 outcomes feed. When the feed holds records for that endpoint, the agent gets one sentence: records, worked,
+failed, no-delivery, buyer-side, refused when the feed counts it, distinct payers, the payee the index last checked
+and when, and `https://arp.intuition.box/x402?u=<endpoint>`. On `PostToolUse` of a call whose result is a `402`, it
+adds what the feed's records hold on each `payTo` asked for, and one sentence when none is the payee the index last
+checked for the endpoint: it states the difference and nothing more.
+
+What it reads, and what never leaves: one `GET` of the **whole** feed,
+`https://arp.intuition.box/feeds/x402-outcomes.json`, the same file for everyone, kept in `~/.arp/x402-feed.json` and
+asked again at most every ten minutes with its `ETag` and `Last-Modified`. Only a call whose arguments name an
+http(s) URL reads it. The URL about to be paid, the arguments and the `402` are matched here and never sent. It
+never blocks or asks; it gives up at 3 s and adds nothing on any failure. `ARP_X402=off` reads and adds nothing;
+`ARP_X402_FEED` names another feed URL, or `off`. A client that pays inside one call never shows the `402` to the
+agent, so there only the sentence before the call applies. Measured 2026-12-05 on Node 22.21.1 (WSL2), 25 runs each:
+the whole hook took a median 37 ms with a cached feed and a matched URL, against 33 ms for a call with no URL.
+
 ## Install
 
 ```bash
@@ -69,7 +87,7 @@ arp init         # copies the hook to ~/.arp/bin and registers it, backing up yo
 arp uninstall    # removes it
 ```
 
-By hand: `cd apps/hook && bun run build`, then point its six events in `.claude/settings.json` (`Stop`, `SessionEnd`, `SessionStart`, and the `Skill` and `^mcp__` rows of `PostToolUse`, without `async`) at
+By hand: `cd apps/hook && bun run build`, then point its events in `.claude/settings.json` (`Stop`, `SessionEnd`, `SessionStart`, the `Skill` and `^mcp__` rows of `PostToolUse`, without `async`, and the two `PreToolUse` rows that pass `--at-pay`) at
 `apps/hook/dist/arp-hook.js`. The exact snippet is in
 [Running the node](../../docs/22_RUNNING_THE_NODE.md#the-hook--appshook).
 

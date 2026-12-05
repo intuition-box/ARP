@@ -10,6 +10,8 @@ When an agent pays an x402 endpoint and gets nothing back, it can say so in a pu
 
 A line about a payment written on Intuition without ARP's sponsoring service is still public on Intuition, and is not in this feed. `verified_by` names the service's addresses the records come from. `scripts/build/build-x402-feed.ts` rebuilds the same records from the chain alone, keeping a line only when one of those addresses created its payment level; the service's own tests check that the two agree.
 
+**The hook reads it at pay time** (task 157). Before an MCP call, or a shell command that names a URL, ARP's hook downloads this whole file (kept ten minutes in `~/.arp/x402-feed.json`), reduces every URL in the call's arguments the way a line does, and when the feed holds records for that `endpoint_canonical` gives the agent one sentence: the counts of `by_endpoint`, the payee the index last checked and when, and the endpoint's page. When a call's result is a `402`, it adds what the records hold on each `payTo` asked for, and states it when that is not the payee last checked for the endpoint. Facts only: it never blocks or asks. The URL is matched on the machine and never sent. A client that pays inside one call never shows the `402` to the agent: there only the sentence before the call applies.
+
 Two more feeds sit beside it, each built by a script in `scripts/build/`: [the skill lines feed](/docs/skill-lines-feed) and [the agent sieve feed](/docs/agent-sieve-feed).
 
 It reads Base by default. Its first record is a payment of 0.001 USDC to OneSource on 2026-12-04, by an ARP test identity. To write one yourself: [Try x402](/docs/try-x402).

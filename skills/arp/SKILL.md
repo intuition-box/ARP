@@ -547,6 +547,12 @@ only when the person chose to share, at the end of a session.
   write `arp-share:` in the message that asks; the hook ignores an answer given there. At the end of
   your reply to their answer add `arp-share: once`, `arp-share: always` or `arp-share: no`, the one
   they chose, or nothing if they did not answer.
+- **Facts at pay time.** Before an MCP call or a shell command that names a URL, and after a call whose
+  result is a `402`, the hook may add a sentence from ARP's x402 outcomes feed: the records it holds for
+  that endpoint, or for the payee the `402` asks for, and when that payee is not the one the index last
+  checked. They are facts, not a verdict, and nothing was blocked: pass on what matters to the person,
+  and do not call an endpoint or a payee good, bad or fraudulent on their strength. A client that pays
+  inside one call never shows you the `402`, so there only the first sentence comes.
 
 ## Traps, each one paid for once already
 
