@@ -374,6 +374,8 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     if (paid !== null && plan.paymentTripleId !== null && plan.paymentCallIndex !== null) {
       const sent = transactions[versionCalls.length + (edgeExists ? 0 : 1) + plan.paymentCallIndex];
       if (sent !== undefined) await appendToFeed(ctx, signed, paid, agent, plan.paymentTripleId, sent, payee);
+    } else if (paid !== null && ctx.options.lines?.feed != null) {
+      (ctx.options.log ?? console.error)(`x402 feed: the line of ${signed.request.payment} is written, its payment level was not created here, so no record`);
     }
     return json({ termId: usesId, levels, created: calls.length > 0, transactions, ...versionAnswer(versioned) });
   });
@@ -410,7 +412,10 @@ async function appendToFeed(
       writtenAt,
       payee: payee.status === 'refused' ? { check: 'unchecked', checkedAt: null } : { check: payee.status, checkedAt: payee.checkedAt },
     });
-    if ('skip' in record) return;
+    if ('skip' in record) {
+      (ctx.options.log ?? console.error)(`x402 feed: the record of ${lineId} was not kept: ${record.skip}`);
+      return;
+    }
     feed.store.append(record, ctx.now());
   } catch (error) {
     (ctx.options.log ?? console.error)(`x402 feed: the record of ${lineId} was not kept: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`);
