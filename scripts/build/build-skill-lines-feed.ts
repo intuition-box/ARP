@@ -99,7 +99,8 @@ const feed = buildSkillLinesFeed({
     domains: new Set(["tool", ...tree.subtree("tool")]),
     payers,
     arpWallets: [...payers, ...testIdentities.addresses.map((row) => row.address)],
-    testAgents: {chainId: testIdentities.chainId, from: testIdentities.agents.from, to: testIdentities.agents.to},
+    // Agent 12 is shown (ADR `0207`): its lines are the user's own use, not ARP's rehearsal.
+    testAgents: {chainId: testIdentities.chainId, from: testIdentities.agents.from, to: testIdentities.agents.to, shown: testIdentities.agents.shown},
     trace: {chain: `eip155:${deployment.chain.chainId}`, graphql: graphqlUrl},
     generatedAt: new Date().toISOString(),
 });

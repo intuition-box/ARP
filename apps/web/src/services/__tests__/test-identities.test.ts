@@ -32,7 +32,7 @@ const side = {
 };
 
 describe("the list", () => {
-    it("hides agents 13579:1 to 46 on ARP's registry, and nothing else", () => {
+    it("hides agents 13579:1 to 46 on ARP's registry but the one shown, and nothing else", () => {
         expect(isHiddenAgent({chainId: 13579, tokenId: "1"})).toBe(true);
         expect(isHiddenAgent({chainId: 13579, tokenId: "46"})).toBe(true);
         expect(isHiddenAgent({chainId: 13579, tokenId: "47"})).toBe(false);
@@ -40,7 +40,17 @@ describe("the list", () => {
         expect(
             isHiddenAgent({chainId: 13579, tokenId: "5", registry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"}),
         ).toBe(false);
-        expect(hiddenCaip19s()).toHaveLength(46);
+        expect(hiddenCaip19s()).toHaveLength(45);
+    });
+
+    it("shows agent 12, the user's own, and still hides 11 and 13 (ADR 0207)", () => {
+        expect(isHiddenAgent({chainId: 13579, tokenId: "12"})).toBe(false);
+        expect(isHiddenAgent({chainId: 13579, tokenId: "11"})).toBe(true);
+        expect(isHiddenAgent({chainId: 13579, tokenId: "13"})).toBe(true);
+        const names = hiddenCaip19s();
+        expect(names.some((name) => name.endsWith("/12"))).toBe(false);
+        expect(names.some((name) => name.endsWith("/11"))).toBe(true);
+        expect(names.some((name) => name.endsWith("/13"))).toBe(true);
     });
 
     it("hides the four wallets, whatever their case", () => {
@@ -127,14 +137,14 @@ describe("what is left out", () => {
 });
 
 describe("fetchHiddenAtomIds", () => {
-    it("asks for the subjects of `same as` edges to the 46 identities, and lowercases them", async () => {
+    it("asks for the subjects of `same as` edges to the 45 hidden identities, and lowercases them", async () => {
         const fetcher = vi.fn(async () =>
             new Response(JSON.stringify({data: {triples: [{subject_id: "0xABC"}]}}), {status: 200}),
         );
         const ids = await fetchHiddenAtomIds("https://indexer.test", fetcher);
         expect([...ids]).toEqual(["0xabc"]);
         const body = JSON.parse(String((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body));
-        expect(body.variables.labels).toHaveLength(46);
+        expect(body.variables.labels).toHaveLength(45);
     });
 
     it("throws on a failed read rather than hiding nothing", async () => {

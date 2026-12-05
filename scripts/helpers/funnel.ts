@@ -40,9 +40,10 @@ export function sumSponsor(days: readonly SponsorDay[], window: {from: string; t
 const AGENT_LABEL = /^Agent ([0-9]{1,10}):([0-9]{1,20})$/;
 
 /**
- * Whether a result line is ARP's own, by the rule the skill lines feed uses (`skill-lines-feed.ts`): about one of
- * ARP's test agents, or, when its subject is no agent label, written by one of ARP's wallets. The sponsoring service
- * creates a tester's line with ARP's key (ADR `0144`), so the creator alone would call every sponsored line ARP's.
+ * Whether a result line is ARP's own, by the rule the skill lines feed uses (`skill-lines-feed.ts`) but for one
+ * difference: the feed shows agent 12 (`agents.shown`), and this counts it as ARP's, since a measurement of outsiders
+ * keeps the user's own agent out (ADR `0207`). About one of ARP's test agents, or, when its subject is no agent
+ * label, written by one of ARP's wallets. The sponsoring service creates a tester's line with ARP's key (ADR `0144`), so the creator alone would call every sponsored line ARP's.
  */
 export function isOurs(line: {agent: string | null; creator: string}, test: {chainId: number; from: number; to: number}, ourWallets: ReadonlySet<string>): boolean {
     const match = line.agent === null ? null : AGENT_LABEL.exec(line.agent);

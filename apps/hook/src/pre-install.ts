@@ -55,7 +55,8 @@ import {
   skillInstallReport,
 } from '../../../packages/protocol/src/skill-install.ts';
 import testnet from '../../../data/deployments/13579.json';
-// The list the site reads (`/test-identities`), so the hook leaves out what the site leaves out.
+// The list the site reads (`/test-identities`), so the hook leaves out what the site leaves out, and shows what it
+// shows: `agents.shown` passes through with the range (agent 12, ADR `0207`).
 import testIdentities from '../../web/src/data/arp-test-identities.json';
 
 import { toolCallOf } from './payload.ts';

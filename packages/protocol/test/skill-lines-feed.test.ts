@@ -94,6 +94,20 @@ describe("buildSkillLinesFeed", () => {
         expect(feed.skipped.reasons).toEqual({"not a skill URL": 1});
     });
 
+    it("does not mark an agent shown inside the range as arp_test, and still marks 11 and 13 (ADR 0207)", () => {
+        const feed = buildSkillLinesFeed(
+            input(
+                [declaration(OTHER, "Agent 13579:11"), declaration(OTHER, "Agent 13579:12"), declaration(OTHER, "Agent 13579:13")],
+                {testAgents: {chainId: 13579, from: 1, to: 46, shown: [{id: 12}]}},
+            ),
+        );
+        expect(feed.skills[0]?.lines.map((line) => [line.agent, line.arp_test])).toEqual([
+            ["Agent 13579:11", true],
+            ["Agent 13579:12", false],
+            ["Agent 13579:13", true],
+        ]);
+    });
+
     it("leaves out the row of a payer, which created the edge and said nothing", () => {
         const feed = buildSkillLinesFeed(input([declaration(SPONSOR, "Agent 13579:12")]));
         expect(feed.skills).toEqual([]);

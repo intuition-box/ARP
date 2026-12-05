@@ -79,8 +79,11 @@ export type SkillLinesInput = {
      * because they did create the edge; here it is not a line, so it is left out and counted.
      */
     payers: readonly string[];
-    /** ARP's test identities on the chain the lines are on: `Agent <chain>:<id>` with id in `from..to`. */
-    testAgents: {chainId: number; from: number; to: number};
+    /**
+     * ARP's test identities on the chain the lines are on: `Agent <chain>:<id>` with id in `from..to`, except an id
+     * in `shown` (agent 12, the user's own since 2026-12-05, ADR `0207`).
+     */
+    testAgents: {chainId: number; from: number; to: number; shown?: readonly {id: number}[]};
     trace: {chain: string; graphql: string};
     generatedAt: string;
 };
@@ -98,6 +101,7 @@ export function buildSkillLinesFeed(input: SkillLinesInput): SkillLinesFeed {
         const match = label === null ? null : AGENT_LABEL.exec(label);
         if (match === null) return false;
         const id = Number(match[2]);
+        if (input.testAgents.shown?.some((entry) => entry.id === id) === true) return false;
         return Number(match[1]) === input.testAgents.chainId && id >= input.testAgents.from && id <= input.testAgents.to;
     };
     const inTree = (domain: string | null) => {

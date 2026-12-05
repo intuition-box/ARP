@@ -29,6 +29,26 @@ export function TestIdentitiesPage() {
                     {`registry ${list.registry}`}
                 </span>
             </p>
+            {list.agents.shown.length > 0 ? (
+                <>
+                    <h2 className={`${LABEL} mt-10 mb-3`}>Shown, inside that range</h2>
+                    <ul>
+                        {list.agents.shown.map((entry) => (
+                            <li
+                                key={entry.id}
+                                className="flex flex-col gap-1 border-t border-[color:var(--color-rule)] py-3"
+                            >
+                                <span className="font-mono text-[length:var(--text-body-sm)]">
+                                    {`${list.chainId}:${entry.id}`}
+                                </span>
+                                <span className="text-[length:var(--text-body-sm)] text-[color:var(--color-steel)]">
+                                    {entry.why}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            ) : null}
 
             <h2 className={`${LABEL} mt-10 mb-3`}>Wallets</h2>
             <ul>

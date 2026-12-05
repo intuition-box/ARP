@@ -102,4 +102,18 @@ describe("withoutTests and the sentence's lead", () => {
         );
         expect(linesSentence(usage, "x", "here")).toMatch(/^ARP, lines agents wrote on x/);
     });
+
+    it("keeps an agent shown inside the range, and still drops its neighbours (ADR 0207)", () => {
+        const around: PulseUsage = {
+            ...usage,
+            declarations: [
+                declaration("0xE", "Agent 13579:11"),
+                declaration("0xF", "Agent 13579:12"),
+                declaration("0xG", "Agent 13579:13"),
+            ],
+        };
+        const shown = {...tests, agents: {from: 1, to: 46, shown: [{id: 12}]}};
+        expect(withoutTests(around, shown)?.declarations.map((row) => row.writer)).toEqual(["0xF"]);
+        expect(withoutTests(around, tests)?.declarations).toEqual([]);
+    });
 });

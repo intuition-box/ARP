@@ -3,6 +3,12 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
+## Unreleased
+
+- **Agent 13579:12 counts in "What agents wrote on" before an install** (task 155, ADR `0207`). It is the user's own
+  agent, used for real since 2026-12-05, so the hook no longer leaves its lines out with ARP's tests; agents 1 to 46
+  otherwise still are.
+
 ## 0.0.9 — not yet published
 
 - **A paid x402 call becomes a line you agree to, with no payment field typed** (task 154, ADR `0206`). The hook

@@ -1,9 +1,15 @@
 {
   "why": "ARP tested its own loop on testnet 13579 before anyone else used it: agents it minted for itself, and wallets it signed with. Their lines are rehearsals, not anybody's use of a skill, so this site does not show them. Nothing is deleted: everything stays on the chain, and anyone can read it there. The catalogue of tools ARP listed is shown; only who used what, and who supported what, is filtered.",
-  "measured": "2026-11-09, owners read with ownerOf on ARP's registry; agents 39 to 46 and their owners added 2026-11-11 and 2026-11-12, read the same way (47 did not exist)",
+  "measured": "2026-11-09, owners read with ownerOf on ARP's registry; agents 39 to 46 and their owners added 2026-11-11 and 2026-11-12, read the same way (47 did not exist); agent 12 shown again from 2026-12-05",
   "chainId": 13579,
   "registry": "0xC165A2AD2E540A4069E02834009161E2b4490d5A",
-  "agents": {"from": 1, "to": 46},
+  "agents": {
+    "from": 1,
+    "to": 46,
+    "shown": [
+      {"id": 12, "why": "the user's own agent, used for real since 2026-12-05; its earlier test lines (the demo seller's x402-demo/no-delivery, OneSource) are shown with it (ADR 0207)"}
+    ]
+  },
   "addresses": [
     {"address": "0xE596096F4176b682E300d73963e7B04B383C1AA1", "role": "ARP's deployer, and its sponsoring service until 2026-11-09"},
     {"address": "0x906f3A52ec089f8D4E9127F91C6bE5Ae0d18f91f", "role": "ARP's operator"},

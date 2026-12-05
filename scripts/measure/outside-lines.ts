@@ -57,6 +57,7 @@ for (let id = 1; id <= total; id += 1) {
         client.readContract({address: registry, abi: REGISTRY_ABI, functionName: "ownerOf", args: [BigInt(id)]}),
         client.readContract({address: registry, abi: REGISTRY_ABI, functionName: "getAgentWallet", args: [BigInt(id)]}),
     ]);
+    // The whole range, `agents.shown` included: agent 12 is shown on the site, never counted as a stranger (ADR `0207`).
     const isTest = id >= testIdentities.agents.from && id <= testIdentities.agents.to;
     agents.push({id, owner, wallet: /^0x0{40}$/i.test(wallet) ? null : wallet, ours: isTest});
 }
@@ -159,7 +160,7 @@ const result = {
     chain: deployment.chain.chainId,
     since: since.toISOString(),
     registry,
-    agents: {total, testRange: testIdentities.agents, after: agents.filter((row) => !row.ours)},
+    agents: {total, testRange: {from: testIdentities.agents.from, to: testIdentities.agents.to}, after: agents.filter((row) => !row.ours)},
     treatedAsOurs: [...known].map(([wallet, role]) => ({wallet: getAddress(wallet), role})),
     lines: {total: lines.length, byLevel: Object.fromEntries(["uses", "in context of", "has outcome"].map((level) => [level, lines.filter((line) => line.level === level).length])), outside: outside.length},
     outside,

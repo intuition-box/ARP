@@ -20,6 +20,9 @@ import list from "../data/arp-test-identities.json";
  * the pages already say "the graph did not answer" for a failed read.
  *
  * The tool catalogue ARP listed is not filtered: a listing is a URL, not a use.
+ *
+ * An agent in the range can be **shown** again (`agents.shown`): agent 12 is the user's own, used for real since
+ * 2026-12-05 (ADR `0207`). That is a display decision only; the measurements of outsiders still count it as ARP's.
  */
 
 export type TestIdentityList = {
@@ -27,7 +30,7 @@ export type TestIdentityList = {
     measured: string;
     chainId: number;
     registry: Address;
-    agents: {from: number; to: number};
+    agents: {from: number; to: number; shown: readonly {id: number; why: string}[]};
     addresses: readonly {address: string; role: string}[];
 };
 
@@ -36,6 +39,11 @@ export const TEST_IDENTITIES: TestIdentityList = {
     // Checked here, once, so a typo in the file fails at load rather than as a silent miss.
     registry: getAddress(list.registry),
 };
+
+const SHOWN_AGENTS = new Set(TEST_IDENTITIES.agents.shown.map((entry) => BigInt(entry.id)));
+
+const isHiddenId = (id: bigint) =>
+    id >= BigInt(TEST_IDENTITIES.agents.from) && id <= BigInt(TEST_IDENTITIES.agents.to) && !SHOWN_AGENTS.has(id);
 
 const HIDDEN_ADDRESSES = new Set(TEST_IDENTITIES.addresses.map((entry) => entry.address.toLowerCase()));
 
@@ -48,18 +56,18 @@ export function isHiddenAgent(ref: {chainId: number; tokenId: string; registry?:
     if (ref.registry !== undefined && ref.registry.toLowerCase() !== TEST_IDENTITIES.registry.toLowerCase())
         return false;
     if (!/^\d+$/.test(ref.tokenId)) return false;
-    const id = BigInt(ref.tokenId);
-    return id >= BigInt(TEST_IDENTITIES.agents.from) && id <= BigInt(TEST_IDENTITIES.agents.to);
+    return isHiddenId(BigInt(ref.tokenId));
 }
 
 export function isHiddenListing(listing: Pick<AgentListing, "ref" | "identities">): boolean {
     return [listing.ref, ...listing.identities].some((ref) => ref !== null && isHiddenAgent(ref));
 }
 
-/** The CAIP-19 strings of every listed agent: the names of the atoms their `same as` edges point at. */
+/** The CAIP-19 strings of every hidden agent: the names of the atoms their `same as` edges point at. */
 export function hiddenCaip19s(): string[] {
     const out: string[] = [];
     for (let id = TEST_IDENTITIES.agents.from; id <= TEST_IDENTITIES.agents.to; id += 1) {
+        if (!isHiddenId(BigInt(id))) continue;
         out.push(
             toCaip19({chainId: TEST_IDENTITIES.chainId, tokenId: String(id), registry: TEST_IDENTITIES.registry}),
         );

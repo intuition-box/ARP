@@ -85,6 +85,7 @@ const funnel = {
         {
             step: "lines",
             sponsored: sponsorSum === null ? null : (sponsorSum.paid["line"] ?? 0),
+            // The whole range, `agents.shown` included: agent 12 is the user's own, not an outsider (ADR `0207`).
             on_chain: splitLines(lines, window, {chainId: testIdentities.chainId, from: testIdentities.agents.from, to: testIdentities.agents.to}, OURS),
             who: "on chain: ARP's own when about one of its test agents (apps/web/src/data/arp-test-identities.json) or written by its wallets",
             source: "has outcome triples on testnet 13579, scripts/helpers/line-writers.ts",

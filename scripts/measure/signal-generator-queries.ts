@@ -51,6 +51,7 @@ console.log(`# signal-generator-queries, ${new Date().toISOString()}, ${GRAPHQL}
 
 const ARP_WALLETS = new Set(ARP_DOMAIN_ATTESTORS.map((wallet) => wallet.toLowerCase()));
 const AGENT = /^Agent 13579:([0-9]+)$/;
+// The whole range, `agents.shown` included: agent 12 is the user's own, not a third party (ADR `0207`).
 const isTestAgent = (label: string | null | undefined) => {
     const match = label === null || label === undefined ? null : AGENT.exec(label);
     return match !== null && Number(match[1]) >= testIdentities.agents.from && Number(match[1]) <= testIdentities.agents.to;

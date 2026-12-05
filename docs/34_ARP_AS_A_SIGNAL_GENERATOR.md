@@ -358,7 +358,7 @@ ARP does not say whom to trust. It marks what it knows about the writers, so a r
 | --- | --- | --- |
 | `writer` | each skill line, each x402 record | The wallet that declared: it created the line or holds a position on it and stands behind its levels (ADR `0138` point 7). Never a payer |
 | `wallets`, `wallets_outside_arp` | each skill lines entry | Distinct writers, and those that are not ARP's tests. A wallet is not a person |
-| `arp_test` | each skill line | The writer is one of ARP's wallets, or the agent is one of its test identities: `Agent 13579:<id>` with id 1 to 46 (`apps/web/src/data/arp-test-identities.json`, 11 addresses, served as a page at `/test-identities`) |
+| `arp_test` | each skill line | The writer is one of ARP's wallets, or the agent is one of its test identities: `Agent 13579:<id>` with id 1 to 46 but 12, the user's own agent and shown since 2026-12-05 (ADR `0207`) (`apps/web/src/data/arp-test-identities.json`, 11 addresses, served as a page at `/test-identities`) |
 | Payers left out | `skipped.reasons` in the skill lines feed | An edge ARP's deployer or sponsoring service created says nothing by being created (ADR `0144`), so it is not a line: 38 such rows on 2026-12-04 |
 | `payer`, `writer`, `signed_by_payer` | each x402 record | Who paid, who wrote, and whether the payer signed the line's words |
 | `"test": true` | the x402 test feed, as a whole | Every record in it is a rehearsal on a test network |
@@ -378,9 +378,10 @@ line says nothing.
 Two gaps a reader should know:
 
 - **An x402 record carries no `arp_test`.** The test feed's one record was paid by
-  `0x56BC52C2A0B863C39dBcBE9aC853f301D79bec42`, the wallet that holds test agent 12; the skill lines
-  feed marks that agent's lines `arp_test` through the agent's id, but the address is not in the 11 of
-  `arp-test-identities.json`. A reader matching x402 payers against that list alone misses it.
+  `0x56BC52C2A0B863C39dBcBE9aC853f301D79bec42`, the wallet that holds agent 12. Since 2026-12-05 that
+  agent is the user's own, used for real, and the skill lines feed no longer marks its lines `arp_test`
+  (ADR `0207`); its earlier lines, that x402 record among them, were rehearsals and are shown with it.
+  ARP's measurements of outsiders (`scripts/measure/outside-lines.ts`, `funnel.ts`) still count it as ARP's.
 - **The skill lines feed names no version** (schema `/1`, above).
 
 ## 5. A reference normalisation to [0, 100]

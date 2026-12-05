@@ -118,8 +118,15 @@ export function linesSentence(
     return `${lead} ${label} (${where}): ${parts.join("; ")}.`;
 }
 
-/** ARP's own rehearsals on a chain: the wallets it signed with, and its test agents' token ids (task 74). */
-export type ArpTests = {wallets: readonly string[]; chainId: number; agents: {from: number; to: number}};
+/**
+ * ARP's own rehearsals on a chain: the wallets it signed with, and its test agents' token ids (task 74). An id in
+ * `shown` is inside the range and not a test: agent 12, the user's own, used for real since 2026-12-05 (ADR `0207`).
+ */
+export type ArpTests = {
+    wallets: readonly string[];
+    chainId: number;
+    agents: {from: number; to: number; shown?: readonly {id: number}[]};
+};
 
 /** An identity atom's label, as the index shows one ARP created: `Agent <chainId>:<tokenId>`. */
 const AGENT_LABEL = /^Agent ([0-9]{1,10}):([0-9]{1,20})$/;
@@ -135,6 +142,7 @@ export function withoutTests(usage: PulseUsage | null, tests: ArpTests): PulseUs
         const match = label === null ? null : AGENT_LABEL.exec(label);
         if (match === null) return false;
         const id = Number(match[2]);
+        if (tests.agents.shown?.some((entry) => entry.id === id) === true) return false;
         return Number(match[1]) === tests.chainId && id >= tests.agents.from && id <= tests.agents.to;
     };
     return {

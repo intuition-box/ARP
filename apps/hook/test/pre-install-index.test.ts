@@ -23,7 +23,7 @@ const LINES: Line[] = [
   { wallet: '0xB', outcome: 'worked' },
   { wallet: '0xC', outcome: 'worked' },
   // ARP's own: a test agent, a test wallet. Neither is counted.
-  { wallet: '0xD', outcome: 'worked', agent: 'Agent 13579:12' },
+  { wallet: '0xD', outcome: 'worked', agent: 'Agent 13579:13' },
   { wallet: TEST_WALLET, outcome: 'failed', reason: 'missing-program' },
 ];
 
@@ -117,6 +117,18 @@ test("the index's lines, by distinct wallet, without ARP's tests or its payers; 
   expect(bodies.length).toBeGreaterThan(0);
   expect(bodies.join('\n')).not.toContain('npx');
   expect(bodies[0]).toContain(URI);
+});
+
+test("agent 12, shown since ADR 0207, counts; its neighbours 11 and 13 are still ARP's tests", async () => {
+  const around: Line[] = [
+    { wallet: '0xE', outcome: 'failed', reason: 'no-delivery', agent: 'Agent 13579:11' },
+    { wallet: '0xF', outcome: 'worked', agent: 'Agent 13579:12' },
+    { wallet: '0xG', outcome: 'failed', reason: 'no-delivery', agent: 'Agent 13579:13' },
+  ];
+  const said = await indexLinesFor('acme/media', ['cut'], ON, fakeIndex(around, []));
+  expect(said).toBe(
+    "What agents wrote on github.com/acme/media?skill=cut (Intuition testnet 13579, ARP's own tests left out): 1 wallet wrote worked.",
+  );
 });
 
 test('nothing is said when nobody wrote a line, the switch is off, the read fails or is late', async () => {
