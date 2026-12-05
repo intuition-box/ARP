@@ -330,6 +330,11 @@ curl -s https://arp.intuition.box/feeds/skill-lines.json | jq '{schema, generate
 | `/feeds/x402-outcomes.json` | `arp.x402-outcomes/4` | `build-x402-feed.ts` | built 2026-11-11T13:47:03Z: reads Base 8453, 0 records |
 | `/feeds/x402-outcomes-test.json` | `arp.x402-outcomes/4`, `"test": true` | `build-x402-feed.ts --test` | built 2026-11-11T15:50:11Z: reads Base Sepolia 84532 only, 1 record, `signed_by_payer: true` |
 
+Read again 2026-12-05 18:40 UTC, the two x402 feeds are schema `arp.x402-outcomes/7`. The main feed is served by
+ARP's sponsoring service since task 154 (the site forwards to it): 1 record (OneSource, Base 8453, `worked`,
+`signed_by_payer: true`), 0 refused. The test feed is the committed copy built 2026-12-05T17:10:41Z: 1 record, 0 refused.
+The same commands as above, with `.records|length` and `.refused_records|length`, re-derive it.
+
 The served files are older than the chain. Built again from 13579 on 2026-12-04, the skill lines feed
 has 11 skills and 12 lines, 0 outside ARP's own tests, and 41 rows in `skipped`: 38 edges a payer
 created, left out, and 3 domains outside the tree, kept with the domain written `null` (`skill-lines-feed-2026-12-04.json`). The new lines are agents 45 and 46,

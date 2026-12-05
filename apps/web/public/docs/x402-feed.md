@@ -154,26 +154,28 @@ This site shows one payee at [`/x402?payee=0x…`](/docs/web-app), and an endpoi
 
 ## One payee, one endpoint, with curl and jq
 
-What the feed holds about one payee: its counts, then each record paid to it on `by_payee_network`.
+What the feed holds about one payee: its counts, then each record paid to it on `by_payee_network`, then each [refused attempt](#refused-attempts) that signed it as `payTo` there.
 
 ```sh
 FEED=https://arp.intuition.box/feeds/x402-outcomes.json
 PAYEE=0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea
-curl -s "$FEED" | jq -c --arg p "$PAYEE" '. as $f | $f.by_payee[$p], ($f.records[]
-  | select(.network == $f.by_payee_network and (.pay_to | ascii_downcase) == ($p | ascii_downcase))
-  | {endpoint_canonical, outcome, reason, settlement_tx, payee_check, paid_at})'
+curl -s "$FEED" | jq -c --arg p "$PAYEE" '. as $f | $f.by_payee[$p], ($f.records[], $f.refused_records[]
+  | select(.network == $f.by_payee_network and ((.pay_to // "") | ascii_downcase) == ($p | ascii_downcase))
+  | {endpoint_canonical, outcome, reason, settlement_tx, payee_check, paid_at, written_at})'
 ```
 
-What the feed holds about one endpoint, keyed by its canonical URL:
+What the feed holds about one endpoint, keyed by its canonical URL, paid records and refused attempts alike:
 
 ```sh
 ENDPOINT=https://api.onesource.io/api/chain/block-number
-curl -s "$FEED" | jq -c --arg e "$ENDPOINT" '.by_endpoint[$e], (.records[]
+curl -s "$FEED" | jq -c --arg e "$ENDPOINT" '.by_endpoint[$e], ((.records[], .refused_records[])
   | select(.endpoint_canonical == $e)
-  | {pay_to, outcome, reason, settlement_tx, payee_check, paid_at})'
+  | {pay_to, outcome, reason, settlement_tx, payee_check, paid_at, written_at})'
 ```
 
-Both were run on 2026-12-05 against the file `scripts/build/build-x402-feed.ts` wrote that day, which holds one record: the first prints its counts (`records` 1, `worked` 1, `endpoints` the OneSource URL) and the record, `worked`, `payee_check` `live`, paid 2026-12-04; the second prints the same record under OneSource's URL, with its `pay_to`. The address above served schema 5 that day, which has no `by_payee` and no `by_payee_network`: run against it, the second command printed the same, and the first printed `null` and no record. It answers as above once the sponsoring service behind it is redeployed.
+A refused attempt prints with `settlement_tx` and `paid_at` `null`: nothing was paid. An endpoint or a payee the feed holds nothing on prints `null` and no record.
+
+Both were run on 2026-12-05 at 18:40 UTC against the address above, which served schema 7 with one record and no refused attempt. The first printed the payee's counts (`records` 1, `worked` 1, `refused` 0, `endpoints` the OneSource URL) and the record, `worked`, `payee_check` `live`, paid 2026-12-04; the second printed the endpoint's counts and the same record, with its `pay_to`.
 
 ## When a line becomes a record
 
