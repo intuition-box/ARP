@@ -35351,6 +35351,54 @@ var init_domain_words2 = __esm(() => {
   init_domain_aliases();
 });
 
+// ../mcp/src/desktop/agent-key.ts
+import { homedir as homedir2 } from "node:os";
+import { join as join5 } from "node:path";
+function agentKeyPath(home = homedir2()) {
+  return join5(arpHome(process.env, home), "agent-key");
+}
+function loadOrCreateAgentKey(path = agentKeyPath(), options = {}) {
+  return privateKeyToAccount(loadOrCreateKeyFile(path, options).key);
+}
+function refusal2(call2, permitted) {
+  if (call2.chainId !== DESKTOP_CHAIN_ID)
+    return `chain ${call2.chainId} is not testnet ${DESKTOP_CHAIN_ID}`;
+  if (call2.value !== 0n)
+    return `a call that sends value (${call2.value} wei) is never signed here`;
+  const same2 = (p) => getAddress(p.to) === getAddress(call2.to) && p.data.toLowerCase() === call2.data.toLowerCase();
+  if (!permitted.some(same2))
+    return `this key signs only register() and the sponsor's approval, not this call to ${call2.to}`;
+  return null;
+}
+function agentSender(account, rpcUrl) {
+  const client = createPublicClient({ chain: intuitionTestnet, transport: http2(rpcUrl) });
+  const wallet = createWalletClient({ account, chain: intuitionTestnet, transport: http2(rpcUrl) });
+  return {
+    address: account.address,
+    account,
+    client,
+    async send(call2, permitted) {
+      const why = refusal2(call2, permitted);
+      if (why !== null)
+        throw new Error(`refused: ${why}`);
+      const hash3 = await wallet.sendTransaction({ to: call2.to, data: call2.data, value: 0n });
+      const receipt = await client.waitForTransactionReceipt({ hash: hash3, timeout: RECEIPT_TIMEOUT_MS }).catch((error) => {
+        throw new Error(`transaction ${hash3} was sent and not confirmed within ${RECEIPT_TIMEOUT_MS / 1000} s; ` + `check it on the explorer before trying again (${error instanceof Error ? error.name : "error"})`);
+      });
+      if (receipt.status !== "success")
+        throw new Error(`transaction ${hash3} reverted`);
+      return receipt;
+    }
+  };
+}
+var DESKTOP_CHAIN_ID = 13579, RECEIPT_TIMEOUT_MS = 120000;
+var init_agent_key = __esm(() => {
+  init_node2();
+  init__esm();
+  init_accounts();
+  init_dist2();
+});
+
 // ../../data/catalogue/skill-facts.json
 var skill_facts_default;
 var init_skill_facts = __esm(() => {
@@ -35632,54 +35680,6 @@ function mergeIndexed(matched, indexed, options) {
 var PURPOSE_MAX = 140, FILLER;
 var init_tool_search = __esm(() => {
   FILLER = new Set("a an and any app apps are can do for from help how i in is it me my of on or the to tool tools use what with you your".split(" "));
-});
-
-// ../mcp/src/desktop/agent-key.ts
-import { homedir as homedir2 } from "node:os";
-import { join as join5 } from "node:path";
-function agentKeyPath(home = homedir2()) {
-  return join5(arpHome(process.env, home), "agent-key");
-}
-function loadOrCreateAgentKey(path = agentKeyPath(), options = {}) {
-  return privateKeyToAccount(loadOrCreateKeyFile(path, options).key);
-}
-function refusal2(call2, permitted) {
-  if (call2.chainId !== DESKTOP_CHAIN_ID)
-    return `chain ${call2.chainId} is not testnet ${DESKTOP_CHAIN_ID}`;
-  if (call2.value !== 0n)
-    return `a call that sends value (${call2.value} wei) is never signed here`;
-  const same2 = (p) => getAddress(p.to) === getAddress(call2.to) && p.data.toLowerCase() === call2.data.toLowerCase();
-  if (!permitted.some(same2))
-    return `this key signs only register() and the sponsor's approval, not this call to ${call2.to}`;
-  return null;
-}
-function agentSender(account, rpcUrl) {
-  const client = createPublicClient({ chain: intuitionTestnet, transport: http2(rpcUrl) });
-  const wallet = createWalletClient({ account, chain: intuitionTestnet, transport: http2(rpcUrl) });
-  return {
-    address: account.address,
-    account,
-    client,
-    async send(call2, permitted) {
-      const why = refusal2(call2, permitted);
-      if (why !== null)
-        throw new Error(`refused: ${why}`);
-      const hash3 = await wallet.sendTransaction({ to: call2.to, data: call2.data, value: 0n });
-      const receipt = await client.waitForTransactionReceipt({ hash: hash3, timeout: RECEIPT_TIMEOUT_MS }).catch((error) => {
-        throw new Error(`transaction ${hash3} was sent and not confirmed within ${RECEIPT_TIMEOUT_MS / 1000} s; ` + `check it on the explorer before trying again (${error instanceof Error ? error.name : "error"})`);
-      });
-      if (receipt.status !== "success")
-        throw new Error(`transaction ${hash3} reverted`);
-      return receipt;
-    }
-  };
-}
-var DESKTOP_CHAIN_ID = 13579, RECEIPT_TIMEOUT_MS = 120000;
-var init_agent_key = __esm(() => {
-  init_node2();
-  init__esm();
-  init_accounts();
-  init_dist2();
 });
 
 // ../mcp/src/desktop/file-category.ts
@@ -36242,7 +36242,8 @@ __export(exports_line, {
   writeLineChecked: () => writeLineChecked,
   readLinePayment: () => readLinePayment,
   lineNetworks: () => lineNetworks,
-  lineFromArgs: () => lineFromArgs
+  lineFromArgs: () => lineFromArgs,
+  agentAddressHere: () => agentAddressHere
 });
 function lineNetworks(env = process.env) {
   return x402NetworksFrom(X402_DEFAULT_NETWORKS, env);
@@ -36458,12 +36459,16 @@ async function writeLineHere(input) {
     payments: x402Reading(lineNetworks(), process.env)
   }, input);
 }
+function agentAddressHere(path = agentKeyPath()) {
+  return loadOrCreateAgentKey(path).address;
+}
 var TERMS_FLAGS;
 var init_line2 = __esm(() => {
   init_dist2();
   init_node2();
   init_config();
   init_domain_words2();
+  init_agent_key();
   init_handlers();
   init_loop();
   TERMS_FLAGS = ["--pay-to", "--asset", "--price", "--terms-at"];
@@ -47779,6 +47784,8 @@ usage
                      missing, or that you added; written only if the skill's SKILL.md names it
                      --x402 <tx>  a paid x402 call the hook kept on this machine: every field
                      filled from it, the outcome from the agent's word; the paying wallet is public
+  arp address        this machine's agent address, which writes its lines. Pay an x402 endpoint
+                     from it and the line about the payment is accepted as yours. Never the key
   arp init           add the MCP server and the hook to every runtime found here
   arp uninstall      remove them, and only them
   arp doctor         check what is installed and that the server answers
@@ -47985,6 +47992,12 @@ async function run(argv) {
 `);
         return 1;
       }
+    }
+    case "address": {
+      const { agentAddressHere: agentAddressHere2 } = await Promise.resolve().then(() => (init_line2(), exports_line));
+      process.stdout.write(`${agentAddressHere2()}
+`);
+      return EXIT2.ok;
     }
     case "backfill": {
       const { backfill: backfill2 } = await Promise.resolve().then(() => (init_backfill(), exports_backfill));
