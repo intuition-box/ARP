@@ -597,6 +597,11 @@ uninstall` takes it out again. It leaves an MCP server named `arp` that it did n
   "PreToolUse": [{"matcher": "Bash", "hooks": [
     {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js",
      "if": "Bash(*skills*)", "timeout": 15}
+  ]}, {"matcher": "Bash", "hooks": [
+    {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js --at-pay",
+     "if": "Bash(*http*)", "timeout": 5}
+  ]}, {"matcher": "^mcp__", "hooks": [
+    {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js --at-pay", "timeout": 5}
   ]}],
   "Stop": [{"hooks": [
     {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js", "timeout": 10}
@@ -671,7 +676,7 @@ raw.githubusercontent.com   the SKILL.md files that name the skill (up to 12 oth
 GitHub, which the install itself is about to clone from. Not your words, not your files, and
 nothing else of the command. `GITHUB_TOKEN`, or `GH_TOKEN` when it is unset, is sent to
 `api.github.com` only. A GitLab, `git@`, local or direct-download source is named and not read, so
-it makes no request. Every other command makes none, and so does every other event but one,
+it makes no request. Every other command makes none, and so does every other event but those
 below.
 
 **After a skill fails it reads the Intuition graph** (task 99, ADR `0168`). On
@@ -687,6 +692,18 @@ since the read happens only on a failure, it can infer that this skill just fail
 never why. At most once per session, skill and reason, within three seconds, and silent when it
 fails. A skill with no `owner/repo` source is not read. `ARP_FAILURE_LINES=off` stops it.
 
+**At pay time it reads ARP's x402 outcomes feed** (task 157, ADR `0209`). The two `PreToolUse` rows
+with `--at-pay`, a `Bash` command that names a URL (`Bash(*http*)`) and every MCP call, and
+`PostToolUse` on a call whose result is a `402`. Only a call whose arguments name an http(s) URL, or
+a `402`, reads it, and the read is one `GET` of the whole file,
+`https://arp.intuition.box/feeds/x402-outcomes.json`, the same for everyone, kept in
+`~/.arp/x402-feed.json` and asked again at most every ten minutes with its `ETag` and
+`Last-Modified` (`ARP_X402_FEED` names another URL, or `off`). **What leaves your machine is that
+request and nothing else**: the URL about to be paid, the call's arguments and the `402` are matched
+on the machine. The site sees your IP address and the time, and can infer that a call named some
+URL, never which. The agent gets one sentence per endpoint or payee the feed holds; nothing blocks
+or asks, the read gives up at three seconds, and any failure adds nothing. `ARP_X402=off` stops it.
+
 
 The bundle has three request sites to those two hosts, and a command lists them:
 
@@ -699,5 +716,7 @@ prints `2 get(\`https://api.github.com` and `1 get(\`https://raw.githubuserconte
 which is why the check written here before task 98, `grep -cE "fetch\(|createPublicClient\("`,
 no longer proves anything: it prints `1` on 2026-11-10, and that one hit is the graph client's
 `globalThis.fetch`, the fourth request site, which only the read after a skill's failure reaches and
-whose URL is the graph's, not a literal. A payload it cannot parse exits `0` and writes
+whose URL is the graph's, not a literal. Since task 157 the feed's address is a literal that no `get(`
+precedes, and `grep -oE "https://arp\.intuition\.box[^\"'\`]*" dist/arp-hook.js | sort | uniq -c`
+prints `1 https://arp.intuition.box/feeds/x402-outcomes.json` on 2026-12-05. A payload it cannot parse exits `0` and writes
 nothing, so a hook never blocks the tool call it is watching.

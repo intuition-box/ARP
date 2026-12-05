@@ -43,6 +43,7 @@ None of these is on the graph. Each lets the server see your IP address and the 
 - A search sends its words to skills.sh, and reads each result's files from GitHub.
 - Before `npx skills add`, the hook reads the skill from GitHub, naming the repository and the skill.
 - When a skill fails, the hook reads that skill's lines from Intuition's index, naming the skill and nothing else: the index can infer that it just failed somewhere. `ARP_FAILURE_LINES=off` stops it.
+- Before a call that names a URL, and when a `402` comes back, the hook downloads ARP's whole x402 outcomes feed, the same file for everyone, at most every ten minutes, and matches on your machine: the URL you are about to pay is never sent. The site can infer that a call named some URL, never which. `ARP_X402=off` stops it.
 - `arp line` reads the payment on its own chain, and ARP's sponsoring service reads it again, before anything is written.
 
 The full list of files and connections: [Running the MCP server and the hook](https://github.com/intuition-box/ARP/blob/main/docs/22_RUNNING_THE_NODE.md).

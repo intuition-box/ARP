@@ -31,6 +31,8 @@ Point your x402 client at the agent key and call an endpoint, for example OneSou
 https://api.onesource.io/api/chain/block-number
 ```
 
+Before the call, the hook tells the agent what this feed already holds for that endpoint, if anything: records, outcomes, payers, the payee last checked, and the endpoint's page. It downloads the whole feed and matches here; the URL is never sent. When the call's result is the `402` itself, it adds what the feed holds on the payee asked for. A client that pays inside one call never shows the `402` to the agent, so only the first applies there.
+
 The hook sees the settlement when the tool's result carries it: an MCP tool that returns the `PAYMENT-RESPONSE` in its text, or a shell command that prints it. A result that hides it is not seen, and nothing is proposed; [write the line by hand](#by-hand) then.
 
 ## 4. Say yes to the line
@@ -62,5 +64,6 @@ npx -y @arp-protocol/cli line --x402 <transaction>
 ## What it does not do
 
 - It does not pay. A command that signed a Base payment with the agent key would be a new kind of signature for ARP, and is not built.
+- It does not judge an endpoint or a payee, and it does not stop a payment: the facts it adds before the call and after a `402` are the feed's, and nothing more.
 - It does not send anything you did not agree to. Under "no", or with sharing off, the hook says so and keeps the call on your machine.
 - A record proves the payment and who made it, not the outcome: [What a record does not prove](/docs/x402-feed#what-a-record-does-not-prove).
