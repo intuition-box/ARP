@@ -21,7 +21,7 @@ import {
  * (`/x402?payee=`). Every figure is the feed's own.
  */
 export const steel = "text-[color:var(--color-steel)]";
-export const label = `font-mono text-[length:var(--text-label)] uppercase tracking-[0.08em] ${steel}`;
+const label = `font-mono text-[length:var(--text-label)] uppercase tracking-[0.08em] ${steel}`;
 const RECORDS_SHOWN = 20;
 
 /** The feed did not answer, or answered something else: not a no. */
