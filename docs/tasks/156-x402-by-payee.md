@@ -1,6 +1,6 @@
 # Task 156 — The x402 feed by payee, and a page per payee
 
-**Status:** in progress on `task/156-x402-by-payee` (from `origin/dev` `d0542846`).
+**Status:** complete 2026-12-05 on `task/156-x402-by-payee` (from `origin/dev` `d0542846`), verified by `task-verifier`, post-mortem `.claude/learning/144-x402-by-payee.md`. ui-reviewer pass, its three nits fixed in `d7b2d6c7`. Live until the sponsor is redeployed: schema 5, no `by_payee`.
 **ADR:** `0208`.
 **Post-mortem:** `144`.
 **Rules:** `code.md`, `claims.md` (check 6: the curl+jq commands are run before they are written), `portability.md`,
