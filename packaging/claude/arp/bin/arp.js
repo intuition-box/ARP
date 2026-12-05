@@ -23182,6 +23182,126 @@ var init_arp = __esm(() => {
   init_x402_networks();
 });
 
+// ../../packages/protocol/dist/x402-local.js
+function suggestedOutcome(outcome) {
+  if (outcome === "paid_proof_only")
+    return { outcome: "failed", reason: "proof-only" };
+  if (outcome === "paid_no_delivery")
+    return { outcome: "failed", reason: "no-delivery" };
+  return { outcome: "worked", reason: null };
+}
+function offersOf(value) {
+  if (!Array.isArray(value))
+    return [];
+  return value.flatMap((offer) => {
+    if (!isObject(offer))
+      return [];
+    const network = str(offer["network"]);
+    const asset = str(offer["asset"]);
+    const payTo = str(offer["payTo"]);
+    const amount = str(offer["amount"]);
+    return network === null || asset === null || payTo === null || amount === null ? [] : [{ network, asset, payTo, amount }];
+  });
+}
+function termsOf(value) {
+  if (!isObject(value))
+    return null;
+  const { payTo, asset, price, termsAt, from: from14 } = value;
+  if (typeof payTo !== "string" || typeof asset !== "string" || typeof price !== "string" || typeof termsAt !== "number")
+    return null;
+  if (from14 !== "same-call" && from14 !== "earlier-402")
+    return null;
+  return { payTo, asset, price, termsAt, from: from14 };
+}
+function parseX402Calls(text) {
+  const rows = [];
+  for (const line of text.split(`
+`)) {
+    if (line.trim() === "")
+      continue;
+    try {
+      const row = JSON.parse(line);
+      const outcome = X402_CALL_OUTCOMES.find((candidate) => candidate === row["outcome"]);
+      const at = str(row["at"]);
+      if (outcome === undefined || at === null)
+        continue;
+      const settled = isObject(row["settlement"]) ? row["settlement"] : null;
+      const network = settled === null ? null : str(settled["network"]);
+      const transaction = settled === null ? null : str(settled["transaction"]);
+      rows.push({
+        at,
+        session: str(row["session"]),
+        call: str(row["call"]),
+        via: row["via"] === "bash" ? "bash" : "mcp",
+        tool: str(row["tool"]) ?? "",
+        endpoint: str(row["endpoint"]),
+        outcome,
+        startedAt: typeof row["startedAt"] === "number" ? row["startedAt"] : null,
+        settlement: network === null || transaction === null || !TX.test(transaction) ? null : { network, transaction: transaction.toLowerCase(), payer: str(settled?.["payer"]) },
+        offers: offersOf(row["offers"]),
+        terms: termsOf(row["terms"]),
+        termsMissing: str(row["termsMissing"])
+      });
+    } catch {
+      continue;
+    }
+  }
+  return rows;
+}
+function parseX402Answers(text) {
+  const rows = [];
+  for (const line of text.split(`
+`)) {
+    if (line.trim() === "")
+      continue;
+    try {
+      const row = JSON.parse(line);
+      const { at, session, tx, answer, reason } = row;
+      if (typeof at !== "string" || typeof session !== "string" || typeof tx !== "string" || !TX.test(tx))
+        continue;
+      if (answer !== "worked" && answer !== "failed" && answer !== "no")
+        continue;
+      rows.push({ at, session, tx: tx.toLowerCase(), answer, reason: typeof reason === "string" ? reason : null });
+    } catch {
+      continue;
+    }
+  }
+  return rows;
+}
+function x402GrantKey(tx) {
+  return `x402:${tx.toLowerCase()}`;
+}
+function decideX402(params) {
+  const byTx = new Map;
+  for (const row of params.calls)
+    if (row.settlement !== null && X402_PAID_OUTCOMES.has(row.outcome))
+      byTx.set(row.settlement.transaction, row);
+  const declined = new Set(params.answers.filter((answer) => answer.answer === "no").map((answer) => answer.tx));
+  const pending = [];
+  const seen = new Set;
+  for (const answer of params.answers) {
+    if (seen.has(answer.tx))
+      continue;
+    seen.add(answer.tx);
+    if (declined.has(answer.tx) || params.sent.has(answer.tx))
+      continue;
+    const row = byTx.get(answer.tx);
+    if (row === undefined)
+      continue;
+    const always = params.on && (params.since === null || answer.at >= params.since);
+    const once2 = params.grants.some((grant) => grant.session === answer.session && grant.skill === x402GrantKey(answer.tx));
+    if (always || once2)
+      pending.push({ row, answer });
+  }
+  return pending;
+}
+var X402_CALL_OUTCOMES, X402_PAID_OUTCOMES, TX, isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value), str = (value) => typeof value === "string" ? value : null;
+var init_x402_local = __esm(() => {
+  X402_CALL_OUTCOMES = ["payment_required", "payment_refused", "paid_worked", "paid_proof_only", "paid_no_delivery"];
+  X402_PAID_OUTCOMES = new Set(["paid_worked", "paid_proof_only", "paid_no_delivery"]);
+  TX = /^0x[0-9a-fA-F]{64}$/;
+});
+
 // ../../packages/protocol/dist/declare/line-need.js
 function needKindOf2(name) {
   if (PROGRAM_NAME2.test(name))
@@ -25892,10 +26012,14 @@ async function prepareUsageContext2(params) {
     reasonTripleId = await triple(outcomeTripleId, predicate, reasonId, `say it failed because of ${params.reason}`);
   }
   let paymentTripleId = null;
+  let paymentCallIndex = null;
   if (params.payment !== undefined && outcomeTripleId !== null) {
     const predicate = await atom(PAID_WITH_LABEL, `the word "${PAID_WITH_LABEL}"`);
     const paymentId = await atom(params.payment, `the payment ${params.payment}`);
+    const before = calls.length;
     paymentTripleId = await triple(outcomeTripleId, predicate, paymentId, `say this outcome was paid with ${params.payment}`);
+    if (calls[before]?.kind === "create-triple")
+      paymentCallIndex = before;
   }
   let needTripleId = null;
   const needSubject = params.outcome === "worked" ? outcomeTripleId : reasonTripleId;
@@ -25918,6 +26042,7 @@ async function prepareUsageContext2(params) {
     outcomeTripleId,
     reasonTripleId,
     paymentTripleId,
+    paymentCallIndex,
     needTripleId,
     evidenceTripleId,
     calls,
@@ -27886,6 +28011,7 @@ var init_dist2 = __esm(() => {
   init_arp();
   init_x402_payment();
   init_endpoint_redaction();
+  init_x402_local();
   init_registered_tools();
   init_tool_listing2();
   init_reachability_plan();
@@ -27926,6 +28052,7 @@ var init_dist2 = __esm(() => {
 // src/share.ts
 var exports_share = {};
 __export(exports_share, {
+  x402Local: () => x402Local,
   withSendLock: () => withSendLock,
   setSharing: () => setSharing,
   sendShared: () => sendShared,
@@ -27979,6 +28106,26 @@ function granted(text, grants, since = null) {
   }).join(`
 `);
 }
+function sharedX402(env) {
+  const sent = new Set;
+  for (const row of (read(join3(env.arpHome, "shared-x402.jsonl")) ?? "").split(`
+`)) {
+    try {
+      const { tx } = JSON.parse(row);
+      if (typeof tx === "string")
+        sent.add(tx.toLowerCase());
+    } catch {
+      continue;
+    }
+  }
+  return sent;
+}
+function x402Local(env) {
+  return {
+    calls: parseX402Calls(read(join3(env.arpHome, "x402-calls.jsonl")) ?? ""),
+    answers: parseX402Answers(read(join3(env.arpHome, "x402-answers.jsonl")) ?? "")
+  };
+}
 function decide(env) {
   const choice = sharingChoiceOf(read(join3(env.arpHome, "sharing.json")));
   const on = isSharingOn(read(join3(env.arpHome, "sharing.json")));
@@ -28004,8 +28151,9 @@ function decide(env) {
     alreadyShared
   });
   const published = publishedRowsOf(read(join3(env.arpHome, "share-log.jsonl")));
+  const x402 = decideX402({ ...x402Local(env), on, since, grants: onceGrants(env), sent: sharedX402(env) });
   if (on || grants.length === 0)
-    return { ...all, on, choice, once: false, earlier, published };
+    return { ...all, on, choice, once: !on && x402.length > 0, earlier, published, x402 };
   const once2 = decideShare({
     on: true,
     failures: parseLocalFailures(granted(failuresText, grants)),
@@ -28020,9 +28168,10 @@ function decide(env) {
     keptLocal: [...once2.keptLocal, ...stillOff],
     on,
     choice,
-    once: once2.lines.length > 0,
+    once: once2.lines.length > 0 || x402.length > 0,
     earlier: 0,
-    published
+    published,
+    x402
   };
 }
 function setSharing(env, on, how = "command", now = new Date) {
@@ -28079,8 +28228,8 @@ function recordPublished(env, line, agentId, shown, now = new Date) {
   appendFileSync2(join3(env.arpHome, "share-log.jsonl"), publishedRowText(row));
   return row;
 }
-async function sendShared(env, write, shown = false) {
-  const { on, once: once2, lines } = decide(env);
+async function sendShared(env, write, shown = false, writeX402) {
+  const { on, once: once2, lines, x402 } = decide(env);
   if (!on && !once2)
     return { sent: 0, failed: 0, firstError: null, published: [] };
   let sent = 0;
@@ -28094,6 +28243,21 @@ async function sendShared(env, write, shown = false) {
 `);
       if (written !== undefined)
         published.push(recordPublished(env, line, written.agentId, shown));
+      sent += 1;
+    } catch (error) {
+      failed += 1;
+      firstError ??= error instanceof Error ? error.message : String(error);
+    }
+  }
+  for (const pending of x402) {
+    if (writeX402 === undefined)
+      break;
+    try {
+      const written = await writeX402(pending);
+      const tx = pending.answer.tx;
+      appendFileSync2(join3(env.arpHome, "shared-x402.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), tx })}
+`);
+      published.push(recordPublished(env, written, written.agentId, shown));
       sent += 1;
     } catch (error) {
       failed += 1;
@@ -28117,6 +28281,14 @@ function describe(decision) {
     for (const line of decision.lines) {
       const tail = line.outcome === "failed" ? `failed  ${line.reason}${line.need === undefined ? "" : `  needs ${line.need}`}` : `worked${line.need === undefined ? "" : `  with ${line.need}`}`;
       out.push(`  ${line.toolUrl}  ${line.domain ?? "(no domain)"}  ${tail}`);
+    }
+  }
+  if (decision.x402.length > 0) {
+    out.push("", "paid x402 calls, public on testnet 13579 with the wallet that paid:");
+    for (const { row, answer } of decision.x402) {
+      const said = answer.answer === "failed" ? `failed  ${answer.reason ?? ""}` : "worked";
+      const payer = row.settlement?.payer ?? "the payer of the transaction";
+      out.push(`  ${row.endpoint ?? "(no URL: arp line --x402 <tx> --tool <url>)"}  ${said}  paid with ${row.settlement?.network ?? ""}/tx/${answer.tx}  by ${payer}`);
     }
   }
   if (decision.keptLocal.length > 0) {
@@ -36065,6 +36237,7 @@ var init_handlers = __esm(() => {
 // ../mcp/src/line.ts
 var exports_line = {};
 __export(exports_line, {
+  x402LineInput: () => x402LineInput,
   writeLineHere: () => writeLineHere,
   writeLineChecked: () => writeLineChecked,
   readLinePayment: () => readLinePayment,
@@ -36178,6 +36351,37 @@ function termsFromArgs(args) {
     return new Error("--terms-at is in the future");
   return { payTo, asset, price, receivedAt };
 }
+function termsFromPayment(payment, receivedAt) {
+  const [only, ...more] = payment.transfers;
+  if (only === undefined || more.length > 0) {
+    throw new Error(`${payment.txHash} holds ${payment.transfers.length} transfers: name the terms with --pay-to, --asset, --price and --terms-at`);
+  }
+  return { payTo: only.payTo, asset: only.asset, price: only.amount, receivedAt };
+}
+function x402LineInput(row, given, answer, env = process.env) {
+  if (row.settlement === null)
+    return new Error("this call settled no payment");
+  const toolUrl = given.toolUrl ?? row.endpoint;
+  if (toolUrl === null)
+    return new Error("the call named no URL: add --tool <the exact URL you paid>");
+  const word = answer === null || answer.answer === "no" ? suggestedOutcome(row.outcome) : { outcome: answer.answer, reason: answer.reason };
+  const outcome = given.outcome ?? word.outcome;
+  const reason = given.outcome !== undefined ? given.reason : given.reason ?? word.reason ?? undefined;
+  const startedAt = row.startedAt ?? Math.floor(Date.parse(row.at) / 1000);
+  const input = lineFromArgs({
+    toolUrl,
+    outcome,
+    domain: given.domain,
+    reason,
+    paymentTx: row.settlement.transaction,
+    network: row.settlement.network,
+    ...row.terms === null ? { payTo: "0x0000000000000000000000000000000000000000", asset: "0x0000000000000000000000000000000000000000", price: "1", termsAt: String(startedAt) } : { payTo: row.terms.payTo, asset: row.terms.asset, price: row.terms.price, termsAt: String(row.terms.termsAt) }
+  }, env);
+  if (input instanceof Error || row.terms !== null)
+    return input;
+  const { terms: _placeholder, ...rest } = input;
+  return { ...rest, termsFromPaymentAt: startedAt };
+}
 function matchesTerms(payment, terms) {
   return payment.transfers.some((transfer) => transfer.payTo.toLowerCase() === terms.payTo.toLowerCase() && transfer.asset.toLowerCase() === terms.asset.toLowerCase() && BigInt(transfer.amount) >= BigInt(terms.price));
 }
@@ -36212,26 +36416,31 @@ async function writeLineChecked(steps, input) {
     if (steps.payments === undefined)
       throw new Error("this build reads no payment network");
     payment = await readLinePayment(input, steps.payments);
-    if (input.terms === undefined)
-      throw new Error("a line with a payment names the terms it paid against");
-    if (payment !== null && !matchesTerms(payment, input.terms)) {
-      throw new Error(`no transfer in ${input.payment.txHash} pays ${input.terms.payTo} at least ${input.terms.price} of ${input.terms.asset}: check --pay-to, --asset and --price`);
+    if (input.terms === undefined && input.termsFromPaymentAt !== undefined && payment !== null) {
+      line = { ...input, terms: termsFromPayment(payment, input.termsFromPaymentAt) };
     }
+    if (line.terms === undefined)
+      throw new Error("a line with a payment names the terms it paid against");
+    if (payment !== null && !matchesTerms(payment, line.terms)) {
+      throw new Error(`no transfer in ${input.payment.txHash} pays ${line.terms.payTo} at least ${line.terms.price} of ${line.terms.asset}: check --pay-to, --asset and --price`);
+    }
+    const { termsFromPaymentAt: _derived, ...signed } = line;
+    line = signed;
   }
-  if (input.domain !== undefined) {
-    const domain = normaliseCategoryLabel(input.domain);
+  if (line.domain !== undefined) {
+    const domain = normaliseCategoryLabel(line.domain);
     const resolved = await steps.isCategory(domain) ? null : await steps.resolve?.(domain);
     if (resolved === null || resolved?.status === "node") {
-      const { newDomain: _unused, ...rest } = input;
+      const { newDomain: _unused, ...rest } = line;
       line = { ...rest, domain: resolved?.status === "node" ? resolved.label : domain };
-    } else if (input.newDomain === undefined) {
+    } else if (line.newDomain === undefined) {
       const closest = resolved?.status === "unknown" && resolved.suggestions.length > 0 ? ` Closest: ${resolved.suggestions.join(", ")}.` : "";
-      throw new Error(`"${input.domain}" is not a category under tool.${closest} Pick one, or add it with --parent <category> --why <reason>`);
+      throw new Error(`"${line.domain}" is not a category under tool.${closest} Pick one, or add it with --parent <category> --why <reason>`);
     } else {
-      const parent = normaliseCategoryLabel(input.newDomain.parent);
+      const parent = normaliseCategoryLabel(line.newDomain.parent);
       if (!await steps.isCategory(parent))
-        throw new Error(`--parent "${input.newDomain.parent}" is not a category under tool`);
-      line = { ...input, domain, newDomain: { parent, why: input.newDomain.why } };
+        throw new Error(`--parent "${line.newDomain.parent}" is not a category under tool`);
+      line = { ...line, domain, newDomain: { parent, why: line.newDomain.why } };
     }
   }
   await sponsorApproval(steps.config);
@@ -40926,9 +41135,9 @@ async function readNode(endpoint, createdAt, deps = {}) {
   } catch {
     return { answers: true, why: "not_json", offer: null };
   }
-  if (!isObject(body))
+  if (!isObject2(body))
     return { answers: true, why: "not_an_object", offer: null };
-  const offered = isObject(body["offer"]) ? body["offer"] : {};
+  const offered = isObject2(body["offer"]) ? body["offer"] : {};
   const description = shortText(offered["description"]);
   const input = shortText(offered["input"]);
   const output = shortText(offered["output"]);
@@ -41405,7 +41614,7 @@ async function agentsForDomain(domain) {
 var REGISTRY_ABI, MAX_LINES = 10, MAX_PROBED = 3, PROBE_TIMEOUT_MS = 5000, chainClient = () => createPublicClient({ transport: http2(RPC) }), knownRegistries = () => {
   const own = record.arp?.identityRegistry;
   return own === undefined ? [] : [own];
-}, MAX_OFFER_FIELD = 500, shortText = (value) => typeof value === "string" && value.length > 0 && value.length <= MAX_OFFER_FIELD ? value.replace(/[\u0000-\u001f\u007f]+/g, " ") : null, isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value), NEW_NAME_WAIT_SECONDS = 60, NEW_ADDRESS_MS, RETRY_DELAY_MS = 1000, nameNotFound = (error) => error instanceof Error && /ENOTFOUND|ENODATA|EAI_NONAME/.test(`${error.code ?? ""} ${error.message}`), MAX_OFFERS_READ = 10, lineWordPair = () => lineWordAtomIds(GRAPHQL), SIEVE, SIEVE_HERE, RUNGS;
+}, MAX_OFFER_FIELD = 500, shortText = (value) => typeof value === "string" && value.length > 0 && value.length <= MAX_OFFER_FIELD ? value.replace(/[\u0000-\u001f\u007f]+/g, " ") : null, isObject2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value), NEW_NAME_WAIT_SECONDS = 60, NEW_ADDRESS_MS, RETRY_DELAY_MS = 1000, nameNotFound = (error) => error instanceof Error && /ENOTFOUND|ENODATA|EAI_NONAME/.test(`${error.code ?? ""} ${error.message}`), MAX_OFFERS_READ = 10, lineWordPair = () => lineWordAtomIds(GRAPHQL), SIEVE, SIEVE_HERE, RUNGS;
 var init_agents = __esm(() => {
   init_dist2();
   init__esm();
@@ -46756,8 +46965,9 @@ var init_edits = __esm(() => {
   CLAUDE_HOOKS = {
     shape: "nested",
     events: [
-      { name: "PostToolUse", matcher: "^(?!Skill$)" },
+      { name: "PostToolUse", matcher: "^(?!Skill$|mcp__)" },
       { name: "PostToolUse", matcher: "Skill", sync: true, timeout: 5 },
+      { name: "PostToolUse", matcher: "^mcp__", sync: true, timeout: 5 },
       { name: "PostToolUseFailure", matcher: "*", sync: true },
       { name: "PreToolUse", matcher: "Bash", sync: true, timeout: 15, if: "Bash(*skills*)" },
       { name: "Stop", sync: true, timeout: 10 },
@@ -47552,7 +47762,7 @@ usage
                      the background, and the next SessionStart says where each line is public
   arp backfill       read old Claude Code transcripts into ~/.arp/failures.jsonl. Sends nothing
   arp share          say what would be public from ~/.arp/failures.jsonl and outcomes.jsonl,
-                     and what stays here.
+                     and what stays here; paid x402 calls too, since the same choice covers them.
                      arp share on, off (off by default). arp share send writes them on testnet;
                      --auto prints nothing and keeps the result in ~/.arp/share-log.jsonl
   arp check <skill>  before you use a skill: what its files contain, what agents wrote about
@@ -47567,6 +47777,8 @@ usage
                      against: --pay-to --asset --price --terms-at
                      [--needs <name>] or [--with <name>]  the program or variable name that was
                      missing, or that you added; written only if the skill's SKILL.md names it
+                     --x402 <tx>  a paid x402 call the hook kept on this machine: every field
+                     filled from it, the outcome from the agent's word; the paying wallet is public
   arp init           add the MCP server and the hook to every runtime found here
   arp uninstall      remove them, and only them
   arp doctor         check what is installed and that the server answers
@@ -47596,6 +47808,18 @@ var ARGV = process.argv.slice(2);
 var asksHelp = (rest) => rest.some((arg) => arg === "--help" || arg === "-h");
 var WANTS_HELP = asksHelp(ARGV.slice(1));
 var STDIO_INPUT = ARGV[0] === "mcp" && !ARGV.includes("--http") && !WANTS_HELP ? bufferedCopy(process.stdin) : undefined;
+async function x402InputFor(tx, given, build) {
+  const { arpHome: arpHome3 } = await Promise.resolve().then(() => (init_node2(), exports_node));
+  const { homedir: homedir7 } = await import("node:os");
+  const { x402Local: x402Local2 } = await Promise.resolve().then(() => (init_share(), exports_share));
+  const local = x402Local2({ arpHome: arpHome3(process.env, homedir7()), home: homedir7(), cwd: process.cwd() });
+  const hash3 = tx.toLowerCase();
+  const row = local.calls.findLast((one) => one.settlement?.transaction === hash3);
+  if (row === undefined)
+    return new Error(`no paid call with transaction ${tx} is kept on this machine; write it with --tool --outcome --payment-tx --network and the terms`);
+  const answer2 = local.answers.find((one) => one.tx === hash3) ?? null;
+  return build(row, given, answer2);
+}
 async function shareCommand(rest) {
   const { arpHome: arpHome3 } = await Promise.resolve().then(() => (init_node2(), exports_node));
   const { homedir: homedir7 } = await import("node:os");
@@ -47610,13 +47834,20 @@ async function shareCommand(rest) {
         process.stderr.write("sharing is off: nothing was sent. `arp share on` turns it on\n");
       return EXIT2.ok;
     }
-    if (auto && decision.lines.length === 0)
+    if (auto && decision.lines.length === 0 && decision.x402.length === 0)
       return EXIT2.ok;
     process.env["ARP_TARGET"] ??= "testnet";
     let done;
     try {
-      const { writeLineHere: writeLineHere2 } = await Promise.resolve().then(() => (init_line2(), exports_line));
-      done = await share.withSendLock(env, () => share.sendShared(env, async (line) => ({ agentId: (await writeLineHere2(line)).agentId }), !auto));
+      const { writeLineHere: writeLineHere2, x402LineInput: x402LineInput2 } = await Promise.resolve().then(() => (init_line2(), exports_line));
+      const writeX402 = async ({ row, answer: answer2 }) => {
+        const input = x402LineInput2(row, {}, answer2);
+        if (input instanceof Error)
+          throw input;
+        const written = await writeLineHere2(input);
+        return { agentId: written.agentId, toolUrl: written.toolUrl, outcome: input.outcome };
+      };
+      done = await share.withSendLock(env, () => share.sendShared(env, async (line) => ({ agentId: (await writeLineHere2(line)).agentId }), !auto, writeX402));
     } catch (error) {
       if (!auto)
         throw error;
@@ -47694,8 +47925,11 @@ async function run(argv) {
       };
       const toolUrl = flag("tool");
       const outcome = flag("outcome");
-      if (toolUrl === undefined || outcome === undefined) {
+      const paidTx = flag("x402");
+      if (paidTx === undefined && (toolUrl === undefined || outcome === undefined)) {
         process.stderr.write(`usage: arp line --tool <url> --outcome worked|failed [--domain <category>] [--reason <reason>]
+       arp line --x402 <tx> [--outcome worked|failed] [--reason <reason>] [--tool <url>] [--domain <category>]
+                          a paid call this machine kept: every field filled from it; the paying wallet is public
        [--parent <category> --why <text>]   adds a --domain the tree lacks, under --parent
        [--payment-tx <hash> --network eip155:8453]   the x402 payment this outcome refers to;
                                                      --tool is then the exact URL you paid;
@@ -47710,8 +47944,8 @@ async function run(argv) {
         return EXIT2.usage;
       }
       process.env["ARP_TARGET"] ??= "testnet";
-      const { lineFromArgs: lineFromArgs2, writeLineHere: writeLineHere2 } = await Promise.resolve().then(() => (init_line2(), exports_line));
-      const input = lineFromArgs2({
+      const { lineFromArgs: lineFromArgs2, writeLineHere: writeLineHere2, x402LineInput: x402LineInput2 } = await Promise.resolve().then(() => (init_line2(), exports_line));
+      const input = paidTx !== undefined ? await x402InputFor(paidTx, { outcome, reason: flag("reason"), toolUrl, domain: flag("domain") }, x402LineInput2) : lineFromArgs2({
         toolUrl,
         outcome,
         domain: flag("domain"),

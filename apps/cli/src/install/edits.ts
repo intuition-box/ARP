@@ -94,10 +94,12 @@ export type HookEvent = {
  * | `SessionEnd`, waited on | with sharing on, or agreed once that session, starts `arp share send --auto` detached and returns (task 126, ADR `0191`) |
  * | `SessionStart`, waited on | lines sent since the last session, told once to the agent so it tells the person where they are public (task 147, ADR `0203`); reads two local files, no request |
  *
- * `^(?!Skill$)` is a JavaScript regular expression (any character outside letters, digits, `_`, `-`,
+ * `^(?!Skill$|mcp__)` is a JavaScript regular expression (any character outside letters, digits, `_`, `-`,
  * spaces, `,` and `|` puts a matcher on that path, per the docs read 2026-11-10): every tool but
- * `Skill`, so a skill's call runs the hook once, waited on, and every other call stays in the background.
- * An async hook's `additionalContext` reaches the model only on the next turn, too late for the reply.
+ * `Skill` and the MCP tools, so a skill's call and an MCP call run the hook once, waited on, and every other call
+ * stays in the background. An async hook's `additionalContext` reaches the model only on the next turn, too late
+ * for the reply. MCP calls wait since task 154 (ADR `0206`): a paid x402 call's line is proposed in the reply that
+ * follows it; the hook reads no network there, so the wait is the hook's start.
  *
  * The `PreToolUse` rule is `Bash(*skills*)`, wider than an install, because the command has many
  * spellings (`npx -y skills@1.7.4 add`, `bunx skills i`, `pnpm dlx skills add`) and one rule per
@@ -108,8 +110,10 @@ export type HookEvent = {
 export const CLAUDE_HOOKS: HookSpec = {
   shape: 'nested',
   events: [
-    { name: 'PostToolUse', matcher: '^(?!Skill$)' },
+    { name: 'PostToolUse', matcher: '^(?!Skill$|mcp__)' },
     { name: 'PostToolUse', matcher: 'Skill', sync: true, timeout: 5 },
+    // An MCP call that paid an x402 endpoint gets its line proposed in the same reply (task 154, ADR `0206`).
+    { name: 'PostToolUse', matcher: '^mcp__', sync: true, timeout: 5 },
     { name: 'PostToolUseFailure', matcher: '*', sync: true },
     { name: 'PreToolUse', matcher: 'Bash', sync: true, timeout: 15, if: 'Bash(*skills*)' },
     { name: 'Stop', sync: true, timeout: 10 },

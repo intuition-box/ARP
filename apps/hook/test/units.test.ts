@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { classifyCall } from '../src/classify.ts';
+import { classifyCall, isFailure } from '../src/classify.ts';
 import { readMcpServers, serverUrlOf } from '../src/mcp-config.ts';
 import { eventOf, type ToolCall, toolCallOf } from '../src/payload.ts';
 
@@ -157,9 +157,10 @@ describe('classifyCall', () => {
       expect(classifyCall(call({ response: { status: 402 } }))).toEqual({ outcome: 'payment_required', code: '402' });
     });
 
-    test('a call that paid and answered is ok, whatever its text says about the 402', () => {
+    test('a call that paid and answered is paid_worked, whatever its text says about the 402 (task 154)', () => {
       const text = `402 Payment Required, paid: ${JSON.stringify(settled)}\n{"temp":12}`;
-      expect(classifyCall(call({ response: [{ type: 'text', text }] }))).toEqual({ outcome: 'ok', code: null });
+      expect(classifyCall(call({ response: [{ type: 'text', text }] }))).toEqual({ outcome: 'paid_worked', code: null });
+      expect(isFailure('paid_worked')).toBe(false);
     });
 
     test('refused before it settled: funds, a rejected payment, Settlement failed, success false', () => {
@@ -205,10 +206,11 @@ describe('classifyCall', () => {
       expect(classifyCall(failure('request timed out'))?.outcome).toBe('timeout');
     });
 
-    test('a settlement with content back is ok; a shape the hook cannot read the content of stays ok', () => {
+    test('a settlement with content back is paid_worked, and so is a shape the hook cannot read the content of (task 154)', () => {
       const answered = { content: [{ type: 'text', text: 'sunny' }], paymentResponse: settled };
-      expect(classifyCall(call({ response: answered }))?.outcome).toBe('ok');
-      expect(classifyCall(call({ response: { body: '', paymentResponse: settled } }))?.outcome).toBe('ok');
+      expect(classifyCall(call({ response: answered }))?.outcome).toBe('paid_worked');
+      expect(classifyCall(call({ response: { body: '', paymentResponse: settled } }))?.outcome).toBe('paid_worked');
+      expect(classifyCall(call({ response: { body: 'sunny' } }))?.outcome).toBe('ok');
     });
 
     test('no settlement in the payload, no paid class: a paid call that failed is what failed', () => {

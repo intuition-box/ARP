@@ -4,8 +4,10 @@ import { createHash } from 'node:crypto';
 import { linesSentence, readSkillLines, skillAtom, skillUrlOf } from '../../../packages/protocol/src/failure-lines.ts';
 import testnet from '../../../data/deployments/13579.json';
 
+import { classifyCall } from './classify.ts';
 import { toolCallOf } from './payload.ts';
 import { type FailureLine, recordSkillFailure } from './skill-failure.ts';
+import { recordX402Call } from './x402-call.ts';
 
 type FetchLike = NonNullable<Parameters<typeof readSkillLines>[1]['fetch']>;
 
@@ -72,13 +74,18 @@ export const RECORD: unique symbol = Symbol('record');
 
 /**
  * The `PostToolUseFailure` route (task 99). A failed shell command is recorded as before
- * (`recordSkillFailure`), and when that writes a skill's failure now, answered with the skill's lines.
+ * (`recordSkillFailure`), and when that writes a skill's failure now, answered with the skill's lines; when it
+ * paid an x402 endpoint, kept and its line proposed (`x402-call.ts`, task 154).
  * Every other failed call, an MCP tool's or a skill's own, goes to the recording unchanged.
  */
 export async function postToolUseFailure(payload: unknown): Promise<string | null | typeof RECORD> {
   const call = toolCallOf(payload);
   if (call === null || call.tool !== 'Bash') return RECORD;
+  // A shell command that paid an x402 endpoint and failed after (task 154, ADR `0206`): kept, and its line proposed.
+  const classified = classifyCall(call);
+  const paid = classified === null ? null : recordX402Call(call, classified);
   const failure = recordSkillFailure(call, call.cwd ?? process.cwd());
-  const context = failure === null ? null : await answerFailure(failure);
-  return context === null ? null : failureOutput(context);
+  const lines = failure === null ? null : await answerFailure(failure);
+  const context = [paid, lines].filter((text): text is string => text !== null).join('\n\n');
+  return context === '' ? null : failureOutput(context);
 }

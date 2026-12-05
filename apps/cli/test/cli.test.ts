@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -159,6 +159,34 @@ test('line makes no agent key when the sponsor does not answer', () => {
   });
   expect(code).toBe(1);
   expect(err).toContain('did not answer');
+  expect(existsSync(join(dir, '.arp', 'agent-key'))).toBe(false);
+});
+
+test('line --x402 fills the line from a paid call this machine kept, and says what it lacks (task 154)', () => {
+  const tx = `0x${'ab'.repeat(32)}`;
+  const env = { ARP_HOME: join(dir, '.arp'), ARP_SPONSOR: 'http://127.0.0.1:9', ARP_TARGET: 'testnet' };
+  const none = arp(['line', '--x402', tx], '', env);
+  expect(none.code).toBe(2);
+  expect(none.err).toContain('no paid call with transaction');
+  mkdirSync(join(dir, '.arp'), { recursive: true });
+  const row = {
+    at: '2026-12-05T10:00:00.000Z',
+    session: 's1',
+    call: 'c1',
+    via: 'bash',
+    tool: 'Bash',
+    endpoint: null,
+    outcome: 'paid_worked',
+    startedAt: 1_780_000_000,
+    settlement: { network: 'eip155:8453', transaction: tx, payer: null },
+    offers: [],
+    terms: null,
+    termsMissing: 'no 402 was seen in this call or the one before it',
+  };
+  writeFileSync(join(dir, '.arp', 'x402-calls.jsonl'), `${JSON.stringify(row)}\n`);
+  const noUrl = arp(['line', '--x402', tx], '', env);
+  expect(noUrl.code).toBe(2);
+  expect(noUrl.err).toContain('--tool');
   expect(existsSync(join(dir, '.arp', 'agent-key'))).toBe(false);
 });
 

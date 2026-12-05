@@ -23,7 +23,7 @@ import {afterEach, describe, expect, it} from "vitest";
 
 import type {AgentSender} from "../src/desktop/agent-key.js";
 import {writeLine, type LoopConfig} from "../src/desktop/loop.js";
-import {lineFromArgs, writeLineChecked} from "../src/line.js";
+import {lineFromArgs, writeLineChecked, x402LineInput} from "../src/line.js";
 import {TOOLS} from "../src/tools.js";
 
 const ATOM = `0x${"77".repeat(32)}` as Hex;
@@ -489,6 +489,60 @@ describe("writeLineChecked", () => {
             await expect(writeLineChecked(steps, PAID)).rejects.toThrow("moves no accepted asset");
             expect(asked).toEqual([]);
             expect(keys).toBe(0);
+        });
+
+        describe("from a paid call this machine kept (task 154, ADR 0206)", () => {
+            const row = {
+                at: "2026-12-05T10:00:00.000Z",
+                session: "s1",
+                call: "c1",
+                via: "mcp" as const,
+                tool: "weather",
+                endpoint: "https://api.example.com/weather?city=",
+                outcome: "paid_worked" as const,
+                startedAt: 1_762_716_700,
+                settlement: {network: "eip155:8453", transaction: TX, payer: account.address},
+                offers: [],
+                terms: {payTo: SPONSOR, asset: USDC, price: "20000", termsAt: 1_762_716_700, from: "same-call" as const},
+                termsMissing: null,
+            };
+
+            it("fills every field from the row, the outcome from the model's word, the flags winning", () => {
+                expect(x402LineInput(row, {}, null)).toMatchObject({
+                    toolUrl: row.endpoint,
+                    outcome: "worked",
+                    payment: {network: "eip155:8453", txHash: TX},
+                    terms: {payTo: SPONSOR, asset: USDC, price: "20000", receivedAt: 1_762_716_700},
+                });
+                expect(x402LineInput(row, {}, {answer: "failed", reason: "no-delivery"})).toMatchObject({outcome: "failed", reason: "no-delivery"});
+                expect(x402LineInput(row, {}, {answer: "no", reason: null})).toMatchObject({outcome: "worked"});
+                expect(x402LineInput(row, {outcome: "failed", reason: "proof-only"}, {answer: "worked", reason: null})).toMatchObject({outcome: "failed", reason: "proof-only"});
+                expect(x402LineInput({...row, outcome: "paid_no_delivery"}, {}, null)).toMatchObject({outcome: "failed", reason: "no-delivery"});
+                expect(x402LineInput({...row, endpoint: null}, {toolUrl: "https://api.example.com/w?x=1"}, null)).toMatchObject({toolUrl: "https://api.example.com/w?x="});
+            });
+
+            it("says what is missing: a URL, a settlement", () => {
+                expect((x402LineInput({...row, endpoint: null}, {}, null) as Error).message).toContain("--tool");
+                expect((x402LineInput({...row, settlement: null}, {}, null) as Error).message).toContain("settled no payment");
+            });
+
+            it("without the 402's terms, takes the payment's one transfer, received when the call started", async () => {
+                const input = x402LineInput({...row, terms: null, termsMissing: "no 402"}, {}, null);
+                if (input instanceof Error) throw input;
+                expect(input.terms).toBeUndefined();
+                expect(input.termsFromPaymentAt).toBe(1_762_716_700);
+                let signed: SignedLineRequest | undefined;
+                const {config, agent} = setup((body) => {
+                    signed = body.request;
+                    return ok;
+                });
+                await writeLineChecked({config, isCategory: async () => true, payments: payments(true), agent: () => agent}, input);
+                expect(signed?.request).toMatchObject({payTo: getAddress(SPONSOR), asset: USDC, price: "20000", termsAt: 1_762_716_700});
+                const {config: none} = setup(() => ok);
+                await expect(
+                    writeLineChecked({config: none, isCategory: async () => true, payments: payments(false), agent: () => agent}, input),
+                ).rejects.toThrow("moves no accepted asset");
+            });
         });
 
         it("signs the payment it read, and says what the transaction moved", async () => {

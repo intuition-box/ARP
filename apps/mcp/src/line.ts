@@ -24,6 +24,9 @@ import {
   X402_DEFAULT_NETWORKS,
   x402NetworksFrom,
   x402Reading,
+  suggestedOutcome,
+  type X402Answer,
+  type X402CallRow,
   type X402NetworkTable,
   type X402NetworkPolicy,
   type X402Transfer,
@@ -173,6 +176,58 @@ function termsFromArgs(args: {
   return { payTo, asset, price, receivedAt };
 }
 
+/**
+ * The terms of a paid call whose `402` the hook did not see (task 154, ADR `0206`): the payment's one transfer, its
+ * payee, asset and amount, received when the call started. Two transfers are not chosen between. The sponsoring
+ * service still checks them against the endpoint's own `402`, by the probe's reading or a live one (ADR `0189`).
+ */
+function termsFromPayment(payment: ReadPayment, receivedAt: number): LineTerms {
+  const [only, ...more] = payment.transfers;
+  if (only === undefined || more.length > 0) {
+    throw new Error(`${payment.txHash} holds ${payment.transfers.length} transfers: name the terms with --pay-to, --asset, --price and --terms-at`);
+  }
+  return { payTo: only.payTo, asset: only.asset, price: only.amount, receivedAt };
+}
+
+/**
+ * A line about a paid call this machine kept (`~/.arp/x402-calls.jsonl`, task 154, ADR `0206`), every field filled
+ * from the hook's row: the URL paid with its values removed, the network and transaction, the `402`'s terms when the
+ * hook saw them, and otherwise the payment's own, from when the call started. The outcome is the given one, else the
+ * model's answer, else what the hook saw. `toolUrl` stands in for a call that named no URL.
+ */
+export function x402LineInput(
+  row: X402CallRow,
+  given: { outcome?: string | undefined; reason?: string | undefined; toolUrl?: string | undefined; domain?: string | undefined },
+  answer: Pick<X402Answer, 'answer' | 'reason'> | null,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): LineInput | Error {
+  if (row.settlement === null) return new Error('this call settled no payment');
+  const toolUrl = given.toolUrl ?? row.endpoint;
+  if (toolUrl === null) return new Error('the call named no URL: add --tool <the exact URL you paid>');
+  const word = answer === null || answer.answer === 'no' ? suggestedOutcome(row.outcome) : { outcome: answer.answer, reason: answer.reason };
+  const outcome = given.outcome ?? word.outcome;
+  const reason = given.outcome !== undefined ? given.reason : (given.reason ?? word.reason ?? undefined);
+  const startedAt = row.startedAt ?? Math.floor(Date.parse(row.at) / 1000);
+  const input = lineFromArgs(
+    {
+      toolUrl,
+      outcome,
+      domain: given.domain,
+      reason,
+      paymentTx: row.settlement.transaction,
+      network: row.settlement.network,
+      ...(row.terms === null
+        ? { payTo: '0x0000000000000000000000000000000000000000', asset: '0x0000000000000000000000000000000000000000', price: '1', termsAt: String(startedAt) }
+        : { payTo: row.terms.payTo, asset: row.terms.asset, price: row.terms.price, termsAt: String(row.terms.termsAt) }),
+    },
+    env,
+  );
+  if (input instanceof Error || row.terms !== null) return input;
+  // No `402` seen: the placeholder above only passed the shape check; the terms are the payment's own, read before signing.
+  const { terms: _placeholder, ...rest } = input;
+  return { ...rest, termsFromPaymentAt: startedAt };
+}
+
 /** Whether a transfer the payment holds matches the terms: their payee, their asset, at least their price. */
 function matchesTerms(payment: ReadPayment, terms: LineTerms): boolean {
   return payment.transfers.some(
@@ -239,28 +294,33 @@ export async function writeLineChecked(
     if (!isExactEndpointUrl(input.toolUrl)) throw new Error(`${input.toolUrl} is not the exact http(s) URL that was paid`);
     if (steps.payments === undefined) throw new Error('this build reads no payment network');
     payment = await readLinePayment(input, steps.payments);
-    if (input.terms === undefined) throw new Error('a line with a payment names the terms it paid against');
-    if (payment !== null && !matchesTerms(payment, input.terms)) {
+    if (input.terms === undefined && input.termsFromPaymentAt !== undefined && payment !== null) {
+      line = { ...input, terms: termsFromPayment(payment, input.termsFromPaymentAt) };
+    }
+    if (line.terms === undefined) throw new Error('a line with a payment names the terms it paid against');
+    if (payment !== null && !matchesTerms(payment, line.terms)) {
       throw new Error(
-        `no transfer in ${input.payment.txHash} pays ${input.terms.payTo} at least ${input.terms.price} of ${input.terms.asset}: check --pay-to, --asset and --price`,
+        `no transfer in ${input.payment.txHash} pays ${line.terms.payTo} at least ${line.terms.price} of ${line.terms.asset}: check --pay-to, --asset and --price`,
       );
     }
+    const { termsFromPaymentAt: _derived, ...signed } = line;
+    line = signed;
   }
-  if (input.domain !== undefined) {
+  if (line.domain !== undefined) {
     // The sponsor's normalisation, so the word checked, filed and written is one word.
-    const domain = normaliseCategoryLabel(input.domain);
+    const domain = normaliseCategoryLabel(line.domain);
     const resolved = (await steps.isCategory(domain)) ? null : await steps.resolve?.(domain);
     if (resolved === null || resolved?.status === 'node') {
       // Already in the tree, by its name or a word for it: nothing to add, whatever --parent said.
-      const { newDomain: _unused, ...rest } = input;
+      const { newDomain: _unused, ...rest } = line;
       line = { ...rest, domain: resolved?.status === 'node' ? resolved.label : domain };
-    } else if (input.newDomain === undefined) {
+    } else if (line.newDomain === undefined) {
       const closest = resolved?.status === 'unknown' && resolved.suggestions.length > 0 ? ` Closest: ${resolved.suggestions.join(', ')}.` : '';
-      throw new Error(`"${input.domain}" is not a category under tool.${closest} Pick one, or add it with --parent <category> --why <reason>`);
+      throw new Error(`"${line.domain}" is not a category under tool.${closest} Pick one, or add it with --parent <category> --why <reason>`);
     } else {
-      const parent = normaliseCategoryLabel(input.newDomain.parent);
-      if (!(await steps.isCategory(parent))) throw new Error(`--parent "${input.newDomain.parent}" is not a category under tool`);
-      line = { ...input, domain, newDomain: { parent, why: input.newDomain.why } };
+      const parent = normaliseCategoryLabel(line.newDomain.parent);
+      if (!(await steps.isCategory(parent))) throw new Error(`--parent "${line.newDomain.parent}" is not a category under tool`);
+      line = { ...line, domain, newDomain: { parent, why: line.newDomain.why } };
     }
   }
   await sponsorApproval(steps.config);

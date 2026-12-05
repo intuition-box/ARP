@@ -181,13 +181,20 @@ describe('init', () => {
     });
     const hooks = at(json(join(home, '.claude', 'settings.json')), 'hooks');
     // Every tool but Skill in the background; Skill waited on, so its request reaches the model (task 109).
-    expect(at(hooks, 'PostToolUse', 0)).toMatchObject({ matcher: '^(?!Skill$)', hooks: [{ async: true }] });
+    expect(at(hooks, 'PostToolUse', 0)).toMatchObject({ matcher: '^(?!Skill$|mcp__)', hooks: [{ async: true }] });
     expect(at(hooks, 'PostToolUse', 1)).toEqual({
       matcher: 'Skill',
       hooks: [{ type: 'command', command: expect.stringContaining('hook.js'), timeout: 5 }],
     });
-    expect(new RegExp('^(?!Skill$)').test('Skill')).toBe(false);
-    expect(['Bash', 'mcp__arp__arp_pulse', 'SkillX', 'Read'].every((tool) => /^(?!Skill$)/.test(tool))).toBe(true);
+    // MCP calls waited on, so a paid x402 call's proposal reaches the reply (task 154).
+    expect(at(hooks, 'PostToolUse', 2)).toEqual({
+      matcher: '^mcp__',
+      hooks: [{ type: 'command', command: expect.stringContaining('hook.js'), timeout: 5 }],
+    });
+    const background = /^(?!Skill$|mcp__)/;
+    expect(['Skill', 'mcp__arp__arp_pulse'].some((tool) => background.test(tool))).toBe(false);
+    expect(['Bash', 'SkillX', 'Read'].every((tool) => background.test(tool))).toBe(true);
+    expect(/^mcp__/.test('mcp__weather__get')).toBe(true);
     expect(at(hooks, 'PostToolUseFailure')).toHaveLength(1);
     // The install check is waited on, so it can answer before the command runs, and filtered.
     expect(at(hooks, 'PreToolUse', 0)).toMatchObject({

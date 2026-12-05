@@ -27,6 +27,7 @@ import { skillDirectoryDigest } from '../../../packages/protocol/src/node/skill-
 
 import { appendOwn } from './append.ts';
 import { offerShare, onStopShare, shareQuestionFor } from './share-ask.ts';
+import { onStopX402 } from './x402-call.ts';
 import { arpHome, contextOf, foundBySearch, installedSource, lastUserWords, skillDirectory } from './skill-failure.ts';
 
 export type StopInput = {
@@ -204,6 +205,8 @@ export function onStop(input: StopInput, now: Date = new Date()): void {
       const row = pending.find((entry) => entry.skill === skill);
       if (row !== undefined) record(input, row, answer, at);
     }
+    // The paid x402 calls' answers (task 154, ADR `0206`).
+    onStopX402(input.session, input.last, now);
     // After the outcomes, so an answer to the sharing question is read only in a later message than the question.
     onStopShare(input.session, input.last, now);
   } catch {

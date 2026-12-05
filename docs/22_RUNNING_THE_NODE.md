@@ -584,9 +584,11 @@ uninstall` takes it out again. It leaves an MCP server named `arp` that it did n
 // your runtime's .claude/settings.json — the path is absolute, because the hook runs in your
 // project and not in this one
 {"hooks": {
-  "PostToolUse": [{"matcher": "^(?!Skill$)", "hooks": [
+  "PostToolUse": [{"matcher": "^(?!Skill$|mcp__)", "hooks": [
     {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js", "async": true}
   ]}, {"matcher": "Skill", "hooks": [
+    {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js", "timeout": 5}
+  ]}, {"matcher": "^mcp__", "hooks": [
     {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js", "timeout": 5}
   ]}],
   "PostToolUseFailure": [{"matcher": "*", "hooks": [

@@ -9,7 +9,8 @@
  * ```
  * PreToolUse          pre-install.ts   a skills install, read before it runs (task 98)
  * PostToolUse         the recording    below; on a `Skill` call it also asks, once per skill per session, for
- *                                      one closed line at the end of the final reply (worked.ts, task 109)
+ *                                      one closed line at the end of the final reply (worked.ts, task 109); on
+ *                                      a paid x402 call, keeps it and proposes its line (x402-call.ts, task 154)
  * PostToolUseFailure  failure-answer.ts  a skill's failure, recorded then answered with its lines (task 99);
  *                                       any other call is handed to the recording
  * Stop                worked.ts        reads that line from the last message into outcomes.jsonl; prints
@@ -38,10 +39,13 @@
  * {
  *   "hooks": {
  *     "PostToolUse": [
- *       {"matcher": "^(?!Skill$)", "hooks": [
+ *       {"matcher": "^(?!Skill$|mcp__)", "hooks": [
  *         {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js", "async": true}
  *       ]},
  *       {"matcher": "Skill", "hooks": [
+ *         {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js", "timeout": 5}
+ *       ]},
+ *       {"matcher": "^mcp__", "hooks": [
  *         {"type": "command", "command": "bun /path/to/ARP/apps/hook/dist/arp-hook.js", "timeout": 5}
  *       ]}
  *     ],
@@ -54,9 +58,10 @@
  * }
  * ```
  *
- * `async` keeps the runtime from waiting on the hook. A `Skill` call is the one `PostToolUse` that waits
- * (task 109): its answer, asking for one line at the end of the reply, has to reach the model, and an
- * async hook's answer arrives a turn late. The two matchers split the calls so none runs the hook twice.
+ * `async` keeps the runtime from waiting on the hook. A `Skill` call waits (task 109): its answer, asking for one
+ * line at the end of the reply, has to reach the model, and an async hook's answer arrives a turn late. An MCP
+ * call waits too since task 154, so a paid x402 call's proposal reaches the reply. The three matchers split the
+ * calls so none runs the hook twice.
  * `PostToolUseFailure` is synchronous since task 99
  * (ADR `0168`): when a skill's command failed for a closed reason, the hook reads that skill's lines
  * from the index, within three seconds, and answers with them as `additionalContext`. Every other
@@ -87,7 +92,8 @@
  * ```
  * Skill            the skill's own name, and its source when the runtime gives one
  * mcp__<server>__  the MCP server, and the URL its configuration names (`mcp-config.ts`)
- * Bash             only a failure of a command a skill in this session asked for (`skill-failure.ts`)
+ * Bash             only a failure of a command a skill in this session asked for (`skill-failure.ts`), and an
+ *                  x402 call, paid or asked to pay (`x402-call.ts`, in `~/.arp/x402-calls.jsonl`)
  * everything else  ignored. `Read` and `Edit` are not tools anybody registered
  * ```
  *
@@ -121,6 +127,7 @@ import { recordSearch, recordSkillFailure } from './skill-failure.ts';
 import { sessionStart } from './published.ts';
 import { sessionEnd } from './share-ask.ts';
 import { askOnSkill, requestOutput, stop } from './worked.ts';
+import { recordX402Call } from './x402-call.ts';
 
 /**
  * An event's answer: the text for stdout, or `null` for none. `RECORD` hands the call to the recording
@@ -346,7 +353,18 @@ const cwd = call.cwd ?? process.cwd();
 
 // A failed shell command says nothing by itself. It counts only when a skill used in this session
 // asked for that command (`skill-failure.ts`). The command and its output are never kept.
+// A paid x402 call is kept on this machine whatever ran it, and its line proposed (task 154, ADR `0206`). The
+// proposal answers the event that fired: a waited-on MCP call's reaches the model now, a shell command's next turn.
+const x402Answer = (classified: Classified | null): void => {
+  if (classified === null) return;
+  const proposal = recordX402Call(call, classified);
+  if (proposal === null) return;
+  const hookEventName = call.event === 'PostToolUseFailure' ? 'PostToolUseFailure' : 'PostToolUse';
+  process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: proposal } })}\n`);
+};
+
 if (call.tool === 'Bash') {
+  x402Answer(classifyCall(call));
   recordSkillFailure(call, cwd);
   process.exit(0);
 }
@@ -359,6 +377,7 @@ if (what === null) process.exit(0);
 // Cancelled or interrupted: nothing was used, so nothing is recorded.
 const classified = classifyCall(call);
 if (classified === null) process.exit(0);
+if (what.kind === 'mcp') x402Answer(classified);
 
 const own = join(cwd, '.arp');
 const path = process.env['ARP_SESSION_LOG'] ?? join(own, 'session.jsonl');

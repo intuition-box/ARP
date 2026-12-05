@@ -4,7 +4,9 @@
  *
  * Off until the person turns it on: `arp share on`, `arp init`'s question, or the answer `always` to the one
  * question the agent puts at the first skills install or skill load (task 126, ADR `0191`; moved by task 147, ADR
- * `0203`). The answer `once` sends that session's result for that skill and nothing after it (`share-once.jsonl`). The decision and the content are in
+ * `0203`). The answer `once` sends that session's result for that skill and nothing after it (`share-once.jsonl`). Since
+ * task 154 (ADR `0206`) the same choice covers the line about a paid x402 call (`x402-calls.jsonl`, the model's word in
+ * `x402-answers.jsonl`), which names the paying wallet. The decision and the content are in
  * `@arp-protocol/core` (`share-failures.ts`, `sharing-state.ts`). Writing is injected, so nothing here reaches a
  * network by itself, and with nothing agreed the writer is never called.
  */
@@ -13,6 +15,10 @@ import { join } from 'node:path';
 
 import {
   decideShare,
+  decideX402,
+  parseX402Answers,
+  parseX402Calls,
+  type X402Pending,
   installedFromReceipts,
   installedFromSkillLock,
   isSharingOn,
@@ -101,7 +107,34 @@ export type Decided = ShareDecision & {
   earlier: number;
   /** Lines this machine already sent, with the page that lists each (task 147), the latest last. */
   published: PublishedRow[];
+  /**
+   * Paid x402 calls the person's choice covers, with the model's word on each (task 154, ADR `0206`): under
+   * "always" those answered since the choice, otherwise those agreed once. Each names the paying wallet.
+   */
+  x402: X402Pending[];
 };
+
+/** The transactions whose line this machine already sent (`shared-x402.jsonl`). */
+function sharedX402(env: ShareEnv): Set<string> {
+  const sent = new Set<string>();
+  for (const row of (read(join(env.arpHome, 'shared-x402.jsonl')) ?? '').split('\n')) {
+    try {
+      const { tx } = JSON.parse(row) as { tx?: unknown }; // our own file, written below
+      if (typeof tx === 'string') sent.add(tx.toLowerCase());
+    } catch {
+      continue;
+    }
+  }
+  return sent;
+}
+
+/** The paid calls this machine kept, and the model's word on each, as the hook wrote them. */
+export function x402Local(env: ShareEnv) {
+  return {
+    calls: parseX402Calls(read(join(env.arpHome, 'x402-calls.jsonl')) ?? ''),
+    answers: parseX402Answers(read(join(env.arpHome, 'x402-answers.jsonl')) ?? ''),
+  };
+}
 
 export function decide(env: ShareEnv): Decided {
   const choice = sharingChoiceOf(read(join(env.arpHome, 'sharing.json')));
@@ -132,7 +165,8 @@ export function decide(env: ShareEnv): Decided {
     alreadyShared,
   });
   const published = publishedRowsOf(read(join(env.arpHome, 'share-log.jsonl')));
-  if (on || grants.length === 0) return { ...all, on, choice, once: false, earlier, published };
+  const x402 = decideX402({ ...x402Local(env), on, since, grants: onceGrants(env), sent: sharedX402(env) });
+  if (on || grants.length === 0) return { ...all, on, choice, once: !on && x402.length > 0, earlier, published, x402 };
   // Off, with a yes for one result: that result alone, decided as if on; everything else stays here.
   const once = decideShare({
     on: true,
@@ -148,9 +182,10 @@ export function decide(env: ShareEnv): Decided {
     keptLocal: [...once.keptLocal, ...stillOff],
     on,
     choice,
-    once: once.lines.length > 0,
+    once: once.lines.length > 0 || x402.length > 0,
     earlier: 0,
     published,
+    x402,
   };
 }
 
@@ -246,8 +281,9 @@ export async function sendShared(
   env: ShareEnv,
   write: (line: SharedLine) => Promise<{ agentId: string } | void>,
   shown = false,
+  writeX402?: (pending: X402Pending) => Promise<{ agentId: string; toolUrl: string; outcome: 'worked' | 'failed' }>,
 ): Promise<Sent> {
-  const { on, once, lines } = decide(env);
+  const { on, once, lines, x402 } = decide(env);
   if (!on && !once) return { sent: 0, failed: 0, firstError: null, published: [] };
   let sent = 0;
   let failed = 0;
@@ -258,6 +294,20 @@ export async function sendShared(
       const written = await write(line);
       appendFileSync(join(env.arpHome, 'shared-failures.jsonl'), `${JSON.stringify(line)}\n`);
       if (written !== undefined) published.push(recordPublished(env, line, written.agentId, shown));
+      sent += 1;
+    } catch (error) {
+      failed += 1;
+      firstError ??= error instanceof Error ? error.message : String(error);
+    }
+  }
+  // Paid x402 calls, through the same path as `arp line --x402` (task 154, ADR `0206`).
+  for (const pending of x402) {
+    if (writeX402 === undefined) break;
+    try {
+      const written = await writeX402(pending);
+      const tx = pending.answer.tx;
+      appendFileSync(join(env.arpHome, 'shared-x402.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), tx })}\n`);
+      published.push(recordPublished(env, written, written.agentId, shown));
       sent += 1;
     } catch (error) {
       failed += 1;
@@ -305,6 +355,14 @@ export function describe(decision: Decided): string {
           ? `failed  ${line.reason}${line.need === undefined ? '' : `  needs ${line.need}`}`
           : `worked${line.need === undefined ? '' : `  with ${line.need}`}`;
       out.push(`  ${line.toolUrl}  ${line.domain ?? '(no domain)'}  ${tail}`);
+    }
+  }
+  if (decision.x402.length > 0) {
+    out.push('', 'paid x402 calls, public on testnet 13579 with the wallet that paid:');
+    for (const { row, answer } of decision.x402) {
+      const said = answer.answer === 'failed' ? `failed  ${answer.reason ?? ''}` : 'worked';
+      const payer = row.settlement?.payer ?? 'the payer of the transaction';
+      out.push(`  ${row.endpoint ?? '(no URL: arp line --x402 <tx> --tool <url>)'}  ${said}  paid with ${row.settlement?.network ?? ''}/tx/${answer.tx}  by ${payer}`);
     }
   }
   if (decision.keptLocal.length > 0) {

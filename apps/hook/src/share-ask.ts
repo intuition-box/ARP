@@ -58,11 +58,27 @@ export function shareQuestionFor(): string {
     'ARP: sharing is not set on this machine yet. In this reply, ask the person once, in their language: when this ' +
     "skill's result is known (worked or failed), share it as a public line on Intuition testnet? Three choices: yes, " +
     "this once (this skill's result in this session); always (every result from now on, sent at the end of each " +
-    'session; earlier ones stay here); no (not asked again). Say what would leave: ' +
+    'session, and the line about each paid x402 call, which makes the paying wallet public; earlier ones stay here); ' +
+    'no (not asked again). Say what would leave: ' +
     "the skill's public address, its category, worked or failed with a closed reason, signed by this machine's own " +
     'ARP address. Never their prompts, files, paths, code or keys. Do not choose for them, and do not answer in the ' +
     'message that asks. At the end of your reply to their answer, add one line: `arp-share: once`, ' +
     '`arp-share: always` or `arp-share: no`, the one they chose; if they did not answer it, add none.'
+  );
+}
+
+/**
+ * The same question, put at a paid x402 call (task 154, ADR `0206`, the user's decision 1 of 2026-12-05): the same
+ * three choices and the same answer line, and "always" covers paid x402 calls too. What would leave differs, so it
+ * is said: the URL paid with its values removed, the payment, and the wallet that paid.
+ */
+export function shareQuestionForX402(): string {
+  return (
+    'Sharing is not set on this machine yet, so ask the person once, in their language, with three choices: yes, this ' +
+    'once (this paid call\'s line); always (every skill result and paid x402 call from now on, sent at the end of each ' +
+    'session; earlier ones stay here); no (not asked again). Do not choose for them, and do not answer in the message ' +
+    'that asks. At the end of your reply to their answer, add one more line: `arp-share: once`, `arp-share: always` or ' +
+    '`arp-share: no`, the one they chose; if they did not answer it, add none.'
   );
 }
 
@@ -115,6 +131,26 @@ export function offerShare(
     if (known === null || !GITHUB_REPO.test(known)) return false;
     mkdirSync(home, { recursive: true });
     writeState(home, { at: now.toISOString(), session, skill, ...(more.length === 0 ? {} : { more: [...more] }), state: 'offered' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the question rides on a paid x402 call's proposal (task 154, ADR `0206`), and if so marks it offered, as
+ * `offerShare` does for a skill. A yes grants `x402:<tx>` (`x402GrantKey`), which `arp share send` reads; a paid call
+ * has no source to check, its line names the URL paid.
+ */
+export function offerShareX402(session: string, tx: string, now: Date = new Date()): boolean {
+  if (isOff()) return false;
+  try {
+    const home = arpHome();
+    if (existsSync(join(home, 'sharing.json'))) return false;
+    const state = stateOf(home);
+    if (state !== null && (state.state !== 'offered' || state.session === session)) return false;
+    mkdirSync(home, { recursive: true });
+    writeState(home, { at: now.toISOString(), session, skill: `x402:${tx.toLowerCase()}`, state: 'offered' });
     return true;
   } catch {
     return false;

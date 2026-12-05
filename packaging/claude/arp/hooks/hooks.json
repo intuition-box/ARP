@@ -2,7 +2,7 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "^(?!Skill$)",
+        "matcher": "^(?!Skill$|mcp__)",
         "hooks": [
           {
             "type": "command",
@@ -14,6 +14,16 @@
       },
       {
         "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/hook.js\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__",
         "hooks": [
           {
             "type": "command",

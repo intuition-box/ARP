@@ -14,9 +14,9 @@ function appendOwn(path, text) {
 }
 
 // ../hook/src/hook.ts
-import { existsSync as existsSync5, lstatSync as lstatSync3, mkdirSync as mkdirSync6, readFileSync as readFileSync7, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync6, lstatSync as lstatSync3, mkdirSync as mkdirSync7, readFileSync as readFileSync8, writeFileSync as writeFileSync3 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { dirname as dirname4, join as join8 } from "node:path";
+import { dirname as dirname4, join as join9 } from "node:path";
 // ../../packages/protocol/dist/declare/tool-thing.js
 class InvalidToolUrlError extends Error {
   input;
@@ -823,7 +823,7 @@ function installedFromReceipts(text) {
 }
 // ../hook/src/classify.ts
 function isFailure(outcome) {
-  return outcome !== "ok" && outcome !== "payment_required";
+  return outcome !== "ok" && outcome !== "paid_worked" && outcome !== "payment_required";
 }
 var CANCELLED = /\b(interrupted|cancel(l)?ed|aborted) by (the )?user\b|\buser (rejected|denied|declined)\b|\bpermission denied by user\b|\buser doesn't want to (proceed|take this action)\b/i;
 var AUTH = /\b(unauthori[sz]ed|forbidden|invalid (api )?(key|token)|authentication|not authenticated|expired token)\b/i;
@@ -920,19 +920,40 @@ function decoded(base64) {
   }
 }
 function settledInText(text) {
-  for (const [object] of text.matchAll(FLAT_OBJECT))
-    if (isSettled(parsed(object)))
-      return true;
-  for (const match of text.matchAll(RESPONSE_HEADER))
-    if (isSettled(parsed(decoded(match[1] ?? ""))))
-      return true;
-  return false;
+  for (const [object] of text.matchAll(FLAT_OBJECT)) {
+    const value = parsed(object);
+    if (isSettled(value))
+      return value;
+  }
+  for (const match of text.matchAll(RESPONSE_HEADER)) {
+    const value = parsed(decoded(match[1] ?? ""));
+    if (isSettled(value))
+      return value;
+  }
+  return null;
+}
+function firstIn(value, test, depth = 0) {
+  if (test(value))
+    return value;
+  if (depth >= 4)
+    return null;
+  const items = Array.isArray(value) ? value : isRecord2(value) ? Object.values(value) : [];
+  for (const item of items) {
+    const found = firstIn(item, test, depth + 1);
+    if (found !== null)
+      return found;
+  }
+  return null;
+}
+function settlementOf(call) {
+  const found = firstIn(call.response, isSettled) ?? [...call.error === null ? [] : [call.error], ...stringsOf(call.response)].map(settledInText).find((value) => value !== null) ?? null;
+  if (!isRecord2(found))
+    return null;
+  const { network, transaction, payer } = found;
+  return { network: String(network), transaction: String(transaction), payer: typeof payer === "string" ? payer : null };
 }
 function settlementIn(call) {
-  if (anyIn(call.response, isSettled))
-    return true;
-  const texts = [...call.error === null ? [] : [call.error], ...stringsOf(call.response)];
-  return texts.some(settledInText);
+  return settlementOf(call) !== null;
 }
 function emptyContent(response) {
   const blocks = Array.isArray(response) ? response : isRecord2(response) && Array.isArray(response.content) ? response.content : null;
@@ -948,7 +969,9 @@ function classifyCall(call) {
   const failed = call.event === "PostToolUseFailure" || call.error !== null || flaggedError(call.response);
   const status = statusOf(call);
   if (!failed && (status === null || status < 400)) {
-    return settlementIn(call) && emptyContent(call.response) ? { outcome: "paid_proof_only", code: null } : { outcome: "ok", code: null };
+    if (!settlementIn(call))
+      return { outcome: "ok", code: null };
+    return { outcome: emptyContent(call.response) ? "paid_proof_only" : "paid_worked", code: null };
   }
   const text = failureText(call);
   if (CANCELLED.test(text))
@@ -4744,7 +4767,10 @@ var isOff = () => process.env["ARP_SHARE_AUTO"]?.trim().toLowerCase() === "off";
 var GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
 var readIfThere2 = (path) => existsSync2(path) ? readFileSync4(path, "utf8") : null;
 function shareQuestionFor() {
-  return "ARP: sharing is not set on this machine yet. In this reply, ask the person once, in their language: when this " + "skill's result is known (worked or failed), share it as a public line on Intuition testnet? Three choices: yes, " + "this once (this skill's result in this session); always (every result from now on, sent at the end of each " + "session; earlier ones stay here); no (not asked again). Say what would leave: " + "the skill's public address, its category, worked or failed with a closed reason, signed by this machine's own " + "ARP address. Never their prompts, files, paths, code or keys. Do not choose for them, and do not answer in the " + "message that asks. At the end of your reply to their answer, add one line: `arp-share: once`, " + "`arp-share: always` or `arp-share: no`, the one they chose; if they did not answer it, add none.";
+  return "ARP: sharing is not set on this machine yet. In this reply, ask the person once, in their language: when this " + "skill's result is known (worked or failed), share it as a public line on Intuition testnet? Three choices: yes, " + "this once (this skill's result in this session); always (every result from now on, sent at the end of each " + "session, and the line about each paid x402 call, which makes the paying wallet public; earlier ones stay here); " + "no (not asked again). Say what would leave: " + "the skill's public address, its category, worked or failed with a closed reason, signed by this machine's own " + "ARP address. Never their prompts, files, paths, code or keys. Do not choose for them, and do not answer in the " + "message that asks. At the end of your reply to their answer, add one line: `arp-share: once`, " + "`arp-share: always` or `arp-share: no`, the one they chose; if they did not answer it, add none.";
+}
+function shareQuestionForX402() {
+  return "Sharing is not set on this machine yet, so ask the person once, in their language, with three choices: yes, this " + "once (this paid call's line); always (every skill result and paid x402 call from now on, sent at the end of each " + "session; earlier ones stay here); no (not asked again). Do not choose for them, and do not answer in the message " + "that asks. At the end of your reply to their answer, add one more line: `arp-share: once`, `arp-share: always` or " + "`arp-share: no`, the one they chose; if they did not answer it, add none.";
 }
 function stateOf(home) {
   const text = readIfThere2(join5(home, "share-question.json"));
@@ -4786,6 +4812,23 @@ function offerShare(session, skill, source, cwd, now = new Date, more = []) {
       return false;
     mkdirSync3(home, { recursive: true });
     writeState(home, { at: now.toISOString(), session, skill, ...more.length === 0 ? {} : { more: [...more] }, state: "offered" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+function offerShareX402(session, tx, now = new Date) {
+  if (isOff())
+    return false;
+  try {
+    const home = arpHome();
+    if (existsSync2(join5(home, "sharing.json")))
+      return false;
+    const state = stateOf(home);
+    if (state !== null && (state.state !== "offered" || state.session === session))
+      return false;
+    mkdirSync3(home, { recursive: true });
+    writeState(home, { at: now.toISOString(), session, skill: `x402:${tx.toLowerCase()}`, state: "offered" });
     return true;
   } catch {
     return false;
@@ -4983,6 +5026,466 @@ ${shareQuestionFor()}` : ""}`
 
 // ../hook/src/failure-answer.ts
 import { createHash as createHash3 } from "node:crypto";
+
+// ../hook/src/x402-call.ts
+import { existsSync as existsSync3, mkdirSync as mkdirSync4, readFileSync as readFileSync5 } from "node:fs";
+import { join as join6 } from "node:path";
+
+// ../../packages/protocol/src/endpoint-redaction.ts
+var REDACTED_SEGMENT2 = ":id";
+
+class EndpointNotRedactableError2 extends Error {
+  input;
+  constructor(input, why) {
+    super(`${JSON.stringify(input)} cannot be written as an endpoint: ${why}`);
+    this.name = "EndpointNotRedactableError";
+    this.input = input;
+  }
+}
+var PARTS = /^([A-Za-z][A-Za-z0-9+.-]*:\/\/)([^/?#]*)([^?#]*)(?:\?([^#]*))?(?:#.*)?$/;
+var PERSONAL = [
+  (s) => s.includes("@"),
+  (s) => /0x[0-9a-f]{40}/i.test(s),
+  (s) => /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(s),
+  (s) => /\d{6}/.test(s),
+  (s) => (s.match(/[0-9a-f]{16,}/gi) ?? []).some((run) => /\d/.test(run)),
+  (s) => /^[\d\s+().-]+$/.test(s) && (s.match(/\d/g) ?? []).length >= 7,
+  (s) => /\s/.test(s),
+  (s) => s.length > 20 && /^[A-Za-z0-9+/=_-]+$/.test(s) && /[A-Z]/.test(s) && /[a-z]/.test(s) && /\d/.test(s)
+];
+function looksPersonal2(segment) {
+  if (segment === REDACTED_SEGMENT2)
+    return false;
+  let decoded2 = segment;
+  try {
+    decoded2 = decodeURIComponent(segment);
+  } catch {}
+  return [segment, decoded2].some((form) => PERSONAL.some((test) => test(form)));
+}
+var reduce = (segment) => segment !== "" && looksPersonal2(segment) ? REDACTED_SEGMENT2 : segment;
+function redactEndpointUrl2(url) {
+  const match = PARTS.exec(url);
+  if (match === null)
+    throw new EndpointNotRedactableError2(url, "not a URL with a scheme and a host");
+  const scheme = match[1];
+  const authority = match[2];
+  if (!/^https?:\/\/$/i.test(scheme))
+    throw new EndpointNotRedactableError2(url, `scheme ${scheme} is not http or https`);
+  if (authority.includes("@"))
+    throw new EndpointNotRedactableError2(url, "it carries credentials (user:pass@)");
+  if (authority === "" || authority.startsWith(":"))
+    throw new EndpointNotRedactableError2(url, "no host");
+  const path = match[3].split("/").map(reduce).join("/");
+  const names = (match[4] ?? "").split("&").filter((part) => part.indexOf("=") > 0).map((part) => reduce(part.slice(0, part.indexOf("="))));
+  const query = names.length === 0 ? "" : `?${names.map((name) => `${name}=`).join("&")}`;
+  return `${scheme}${authority}${path}${query}`;
+}
+
+// ../../packages/protocol/src/x402-local.ts
+var X402_CALL_OUTCOMES2 = ["payment_required", "payment_refused", "paid_worked", "paid_proof_only", "paid_no_delivery"];
+var X402_PAID_OUTCOMES2 = new Set(["paid_worked", "paid_proof_only", "paid_no_delivery"]);
+var X402_FAILURE_REASONS2 = {
+  paid_worked: ["no-delivery", "proof-only"],
+  paid_proof_only: ["proof-only", "no-delivery", "timed-out"],
+  paid_no_delivery: ["no-delivery"]
+};
+function suggestedOutcome2(outcome) {
+  if (outcome === "paid_proof_only")
+    return { outcome: "failed", reason: "proof-only" };
+  if (outcome === "paid_no_delivery")
+    return { outcome: "failed", reason: "no-delivery" };
+  return { outcome: "worked", reason: null };
+}
+var TX = /^0x[0-9a-fA-F]{64}$/;
+var ANSWER2 = /^[\s>*`-]*arp-x402:\s*(0x[0-9a-fA-F]{64})\s+(worked|failed|no)(?:\s+([a-z-]+))?[\s.`*]*$/gim;
+function x402AnswersIn2(text, proposed) {
+  const found = new Map;
+  for (const match of text.matchAll(ANSWER2)) {
+    const tx = match[1]?.toLowerCase() ?? "";
+    const word = match[2]?.toLowerCase();
+    const reason = match[3]?.toLowerCase() ?? null;
+    const outcome = proposed.get(tx);
+    if (outcome === undefined || found.has(tx))
+      continue;
+    if (word === "worked" && reason === null)
+      found.set(tx, { answer: "worked", reason: null });
+    else if (word === "no" && reason === null)
+      found.set(tx, { answer: "no", reason: null });
+    else if (word === "failed" && reason !== null && outcome !== "payment_required" && outcome !== "payment_refused" && X402_FAILURE_REASONS2[outcome].includes(reason)) {
+      found.set(tx, { answer: "failed", reason });
+    }
+  }
+  return found;
+}
+var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var str2 = (value) => typeof value === "string" ? value : null;
+function offersOf(value) {
+  if (!Array.isArray(value))
+    return [];
+  return value.flatMap((offer) => {
+    if (!isObject(offer))
+      return [];
+    const network = str2(offer["network"]);
+    const asset = str2(offer["asset"]);
+    const payTo = str2(offer["payTo"]);
+    const amount = str2(offer["amount"]);
+    return network === null || asset === null || payTo === null || amount === null ? [] : [{ network, asset, payTo, amount }];
+  });
+}
+function termsOf(value) {
+  if (!isObject(value))
+    return null;
+  const { payTo, asset, price, termsAt, from } = value;
+  if (typeof payTo !== "string" || typeof asset !== "string" || typeof price !== "string" || typeof termsAt !== "number")
+    return null;
+  if (from !== "same-call" && from !== "earlier-402")
+    return null;
+  return { payTo, asset, price, termsAt, from };
+}
+function parseX402Calls2(text) {
+  const rows = [];
+  for (const line of text.split(`
+`)) {
+    if (line.trim() === "")
+      continue;
+    try {
+      const row = JSON.parse(line);
+      const outcome = X402_CALL_OUTCOMES2.find((candidate) => candidate === row["outcome"]);
+      const at = str2(row["at"]);
+      if (outcome === undefined || at === null)
+        continue;
+      const settled = isObject(row["settlement"]) ? row["settlement"] : null;
+      const network = settled === null ? null : str2(settled["network"]);
+      const transaction = settled === null ? null : str2(settled["transaction"]);
+      rows.push({
+        at,
+        session: str2(row["session"]),
+        call: str2(row["call"]),
+        via: row["via"] === "bash" ? "bash" : "mcp",
+        tool: str2(row["tool"]) ?? "",
+        endpoint: str2(row["endpoint"]),
+        outcome,
+        startedAt: typeof row["startedAt"] === "number" ? row["startedAt"] : null,
+        settlement: network === null || transaction === null || !TX.test(transaction) ? null : { network, transaction: transaction.toLowerCase(), payer: str2(settled?.["payer"]) },
+        offers: offersOf(row["offers"]),
+        terms: termsOf(row["terms"]),
+        termsMissing: str2(row["termsMissing"])
+      });
+    } catch {
+      continue;
+    }
+  }
+  return rows;
+}
+function parseX402Answers2(text) {
+  const rows = [];
+  for (const line of text.split(`
+`)) {
+    if (line.trim() === "")
+      continue;
+    try {
+      const row = JSON.parse(line);
+      const { at, session, tx, answer, reason } = row;
+      if (typeof at !== "string" || typeof session !== "string" || typeof tx !== "string" || !TX.test(tx))
+        continue;
+      if (answer !== "worked" && answer !== "failed" && answer !== "no")
+        continue;
+      rows.push({ at, session, tx: tx.toLowerCase(), answer, reason: typeof reason === "string" ? reason : null });
+    } catch {
+      continue;
+    }
+  }
+  return rows;
+}
+function termsForPaidCall2(params) {
+  const pick = (offers) => {
+    const here = offers.filter((offer) => offer.network === params.network);
+    const pairs = new Set(here.map((offer) => `${offer.payTo.toLowerCase()} ${offer.asset.toLowerCase()}`));
+    if (pairs.size > 1)
+      return "several";
+    if (here.length === 0)
+      return null;
+    return here.reduce((a, b) => BigInt(b.amount) < BigInt(a.amount) ? b : a);
+  };
+  const own = pick(params.offers);
+  if (own === "several")
+    return { missing: `the 402 offered several payees or assets on ${params.network}` };
+  if (own !== null && params.startedAt !== null) {
+    return { terms: { payTo: own.payTo, asset: own.asset, price: own.amount, termsAt: params.startedAt, from: "same-call" } };
+  }
+  const before = params.earlier.filter((row) => row.outcome === "payment_required" && row.session === params.session && row.endpoint !== null && row.endpoint === params.endpoint && params.now - Date.parse(row.at) / 1000 <= 600).at(-1);
+  const earlier = before === undefined ? null : pick(before.offers);
+  if (earlier === "several")
+    return { missing: `the 402 before it offered several payees or assets on ${params.network}` };
+  if (earlier !== null && before !== undefined) {
+    return { terms: { payTo: earlier.payTo, asset: earlier.asset, price: earlier.amount, termsAt: Math.floor(Date.parse(before.at) / 1000), from: "earlier-402" } };
+  }
+  return { missing: "no 402 was seen in this call or the one before it" };
+}
+function x402ProposalText2(row, sharing, question = null) {
+  if (row.settlement === null || !X402_PAID_OUTCOMES2.has(row.outcome))
+    return null;
+  const { network, transaction, payer } = row.settlement;
+  if (sharing === "off") {
+    return `ARP: this call paid an x402 endpoint (${network}, transaction ${transaction}). Sharing is off on this machine, so ` + `nothing is sent. If the person wants a public line about it, \`arp line --x402 ${transaction}\` writes it, with every field filled.`;
+  }
+  const suggested = suggestedOutcome2(row.outcome);
+  const reasons = row.outcome === "payment_required" || row.outcome === "payment_refused" ? [] : X402_FAILURE_REASONS2[row.outcome];
+  const endpoint = row.endpoint ?? "(no URL in the call: the person names it with `arp line --x402 <tx> --tool <url>`)";
+  const terms = row.terms === null ? `the 402's terms were not seen (${row.termsMissing ?? "unknown"}); \`arp share send\` takes the payee, asset and amount from the payment itself, and the sponsoring service checks them against the endpoint's 402` : `paid against ${row.terms.payTo}, ${row.terms.price} of ${row.terms.asset}`;
+  const choices = [
+    ...row.outcome === "paid_worked" ? [`\`arp-x402: ${transaction} worked\``] : [],
+    ...reasons.map((reason) => `\`arp-x402: ${transaction} failed ${reason}\``),
+    `\`arp-x402: ${transaction} no\``
+  ].join(", ");
+  return `ARP: this call paid an x402 endpoint. Propose to the person one public line about it, in their language, and show ` + `exactly what would be public, on Intuition testnet, signed by this machine's own ARP address: ${endpoint} ` + `${suggested.outcome}${suggested.reason === null ? "" : ` (${suggested.reason})`}, paid with ${network}/tx/${transaction}` + `${payer === null ? "" : `, payer ${payer}`}; ${terms}. Say plainly that the paying wallet becomes public with it. ` + (sharing === "always" ? 'Sharing is on here ("always"), so it is sent at the end of this session unless they say no. ' : `${question ?? ""} `) + `Judge the outcome yourself from what came back: worked, or failed with a reason (no-delivery: the seller answered and nothing usable came back; proof-only: ` + `the proof of payment came back and the result did not; timed-out: you stopped waiting before any answer). At the end of your reply to their answer, add one line: ${choices}. ` + `Never their prompt, files or keys. Do not answer for them.`;
+}
+
+// ../../packages/protocol/src/x402-terms.ts
+var EVM_NETWORK = /^eip155:[1-9][0-9]{0,9}$/;
+var ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+var AMOUNT = /^(0|[1-9][0-9]{0,77})$/;
+var V1_NETWORKS = { base: "eip155:8453", "base-sepolia": "eip155:84532" };
+var isObject2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function offerOf(raw, version) {
+  if (!isObject2(raw))
+    return null;
+  const { asset, payTo } = raw;
+  const word = raw["network"];
+  const amount = version === 1 ? raw["maxAmountRequired"] : raw["amount"];
+  if (typeof word !== "string" || typeof asset !== "string" || typeof payTo !== "string" || typeof amount !== "string")
+    return null;
+  const network = EVM_NETWORK.test(word) ? word : V1_NETWORKS[word] ?? null;
+  if (network === null || !ADDRESS.test(asset) || !ADDRESS.test(payTo) || !AMOUNT.test(amount))
+    return null;
+  return { network, asset, payTo, amount };
+}
+function x402OffersOfRequired2(required) {
+  if (!isObject2(required))
+    return null;
+  const version = required["x402Version"];
+  const accepts = required["accepts"];
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || !Array.isArray(accepts))
+    return null;
+  return accepts.map((raw) => offerOf(raw, version)).filter((offer) => offer !== null);
+}
+
+// ../hook/src/x402-call.ts
+var X402_CALLS = "x402-calls.jsonl";
+var X402_ANSWERS = "x402-answers.jsonl";
+var isRecord5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isX402Outcome = (outcome) => X402_CALL_OUTCOMES2.some((one) => one === outcome);
+function parsedJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+function decodedBase64(text) {
+  try {
+    return Buffer.from(text.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+  } catch {
+    return "";
+  }
+}
+var REQUIRED_HEADER = /\b(?:x-)?payment-required\s*[:=]\s*"?([A-Za-z0-9+/=_-]{16,8000})/gi;
+function objectsIn(text) {
+  const found = [];
+  let start = -1;
+  let depth = 0;
+  let quoted = false;
+  for (let at = 0;at < text.length && found.length < 50; at += 1) {
+    const char = text[at];
+    if (quoted) {
+      if (char === "\\")
+        at += 1;
+      else if (char === '"')
+        quoted = false;
+    } else if (char === '"' && depth > 0)
+      quoted = true;
+    else if (char === "{") {
+      if (depth === 0)
+        start = at;
+      depth += 1;
+    } else if (char === "}" && depth > 0) {
+      depth -= 1;
+      if (depth === 0)
+        found.push(text.slice(start, at + 1));
+    }
+  }
+  return found;
+}
+function requiredObjects(response, error) {
+  const found = [];
+  const visit = (value, depth) => {
+    if (typeof value === "string") {
+      const text = value.slice(0, 64000);
+      if (text.includes("x402Version"))
+        for (const object of objectsIn(text))
+          visit(parsedJson(object), depth + 1);
+      for (const match of text.matchAll(REQUIRED_HEADER))
+        visit(parsedJson(decodedBase64(match[1] ?? "")), depth + 1);
+      return;
+    }
+    if (depth > 5)
+      return;
+    if (isRecord5(value) && x402OffersOfRequired2(value) !== null)
+      found.push(value);
+    const items = Array.isArray(value) ? value : isRecord5(value) ? Object.values(value) : [];
+    for (const item of items)
+      visit(item, depth + 1);
+  };
+  visit(response, 0);
+  if (error !== null)
+    visit(error, 0);
+  return found;
+}
+function resourceOf(required) {
+  const resource = required["resource"];
+  if (typeof resource === "string")
+    return resource;
+  if (isRecord5(resource) && typeof resource["url"] === "string")
+    return resource["url"];
+  const accepts = required["accepts"];
+  if (Array.isArray(accepts)) {
+    for (const offer of accepts)
+      if (isRecord5(offer) && typeof offer["resource"] === "string")
+        return offer["resource"];
+  }
+  return null;
+}
+var URL_IN_TEXT = /https?:\/\/[^\s"'`<>|;)]+/g;
+function calledUrl(call, required) {
+  for (const one of required) {
+    const url = resourceOf(one);
+    if (url !== null)
+      return url;
+  }
+  if (call.tool === "Bash") {
+    const command = call.input?.["command"];
+    if (typeof command !== "string")
+      return null;
+    const urls = [...new Set(command.match(URL_IN_TEXT) ?? [])];
+    return urls.length === 1 ? urls[0] ?? null : null;
+  }
+  for (const key of ["url", "endpoint", "resource", "uri"]) {
+    const value = call.input?.[key];
+    if (typeof value === "string" && /^https?:\/\//i.test(value))
+      return value;
+  }
+  return null;
+}
+function endpointOf(url) {
+  if (url === null)
+    return null;
+  try {
+    return redactEndpointUrl2(url);
+  } catch {
+    return null;
+  }
+}
+function readIfThere3(path) {
+  return existsSync3(path) ? readFileSync5(path, "utf8") : "";
+}
+function x402RowOf(call, classified, earlier, now = new Date) {
+  if (!isX402Outcome(classified.outcome))
+    return null;
+  const via = call.tool === "Bash" ? "bash" : call.tool.startsWith("mcp__") ? "mcp" : null;
+  if (via === null)
+    return null;
+  const required = requiredObjects(call.response, call.error);
+  const offers = required.flatMap((one) => x402OffersOfRequired2(one) ?? []);
+  const endpoint = endpointOf(calledUrl(call, required));
+  const nowSeconds = Math.floor(now.getTime() / 1000);
+  const startedAt = call.ms === null ? null : Math.floor((now.getTime() - call.ms) / 1000);
+  const tool = via === "bash" ? "Bash" : /^mcp__(.+?)__/.exec(call.tool)?.[1] ?? call.tool;
+  const settlement = X402_PAID_OUTCOMES2.has(classified.outcome) ? settlementOf(call) : null;
+  let terms = null;
+  let termsMissing = null;
+  if (settlement !== null) {
+    const found = termsForPaidCall2({
+      offers,
+      network: settlement.network,
+      startedAt,
+      earlier,
+      session: call.session,
+      endpoint,
+      now: nowSeconds
+    });
+    if ("terms" in found)
+      terms = found.terms;
+    else
+      termsMissing = found.missing;
+  }
+  return {
+    at: now.toISOString(),
+    session: call.session,
+    call: call.id,
+    via,
+    tool,
+    endpoint,
+    outcome: classified.outcome,
+    startedAt,
+    settlement: settlement === null ? null : { ...settlement, transaction: settlement.transaction.toLowerCase() },
+    offers,
+    terms,
+    termsMissing
+  };
+}
+function sharingFor(home, row, now) {
+  const path = join6(home, "sharing.json");
+  if (existsSync3(path))
+    return { sharing: sharingChoiceOf2(readFileSync5(path, "utf8"))?.on === true ? "always" : "off", question: null };
+  const tx = row.settlement?.transaction;
+  if (row.session !== null && tx !== undefined && offerShareX402(row.session, tx, now)) {
+    return { sharing: "undecided", question: shareQuestionForX402() };
+  }
+  return { sharing: "off", question: null };
+}
+function recordX402Call(call, classified, now = new Date) {
+  try {
+    if (process.env["ARP_X402"] === "off")
+      return null;
+    const home = arpHome();
+    const path = join6(home, X402_CALLS);
+    const row = x402RowOf(call, classified, parseX402Calls2(readIfThere3(path)), now);
+    if (row === null)
+      return null;
+    mkdirSync4(home, { recursive: true });
+    appendOwn(path, `${JSON.stringify(row)}
+`);
+    if (row.settlement === null)
+      return null;
+    const { sharing, question } = sharingFor(home, row, now);
+    return x402ProposalText2(row, sharing, question);
+  } catch {
+    return null;
+  }
+}
+function onStopX402(session, last, now = new Date) {
+  try {
+    if (!last.includes("arp-x402:"))
+      return;
+    const home = arpHome();
+    const calls = parseX402Calls2(readIfThere3(join6(home, X402_CALLS)));
+    const answers = parseX402Answers2(readIfThere3(join6(home, X402_ANSWERS)));
+    const answered = new Set(answers.filter((one) => one.answer !== "no").map((one) => one.tx));
+    const proposed = new Map;
+    for (const row of calls) {
+      if (row.session === session && row.settlement !== null)
+        proposed.set(row.settlement.transaction, row.outcome);
+    }
+    for (const [tx, word] of x402AnswersIn2(last, proposed)) {
+      if (word.answer !== "no" && answered.has(tx))
+        continue;
+      appendOwn(join6(home, X402_ANSWERS), `${JSON.stringify({ at: now.toISOString(), session, tx, ...word })}
+`);
+    }
+  } catch {}
+}
+
+// ../hook/src/failure-answer.ts
 var ANSWER_MS = 3000;
 var WHERE2 = "Intuition testnet 13579";
 var IN_CONTEXT_OF = _13579_default.arp.endpointBinding.inContextOf;
@@ -5021,14 +5524,19 @@ async function postToolUseFailure(payload) {
   const call = toolCallOf(payload);
   if (call === null || call.tool !== "Bash")
     return RECORD;
+  const classified = classifyCall(call);
+  const paid = classified === null ? null : recordX402Call(call, classified);
   const failure = recordSkillFailure(call, call.cwd ?? process.cwd());
-  const context = failure === null ? null : await answerFailure(failure);
-  return context === null ? null : failureOutput(context);
+  const lines = failure === null ? null : await answerFailure(failure);
+  const context = [paid, lines].filter((text) => text !== null).join(`
+
+`);
+  return context === "" ? null : failureOutput(context);
 }
 
 // ../hook/src/published.ts
-import { existsSync as existsSync3, mkdirSync as mkdirSync4, readFileSync as readFileSync5 } from "node:fs";
-import { join as join6 } from "node:path";
+import { existsSync as existsSync4, mkdirSync as mkdirSync5, readFileSync as readFileSync6 } from "node:fs";
+import { join as join7 } from "node:path";
 
 // ../../packages/protocol/src/published-lines.ts
 var key = (row) => `${row.at}\x00${row.url}\x00${row.toolUrl}`;
@@ -5087,14 +5595,14 @@ function publishedSentence2(rows) {
 }
 
 // ../hook/src/published.ts
-var readIfThere3 = (path) => existsSync3(path) ? readFileSync5(path, "utf8") : null;
+var readIfThere4 = (path) => existsSync4(path) ? readFileSync6(path, "utf8") : null;
 function tellPublished(home = arpHome(), now = new Date) {
-  const rows = untold2(readIfThere3(join6(home, "share-log.jsonl")), readIfThere3(join6(home, "share-shown.jsonl")));
+  const rows = untold2(readIfThere4(join7(home, "share-log.jsonl")), readIfThere4(join7(home, "share-shown.jsonl")));
   const sentence = publishedSentence2(rows);
   if (sentence === null)
     return null;
-  mkdirSync4(home, { recursive: true });
-  appendOwn(join6(home, "share-shown.jsonl"), shownText2(rows, now));
+  mkdirSync5(home, { recursive: true });
+  appendOwn(join7(home, "share-shown.jsonl"), shownText2(rows, now));
   return sentence;
 }
 async function sessionStart(_payload) {
@@ -5107,18 +5615,18 @@ async function sessionStart(_payload) {
 }
 
 // ../hook/src/worked.ts
-import { existsSync as existsSync4, mkdirSync as mkdirSync5, readFileSync as readFileSync6 } from "node:fs";
-import { join as join7 } from "node:path";
+import { existsSync as existsSync5, mkdirSync as mkdirSync6, readFileSync as readFileSync7 } from "node:fs";
+import { join as join8 } from "node:path";
 
 // ../../packages/protocol/src/local-outcomes.ts
 var OUTCOME_ANSWERS2 = ["worked", "failed", "unsure"];
 function isOutcomeAnswer2(word) {
   return OUTCOME_ANSWERS2.includes(word);
 }
-var ANSWER2 = /^[\s>*`-]*arp:\s*([A-Za-z0-9._:@/-]+)\s+(worked|failed|unsure)[\s.`*]*$/gim;
+var ANSWER3 = /^[\s>*`-]*arp:\s*([A-Za-z0-9._:@/-]+)\s+(worked|failed|unsure)[\s.`*]*$/gim;
 function answersIn2(text, asked) {
   const found = new Map;
-  for (const match of text.matchAll(ANSWER2)) {
+  for (const match of text.matchAll(ANSWER3)) {
     const [, skill, word] = match;
     if (skill === undefined || word === undefined)
       continue;
@@ -5131,13 +5639,13 @@ function answersIn2(text, asked) {
 }
 
 // ../hook/src/worked.ts
-function isRecord5(value) {
+function isRecord6(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 var field = (raw, snake, camel) => raw[snake] ?? raw[camel];
 var text = (value) => typeof value === "string" && value.length > 0 ? value : null;
 function stopInputOf(raw) {
-  if (!isRecord5(raw) || field(raw, "hook_event_name", "hookEventName") !== "Stop")
+  if (!isRecord6(raw) || field(raw, "hook_event_name", "hookEventName") !== "Stop")
     return null;
   const session = text(field(raw, "session_id", "sessionId"));
   if (session === null)
@@ -5157,16 +5665,16 @@ function requestOutput(context) {
 }
 var isArpsOwn = (name) => name === "arp" || name.endsWith(":arp");
 function rows(path) {
-  if (!existsSync4(path))
+  if (!existsSync5(path))
     return [];
   const found = [];
-  for (const line of readFileSync6(path, "utf8").split(`
+  for (const line of readFileSync7(path, "utf8").split(`
 `)) {
     if (line.trim() === "")
       continue;
     try {
       const row = JSON.parse(line);
-      if (isRecord5(row))
+      if (isRecord6(row))
         found.push(row);
     } catch {}
   }
@@ -5176,7 +5684,7 @@ function withOf(skill, source, cwd, before) {
   const name = skill.split(":").pop() ?? skill;
   let need = null;
   let latest = "";
-  for (const row of rows(join7(arpHome(), "failures.jsonl"))) {
+  for (const row of rows(join8(arpHome(), "failures.jsonl"))) {
     const { skill: rowSkill, source: rowSource, need: rowNeed, at } = row;
     if (typeof rowSkill !== "string" || typeof rowNeed !== "string" || typeof at !== "string")
       continue;
@@ -5194,11 +5702,11 @@ function withOf(skill, source, cwd, before) {
   const directory = skillDirectory(name, cwd);
   if (directory === null)
     return null;
-  return publishableNeed3(need, readFileSync6(join7(directory, "SKILL.md"), "utf8"));
+  return publishableNeed3(need, readFileSync7(join8(directory, "SKILL.md"), "utf8"));
 }
 function record(input, asked, outcome, at) {
   const search = foundBySearch(input.cwd, input.session, asked.skill);
-  const words = input.transcript !== null && existsSync4(input.transcript) ? lastUserWords(readFileSync6(input.transcript, "utf8")) : "";
+  const words = input.transcript !== null && existsSync5(input.transcript) ? lastUserWords(readFileSync7(input.transcript, "utf8")) : "";
   const domain = search?.domain ?? contextOf(words, asked.skill);
   const source = asked.source ?? search?.source ?? installedSource(asked.skill.split(":").pop() ?? asked.skill, input.cwd);
   const named = outcome === "worked" ? withOf(asked.skill, source, input.cwd, at) : null;
@@ -5214,7 +5722,7 @@ function record(input, asked, outcome, at) {
     ...named === null ? {} : { with: named },
     ...version === null ? {} : { version }
   };
-  appendOwn(join7(arpHome(), "outcomes.jsonl"), `${JSON.stringify(line)}
+  appendOwn(join8(arpHome(), "outcomes.jsonl"), `${JSON.stringify(line)}
 `);
 }
 function askOnSkill(session, skill, source, cwd = process.cwd(), now = new Date) {
@@ -5222,8 +5730,8 @@ function askOnSkill(session, skill, source, cwd = process.cwd(), now = new Date)
     return null;
   try {
     const home = arpHome();
-    mkdirSync5(home, { recursive: true });
-    const askedPath = join7(home, "asked.jsonl");
+    mkdirSync6(home, { recursive: true });
+    const askedPath = join8(home, "asked.jsonl");
     if (rows(askedPath).some((row2) => row2["session"] === session && row2["skill"] === skill))
       return null;
     const row = { at: now.toISOString(), session, skill, source };
@@ -5243,13 +5751,13 @@ async function stop(payload) {
 function onStop(input, now = new Date) {
   try {
     const home = arpHome();
-    const asked = rows(join7(home, "asked.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [{
+    const asked = rows(join8(home, "asked.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [{
       at: typeof row["at"] === "string" ? row["at"] : "",
       session: input.session,
       skill: row["skill"],
       source: typeof row["source"] === "string" ? row["source"] : null
     }] : []);
-    const answered = new Set(rows(join7(home, "outcomes.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [row["skill"]] : []));
+    const answered = new Set(rows(join8(home, "outcomes.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [row["skill"]] : []));
     const pending = asked.filter((row) => !answered.has(row.skill));
     const at = now.toISOString();
     const answers = answersIn2(input.last, pending.map((row) => row.skill));
@@ -5258,6 +5766,7 @@ function onStop(input, now = new Date) {
       if (row !== undefined)
         record(input, row, answer, at);
     }
+    onStopX402(input.session, input.last, now);
     onStopShare(input.session, input.last, now);
   } catch {}
 }
@@ -5288,12 +5797,12 @@ async function route(handler, payload) {
   });
 }
 function fetchedRefs(cwd) {
-  const path = process.env["ARP_RECEIPTS"] ?? join8(cwd, ".arp", "receipts.jsonl");
-  if (!existsSync5(path))
+  const path = process.env["ARP_RECEIPTS"] ?? join9(cwd, ".arp", "receipts.jsonl");
+  if (!existsSync6(path))
     return [];
   let text2;
   try {
-    text2 = readFileSync7(path, "utf8");
+    text2 = readFileSync8(path, "utf8");
   } catch {
     return [];
   }
@@ -5373,7 +5882,7 @@ try {
   process.exit(0);
 }
 if (process.argv.includes("--capture"))
-  capture(parsed2, join8(homedir3(), ".arp", "captures"));
+  capture(parsed2, join9(homedir3(), ".arp", "captures"));
 var event = eventOf(parsed2);
 var handler = event === null ? undefined : ROUTES[event];
 if (handler !== undefined)
@@ -5382,7 +5891,18 @@ var call = toolCallOf(parsed2);
 if (call === null)
   process.exit(0);
 var cwd = call.cwd ?? process.cwd();
+var x402Answer = (classified) => {
+  if (classified === null)
+    return;
+  const proposal = recordX402Call(call, classified);
+  if (proposal === null)
+    return;
+  const hookEventName = call.event === "PostToolUseFailure" ? "PostToolUseFailure" : "PostToolUse";
+  process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: proposal } })}
+`);
+};
 if (call.tool === "Bash") {
+  x402Answer(classifyCall(call));
   recordSkillFailure(call, cwd);
   process.exit(0);
 }
@@ -5394,8 +5914,10 @@ if (what === null)
 var classified = classifyCall(call);
 if (classified === null)
   process.exit(0);
-var own = join8(cwd, ".arp");
-var path = process.env["ARP_SESSION_LOG"] ?? join8(own, "session.jsonl");
+if (what.kind === "mcp")
+  x402Answer(classified);
+var own = join9(cwd, ".arp");
+var path = process.env["ARP_SESSION_LOG"] ?? join9(own, "session.jsonl");
 var line = {
   at: new Date().toISOString(),
   session: call.session,
@@ -5408,11 +5930,11 @@ var line = {
   response: responseOf(call, classified.outcome)
 };
 try {
-  mkdirSync6(dirname4(path), { recursive: true });
+  mkdirSync7(dirname4(path), { recursive: true });
   if (dirname4(path) === own && lstatSync3(own).isSymbolicLink())
     throw new Error(`${own} is a symbolic link`);
-  const ignore = join8(own, ".gitignore");
-  if (dirname4(path) === own && !existsSync5(ignore))
+  const ignore = join9(own, ".gitignore");
+  if (dirname4(path) === own && !existsSync6(ignore))
     writeFileSync3(ignore, `*
 `, { flag: "wx" });
   appendOwn(path, `${JSON.stringify(line)}

@@ -369,6 +369,11 @@ export type LineInput = {
    */
   terms?: LineTerms;
   /**
+   * In place of `terms`, for a paid call whose `402` was not seen (task 154, ADR `0206`): the terms are the payment's
+   * one transfer, received at this time, unix seconds. `writeLineChecked` resolves it before anything is signed.
+   */
+  termsFromPaymentAt?: number;
+  /**
    * `needs` on a missing-program or missing-key failure, `with` on a worked line: a program's or an environment
    * variable's name, never its value (task 97, ADR `0166`). The sponsor writes it only when the skill's
    * SKILL.md names it, and refuses the line otherwise.

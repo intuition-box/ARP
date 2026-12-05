@@ -37,7 +37,7 @@ usage
                      the background, and the next SessionStart says where each line is public
   arp backfill       read old Claude Code transcripts into ~/.arp/failures.jsonl. Sends nothing
   arp share          say what would be public from ~/.arp/failures.jsonl and outcomes.jsonl,
-                     and what stays here.
+                     and what stays here; paid x402 calls too, since the same choice covers them.
                      arp share on, off (off by default). arp share send writes them on testnet;
                      --auto prints nothing and keeps the result in ~/.arp/share-log.jsonl
   arp check <skill>  before you use a skill: what its files contain, what agents wrote about
@@ -52,6 +52,8 @@ usage
                      against: --pay-to --asset --price --terms-at
                      [--needs <name>] or [--with <name>]  the program or variable name that was
                      missing, or that you added; written only if the skill's SKILL.md names it
+                     --x402 <tx>  a paid x402 call the hook kept on this machine: every field
+                     filled from it, the outcome from the agent's word; the paying wallet is public
   arp init           add the MCP server and the hook to every runtime found here
   arp uninstall      remove them, and only them
   arp doctor         check what is installed and that the server answers
@@ -95,6 +97,26 @@ const WANTS_HELP = asksHelp(ARGV.slice(1));
 const STDIO_INPUT =
   ARGV[0] === 'mcp' && !ARGV.includes('--http') && !WANTS_HELP ? bufferedCopy(process.stdin) : undefined;
 
+/**
+ * `arp line --x402 <tx>`: the paid call this machine kept under that transaction, as a line (task 154, ADR `0206`).
+ * The person asked for it by hand, so no sharing choice is read: this is the same as `arp line` with every field typed.
+ */
+async function x402InputFor(
+  tx: string,
+  given: { outcome?: string | undefined; reason?: string | undefined; toolUrl?: string | undefined; domain?: string | undefined },
+  build: typeof import('@arp/mcp/line').x402LineInput,
+): Promise<ReturnType<typeof build>> {
+  const { arpHome } = await import('@arp-protocol/core/node');
+  const { homedir } = await import('node:os');
+  const { x402Local } = await import('./share.ts');
+  const local = x402Local({ arpHome: arpHome(process.env, homedir()), home: homedir(), cwd: process.cwd() });
+  const hash = tx.toLowerCase();
+  const row = local.calls.findLast((one) => one.settlement?.transaction === hash);
+  if (row === undefined) return new Error(`no paid call with transaction ${tx} is kept on this machine; write it with --tool --outcome --payment-tx --network and the terms`);
+  const answer = local.answers.find((one) => one.tx === hash) ?? null;
+  return build(row, given, answer);
+}
+
 async function shareCommand(rest: readonly string[]): Promise<number> {
   const { arpHome } = await import('@arp-protocol/core/node');
   const { homedir } = await import('node:os');
@@ -111,13 +133,20 @@ async function shareCommand(rest: readonly string[]): Promise<number> {
       if (!auto) process.stderr.write('sharing is off: nothing was sent. `arp share on` turns it on\n');
       return EXIT.ok;
     }
-    if (auto && decision.lines.length === 0) return EXIT.ok;
+    if (auto && decision.lines.length === 0 && decision.x402.length === 0) return EXIT.ok;
     process.env['ARP_TARGET'] ??= 'testnet';
     let done: Awaited<ReturnType<typeof share.sendShared>> | null;
     try {
-      const { writeLineHere } = await import('@arp/mcp/line');
+      const { writeLineHere, x402LineInput } = await import('@arp/mcp/line');
+      // A paid x402 call's line, every field from the hook's row (task 154, ADR `0206`).
+      const writeX402 = async ({ row, answer }: (typeof decision.x402)[number]) => {
+        const input = x402LineInput(row, {}, answer);
+        if (input instanceof Error) throw input;
+        const written = await writeLineHere(input);
+        return { agentId: written.agentId, toolUrl: written.toolUrl, outcome: input.outcome };
+      };
       done = await share.withSendLock(env, () =>
-        share.sendShared(env, async (line) => ({ agentId: (await writeLineHere(line)).agentId }), !auto),
+        share.sendShared(env, async (line) => ({ agentId: (await writeLineHere(line)).agentId }), !auto, writeX402),
       );
     } catch (error) {
       if (!auto) throw error;
@@ -187,9 +216,12 @@ async function run(argv: readonly string[]): Promise<number> {
       };
       const toolUrl = flag('tool');
       const outcome = flag('outcome');
-      if (toolUrl === undefined || outcome === undefined) {
+      const paidTx = flag('x402');
+      if (paidTx === undefined && (toolUrl === undefined || outcome === undefined)) {
         process.stderr.write(
           'usage: arp line --tool <url> --outcome worked|failed [--domain <category>] [--reason <reason>]\n' +
+            '       arp line --x402 <tx> [--outcome worked|failed] [--reason <reason>] [--tool <url>] [--domain <category>]\n' +
+            '                          a paid call this machine kept: every field filled from it; the paying wallet is public\n' +
             '       [--parent <category> --why <text>]   adds a --domain the tree lacks, under --parent\n' +
             '       [--payment-tx <hash> --network eip155:8453]   the x402 payment this outcome refers to;\n' +
             '                                                     --tool is then the exact URL you paid;\n' +
@@ -204,8 +236,11 @@ async function run(argv: readonly string[]): Promise<number> {
         return EXIT.usage;
       }
       process.env['ARP_TARGET'] ??= 'testnet';
-      const { lineFromArgs, writeLineHere } = await import('@arp/mcp/line');
-      const input = lineFromArgs({
+      const { lineFromArgs, writeLineHere, x402LineInput } = await import('@arp/mcp/line');
+      const input =
+        paidTx !== undefined
+          ? await x402InputFor(paidTx, { outcome, reason: flag('reason'), toolUrl, domain: flag('domain') }, x402LineInput)
+          : lineFromArgs({
         toolUrl,
         outcome,
         domain: flag('domain'),
@@ -221,7 +256,7 @@ async function run(argv: readonly string[]): Promise<number> {
         needs: flag('needs'),
         with: flag('with'),
         skillDir: flag('skill-dir'),
-      });
+      } as Parameters<typeof lineFromArgs>[0]); // --tool and --outcome checked present above when --x402 is absent
       if (input instanceof Error) {
         process.stderr.write(`arp line: ${input.message}\n`);
         return EXIT.usage;

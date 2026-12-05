@@ -454,6 +454,27 @@ export {
     ToolUrlCarriesValuesError,
     type ToolUrlVerdict,
 } from "./tool-url-values.js";
+/** A paid x402 call kept by the hook, and the line it can become (task 154, ADR `0206`). */
+export {
+    decideX402,
+    parseX402Answers,
+    parseX402Calls,
+    suggestedOutcome,
+    termsForPaidCall,
+    x402AnswersIn,
+    x402GrantKey,
+    x402ProposalText,
+    X402_CALL_OUTCOMES,
+    X402_FAILURE_REASONS,
+    X402_PAID_OUTCOMES,
+    type X402Answer,
+    type X402CallOutcome,
+    type X402CallRow,
+    type X402LocalOffer,
+    type X402LocalTerms,
+    type X402Pending,
+    type X402Sharing,
+} from "./x402-local.js";
 export {
     assembleX402Feed,
     buildX402Feed,

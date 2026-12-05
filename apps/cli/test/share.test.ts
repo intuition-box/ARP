@@ -296,3 +296,71 @@ test('arp share send, run by hand, keeps its pages as shown; a writer that names
   rmSync(join(env.arpHome, 'shared-failures.jsonl'));
   expect((await sendShared(env, async () => {})).published).toEqual([]);
 });
+
+const TX = `0x${'ab'.repeat(32)}`;
+const paidRow = (tx: string, session = 'S1') => ({
+  at: '2026-12-05T10:00:00.000Z',
+  session,
+  call: 'c1',
+  via: 'mcp',
+  tool: 'weather',
+  endpoint: 'https://api.example.com/weather?city=',
+  outcome: 'paid_worked',
+  startedAt: 1_780_000_000,
+  settlement: { network: 'eip155:8453', transaction: tx, payer: '0xPAYER' },
+  offers: [],
+  terms: null,
+  termsMissing: 'no 402',
+});
+const keepPaid = (answer: Record<string, unknown>) => {
+  writeFileSync(join(env.arpHome, 'x402-calls.jsonl'), `${JSON.stringify(paidRow(TX))}\n`);
+  writeFileSync(
+    join(env.arpHome, 'x402-answers.jsonl'),
+    `${JSON.stringify({ at: '2026-12-05T11:00:00.000Z', session: 'S1', tx: TX, ...answer })}\n`,
+  );
+};
+
+test('a paid x402 call goes under "always", once, named with its wallet, through its own writer (task 154)', async () => {
+  keepPaid({ answer: 'worked', reason: null });
+  writeFileSync(
+    join(env.arpHome, 'sharing.json'),
+    JSON.stringify({ failures: true, at: '2026-12-05T00:00:00.000Z', how: 'asked-always' }),
+  );
+  const decision = decide(env);
+  expect(decision.x402).toHaveLength(1);
+  expect(describeShare(decision)).toContain(
+    `https://api.example.com/weather?city=  worked  paid with eip155:8453/tx/${TX}  by 0xPAYER`,
+  );
+  // Without a writer for it, a paid call is not sent and not marked sent.
+  await sendShared(env, async () => undefined);
+  expect(decide(env).x402).toHaveLength(1);
+  const written: string[] = [];
+  const result = await sendShared(env, async () => undefined, true, async ({ answer }) => {
+    written.push(answer.tx);
+    return { agentId: '7', toolUrl: 'https://api.example.com/weather?city=', outcome: 'worked' };
+  });
+  expect(written).toEqual([TX]);
+  expect(result.published.at(-1)?.url).toBe('https://arp.intuition.box/agent/13579/7');
+  expect(decide(env).x402).toEqual([]);
+});
+
+test('a paid x402 call goes alone on "yes, this once", never after a "no", and a failed write is tried again (task 154)', async () => {
+  keepPaid({ answer: 'failed', reason: 'no-delivery' });
+  expect(decide(env)).toMatchObject({ on: false, once: false, x402: [] });
+  writeFileSync(
+    join(env.arpHome, 'sharing.json'),
+    JSON.stringify({ failures: false, at: '2026-12-05T12:00:00.000Z', how: 'asked-once' }),
+  );
+  writeFileSync(join(env.arpHome, 'share-once.jsonl'), `${JSON.stringify({ at: 'x', session: 'S1', skill: `x402:${TX}` })}\n`);
+  expect(decide(env)).toMatchObject({ once: true });
+  expect(describeShare(decide(env))).toContain('failed  no-delivery');
+  const failed = await sendShared(env, async () => undefined, false, async () => {
+    throw new Error('sponsor down');
+  });
+  expect(failed).toMatchObject({ failed: 1, firstError: 'sponsor down' });
+  expect(decide(env).x402).toHaveLength(1);
+  writeFileSync(join(env.arpHome, 'x402-answers.jsonl'), `${JSON.stringify({ at: 'y', session: 'S1', tx: TX, answer: 'no' })}\n`, {
+    flag: 'a',
+  });
+  expect(decide(env).x402).toEqual([]);
+});

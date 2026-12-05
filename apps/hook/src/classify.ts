@@ -12,22 +12,24 @@ import type { ToolCall } from './payload.ts';
  * | `unreachable` | DNS, TLS, connection refused or reset | — |
  * | `payment_required` | x402's challenge: a 402 or a `PaymentRequired` object, with no sign of refusal. **Not a failure**: it is the ordinary first answer of every x402 call | — |
  * | `payment_refused` | x402: the payment was refused or failed before it settled — insufficient funds, a rejected or invalid payment, `Settlement failed`, a settlement response with `success: false` or an `errorReason` | — |
+ * | `paid_worked` | a settlement is in the call's own payload (`success: true` and a transaction), the call succeeded, and content came back. Whether the content was usable is the model's word, asked after (task 154) | `worked`, or `no-delivery` when the content was useless |
  * | `paid_proof_only` | a settlement is in the call's own payload (`success: true` and a transaction), and nothing else came back: the content is blank, or the call timed out | `proof-only`, or `no-delivery` when the payer holds the seller responsible |
  * | `paid_no_delivery` | a settlement is in the call's own payload and the call failed otherwise: the seller answered, with an error | `no-delivery` |
  *
- * The third column is a correspondence, not a line: nothing turns a local outcome into a line (task 125). A paid
- * call that came back with content is `ok` even when the content was useless: whether a result is usable is a
- * judgement the hook does not make, so it sees only part of `no-delivery`.
+ * The third column is the line each paid outcome proposes since task 154 (ADR `0206`): the hook keeps the call in
+ * `x402-calls.jsonl` and asks the model to propose the line to the person; the model's word picks the outcome, and the
+ * sharing choice decides whether it is sent (`x402-call.ts`). Until task 154 a paid call that came back with content
+ * was `ok`, and no local outcome became a line (task 125).
  * Until task 150 `paid_no_delivery` also held a settlement with blank content or a timeout.
  *
  * Kept to what one payload shows. Whether a `payment_required` was then paid is the **next** line of
- * that tool in that session (`ok`, `paid_proof_only` or `paid_no_delivery`): the log is appended, never rewritten, so no
+ * that tool in that session (`ok`, `paid_worked`, `paid_proof_only` or `paid_no_delivery`): the log is appended, never rewritten, so no
  * line is changed after the fact. A settlement counts only when the payload carries one: the MCP
  * transport puts it in `_meta["x402/payment-response"]`, and Claude Code hands the hook an MCP
  * result's content blocks and not its `_meta` (`test/fixtures/claude/mcp-post-tool-use.json`), so
  * there it is seen only when the tool writes it in its result. Without one, a paid call that failed
- * stays `tool_error` and an empty answer stays `ok` — never guessed. The transaction is read to
- * decide and never returned. Until 2026-11-11 one outcome, `payment`, held all three and also
+ * stays `tool_error` and an empty answer stays `ok` — never guessed. Here the transaction is read to
+ * decide; `settlementOf` returns it, for the local record of a paid call alone (task 154). Until 2026-11-11 one outcome, `payment`, held all three and also
  * caught any failure whose text said `x402` (task 125).
  *
  * A call the user cancelled or interrupted returns `null` and is not recorded: nothing was used.
@@ -45,12 +47,13 @@ export type Outcome =
   | 'unreachable'
   | 'payment_required'
   | 'payment_refused'
+  | 'paid_worked'
   | 'paid_proof_only'
   | 'paid_no_delivery';
 
-/** Every outcome but `ok` and the x402 challenge, which is a step and not a failure. */
+/** Every outcome but `ok`, a paid call that answered, and the x402 challenge, which is a step and not a failure. */
 export function isFailure(outcome: Outcome): boolean {
-  return outcome !== 'ok' && outcome !== 'payment_required';
+  return outcome !== 'ok' && outcome !== 'paid_worked' && outcome !== 'payment_required';
 }
 
 export type Classified = { outcome: Outcome; code: string | null };
@@ -170,17 +173,50 @@ function decoded(base64: string): string {
 }
 
 /** A settlement in a text: a `SettleResponse` written as JSON, or a `PAYMENT-RESPONSE` header's base64 one. */
-function settledInText(text: string): boolean {
-  for (const [object] of text.matchAll(FLAT_OBJECT)) if (isSettled(parsed(object))) return true;
-  for (const match of text.matchAll(RESPONSE_HEADER)) if (isSettled(parsed(decoded(match[1] ?? '')))) return true;
-  return false;
+function settledInText(text: string): Record<string, unknown> | null {
+  for (const [object] of text.matchAll(FLAT_OBJECT)) {
+    const value = parsed(object);
+    if (isSettled(value)) return value as Record<string, unknown>; // checked by isSettled
+  }
+  for (const match of text.matchAll(RESPONSE_HEADER)) {
+    const value = parsed(decoded(match[1] ?? ''));
+    if (isSettled(value)) return value as Record<string, unknown>; // checked by isSettled
+  }
+  return null;
 }
 
-/** Whether the call's own payload shows a payment that settled. Its transaction is never returned. */
+/** The first value at most four levels down that `test` holds of, or `null`. */
+function firstIn(value: unknown, test: (value: unknown) => boolean, depth = 0): unknown {
+  if (test(value)) return value;
+  if (depth >= 4) return null;
+  const items = Array.isArray(value) ? value : isRecord(value) ? Object.values(value) : [];
+  for (const item of items) {
+    const found = firstIn(item, test, depth + 1);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+/** A settlement the call's own payload shows, as x402's `SettleResponse` names it: network, transaction, payer. */
+export type Settlement = { network: string; transaction: string; payer: string | null };
+
+/**
+ * The settlement in the call's own payload, or `null`. Read for the local record of a paid call (task 154), which
+ * a line about it needs; the response itself is never kept.
+ */
+export function settlementOf(call: ToolCall): Settlement | null {
+  const found =
+    firstIn(call.response, isSettled) ??
+    [...(call.error === null ? [] : [call.error]), ...stringsOf(call.response)].map(settledInText).find((value) => value !== null) ??
+    null;
+  if (!isRecord(found)) return null;
+  const { network, transaction, payer } = found;
+  return { network: String(network), transaction: String(transaction), payer: typeof payer === 'string' ? payer : null };
+}
+
+/** Whether the call's own payload shows a payment that settled. */
 export function settlementIn(call: ToolCall): boolean {
-  if (anyIn(call.response, isSettled)) return true;
-  const texts = [...(call.error === null ? [] : [call.error]), ...stringsOf(call.response)];
-  return texts.some(settledInText);
+  return settlementOf(call) !== null;
 }
 
 /**
@@ -201,7 +237,8 @@ export function classifyCall(call: ToolCall): Classified | null {
     call.event === 'PostToolUseFailure' || call.error !== null || flaggedError(call.response);
   const status = statusOf(call);
   if (!failed && (status === null || status < 400)) {
-    return settlementIn(call) && emptyContent(call.response) ? { outcome: 'paid_proof_only', code: null } : { outcome: 'ok', code: null };
+    if (!settlementIn(call)) return { outcome: 'ok', code: null };
+    return { outcome: emptyContent(call.response) ? 'paid_proof_only' : 'paid_worked', code: null };
   }
 
   const text = failureText(call);
