@@ -1,6 +1,7 @@
 # Task 160 — The x402 feed for the services that read it
 
-**Status:** in progress on `docs/160-x402-feed-for-services` (from `origin/dev` `1ebb0684`).
+**Status:** complete 2026-12-05 on `docs/160-x402-feed-for-services` (from `origin/dev` `1ebb0684`; docs `c07a9cb0`,
+`61444398`). `task-verifier` PASS on the second run, post-mortem `.claude/learning/148-the-x402-feed-for-services.md`.
 **ADR:** none (docs only).
 **Post-mortem:** `148`.
 **Rules:** `claims.md`, `workflow.md`. Docs only: the commands quoted are run before they are written.

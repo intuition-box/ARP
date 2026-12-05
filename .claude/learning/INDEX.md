@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-05 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-151 entries, one per completed task. Written by `task-verifier` on a pass.
+152 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -157,3 +157,4 @@
 | [145](145-the-x402-feed-at-pay-time.md) | `docs/tasks/157-the-x402-feed-at-pay-time.md` | PASS (second run; the first failed on uncommitted latency figures and the ladder tier) | The x402 feed, read at pay time |
 | [146](146-refused-attempts-in-the-x402-feed.md) | `docs/tasks/158-refused-attempts-in-the-x402-feed.md` | PASS | Refused attempts in the x402 feed |
 | [147](147-refused-payment-not-scored.md) | `docs/tasks/159-refused-payment-not-scored.md` | PASS (second pass) | A refused payment is not scored against the tool |
+| [148](148-the-x402-feed-for-services.md) | `docs/tasks/160-the-x402-feed-for-services.md` | PASS (second pass) | The x402 feed for the services that read it |
