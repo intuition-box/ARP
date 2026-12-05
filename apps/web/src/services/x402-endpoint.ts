@@ -1,9 +1,13 @@
 import {normaliseToolUrl} from "@arp-protocol/core";
+import {getAddress, isAddress} from "viem";
 
 /**
  * One x402 endpoint, as ARP's x402 outcomes feed holds it (task 154, ADR `0206`): `/feeds/x402-outcomes.json`,
  * kept by ARP's sponsoring service, which appends each x402 line it verified as it writes it. Every figure here is
  * the feed's own: nothing is recomputed in the browser, so the page and the feed never disagree.
+ *
+ * And one payee, the address the payments went to (task 156, ADR `0208`): the feed's `by_payee`, counted on one
+ * network, `by_payee_network`.
  *
  * Read field by field: a record that is not the shape is dropped, never guessed.
  */
@@ -21,6 +25,8 @@ export type X402EndpointCounts = {
 
 export type X402EndpointRecord = {
     endpoint: string | null;
+    /** The endpoint as the feed keys it, `endpoint_canonical`. */
+    canonical: string;
     outcome: "worked" | "failed";
     reason: string | null;
     network: string;
@@ -52,10 +58,24 @@ export type X402EndpointView = {
     payeeCheck: {source: "probe" | "live"; at: string} | null;
 };
 
-const EXPLORERS: Record<string, string> = {
-    "eip155:8453": "https://basescan.org/tx/",
-    "eip155:84532": "https://sepolia.basescan.org/tx/",
+export type X402PayeeView = Omit<X402EndpointView, "canonical"> & {
+    payee: string;
+    /** CAIP-2: the one network the payee's figures are counted on. */
+    network: string;
+    /** The canonical endpoints whose own reading named this payee, each with the endpoint's own counts. */
+    endpoints: {canonical: string; counts: X402EndpointCounts | null}[];
 };
+
+const EXPLORERS: Record<string, string> = {
+    "eip155:8453": "https://basescan.org",
+    "eip155:84532": "https://sepolia.basescan.org",
+};
+
+/** The networks the feed reads, by name. */
+export const X402_NETWORK_NAMES: Record<string, string> = {"eip155:8453": "Base", "eip155:84532": "Base Sepolia"};
+
+/** The network `by_payee` counts when the feed does not say: a schema 5 feed, before task 156 (ADR `0208`). */
+const DEFAULT_PAYEE_NETWORK = "eip155:8453";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -79,7 +99,23 @@ export function x402EndpointPath(canonical: string): string {
     return `/x402?u=${encodeURIComponent(canonical)}`;
 }
 
-function recordOf(value: unknown): {canonical: string; record: X402EndpointRecord} | null {
+/** The address as `by_payee` keys it, checksummed, or `null` when it is not one (task 156, ADR `0208`). */
+export function x402PayeeOf(given: string | null): string | null {
+    const trimmed = given?.trim() ?? "";
+    return isAddress(trimmed, {strict: false}) ? getAddress(trimmed) : null;
+}
+
+/** This site's page for the records paid to one address. */
+export function x402PayeePath(payee: string): string {
+    return `/x402?payee=${payee}`;
+}
+
+/** The block explorer's page for an address on `network`, or `null` on a network this page knows none for. */
+export function x402AddressHref(network: string, address: string): string | null {
+    return EXPLORERS[network] === undefined ? null : `${EXPLORERS[network]}/address/${address}`;
+}
+
+function recordOf(value: unknown): X402EndpointRecord | null {
     if (!isRecord(value)) return null;
     const canonical = text(value.endpoint_canonical);
     const outcome = value.outcome;
@@ -89,13 +125,14 @@ function recordOf(value: unknown): {canonical: string; record: X402EndpointRecor
     if (canonical === null || (outcome !== "worked" && outcome !== "failed") || tx === null || network === null) return null;
     if (!fields.every((field) => typeof field === "string")) return null;
     const check = value.payee_check === "probe" || value.payee_check === "live" ? value.payee_check : "unchecked";
-    const record: X402EndpointRecord = {
+    return {
         endpoint: text(value.endpoint),
+        canonical,
         outcome,
         reason: text(value.reason),
         network,
         tx,
-        txHref: /^0x[0-9a-fA-F]{64}$/.test(tx) && EXPLORERS[network] !== undefined ? `${EXPLORERS[network]}${tx}` : null,
+        txHref: /^0x[0-9a-fA-F]{64}$/.test(tx) && EXPLORERS[network] !== undefined ? `${EXPLORERS[network]}/tx/${tx}` : null,
         // Each checked to be a string just above.
         payer: value.payer as string,
         payTo: value.pay_to as string,
@@ -108,7 +145,6 @@ function recordOf(value: unknown): {canonical: string; record: X402EndpointRecor
         payeeCheck: check,
         payeeCheckedAt: check === "unchecked" ? null : text(value.payee_checked_at),
     };
-    return {canonical, record};
 }
 
 /** The canonical endpoints the feed holds a summary for, to link a line to its endpoint's page. */
@@ -117,13 +153,24 @@ export function x402EndpointsOf(body: unknown): ReadonlySet<string> {
     return new Set(Object.keys(body.by_endpoint));
 }
 
-/** One endpoint's view of the feed. Throws when the body is not a feed. */
-export function x402EndpointView(body: unknown, canonical: string): X402EndpointView {
+/** The network `by_payee` counts and the payees it holds, to link a record's payee to its page. */
+export function x402PayeesOf(body: unknown): {network: string; payees: ReadonlySet<string>} {
+    const network = isRecord(body) ? (text(body.by_payee_network) ?? DEFAULT_PAYEE_NETWORK) : DEFAULT_PAYEE_NETWORK;
+    const payees = isRecord(body) && isRecord(body.by_payee) ? Object.keys(body.by_payee) : [];
+    return {network, payees: new Set(payees)};
+}
+
+type Feed = Record<string, unknown> & {records: unknown[]; by_endpoint: Record<string, unknown>; generated_at: string};
+
+function feedOf(body: unknown): Feed {
     if (!isRecord(body) || !Array.isArray(body.records) || !isRecord(body.by_endpoint) || text(body.generated_at) === null) {
         throw new Error("the feed answered something that is not an x402 outcomes feed");
     }
-    const summary = body.by_endpoint[canonical];
-    const counts = isRecord(summary)
+    return body as Feed; // each field checked just above
+}
+
+function countsOf(summary: unknown): X402EndpointCounts | null {
+    return isRecord(summary)
         ? {
               records: count(summary.records),
               worked: count(summary.worked),
@@ -134,24 +181,59 @@ export function x402EndpointView(body: unknown, canonical: string): X402Endpoint
               unchecked: count(summary.unchecked),
           }
         : null;
-    const records = body.records
+}
+
+/** The records `keep` selects, latest payment first, and the latest payee check among them. */
+function recordsOf(feed: Feed, keep: (record: X402EndpointRecord) => boolean): Pick<X402EndpointView, "records" | "payeeCheck"> {
+    const records = feed.records
         .map(recordOf)
-        .flatMap((found) => (found !== null && found.canonical === canonical ? [found.record] : []))
+        .flatMap((record) => (record !== null && keep(record) ? [record] : []))
         .sort((a, b) => (a.paidAt < b.paidAt ? 1 : a.paidAt > b.paidAt ? -1 : 0));
     const checked = records
         .filter((record) => record.payeeCheck !== "unchecked" && record.payeeCheckedAt !== null)
         .sort((a, b) => ((a.payeeCheckedAt ?? "") < (b.payeeCheckedAt ?? "") ? 1 : -1))[0];
-    const verified = Array.isArray(body.verified_by) ? body.verified_by.filter((one): one is string => typeof one === "string") : null;
     return {
-        canonical,
-        generatedAt: body.generated_at as string, // checked above
-        verifiedBy: verified,
-        counts,
         records,
         payeeCheck:
             checked === undefined || checked.payeeCheck === "unchecked" || checked.payeeCheckedAt === null
                 ? null
                 : {source: checked.payeeCheck, at: checked.payeeCheckedAt},
+    };
+}
+
+const verifiedOf = (feed: Feed): string[] | null =>
+    Array.isArray(feed.verified_by) ? feed.verified_by.filter((one): one is string => typeof one === "string") : null;
+
+/** One endpoint's view of the feed. Throws when the body is not a feed. */
+export function x402EndpointView(body: unknown, canonical: string): X402EndpointView {
+    const feed = feedOf(body);
+    return {
+        canonical,
+        generatedAt: feed.generated_at,
+        verifiedBy: verifiedOf(feed),
+        counts: countsOf(feed.by_endpoint[canonical]),
+        ...recordsOf(feed, (record) => record.canonical === canonical),
+    };
+}
+
+/**
+ * The records paid to one address on the feed's `by_payee_network`, and the feed's `by_payee` counts for it (task 156,
+ * ADR `0208`). A feed older than schema 6 has no `by_payee`: its counts are `null`, and its records still list.
+ * Throws when the body is not a feed.
+ */
+export function x402PayeeView(body: unknown, payee: string): X402PayeeView {
+    const feed = feedOf(body);
+    const {network} = x402PayeesOf(feed);
+    const summary = isRecord(feed.by_payee) ? feed.by_payee[payee] : undefined;
+    const listed = isRecord(summary) && Array.isArray(summary.endpoints) ? summary.endpoints.filter((one): one is string => typeof one === "string") : [];
+    return {
+        payee,
+        network,
+        generatedAt: feed.generated_at,
+        verifiedBy: verifiedOf(feed),
+        counts: countsOf(summary),
+        endpoints: listed.map((canonical) => ({canonical, counts: countsOf(feed.by_endpoint[canonical])})),
+        ...recordsOf(feed, (record) => record.network === network && x402PayeeOf(record.payTo) === payee),
     };
 }
 

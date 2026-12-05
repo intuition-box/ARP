@@ -188,7 +188,7 @@ function App() {
                             }
                         />
                     ))}
-                    {/* One x402 endpoint's records, from the feed the sponsoring service keeps (task 154). */}
+                    {/* One x402 endpoint's records (`?u=`, task 154), or one payee's (`?payee=`, task 156), from the feed the sponsoring service keeps. */}
                     <Route
                         path="/x402"
                         element={
