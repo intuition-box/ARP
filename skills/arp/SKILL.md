@@ -199,7 +199,13 @@ What each part is worth to you as a reader:
   the transaction's sender. A failure `because timed-out` (no response before the buyer stopped
   waiting) or `because proof-only` (the payment's proof came back, the result did not) is the buyer's
   side of the call and says nothing against the endpoint; `no-delivery` says the seller answered with
-  nothing usable, and before 2026-12-04 it meant any paid call with nothing back.
+  nothing usable, and before 2026-12-04 it meant any paid call with nothing back. ARP's x402 outcomes
+  feed, `https://arp.intuition.box/feeds/x402-outcomes.json`, lists the x402 lines its sponsoring service
+  verified, appended as it writes each; a payment level that service created is one it verified, and its
+  address is the `sponsor` of `GET https://sponsor.arp.intuition.box/`. One endpoint's records, for a
+  person: `https://arp.intuition.box/x402?u=<endpoint>`. With the plugin installed, a paid x402 call is
+  kept on the machine and its line proposed under the person's sharing choice; `arp line --x402 <tx>`
+  writes it by hand, and `arp address` prints the address a payment must come from.
 - **The closed words** (`has outcome`, `because`, `needs`, `with`, the outcomes and reasons) **are plain
   strings**, so anybody's triple with the same word has the same id. Key on the
   structure, a `has outcome` whose subject is a `uses` line, never on a predicate alone.

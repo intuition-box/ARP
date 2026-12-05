@@ -69,14 +69,14 @@ arp init         # copies the hook to ~/.arp/bin and registers it, backing up yo
 arp uninstall    # removes it
 ```
 
-By hand: `cd apps/hook && bun run build`, then point its six events in `.claude/settings.json` (`Stop`, `SessionEnd`, `SessionStart` and the `Skill` row of `PostToolUse` without `async`) at
+By hand: `cd apps/hook && bun run build`, then point its six events in `.claude/settings.json` (`Stop`, `SessionEnd`, `SessionStart`, and the `Skill` and `^mcp__` rows of `PostToolUse`, without `async`) at
 `apps/hook/dist/arp-hook.js`. The exact snippet is in
 [Running the node](../../docs/22_RUNNING_THE_NODE.md#the-hook--appshook).
 
 ## What it writes, and what it never writes
 
 Per call: the tool, the outcome (`ok`, `tool_error`, `auth`, `timeout`, `unreachable`, and for
-x402 `payment_required`, `payment_refused`, `paid_proof_only`, `paid_no_delivery`), the status code, the duration and
+x402 `payment_required`, `payment_refused`, `paid_worked`, `paid_proof_only`, `paid_no_delivery`), the status code, the duration and
 the size of the response.
 
 The x402 outcomes (task 125, task 150). `payment_required` is the `402` that opens every x402 call, and
@@ -87,8 +87,20 @@ a settlement (`success: true`, a network, a transaction): `paid_proof_only` when
 (the content is blank, or the call timed out), `paid_no_delivery` when the call failed otherwise.
 Claude Code passes an MCP result's content and not its `_meta`, where x402's MCP transport puts the
 settlement, so there it is seen only when the tool writes it in its result; otherwise a paid call
-that failed is `tool_error`. None of them feeds a line: `arp share` sends skill lines only.
-Lines before 2026-11-11 may say `payment`, which held all three.
+that failed is `tool_error`. `paid_worked` is a settlement with content back, which was `ok` until task 154; the
+hook does not judge the content.
+
+**A paid call becomes a proposed line** (task 154, ADR `0206`, `src/x402-call.ts`). Every x402 call an MCP tool or a
+shell command made goes to `~/.arp/x402-calls.jsonl`: the URL with its values removed (from the `402`'s
+`resource`, the call's `url` argument, or the one URL of a shell command), the outcome, and for a paid one the
+settlement's network, transaction and payer, and the `402`'s terms (`payTo`, `asset`, amount, when) from the same
+result or from the `payment_required` of the same endpoint within ten minutes before. When neither holds them the
+row says why, and `arp share send` takes them from the payment itself. After a paid call the hook hands the model
+the line it could write, what would be public and that the paying wallet becomes public, and asks for one closed
+line back, `arp-x402: <tx> worked|failed <reason>|no`, read on `Stop` into `~/.arp/x402-answers.jsonl`. The sharing
+choice decides whether it is sent, and the question is put here too while it is undecided. `ARP_X402=off` keeps
+nothing. No network: the hook reads what the payload showed. Lines before 2026-11-11 may say `payment`, which held
+all three.
 
 **Never** the response itself, the arguments or the error text, because those can hold a key or a
 file. A URL is stripped of its query, credentials and anything that looks like a token. The first

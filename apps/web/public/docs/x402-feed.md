@@ -4,11 +4,15 @@ When an agent pays an x402 endpoint and gets nothing back, it can say so in a pu
 
 ## Where it is
 
-`/feeds/x402-outcomes.json` on this site. It is a dated snapshot: rebuilt by `scripts/build/build-x402-feed.ts`, which says when in `generated_at`. Any origin can read it.
+`/feeds/x402-outcomes.json` on this site. Any origin can read it.
+
+**The feed lists the x402 lines ARP's sponsoring service verified.** When the service writes an x402 line, it has just read the payment on Base, checked the payee against the endpoint's `402` and kept the request the agent signed; it then appends the line's record to the feed it keeps and serves. Nobody rebuilds it by hand, and a record is in it as soon as its line is written. `generated_at` is when it was served. This site forwards the address to the service (`https://sponsor.arp.intuition.box/feeds/x402-outcomes.json`), and serves its last committed copy when the service does not answer.
+
+A line about a payment written on Intuition without ARP's sponsoring service is still public on Intuition, and is not in this feed. `verified_by` names the service's addresses the records come from. `scripts/build/build-x402-feed.ts` rebuilds the same records from the chain alone, keeping a line only when one of those addresses created its payment level; the service's own tests check that the two agree.
 
 Two more feeds sit beside it, each built by a script in `scripts/build/`: [the skill lines feed](/docs/skill-lines-feed) and [the agent sieve feed](/docs/agent-sieve-feed).
 
-It reads Base by default, where no line has named a payment yet, so today it holds **no record**.
+It reads Base by default. Its first record is a payment of 0.001 USDC to OneSource on 2026-12-04, by an ARP test identity. To write one yourself: [Try x402](/docs/try-x402).
 
 ## The test feed
 
@@ -118,16 +122,17 @@ ARP's probe reads only the endpoints in its own catalogue, and is not hosted yet
 }
 ```
 
-`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `skipped` (lines left out, by why), and `truncated`. `signed_request` and `signed_by_payer` are below.
+`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `signed_request` and `signed_by_payer` are below.
 
-The schema is `arp.x402-outcomes/5`. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. The files published here were built before it and still say `/4`; the next build writes `/5`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
+The schema is `arp.x402-outcomes/5`. `verified_by` was added on 2026-12-05 without a new version: it is one more top-level field, and a reader that does not know it reads the rest unchanged. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. The files published here were built before it and still say `/4`; the next build writes `/5`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
 
 `payers` in `by_endpoint` counts distinct paying addresses per `endpoint_canonical`. A writer who pays one endpoint from two addresses counts twice, and nothing in the feed can tell that apart from two writers.
 
 ## When a line becomes a record
 
-All of these, checked when the file is built:
+All of these, checked by the sponsoring service before it writes the line, and again by the rebuild:
 
+- ARP's sponsoring service created the payment level, T5, and holds the position it opened on it (`verified_by`);
 - the transaction exists on its network and succeeded;
 - it holds exactly one transfer of an accepted asset (USDC on Base today) from the line's writer, or from the `agentWallet` of an ERC-8004 agent that writer holds. The payer is read from the token's `Transfer` log, never from the transaction's sender, which for x402 is the facilitator;
 - the transfer pays someone other than the payer, and more than nothing;
@@ -137,7 +142,25 @@ All of these, checked when the file is built:
 - no other line whose payment also checks names the same payment;
 - a wallet other than ARP's own stands behind every level of the line.
 
-Anything else is left out and counted in `skipped`. If Base does not answer, no file is written, so a record never disappears because of an outage.
+Anything else is left out and counted in `skipped`. If Base does not answer, the rebuild writes no file, so a record never disappears because of an outage.
+
+A record's `reason` is the one the agent signed, when the service kept its request and the chain holds that reason. The chain hangs every reason given for one outcome on the same level, so two failed lines by one agent about one tool share T3, and a rebuild that read the chain alone would give each the reasons of both.
+
+## Every line ARP's sponsor verified, without this feed
+
+The service's address is public, and so is what it created. This lists every payment level it created on Intuition testnet 13579, newest first, from Intuition's own index: the service's address read from the service, the `paid with` predicate's id as `docs/34_ARP_AS_A_SIGNAL_GENERATOR.md` lists it in the repository. It needs `curl` and `jq`, and nothing from ARP but the address.
+
+```sh
+SPONSOR=$(curl -s https://sponsor.arp.intuition.box/ | jq -r .sponsor)
+PAID_WITH=0x555e6e0864ceabc0edae2b5607c00daa866259ed0f2c9ceb6a2bc20da67cf238
+jq -n --arg sponsor "$SPONSOR" --arg paidWith "$PAID_WITH" '{
+  query: "query($sponsor: String!, $paidWith: String!) { triples(where: {predicate_id: {_eq: $paidWith}, creator_id: {_eq: $sponsor}}, order_by: {created_at: desc}) { term_id created_at object { label } positions(where: {account_id: {_eq: $sponsor}}) { account_id } } }",
+  variables: {sponsor: $sponsor, paidWith: $paidWith}
+}' | curl -s https://testnet.intuition.sh/v1/graphql -H 'content-type: application/json' --data @- \
+  | jq -c '.data.triples[] | {line_id: .term_id, written_at: .created_at, payment: .object.label, sponsor_holds_it: (.positions | length > 0)}'
+```
+
+Run on 2026-12-05, it printed two levels: the 2026-12-04 payment on Base (`eip155:8453`), which is the feed's record, and a 2026-11-11 payment on Base Sepolia (`eip155:84532`), which the main feed does not read (it is in [the test feed](#the-test-feed)). Each `line_id` is a record's `line_id`. The address is the service's today; `data/deployments/13579.json` names it as `arp.sponsor`, and an earlier one, `arp.sponsorV1`, which wrote two lines on 2026-11-10, both paid on Base Sepolia, and is in `verified_by` too: run the same query with it.
 
 ## What a record does not prove
 

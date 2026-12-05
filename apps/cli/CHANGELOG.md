@@ -5,6 +5,23 @@
 
 ## Unreleased
 
+- **A paid x402 call becomes a line you agree to, with no payment field typed** (task 154, ADR `0206`). The hook
+  keeps every x402 call an MCP tool or a shell command made in `~/.arp/x402-calls.jsonl` (the URL with its values
+  removed, the settlement, the `402`'s terms when it saw them) and, after a paid one, has the agent propose the line,
+  show what would be public and say the paying wallet becomes public. The agent's word comes back as
+  `arp-x402: <tx> worked|failed <reason>|no`. Your sharing choice decides: "always" now covers paid x402 calls too,
+  "yes, this once" sends that one line, and the question is put at the first paid call while it is undecided.
+  `arp share` lists them with the paying wallet. A settled call with content back is now `paid_worked`, which was
+  `ok`. MCP calls are waited on by the hook (`^mcp__`, 5 s) so the proposal reaches the same reply.
+  `ARP_X402=off` keeps nothing.
+- **`arp line --x402 <tx>`** writes the line about a paid call the hook kept, every field filled from it; without
+  the `402`'s terms it takes the payment's one transfer, received when the call started.
+- **`arp address`** prints this machine's agent address, the one an x402 payment must come from for its line to
+  be accepted. The key is never printed.
+- **The x402 outcomes feed is kept by ARP's sponsoring service** (task 154). Each x402 line it verifies is
+  appended as it writes it, and `https://arp.intuition.box/feeds/x402-outcomes.json` serves it; `verified_by`
+  names the service's addresses. A page per endpoint: `https://arp.intuition.box/x402?u=<endpoint>`.
+
 - **The MCP tools describe themselves better** (task 153). Every tool's description now says what it does
   first, when to use it and which other tool to use instead, what it returns, and its limits, and each
   required parameter gives an example and where its value comes from (`tool_atom_id` is `arp_pulse`'s

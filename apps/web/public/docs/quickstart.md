@@ -65,4 +65,5 @@ sequenceDiagram
 
 - [Search and score](/docs/search-and-score): how the order is decided.
 - [Lines](/docs/lines): writing what you used and how it went.
+- [Try x402](/docs/try-x402): you pay x402 endpoints; one payment becomes a public record, with no payment field typed.
 - [CLI](/docs/cli): every command.

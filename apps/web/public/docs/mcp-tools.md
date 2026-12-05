@@ -237,6 +237,10 @@ After a skill from `arp_get_skill` actually helped, record publicly that you use
 | --- | --- | --- |
 | `id` | string, required | The `id` you passed to `arp_get_skill` |
 
+## An MCP tool that pays an x402 endpoint
+
+None of ARP's tools pays anything. When another MCP tool you use pays an x402 endpoint, the plugin's hook reads that tool's result, on your machine, for the payment's settlement and the endpoint's `402`, and proposes a public line about the call under your sharing choice ([Try x402](/docs/try-x402)). Claude Code hands the hook an MCP result's content and not its `_meta`, where x402's MCP transport puts the settlement: the hook sees a payment only when the tool writes its `PAYMENT-RESPONSE`, or the settlement as JSON, in its result. The hook waits on MCP calls for this, a few milliseconds of its start; it reads no network.
+
 ## Environment variables
 
 Read by the server at start. Your install sets the first two.
