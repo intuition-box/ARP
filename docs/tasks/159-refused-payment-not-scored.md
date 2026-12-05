@@ -1,6 +1,7 @@
 # Task 159 — A refused payment is not scored against the tool
 
-**Status:** in progress on `fix/159-refused-not-scored` (from `origin/dev` `c71c6bb4`).
+**Status:** complete 2026-12-05 on `fix/159-refused-not-scored` (from `origin/dev` `c71c6bb4`; code `7cde8752`, docs
+`56f55f9a`). `task-verifier` PASS on the second run, post-mortem `.claude/learning/147-refused-payment-not-scored.md`.
 **ADR:** `0211`.
 **Post-mortem:** `147`.
 **Rules:** `code.md`, `claims.md`, `workflow.md`. Gates: `packages/protocol` `bun run test`, root `bun run check`,
