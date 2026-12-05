@@ -18,9 +18,23 @@ export const HAS_OUTCOME_LABEL = "has outcome";
  * - `proof-only`: the payment's proof came back and the result did not, and the payer puts the loss on its own side
  *   of the call, a response that expired or a result it did not fetch (ADR `0205`). With its payment.
  *
- * The last two are the buyer's side of a call ({@link BUYER_SIDE_REASONS}) and never count against the tool.
+ * - `payment-refused`: an x402 payment was refused or failed before it settled (task 158, ADR `0210`): the hook's
+ *   `payment_refused`. Written about an endpoint, with the URL called and, when the agent saw them, the `402`'s terms,
+ *   and **never with a payment**: nothing was paid, so nothing backs it but the agent's word.
+ *
+ * `timed-out` and `proof-only` are the buyer's side of a call ({@link BUYER_SIDE_REASONS}) and never count against the
+ * tool. `payment-refused` is in neither set: the x402 feed counts it apart, in `refused` (ADR `0210`).
  */
-export const USAGE_REASONS = ["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"] as const;
+export const USAGE_REASONS = [
+    "missing-key",
+    "missing-program",
+    "missing-file",
+    "not-the-right-tool",
+    "no-delivery",
+    "timed-out",
+    "proof-only",
+    "payment-refused",
+] as const;
 export type UsageReason = (typeof USAGE_REASONS)[number];
 export const BECAUSE_LABEL = "because";
 
@@ -30,6 +44,9 @@ export const BECAUSE_LABEL = "because";
  * feed's per-endpoint failures.
  */
 export const BUYER_SIDE_REASONS: ReadonlySet<UsageReason> = new Set<UsageReason>(["timed-out", "proof-only"]);
+
+/** The reason of a refused x402 payment (task 158, ADR `0210`): a line with it names an endpoint and no payment. */
+export const PAYMENT_REFUSED = "payment-refused" satisfies UsageReason;
 
 /** Reasons a line names only with its payment: they are about a paid call. */
 export const PAID_REASONS: ReadonlySet<UsageReason> = new Set<UsageReason>(["no-delivery", "proof-only"]);

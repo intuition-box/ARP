@@ -53,8 +53,8 @@ describe("by_payee (task 156, ADR 0208)", () => {
         ];
         const byPayee = x402PayeeSummaries(records, X402_PAYEE_NETWORK);
         expect(Object.keys(byPayee)).toEqual([PAYEE, OTHER_PAYEE]);
-        expect(byPayee[PAYEE]).toEqual({records: 4, worked: 2, failed: 1, no_delivery: 1, buyer_side: 1, payers: 2, unchecked: 1, endpoints: [A, B]});
-        expect(byPayee[OTHER_PAYEE]).toEqual({records: 1, worked: 1, failed: 0, no_delivery: 0, buyer_side: 0, payers: 1, unchecked: 0, endpoints: [A]});
+        expect(byPayee[PAYEE]).toEqual({records: 4, worked: 2, failed: 1, no_delivery: 1, buyer_side: 1, payers: 2, unchecked: 1, refused: 0, endpoints: [A, B]});
+        expect(byPayee[OTHER_PAYEE]).toEqual({records: 1, worked: 1, failed: 0, no_delivery: 0, buyer_side: 0, payers: 1, unchecked: 0, refused: 0, endpoints: [A]});
         // The two aggregates add up to the same totals.
         const total = (summaries: Record<string, {records: number; unchecked: number}>) =>
             Object.values(summaries).reduce((sum, s) => sum + s.records + s.unchecked, 0);
@@ -70,7 +70,7 @@ describe("by_payee (task 156, ADR 0208)", () => {
     it("is in the assembled feed, Base unless the feed names its own network", () => {
         const base = {records: [record()], generatedAt: "2026-12-05T00:00:00.000Z", trace: {chain: "eip155:13579", graphql: "g"}, policy: x402Policy(X402_DEFAULT_NETWORKS), signedRequestsFrom: null, verifiedBy: null};
         const feed = assembleX402Feed(base);
-        expect(feed.schema).toBe("arp.x402-outcomes/6");
+        expect(feed.schema).toBe("arp.x402-outcomes/7");
         expect(feed.by_payee_network).toBe("eip155:8453");
         expect(Object.keys(feed.by_payee)).toEqual([PAYEE]);
         const test = assembleX402Feed({...base, payeeNetwork: "eip155:84532"});

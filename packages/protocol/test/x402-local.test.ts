@@ -6,7 +6,10 @@ import {
     parseX402Calls,
     suggestedOutcome,
     termsForPaidCall,
+    termsForRefusedCall,
     x402AnswersIn,
+    x402CallKey,
+    type X402Answer,
     type X402CallRow,
     x402GrantKey,
     x402ProposalText,
@@ -162,5 +165,89 @@ describe("decideX402", () => {
         expect(decideX402({calls, answers: [answer()], on: true, since: null, grants: [], sent: new Set([TX])})).toEqual([]);
         expect(decideX402({calls, answers: [answer({tx: `0x${"99".repeat(32)}`})], on: true, since: null, grants: [], sent: new Set()})).toEqual([]);
         expect(decideX402({calls, answers: [answer(), answer({answer: "failed", reason: "no-delivery"})], on: true, since: null, grants: [], sent: new Set()})[0]?.answer.answer).toBe("worked");
+    });
+});
+
+describe("a refused payment (task 158, ADR 0210)", () => {
+    const refused = (over: Partial<X402CallRow> = {}) =>
+        row({
+            outcome: "payment_refused",
+            call: "toolu_01ABC",
+            settlement: null,
+            terms: {payTo: "0xP1", asset: "0xA5", price: "1000", termsAt: 1_780_000_000, from: "same-call", network: "eip155:8453"},
+            ...over,
+        });
+
+    it("is keyed by its call id, in lower case; a paid call by its transaction; any other by nothing", () => {
+        expect(x402CallKey(refused())).toBe("refused:toolu_01abc");
+        expect(x402CallKey(row())).toBe(TX);
+        expect(x402CallKey(refused({call: null}))).toBeNull();
+        expect(x402CallKey(refused({call: "a b"}))).toBeNull();
+        expect(x402CallKey(row({outcome: "payment_required", settlement: null}))).toBeNull();
+        expect(suggestedOutcome("payment_refused")).toEqual({outcome: "failed", reason: "payment-refused"});
+    });
+
+    it("reads refused and no for a refused call, never worked or failed, and refused never for a paid one", () => {
+        const proposed = new Map([
+            ["refused:toolu_01abc", "payment_refused" as const],
+            [TX, "paid_worked" as const],
+        ]);
+        const text = ["arp-x402: toolu_01ABC worked", "arp-x402: toolu_01ABC refused", `arp-x402: ${TX} refused`, "arp-x402: toolu_other refused"].join("\n");
+        expect([...x402AnswersIn(text, proposed)]).toEqual([["refused:toolu_01abc", {answer: "refused", reason: null}]]);
+        expect([...x402AnswersIn("arp-x402: toolu_01abc no", proposed)]).toEqual([["refused:toolu_01abc", {answer: "no", reason: null}]]);
+    });
+
+    it("keeps a refused answer and a refused key in the answers file, and a row's terms with their network", () => {
+        const answers = parseX402Answers(
+            [
+                JSON.stringify({at: "a", session: "s1", tx: "refused:toolu_01abc", answer: "refused", reason: null}),
+                JSON.stringify({at: "a", session: "s1", tx: "refused:x", answer: "refused", reason: null}),
+            ].join("\n"),
+        );
+        expect(answers.map((one) => [one.tx, one.answer])).toEqual([["refused:toolu_01abc", "refused"]]);
+        const [kept] = parseX402Calls(JSON.stringify(refused()));
+        expect(kept?.terms?.network).toBe("eip155:8453");
+    });
+
+    it("takes the terms on the network the refusal names, or the 402's only one, or says why none", () => {
+        const base = {startedAt: 1_780_000_000, earlier: [], session: "s1", endpoint: "https://a.io/x", now: 1_780_000_100};
+        expect(termsForRefusedCall({...base, offers: [OFFER], refusedOn: null})).toEqual({
+            terms: {payTo: "0xP1", asset: "0xA5", price: "1000", termsAt: 1_780_000_000, from: "same-call", network: "eip155:8453"},
+        });
+        const two = [OFFER, {...OFFER, network: "eip155:84532"}];
+        expect(termsForRefusedCall({...base, offers: two, refusedOn: null})).toEqual({missing: "the 402 offered 2 networks and the refusal named none"});
+        expect(termsForRefusedCall({...base, offers: two, refusedOn: "eip155:84532"})).toMatchObject({terms: {network: "eip155:84532"}});
+        expect(termsForRefusedCall({...base, offers: [], refusedOn: null})).toEqual({missing: "no 402 was seen in this call or the one before it"});
+        expect(termsForRefusedCall({...base, offers: [], refusedOn: "eip155:8453"})).toEqual({missing: "no 402 was seen in this call or the one before it"});
+        const earlier = [row({outcome: "payment_required", settlement: null, offers: [OFFER], endpoint: "https://a.io/x", at: "2026-12-05T10:00:00.000Z"})];
+        const now = Math.floor(Date.parse("2026-12-05T10:01:00.000Z") / 1000);
+        expect(termsForRefusedCall({...base, earlier, now, offers: [], refusedOn: null})).toMatchObject({terms: {from: "earlier-402", network: "eip155:8453"}});
+    });
+
+    it("proposes the line with no payment, under each sharing choice, and nothing without a call id", () => {
+        const always = x402ProposalText(refused(), "always");
+        expect(always).toContain("arp-x402: toolu_01ABC refused");
+        expect(always).toContain("refused against 0xP1 on eip155:8453, 1000 of 0xA5");
+        expect(always).toContain("no payment backs it");
+        expect(always).toContain('Sharing is on here ("always")');
+        const asked = x402ProposalText(refused({terms: null, termsMissing: "no 402 was seen", endpoint: null}), "undecided", "ASK ONCE");
+        expect(asked).toContain("ASK ONCE");
+        expect(asked).toContain("the 402's terms were not seen (no 402 was seen), so the line names none");
+        expect(asked).toContain("arp line --x402 toolu_01ABC --tool <url>");
+        expect(x402ProposalText(refused({terms: null, termsMissing: null}), "undecided")).toContain("(unknown)");
+        expect(x402ProposalText(refused(), "off")).toContain("arp line --x402 toolu_01ABC");
+        expect(x402ProposalText(refused({call: null}), "always")).toBeNull();
+    });
+
+    it("decides a refused call by its key, as a paid one, and a no withdraws it", () => {
+        const answers: X402Answer[] = [{at: "2026-12-05T10:00:00.000Z", session: "s1", tx: "refused:toolu_01abc", answer: "refused", reason: null}];
+        const pending = decideX402({calls: [refused()], answers, on: true, since: null, grants: [], sent: new Set()});
+        expect(pending.map((one) => one.row.call)).toEqual(["toolu_01ABC"]);
+        const once = decideX402({calls: [refused()], answers, on: false, since: null, grants: [{session: "s1", skill: x402GrantKey("refused:toolu_01abc")}], sent: new Set()});
+        expect(once).toHaveLength(1);
+        const no: X402Answer[] = [...answers, {at: "2026-12-05T10:05:00.000Z", session: "s1", tx: "refused:toolu_01abc", answer: "no", reason: null}];
+        // A "no" at any time withdraws it.
+        expect(decideX402({calls: [refused()], answers: no, on: true, since: null, grants: [], sent: new Set()})).toEqual([]);
+        expect(decideX402({calls: [refused()], answers, on: true, since: null, grants: [], sent: new Set(["refused:toolu_01abc"])})).toEqual([]);
     });
 });

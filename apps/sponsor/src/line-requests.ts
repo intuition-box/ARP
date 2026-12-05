@@ -15,6 +15,9 @@
  *  `probe` or `live`, and when it was made, or `unchecked`. ARP's own word, kept beside the request because
  *  the feed is built later, when a live read would say nothing about the time of the payment. A row written
  *  before it has no check and reads as `unchecked`.
+ *
+ *  **A refused attempt** (task 158, ADR `0210`) names no payment, so its request is kept under the reason level the
+ *  service created for it, `refused:<line id>`, and served at `GET /line-request?line=<id>`.
  */
 import { parsePaymentAtomLabel, type PayeeCheck, type PayeeSource, type SignedLineRequest } from '@arp-protocol/core';
 import { appendJsonLine, readJsonLines } from '@arp-protocol/core/node';
@@ -23,6 +26,7 @@ import { appendJsonLine, readJsonLines } from '@arp-protocol/core/node';
 export type KeptPayee = { check: PayeeSource; checkedAt: number | null };
 export type KeptRequest = { signed: SignedLineRequest; payee: KeptPayee };
 
+/** `payment` is the payment label, or `refused:<line id>` for a refused attempt (ADR `0210`). */
 type Row = { payment: string; signed: SignedLineRequest; at: number; payee?: KeptPayee };
 
 const UNCHECKED: KeptPayee = { check: 'unchecked', checkedAt: null };
@@ -35,6 +39,23 @@ export class LineRequestStore {
     if (path === null) return;
     // This service's own format, written below. A half-written last line is skipped by `readJsonLines`.
     for (const line of readJsonLines(path) as Row[]) this.byPayment.set(line.payment, { signed: line.signed, payee: line.payee ?? UNCHECKED });
+  }
+
+  /**
+   * Keeps a refused attempt's request under the reason level `lineId` the service is about to create (ADR `0210`), once:
+   * the first request is the one the level was written for.
+   */
+  keepRefused(lineId: string, signed: SignedLineRequest, at: number, check: PayeeCheck = { status: 'unchecked', checkedAt: null }): void {
+    const key = `refused:${lineId.toLowerCase()}`;
+    if (this.byPayment.has(key)) return;
+    const payee: KeptPayee = check.status === 'probe' || check.status === 'live' ? { check: check.status, checkedAt: check.checkedAt } : UNCHECKED;
+    if (this.path !== null) appendJsonLine(this.path, { payment: key, signed, at, payee } satisfies Row);
+    this.byPayment.set(key, { signed, payee });
+  }
+
+  /** The request kept for a refused attempt's reason level, `0x` and 64 hex, and its payee check, or `null`. */
+  getRefused(lineId: string): KeptRequest | null {
+    return /^0x[0-9a-fA-F]{64}$/.test(lineId) ? (this.byPayment.get(`refused:${lineId.toLowerCase()}`) ?? null) : null;
   }
 
   /** Keeps `signed` under its payment label. A request with no payment is not kept: it backs no x402 record. */

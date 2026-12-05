@@ -2607,6 +2607,152 @@ describe('POST /line', () => {
       expect(w.sent.some((c) => c.kind === 'create-atom' && c.data.includes(label.slice(2)))).toBe(true);
     });
 
+    describe('a refused payment (task 158, ADR 0210)', () => {
+      const WRITTEN_AT = Math.floor(NOW / 1000) - 5;
+      const RECEIVED = Math.floor(NOW / 1000) - 90;
+      const offer = { network: 'eip155:8453', asset: USDC, payTo: CALLEE.address, amount: '20000' };
+      const refusedTerms = { payTo: `eip155:8453:${CALLEE.address}`, asset: USDC, price: '20000', termsAt: RECEIVED };
+      const refusal = (over: Record<string, unknown> = {}) =>
+        request({ domain: '', reason: 'payment-refused', payment: '', endpoint: CALLED, ...refusedTerms, ...over });
+      const refusing = (
+        w: World,
+        readings: { probe?: X402TermsReading | null; live?: X402TermsReading | null } = {},
+        extra: { requests?: LineRequestStore; store?: X402FeedStore; asked?: string[]; log?: string[]; toolUrl?: string | null } = {},
+      ) => {
+        const wallet = chainLike(w);
+        return lineService(w, {
+          wallet: { ...wallet, blockTimeOf: async () => WRITTEN_AT },
+          lines: {
+            inContextOf: IN_CONTEXT,
+            subject: async () => 'other',
+            toolUrl: async () => (extra.toolUrl === undefined ? TOOL_URL : extra.toolUrl),
+            requests: extra.requests ?? new LineRequestStore(null),
+            x402Terms: {
+              probe: async (endpoint) => (extra.asked?.push(`probe ${endpoint}`), readings.probe ?? null),
+              live: async (endpoint) => (extra.asked?.push(`live ${endpoint}`), readings.live ?? null),
+            },
+            feed: {
+              store: extra.store ?? new X402FeedStore(null),
+              policy: x402Policy(X402_DEFAULT_NETWORKS),
+              trace: { chain: 'eip155:13579', graphql: 'https://testnet.intuition.sh/v1/graphql' },
+              signedRequestsFrom: 'https://sponsor.example/line-request',
+              verifiedBy: [getAddress(`0x${'5e'.repeat(20)}`)],
+            },
+          },
+          ...(extra.log === undefined ? {} : { log: (line: string) => extra.log?.push(line) }),
+        });
+      };
+
+      test('writes form B with no payment level, keeps its request under the reason level, and lists it apart', async () => {
+        const w = seeded();
+        const requests = new LineRequestStore(null);
+        const store = new X402FeedStore(null);
+        const asked: string[] = [];
+        const service = refusing(w, { probe: { at: RECEIVED - 60, offers: [offer] } }, { requests, store, asked });
+        const signed = await refusal();
+        const answer = await post(service, { request: signed });
+        expect(answer.status).toBe(200);
+        expect(asked).toEqual([`probe ${TOOL_URL}`]);
+        expect(w.sent.some((c) => c.kind === 'create-atom' && c.data.includes(stringToHex('payment-refused').slice(2)))).toBe(true);
+        expect(w.sent.some((c) => c.kind === 'create-atom' && c.data.includes(stringToHex('paid with').slice(2)))).toBe(false);
+        const [record] = store.refused();
+        expect(store.records()).toEqual([]);
+        expect(record).toMatchObject({
+          endpoint: CALLED,
+          endpoint_canonical: TOOL_URL,
+          reason: 'payment-refused',
+          payment: null,
+          network: 'eip155:8453',
+          pay_to: CALLEE.address,
+          writer: AGENT.address,
+          written_at: new Date(WRITTEN_AT * 1000).toISOString(),
+          signed_by_writer: true,
+          payee_check: 'probe',
+          payee_checked_at: new Date((RECEIVED - 60) * 1000).toISOString(),
+        });
+        const levels = (answer.body as { levels: Hex[] }).levels;
+        expect(levels).toContain(record?.line_id);
+        expect(requests.getRefused(record?.line_id ?? '')?.signed).toEqual(signed);
+        // Served beside its line, by the reason level, and in the feed's refused list.
+        const kept = await service.fetch(new Request(`http://sponsor/line-request?line=${record?.line_id ?? ''}`, { headers: { host: 'sponsor' } }));
+        expect(await kept.json()).toMatchObject({ ...signed, payee_check: 'probe' });
+        const missing = await service.fetch(new Request(`http://sponsor/line-request?line=0x${'00'.repeat(32)}`, { headers: { host: 'sponsor' } }));
+        expect(missing.status).toBe(404);
+        const bad = await service.fetch(new Request('http://sponsor/line-request?line=nope', { headers: { host: 'sponsor' } }));
+        expect(bad.status).toBe(400);
+        const feed = (await (await service.fetch(new Request('http://sponsor/feeds/x402-outcomes.json', { headers: { host: 'sponsor' } }))).json()) as Record<string, unknown>;
+        expect(feed['refused_records']).toEqual([record]);
+        expect((feed['by_endpoint'] as Record<string, unknown>)[TOOL_URL]).toMatchObject({ records: 0, failed: 0, refused: 1 });
+        expect((feed['by_payee'] as Record<string, unknown>)[CALLEE.address]).toMatchObject({ records: 0, refused: 1, endpoints: [TOOL_URL] });
+      });
+
+      test('a second refusal by the same agent adds nothing on chain and no second record', async () => {
+        const w = seeded();
+        const store = new X402FeedStore(null);
+        const service = refusing(w, { live: { at: NOW / 1000, offers: [offer] } }, { store });
+        expect((await post(service, { request: await refusal() })).status).toBe(200);
+        const sent = w.sent.length;
+        const again = await post(service, { request: await refusal() });
+        expect(again.status).toBe(200);
+        expect(again.body).toMatchObject({ created: false, transactions: [] });
+        expect(w.sent.length).toBe(sent);
+        expect(store.refused()).toHaveLength(1);
+      });
+
+      test('with no terms, nothing is read and the record is unchecked', async () => {
+        const asked: string[] = [];
+        const store = new X402FeedStore(null);
+        const answer = await post(refusing(seeded(), {}, { asked, store }), { request: await refusal({ payTo: '', asset: '', price: '', termsAt: 0 }) });
+        expect(answer.status).toBe(200);
+        expect(asked).toEqual([]);
+        expect(store.refused()[0]).toMatchObject({ network: null, pay_to: null, payee_check: 'unchecked' });
+      });
+
+      test('refuses terms a reading disagrees with, an endpoint that is not the tool, and a replay, before anything is spent', async () => {
+        const w = seeded();
+        const wrong = await post(refusing(w, { probe: { at: RECEIVED - 60, offers: [{ ...offer, payTo: AGENT.address }] } }), { request: await refusal() });
+        expect(wrong).toMatchObject({ status: 422, body: { rule: 'payee' } });
+        const other = await post(refusing(w), { request: await refusal({ endpoint: 'https://elsewhere.example/x' }) });
+        expect(other).toMatchObject({ status: 422, body: { rule: 'endpoint' } });
+        const valued = await post(refusing(w), { request: await refusal({ endpoint: 'https://seller.example/x402/weather?a=1&b=' }) });
+        expect(valued).toMatchObject({ status: 422, body: { rule: 'endpoint-private' } });
+        const unseen = await post(refusing(w, {}, { toolUrl: null }), { request: await refusal() });
+        expect(unseen).toMatchObject({ status: 422, body: { rule: 'tool', retry: true } });
+        const skill = await post(refusing(w, {}, { toolUrl: 'https://github.com/o/r?skill=s' }), { request: await refusal({ endpoint: 'https://github.com/o/r?skill=' }) });
+        expect(skill).toMatchObject({ status: 422, body: { rule: 'endpoint-private' } });
+        expect(w.sent).toEqual([]);
+        const service = refusing(seeded(), { live: { at: NOW / 1000, offers: [offer] } });
+        const once = await refusal();
+        expect((await post(service, { request: once })).status).toBe(200);
+        expect(await post(service, { request: once })).toMatchObject({ status: 409, body: { rule: 'nonce' } });
+      });
+
+      test('is off without a tool URL reader, and a chain that does not answer is said so', async () => {
+        const off = lineService(seeded(), { lines: { inContextOf: IN_CONTEXT, subject: async () => 'other' } });
+        expect(await post(off, { request: await refusal() })).toMatchObject({ status: 503, body: { rule: 'config' } });
+        const down = lineService(seeded(), {
+          lines: { inContextOf: IN_CONTEXT, subject: async () => 'other', toolUrl: async () => { throw new Error('index down'); } },
+        });
+        expect((await post(down, { request: await refusal() })).status).toBe(503);
+      });
+
+      test('a network the feed does not read is written and not listed, and a record that could not be kept is logged', async () => {
+        const store = new X402FeedStore(null);
+        const log: string[] = [];
+        const sepolia = { ...offer, network: 'eip155:84532' };
+        const answer = await post(refusing(seeded(), { live: { at: NOW / 1000, offers: [sepolia] } }, { store, log }), {
+          request: await refusal({ payTo: `eip155:84532:${CALLEE.address}` }),
+        });
+        expect(answer.status).toBe(200);
+        expect(store.refused()).toEqual([]);
+        expect(log.join('\n')).toContain('network eip155:84532 is not read');
+        const broken = { ...store, append: () => { throw new Error('disk full'); } } as unknown as X402FeedStore; // a store whose write fails
+        const failing = await post(refusing(seeded(), { live: { at: NOW / 1000, offers: [offer] } }, { store: broken, log }), { request: await refusal() });
+        expect(failing.status).toBe(200);
+        expect(log.join('\n')).toContain('disk full');
+      });
+    });
+
     describe('appends the line to the feed it serves (task 154, ADR 0206)', () => {
       const WRITTEN_AT = Math.floor(NOW / 1000) - 5;
       const feedOf = (store: X402FeedStore, over: { verifiedBy?: Address[] } = {}) => ({
@@ -2666,10 +2812,10 @@ describe('POST /line', () => {
         const { response, body } = await getFeed(service, 'https://doctor.example');
         expect(response.status).toBe(200);
         expect(response.headers.get('access-control-allow-origin')).toBe('*');
-        expect(body).toMatchObject({ schema: 'arp.x402-outcomes/6', signed_requests_from: 'https://sponsor.example/line-request', networks: ['eip155:8453'] });
+        expect(body).toMatchObject({ schema: 'arp.x402-outcomes/7', signed_requests_from: 'https://sponsor.example/line-request', networks: ['eip155:8453'] });
         expect((body['records'] as unknown[]).length).toBe(1);
         expect(body['by_endpoint']).toEqual({
-          'https://seller.example/x402/weather?a=&b=': { records: 1, worked: 0, failed: 1, no_delivery: 1, buyer_side: 0, payers: 1, unchecked: 0 },
+          'https://seller.example/x402/weather?a=&b=': { records: 1, worked: 0, failed: 1, no_delivery: 1, buyer_side: 0, payers: 1, unchecked: 0, refused: 0 },
         });
         // Task 156, ADR 0208: the same record under the address it paid, on Base.
         expect(body['by_payee_network']).toBe('eip155:8453');
@@ -2682,6 +2828,7 @@ describe('POST /line', () => {
             buyer_side: 0,
             payers: 1,
             unchecked: 0,
+            refused: 0,
             endpoints: ['https://seller.example/x402/weather?a=&b='],
           },
         });

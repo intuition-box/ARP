@@ -123,7 +123,7 @@ for (const url of FEEDS) {
     // ARP's published layout; the schema is checked on the next line, and every check reads the chain, not this file.
     const feed = (await (await fetch(url)).json()) as {schema: string; generated_at: string; records: FeedRecord[]};
     // `/5` (task 150) changed `by_endpoint` only and `/6` (task 156) added `by_payee`; the records this reads are the same in all three.
-    if (!["arp.x402-outcomes/4", "arp.x402-outcomes/5", "arp.x402-outcomes/6"].includes(feed.schema)) throw new Error(`unexpected schema ${String(feed.schema)} at ${url}`);
+    if (!["arp.x402-outcomes/4", "arp.x402-outcomes/5", "arp.x402-outcomes/6", "arp.x402-outcomes/7"].includes(feed.schema)) throw new Error(`unexpected schema ${String(feed.schema)} at ${url}`);
     feeds[url] = {
         schema: feed.schema,
         generated_at: feed.generated_at,

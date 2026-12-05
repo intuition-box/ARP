@@ -43,6 +43,11 @@ const AMOUNT = /^(0|[1-9][0-9]{0,77})$/;
  */
 const V1_NETWORKS: Readonly<Record<string, string>> = {base: "eip155:8453", "base-sepolia": "eip155:84532"};
 
+/** A network as x402 names it, CAIP-2 or a v1 word this repo reads, as CAIP-2; `null` for any other (ADR `0210`). */
+export function x402NetworkOf(word: string): string | null {
+    return EVM_NETWORK.test(word) ? word : (V1_NETWORKS[word] ?? null);
+}
+
 function decodeBase64Json(value: string): unknown {
     try {
         const binary = atob(value.trim());
@@ -70,7 +75,7 @@ function offerOf(raw: unknown, version: number): X402Offer | null {
     // v1's `maxAmountRequired`, v2's `amount` (`PaymentRequirementsV1`, `PaymentRequirements`).
     const amount = version === 1 ? raw["maxAmountRequired"] : raw["amount"];
     if (typeof word !== "string" || typeof asset !== "string" || typeof payTo !== "string" || typeof amount !== "string") return null;
-    const network = EVM_NETWORK.test(word) ? word : (V1_NETWORKS[word] ?? null);
+    const network = x402NetworkOf(word);
     if (network === null || !ADDRESS.test(asset) || !ADDRESS.test(payTo) || !AMOUNT.test(amount)) return null;
     return {network, asset, payTo, amount};
 }

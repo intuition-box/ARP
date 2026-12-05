@@ -115,6 +115,50 @@ describe("the payee view, /x402?payee= (task 156, ADR 0208)", () => {
     });
 });
 
+describe("refused attempts on the payee page (task 158, ADR 0210)", () => {
+    const refused = (over: Record<string, unknown> = {}) => ({
+        endpoint: A,
+        endpoint_canonical: A,
+        outcome: "failed",
+        reason: "payment-refused",
+        domain: null,
+        payment: null,
+        network: "eip155:8453",
+        pay_to: PAYEE,
+        asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        price: "1000",
+        terms_at: "2026-12-05T07:59:00.000Z",
+        writer: "0x00000000000000000000000000000000000000Aa",
+        line_id: `0x${"71".repeat(32)}`,
+        written_at: "2026-12-05T08:30:00.000Z",
+        payee_check: "live",
+        payee_checked_at: "2026-12-05T08:29:00.000Z",
+        ...over,
+    });
+
+    it("lists only those whose payee a reading of the 402 named, on the payee's network, as by_payee counts them", async () => {
+        serve({
+            ...FEED,
+            schema: "arp.x402-outcomes/7",
+            refused_records: [
+                refused(),
+                refused({line_id: `0x${"72".repeat(32)}`, payee_check: "unchecked", payee_checked_at: null}),
+                refused({line_id: `0x${"73".repeat(32)}`, network: "eip155:84532"}),
+                refused({line_id: `0x${"74".repeat(32)}`, network: null, pay_to: null, asset: null, price: null, terms_at: null}),
+            ],
+            by_payee: {[PAYEE]: {records: 1, worked: 1, failed: 0, no_delivery: 0, buyer_side: 0, payers: 1, unchecked: 1, refused: 1, endpoints: [A]}},
+        });
+        at(`?payee=${PAYEE}`);
+        const section = await screen.findByRole("region", {name: "Refused attempts"});
+        const rows = within(section).getAllByRole("listitem");
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.textContent).toContain("no payment");
+        expect(within(rows[0] as HTMLElement).getByRole("link", {name: `The endpoint ${A}`}).getAttribute("href")).toBe(`/x402?u=${encodeURIComponent(A)}`);
+        expect(screen.getByRole("region", {name: "Counts"}).textContent).toContain("refused, no payment1");
+        expect(within(screen.getByRole("region", {name: "Latest records"})).getAllByRole("listitem")).toHaveLength(2);
+    });
+});
+
 describe("x402-endpoint service, by payee", () => {
     it("keys, links and selects as the feed does", () => {
         expect(x402PayeeOf(PAYEE.toLowerCase())).toBe(PAYEE);

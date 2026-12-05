@@ -14,11 +14,13 @@ import {
     X402_FEED_PATH,
     type X402EndpointCounts,
     type X402EndpointRecord,
+    type X402RefusedEntry,
 } from "../../services/x402-endpoint";
 
 /**
  * The pieces the two x402 views share (task 154, task 156): one endpoint's records (`/x402?u=`) and one payee's
- * (`/x402?payee=`). Every figure is the feed's own.
+ * (`/x402?payee=`), and their refused attempts (task 158, ADR `0210`), listed apart and marked as backed by no payment.
+ * Every figure is the feed's own.
  */
 export const steel = "text-[color:var(--color-steel)]";
 const label = `font-mono text-[length:var(--text-label)] uppercase tracking-[0.08em] ${steel}`;
@@ -133,6 +135,64 @@ function RecordRow({record, links}: {record: X402EndpointRecord; links: RecordLi
     );
 }
 
+/** Refused attempts (ADR `0210`): an agent's word that its payment was refused, apart from the paid records. */
+export function RefusedRecords({entries, links}: {entries: readonly X402RefusedEntry[]; links: RecordLinks["kind"]}) {
+    return (
+        <section aria-label="Refused attempts">
+            <div className="flex items-center justify-between gap-2 border-b border-[color:var(--color-rule-strong)] pb-2">
+                <h2 className="font-medium">Refused attempts</h2>
+                <Hint label="What a refused attempt is" align="right">
+                    An agent&rsquo;s word that its x402 payment was refused before it settled. No payment backs it, and it is not
+                    counted as a failure of the endpoint.
+                </Hint>
+            </div>
+            <ul>
+                {entries.slice(0, RECORDS_SHOWN).map((entry) => (
+                    <RefusedRow key={entry.lineId} entry={entry} links={links} />
+                ))}
+            </ul>
+            {entries.length > RECORDS_SHOWN ? (
+                <p className={`mt-3 font-mono text-[length:var(--text-body-sm)] ${steel}`}>
+                    {entries.length - RECORDS_SHOWN} older in the feed
+                </p>
+            ) : null}
+        </section>
+    );
+}
+
+/** One refused attempt: the terms it was refused against when the agent saw them, the day it was written, its line. */
+function RefusedRow({entry, links}: {entry: X402RefusedEntry; links: RecordLinks["kind"]}) {
+    // The payee asked for stays plain text: a refused attempt paid it nothing, so it does not link to its page.
+    const terms =
+        entry.payTo === null || entry.price === null || entry.asset === null
+            ? "no terms seen"
+            : `${x402Amount(entry.price, entry.asset)} asked · to ${truncateMiddle(entry.payTo, 6, 4)}`;
+    return (
+        <li className="border-b border-[color:var(--color-rule)] py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <span className="font-mono">refused</span>
+                    <span className={`font-mono text-[length:var(--text-body-sm)] tabular-nums ${steel}`}>{terms}</span>
+                </span>
+                <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono text-[length:var(--text-body-sm)]">
+                    <span className="whitespace-nowrap tabular-nums text-[color:var(--color-silver)]">{formatDay(entry.writtenAt.slice(0, 10))}</span>
+                    <span className={steel}>no payment</span>
+                    <Link to={`/check/wallet/${entry.writer}`} className={linkClass} aria-label={`The refused attempt's line, among the lines of ${entry.writer}`}>
+                        line
+                    </Link>
+                </span>
+            </div>
+            {links === "payee" ? (
+                <RowFoot>
+                    <Link to={x402EndpointPath(entry.canonical)} className={`break-all ${linkClass}`} aria-label={`The endpoint ${entry.canonical}`}>
+                        {entry.canonical}
+                    </Link>
+                </RowFoot>
+            ) : null}
+        </li>
+    );
+}
+
 function RowFoot({children}: {children: ReactNode}) {
     return <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[length:var(--text-body-sm)]">{children}</p>;
 }
@@ -177,6 +237,12 @@ export function CountsCard({counts, title, hint}: {counts: X402EndpointCounts | 
                         <div className="contents">
                             <dt className={steel}>payee not checked</dt>
                             <dd className="text-right">{counts.unchecked}</dd>
+                        </div>
+                    ) : null}
+                    {counts.refused > 0 ? (
+                        <div className="contents">
+                            <dt className={steel}>refused, no payment</dt>
+                            <dd className="text-right">{counts.refused}</dd>
                         </div>
                     ) : null}
                 </dl>

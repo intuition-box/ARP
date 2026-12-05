@@ -8,6 +8,11 @@
  * one closed line back, `arp-x402: <tx> worked|failed <reason>|no`, read on `Stop` into `x402-answers.jsonl`. `arp share
  * send` writes what the choice allows, through the same path as `arp line`, every field filled from these two files.
  *
+ * **A refused payment** (task 158, ADR `0210`): a `payment_refused` call settled nothing, so it has no transaction to be
+ * known by. It is known by the runtime's id for the call, as `refused:<id>` in lower case ({@link x402CallKey}), and the
+ * model answers `arp-x402: <id> refused` or `arp-x402: <id> no`. Its line names the endpoint, the `402`'s terms when the
+ * hook saw them, and no payment: the agent's word, counted apart in the feed.
+ *
  * **Pure and dependency-free**, so the hook imports it by path (ADR `0145`). Nothing here reaches a network.
  */
 
@@ -29,7 +34,15 @@ export type X402LocalOffer = {network: string; asset: string; payTo: string; amo
  * | `same-call` | the `402` was in this call's own result; `termsAt` is when the call started, the `402` came inside it |
  * | `earlier-402` | the `402` was the previous call to the same endpoint, recorded `payment_required`; `termsAt` is that call's time |
  */
-export type X402LocalTerms = {payTo: string; asset: string; price: string; termsAt: number; from: "same-call" | "earlier-402"};
+export type X402LocalTerms = {
+    payTo: string;
+    asset: string;
+    price: string;
+    termsAt: number;
+    from: "same-call" | "earlier-402";
+    /** CAIP-2, on a refused call's terms only (ADR `0210`): a paid call's network is its settlement's. */
+    network?: string;
+};
 
 export type X402CallRow = {
     at: string;
@@ -52,8 +65,24 @@ export type X402CallRow = {
     termsMissing: string | null;
 };
 
-/** The model's word, as it wrote it back: `worked`, `failed` with a closed reason, or `no` when the person declined. */
-export type X402Answer = {at: string; session: string; tx: string; answer: "worked" | "failed" | "no"; reason: string | null};
+/**
+ * The model's word, as it wrote it back: `worked`, `failed` with a closed reason, `refused` for a refused payment, or
+ * `no` when the person declined. `tx` is the call's key ({@link x402CallKey}): the transaction, or `refused:<id>`.
+ */
+export type X402Answer = {at: string; session: string; tx: string; answer: "worked" | "failed" | "refused" | "no"; reason: string | null};
+
+/**
+ * The key a call is known by in `x402-answers.jsonl`, `shared-x402.jsonl` and the sharing grant: its settlement's
+ * transaction, in lower case, or `refused:<call id>` in lower case for a refused payment (ADR `0210`). `null` for a call
+ * no line can be about.
+ */
+export function x402CallKey(row: Pick<X402CallRow, "settlement" | "outcome" | "call">): string | null {
+    if (row.settlement !== null && X402_PAID_OUTCOMES.has(row.outcome)) return row.settlement.transaction.toLowerCase();
+    if (row.outcome === "payment_refused" && row.call !== null && CALL_ID.test(row.call)) return refusedKey(row.call);
+    return null;
+}
+
+const refusedKey = (call: string) => `refused:${call.toLowerCase()}`;
 
 /** The reasons a failure may give, per what the hook saw (ADR `0205`): only the ones about a paid call. */
 export const X402_FAILURE_REASONS: Readonly<Record<"paid_worked" | "paid_proof_only" | "paid_no_delivery", readonly string[]>> = {
@@ -65,29 +94,40 @@ export const X402_FAILURE_REASONS: Readonly<Record<"paid_worked" | "paid_proof_o
 
 /** What the hook proposes before the model's word: worked for content back, the failure's first reason otherwise. */
 export function suggestedOutcome(outcome: X402CallOutcome): {outcome: "worked" | "failed"; reason: string | null} {
+    if (outcome === "payment_refused") return {outcome: "failed", reason: "payment-refused"};
     if (outcome === "paid_proof_only") return {outcome: "failed", reason: "proof-only"};
     if (outcome === "paid_no_delivery") return {outcome: "failed", reason: "no-delivery"};
     return {outcome: "worked", reason: null};
 }
 
 const TX = /^0x[0-9a-fA-F]{64}$/;
-const ANSWER = /^[\s>*`-]*arp-x402:\s*(0x[0-9a-fA-F]{64})\s+(worked|failed|no)(?:\s+([a-z-]+))?[\s.`*]*$/gim;
+/** A runtime's id for a call, as Claude Code writes one (`toolu_…`): what a refused call is known by. */
+const CALL_ID = /^[A-Za-z0-9_-]{4,128}$/;
+/** A key in `x402-answers.jsonl`: a transaction, or a refused call's (ADR `0210`). */
+const KEY = /^(0x[0-9a-f]{64}|refused:[a-z0-9_-]{4,128})$/;
+const ANSWER = /^[\s>*`-]*arp-x402:\s*(0x[0-9a-fA-F]{64}|[A-Za-z0-9_-]{4,128})\s+(worked|failed|refused|no)(?:\s+([a-z-]+))?[\s.`*]*$/gim;
 
 /**
- * The answers in the model's last message, for the transactions proposed and no other. The first answer for a
- * transaction wins; a `failed` with no reason, or one its call could not have, is no answer.
+ * The answers in the model's last message, for the calls proposed and no other, keyed as `proposed` is
+ * ({@link x402CallKey}). The first answer for a call wins; a `failed` with no reason, or one its call could not have, is
+ * no answer. A refused call takes `refused` or `no`, and a paid one never `refused` (ADR `0210`).
  */
 export function x402AnswersIn(text: string, proposed: ReadonlyMap<string, X402CallOutcome>): Map<string, Pick<X402Answer, "answer" | "reason">> {
     const found = new Map<string, Pick<X402Answer, "answer" | "reason">>();
     for (const match of text.matchAll(ANSWER)) {
-        const tx = match[1]?.toLowerCase() ?? "";
+        const named = match[1] ?? "";
+        const tx = TX.test(named) ? named.toLowerCase() : refusedKey(named);
         const word = match[2]?.toLowerCase();
         const reason = match[3]?.toLowerCase() ?? null;
         const outcome = proposed.get(tx);
         if (outcome === undefined || found.has(tx)) continue;
+        if (outcome === "payment_refused") {
+            if ((word === "refused" || word === "no") && reason === null) found.set(tx, {answer: word, reason: null});
+            continue;
+        }
         if (word === "worked" && reason === null) found.set(tx, {answer: "worked", reason: null});
         else if (word === "no" && reason === null) found.set(tx, {answer: "no", reason: null});
-        else if (word === "failed" && reason !== null && outcome !== "payment_required" && outcome !== "payment_refused" && X402_FAILURE_REASONS[outcome].includes(reason)) {
+        else if (word === "failed" && reason !== null && outcome !== "payment_required" && X402_FAILURE_REASONS[outcome].includes(reason)) {
             found.set(tx, {answer: "failed", reason});
         }
     }
@@ -114,7 +154,8 @@ function termsOf(value: unknown): X402LocalTerms | null {
     const {payTo, asset, price, termsAt, from} = value;
     if (typeof payTo !== "string" || typeof asset !== "string" || typeof price !== "string" || typeof termsAt !== "number") return null;
     if (from !== "same-call" && from !== "earlier-402") return null;
-    return {payTo, asset, price, termsAt, from};
+    const {network} = value;
+    return typeof network === "string" ? {payTo, asset, price, termsAt, from, network} : {payTo, asset, price, termsAt, from};
 }
 
 /** A malformed line is skipped: the last line of a file still being written is the normal case. */
@@ -161,8 +202,8 @@ export function parseX402Answers(text: string): X402Answer[] {
         try {
             const row = JSON.parse(line) as Record<string, unknown>; // read field by field below
             const {at, session, tx, answer, reason} = row;
-            if (typeof at !== "string" || typeof session !== "string" || typeof tx !== "string" || !TX.test(tx)) continue;
-            if (answer !== "worked" && answer !== "failed" && answer !== "no") continue;
+            if (typeof at !== "string" || typeof session !== "string" || typeof tx !== "string" || !KEY.test(tx.toLowerCase())) continue;
+            if (answer !== "worked" && answer !== "failed" && answer !== "refused" && answer !== "no") continue;
             rows.push({at, session, tx: tx.toLowerCase(), answer, reason: typeof reason === "string" ? reason : null});
         } catch {
             continue;
@@ -215,8 +256,36 @@ export function termsForPaidCall(params: {
     return {missing: "no 402 was seen in this call or the one before it"};
 }
 
+/**
+ * The terms a refused call was refused against (ADR `0210`), from the `402` it saw: on the network the refusal names
+ * (`refusedOn`), else on the one network the `402` offered. The same choice as a paid call's otherwise
+ * ({@link termsForPaidCall}), with the network kept, since nothing else names it.
+ */
+export function termsForRefusedCall(params: {
+    offers: readonly X402LocalOffer[];
+    refusedOn: string | null;
+    startedAt: number | null;
+    earlier: readonly X402CallRow[];
+    session: string | null;
+    endpoint: string | null;
+    now: number;
+}): {terms: X402LocalTerms} | {missing: string} {
+    const before = params.earlier
+        .filter((row) => row.outcome === "payment_required" && row.session === params.session && row.endpoint !== null && row.endpoint === params.endpoint)
+        .at(-1);
+    const seen = params.offers.length > 0 ? params.offers : (before?.offers ?? []);
+    const networks = [...new Set(seen.map((offer) => offer.network))];
+    const network = params.refusedOn ?? (networks.length === 1 ? (networks[0] as string) : null); // one, checked
+    if (network === null) {
+        return {missing: networks.length === 0 ? "no 402 was seen in this call or the one before it" : `the 402 offered ${networks.length} networks and the refusal named none`};
+    }
+    const found = termsForPaidCall({...params, network});
+    return "terms" in found ? {terms: {...found.terms, network}} : found;
+}
+
 /** `once`: what the sharing question's answer "yes, this once" grants for an x402 line (`share-once.jsonl`). */
 export function x402GrantKey(tx: string): string {
+    // A refused call's key is already `refused:<id>` (ADR `0210`), so the grant reads `x402:refused:<id>`.
     return `x402:${tx.toLowerCase()}`;
 }
 
@@ -229,6 +298,7 @@ export type X402Sharing = "always" | "undecided" | "off";
  * by hand with `arp line --x402 <tx>`.
  */
 export function x402ProposalText(row: X402CallRow, sharing: X402Sharing, question: string | null = null): string | null {
+    if (row.outcome === "payment_refused") return refusedProposalText(row, sharing, question);
     if (row.settlement === null || !X402_PAID_OUTCOMES.has(row.outcome)) return null;
     const {network, transaction, payer} = row.settlement;
     if (sharing === "off") {
@@ -238,7 +308,7 @@ export function x402ProposalText(row: X402CallRow, sharing: X402Sharing, questio
         );
     }
     const suggested = suggestedOutcome(row.outcome);
-    const reasons = row.outcome === "payment_required" || row.outcome === "payment_refused" ? [] : X402_FAILURE_REASONS[row.outcome];
+    const reasons = row.outcome === "payment_required" ? [] : X402_FAILURE_REASONS[row.outcome];
     const endpoint = row.endpoint ?? "(no URL in the call: the person names it with `arp line --x402 <tx> --tool <url>`)";
     const terms =
         row.terms === null
@@ -263,6 +333,38 @@ export function x402ProposalText(row: X402CallRow, sharing: X402Sharing, questio
     );
 }
 
+/**
+ * The proposal after a refused payment (ADR `0210`): one line, `failed` because `payment-refused`, naming the endpoint and
+ * the terms it was refused against when the hook saw them, and no payment. It is the agent's word only, signed by this
+ * machine's ARP address. `null` when the runtime gave the call no id: there is nothing to answer about.
+ */
+function refusedProposalText(row: X402CallRow, sharing: X402Sharing, question: string | null): string | null {
+    if (x402CallKey(row) === null || row.call === null) return null;
+    const id = row.call;
+    if (sharing === "off") {
+        return (
+            `ARP: this call's x402 payment was refused or failed before it settled. Sharing is off on this machine, so nothing is ` +
+            `sent. If the person wants a public line about it, \`arp line --x402 ${id}\` writes it, with every field filled.`
+        );
+    }
+    const endpoint = row.endpoint ?? `(no URL in the call: the person names it with \`arp line --x402 ${id} --tool <url>\`)`;
+    const terms =
+        row.terms === null || row.terms.network === undefined
+            ? `the 402's terms were not seen (${row.termsMissing ?? "unknown"}), so the line names none`
+            : `refused against ${row.terms.payTo} on ${row.terms.network}, ${row.terms.price} of ${row.terms.asset}`;
+    return (
+        `ARP: this call's x402 payment was refused or failed before it settled. Propose to the person one public line about it, ` +
+        `in their language, and show exactly what would be public, on Intuition testnet, signed by this machine's own ARP address: ` +
+        `${endpoint} failed (payment-refused), no payment; ${terms}. Say plainly that nothing was paid, so the line is their ` +
+        `agent's word only and no payment backs it. ` +
+        (sharing === "always"
+            ? 'Sharing is on here ("always"), so it is sent at the end of this session unless they say no. '
+            : `${question ?? ""} `) +
+        `At the end of your reply to their answer, add one line: \`arp-x402: ${id} refused\` to write it, or \`arp-x402: ${id} no\`. ` +
+        `Never their prompt, files or keys. Do not answer for them.`
+    );
+}
+
 /** One x402 line the sharing choice allows, with the call it is about and the model's word on it. */
 export type X402Pending = {row: X402CallRow; answer: X402Answer};
 
@@ -280,7 +382,10 @@ export function decideX402(params: {
     sent: ReadonlySet<string>;
 }): X402Pending[] {
     const byTx = new Map<string, X402CallRow>();
-    for (const row of params.calls) if (row.settlement !== null && X402_PAID_OUTCOMES.has(row.outcome)) byTx.set(row.settlement.transaction, row);
+    for (const row of params.calls) {
+        const key = x402CallKey(row);
+        if (key !== null) byTx.set(key, row);
+    }
     // A "no" at any time before the line is sent withdraws it; otherwise the first answer for a transaction is the one.
     const declined = new Set(params.answers.filter((answer) => answer.answer === "no").map((answer) => answer.tx));
     const pending: X402Pending[] = [];

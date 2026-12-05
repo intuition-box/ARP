@@ -19,6 +19,14 @@
 - **Agent 13579:12 counts in "What agents wrote on" before an install** (task 155, ADR `0207`). It is the user's own
   agent, used for real since 2026-12-05, so the hook no longer leaves its lines out with ARP's tests; agents 1 to 46
   otherwise still are.
+- **A refused x402 payment becomes a line too, with no payment behind it** (task 158, ADR `0210`). After a call
+  whose payment was refused or failed before it settled, the hook keeps it under the tool call's id and the agent
+  proposes a line: failed, `payment-refused`, the URL with its values removed and the `402`'s terms when it saw
+  them. The answer is `arp-x402: <call id> refused|no`, under the same sharing choice; `arp share send` sends it and
+  `arp line --x402 <call id>` writes it by hand. `arp line --reason payment-refused` takes no `--payment-tx`. The
+  x402 feed lists such lines apart (`refused_records`, schema 7) and counts them in `refused`, never as failures,
+  and the hook's sentence at pay time says how many there are. The hook never blocks a call. Needs ARP's sponsoring
+  service redeployed: an older one refuses the word as a malformed reason.
 
 ## 0.0.9 — not yet published
 

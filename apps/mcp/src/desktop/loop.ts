@@ -374,6 +374,12 @@ export type LineInput = {
    */
   termsFromPaymentAt?: number;
   /**
+   * A refused x402 payment (task 158, ADR `0210`): the line says `failed` because `payment-refused`, `toolUrl` is signed
+   * as the exact URL called, values removed, and no payment is named. `terms` are the `402`'s it was refused against,
+   * with their network, when they were seen.
+   */
+  refusal?: { terms?: LineTerms & { network: string } };
+  /**
    * `needs` on a missing-program or missing-key failure, `with` on a worked line: a program's or an environment
    * variable's name, never its value (task 97, ADR `0166`). The sponsor writes it only when the skill's
    * SKILL.md names it, and refuses the line otherwise.
@@ -411,9 +417,13 @@ export type WrittenLine = {
 export async function writeLine(config: LoopConfig, agent: AgentSender, asked: LineInput): Promise<WrittenLine> {
   // An endpoint's values never reach a signature, the tool atom or the payment level (ADR `0186`). A skill's
   // URL is not an endpoint: its `?skill=` value is the skill's name, and stays.
-  const input = asked.payment === undefined ? asked : { ...asked, toolUrl: redactEndpointUrl(asked.toolUrl) };
+  const input = asked.payment === undefined && asked.refusal === undefined ? asked : { ...asked, toolUrl: redactEndpointUrl(asked.toolUrl) };
   if (input.payment !== undefined && input.terms === undefined) throw new Error('a line with a payment names the terms it paid against');
   const terms = input.payment === undefined ? null : (input.terms ?? null);
+  // A refused payment's payee names its network, CAIP-10, since no payment does (ADR `0210`).
+  const refusedTerms = input.refusal?.terms ?? null;
+  const signedTerms =
+    terms ?? (refusedTerms === null ? null : { ...refusedTerms, payTo: `${refusedTerms.network}:${refusedTerms.payTo}` });
   const state = await ensureAgent(config, agent);
   const ref = { agentRegistry: registryRef(config), agentId: state.agentId };
   await ensureIdentity(config, state);
@@ -459,7 +469,7 @@ export async function writeLine(config: LoopConfig, agent: AgentSender, asked: L
   const deadline = Date.now() + (config.indexerWaitMs ?? 120_000);
   let approved = false;
   // ADR `0192`: a version only for a skill's directory, never beside a payment, and its receipt when one is held.
-  let version = input.payment === undefined && input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
+  let version = input.payment === undefined && input.refusal === undefined && input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
   let withReceipt = true;
   const backing = () => (version === '' || !withReceipt ? null : receiptOver(config, tool, version, agent.address));
   for (;;) {
@@ -473,12 +483,12 @@ export async function writeLine(config: LoopConfig, agent: AgentSender, asked: L
         outcome: input.outcome,
         reason: input.reason ?? '',
         payment: input.payment === undefined ? '' : paymentAtomLabel(input.payment),
-        endpoint: input.payment === undefined ? '' : input.toolUrl,
+        endpoint: input.payment === undefined && input.refusal === undefined ? '' : input.toolUrl,
         need: input.need ?? '',
-        payTo: terms?.payTo ?? '',
-        asset: terms?.asset ?? '',
-        price: terms?.price ?? '',
-        termsAt: terms?.receivedAt ?? 0,
+        payTo: signedTerms?.payTo ?? '',
+        asset: signedTerms?.asset ?? '',
+        price: signedTerms?.price ?? '',
+        termsAt: signedTerms?.receivedAt ?? 0,
         version,
         evidence: receipt === null ? '' : contentReceiptHash(receipt.receipt, receipt.chainId),
         nonce: keccak256(stringToBytes(`line-${tool}-${Date.now()}`)),

@@ -1,6 +1,6 @@
 import {getAddress, isAddress, isHex, recoverTypedDataAddress, type Address, type Hex, type TypedDataDefinition} from "viem";
 
-import {isUsageOutcome, isUsageReason, PAID_REASONS, type UsageOutcome, type UsageReason} from "../declare/usage-context.js";
+import {isUsageOutcome, isUsageReason, PAID_REASONS, PAYMENT_REFUSED, type UsageOutcome, type UsageReason} from "../declare/usage-context.js";
 import {needShapeProblem} from "../declare/line-need.js";
 import {isReceiptHash} from "../line-evidence.js";
 import {isVersionDigest} from "../skill-version.js";
@@ -54,6 +54,12 @@ import type {X402Terms} from "../x402-terms.js";
  * `timed-out` and `proof-only`, change no typed data and nothing a signature covers. `proof-only` names its payment,
  * as `no-delivery` does; `timed-out` may or may not. A service built before task 150 refuses a request that uses
  * either word (`malformed`, `reason`) and accepts every other one.
+ *
+ * **Still version 6 since task 158** (ADR `0210`): `payment-refused`, a refused x402 payment, is one more word, and
+ * the only reason that names an `endpoint` **without** a payment. Its terms are optional, all four or none; when given,
+ * `payTo` is a CAIP-10 account, `eip155:<chain>:0x…`, because nothing else in the request names the network the `402`
+ * asked to be paid on ({@link refusedTermsOf}). It never names a payment, a need, a version or evidence. A service
+ * built before task 158 refuses it (`malformed`, `reason`).
  */
 export const LINE_REQUEST_TYPES = {
     LineRequest: [
@@ -99,14 +105,20 @@ export type LineRequest = {
     reason: UsageReason | "";
     /** The x402 payment, `eip155:<chain>/tx/<hash>` in lower case (`paymentAtomLabel`), or `""` for none. */
     payment: string;
-    /** The exact URL the payer called, values removed (`redactEndpointUrl`), with a payment; `""` without one. */
+    /**
+     * The exact URL the payer called, values removed (`redactEndpointUrl`), with a payment or a `payment-refused` reason
+     * (ADR `0210`); `""` otherwise.
+     */
     endpoint: string;
     /**
      * `needs` on a `missing-program` or `missing-key` failure, `with` on a worked line: a program's or an
      * environment variable's name (`needKindOf`), or `""`. Never with a payment: an endpoint has no SKILL.md.
      */
     need: string;
-    /** With a payment, the `402`'s `payTo` the payer paid against; `""` without one. */
+    /**
+     * With a payment, the `402`'s `payTo` the payer paid against; with `payment-refused`, the one it was refused
+     * against as a CAIP-10 account, `eip155:<chain>:0x…`, or `""` when it was not seen (ADR `0210`); `""` otherwise.
+     */
     payTo: string;
     /** With a payment, the `402`'s `asset`; `""` without one. */
     asset: string;
@@ -225,6 +237,24 @@ export async function signLineRequest(
     return {request, chainId, signature: await signer.signTypedData(lineRequestTypedData(request, chainId))};
 }
 
+/** Whether a request is about a refused x402 payment (task 158, ADR `0210`): no payment, an endpoint, maybe terms. */
+export function isRefusedLineRequest(request: Pick<LineRequest, "reason">): boolean {
+    return request.reason === PAYMENT_REFUSED;
+}
+
+const CAIP10 = /^(eip155:[0-9]{1,20}):(0x[0-9a-fA-F]{40})$/;
+
+/**
+ * The terms a `payment-refused` request signed (ADR `0210`), its network read from `payTo`'s CAIP-10 prefix, or `null`
+ * when it signed none or is not a refused request. Read after `verifyLineRequest`.
+ */
+export function refusedTermsOf(request: LineRequest): X402Terms | null {
+    if (!isRefusedLineRequest(request)) return null;
+    const account = CAIP10.exec(request.payTo);
+    if (account === null || request.price === "") return null;
+    return {network: account[1] as string, asset: request.asset, payTo: account[2] as string, amount: BigInt(request.price)}; // matched groups
+}
+
 /** The terms a request with a payment signed, or `null` without one. Read after `verifyLineRequest`. */
 export function lineTermsOf(request: LineRequest): X402Terms | null {
     const payment = request.payment === "" ? null : parsePaymentAtomLabel(request.payment);
@@ -265,21 +295,36 @@ async function verifyWith(
         return {status: "malformed", reason: "payment is eip155:<chain>/tx/<hash>, lower case, or empty"};
     }
     if (typeof endpoint !== "string") return {status: "malformed", reason: "endpoint"};
-    if (payment === "" && endpoint !== "") return {status: "malformed", reason: "an endpoint only follows a payment"};
+    // ADR `0210`: a refused payment names the endpoint it was refused at, and no payment.
+    const refused = reason === PAYMENT_REFUSED;
+    if (refused && payment !== "") return {status: "malformed", reason: "a refused payment names no payment: nothing settled"};
+    if (payment === "" && !refused && endpoint !== "") return {status: "malformed", reason: "an endpoint only follows a payment or a refused one"};
     if (payment !== "" && !isExactEndpointUrl(endpoint)) {
         return {status: "malformed", reason: "a payment names the exact http(s) URL that was called"};
     }
+    if (refused && !isExactEndpointUrl(endpoint)) return {status: "malformed", reason: "a refused payment names the exact http(s) URL that was called"};
     if (typeof need !== "string") return {status: "malformed", reason: "need"};
     const needProblem = needShapeProblem({need, outcome, reason});
     if (needProblem !== null) return {status: "malformed", reason: needProblem};
-    if (need !== "" && payment !== "") return {status: "malformed", reason: "a need names a skill's word, and a paid endpoint has no SKILL.md"};
+    if (need !== "" && (payment !== "" || refused)) {
+        return {status: "malformed", reason: "a need names a skill's word, and an x402 endpoint has no SKILL.md"};
+    }
     if (reason !== "" && PAID_REASONS.has(reason) && payment === "") {
         return {status: "malformed", reason: `${reason} is about a paid call: it names its payment`};
     }
     if (typeof payTo !== "string" || typeof asset !== "string" || typeof price !== "string") return {status: "malformed", reason: "terms"};
     if (typeof termsAt !== "number" || !Number.isInteger(termsAt) || termsAt < 0) return {status: "malformed", reason: "termsAt"};
-    if (payment === "" && (payTo !== "" || asset !== "" || price !== "" || termsAt !== 0)) {
-        return {status: "malformed", reason: "terms only follow a payment"};
+    const anyTerms = payTo !== "" || asset !== "" || price !== "" || termsAt !== 0;
+    if (payment === "" && !refused && anyTerms) {
+        return {status: "malformed", reason: "terms only follow a payment or a refused one"};
+    }
+    if (refused && anyTerms) {
+        if (!CAIP10.test(payTo)) return {status: "malformed", reason: "a refused payment names the payTo it was refused against as eip155:<chain>:0x…"};
+        if (!ADDRESS.test(asset)) return {status: "malformed", reason: "a refused payment names the asset it was refused against"};
+        if (!PRICE.test(price)) {
+            return {status: "malformed", reason: "a refused payment names the price it was refused against, a positive integer in the asset's smallest unit"};
+        }
+        if (termsAt === 0) return {status: "malformed", reason: "a refused payment names when its terms were received"};
     }
     if (payment !== "") {
         if (!ADDRESS.test(payTo)) return {status: "malformed", reason: "a payment names the payTo it paid against"};
@@ -292,7 +337,9 @@ async function verifyWith(
     if (typeof version !== "string" || (version !== "" && !isVersionDigest(version))) {
         return {status: "malformed", reason: "version is a sha256 digest, 0x and 64 lower-case hex, or empty"};
     }
-    if (version !== "" && payment !== "") return {status: "malformed", reason: "a version names a skill's directory, and a paid endpoint has none"};
+    if (version !== "" && (payment !== "" || refused)) {
+        return {status: "malformed", reason: "a version names a skill's directory, and an x402 endpoint has none"};
+    }
     if (typeof evidence !== "string" || (evidence !== "" && !isReceiptHash(evidence))) {
         return {status: "malformed", reason: "evidence is a receipt hash, 0x and 64 lower-case hex, or empty"};
     }

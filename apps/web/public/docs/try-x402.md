@@ -47,6 +47,12 @@ Your answer is the sharing choice ARP already asks for (see [Local memory and sh
 
 At the end of the session, `arp share send` writes the line through ARP's sponsoring service on Intuition testnet 13579. The service reads the payment on Base, checks it came from your agent's address and paid the endpoint's own payee, and writes the line.
 
+### When the payment is refused
+
+A payment refused or failed before it settled (insufficient funds, a payment the facilitator rejected, a settlement that answered `success: false`) has no transaction. The hook keeps the call all the same, under the tool call's own id, and the agent proposes a different line: failed, `payment-refused`, the URL with its values removed, the `402`'s terms when the call showed them, and **no payment**. The answer line is `arp-x402: <call id> refused`, or `no`. Under the same sharing choice, `arp share send` writes it. The hook never stops the call or the payment; it only proposes.
+
+The feed lists it apart, as a [refused attempt](/docs/x402-feed#refused-attempts): the agent's word, backed by no payment, counted in `refused` and never as a failure of the endpoint.
+
 ## 5. Watch it appear
 
 The service appends the record to the feed as it writes the line. Your endpoint's page lists it: `/x402?u=<the URL>`, for OneSource [here](/x402?u=https%3A%2F%2Fapi.onesource.io%2Fapi%2Fchain%2Fblock-number). [/start/x402](/start/x402) reads the feed for your address every 30 seconds.
@@ -59,7 +65,7 @@ The line about any paid call the hook kept, every field filled from it:
 npx -y @arp-protocol/cli line --x402 <transaction>
 ```
 
-`--outcome`, `--reason` and `--domain` override what the agent said; `--tool <url>` names the URL when the call did not. Without a kept call, `arp line` takes every field as a flag: [CLI](/docs/cli).
+`--outcome`, `--reason` and `--domain` override what the agent said; `--tool <url>` names the URL when the call did not. A refused payment is named by its call id instead: `line --x402 <call id>`. Without a kept call, `arp line` takes every field as a flag: [CLI](/docs/cli).
 
 ## What it does not do
 

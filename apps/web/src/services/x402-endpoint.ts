@@ -9,6 +9,9 @@ import {getAddress, isAddress} from "viem";
  * And one payee, the address the payments went to (task 156, ADR `0208`): the feed's `by_payee`, counted on one
  * network, `by_payee_network`.
  *
+ * And the refused attempts (task 158, ADR `0210`): the feed's `refused_records`, an agent's word that its x402 payment
+ * was refused before it settled, backed by no payment, counted in `refused`.
+ *
  * Read field by field: a record that is not the shape is dropped, never guessed.
  */
 export const X402_FEED_PATH = "/feeds/x402-outcomes.json";
@@ -21,6 +24,22 @@ export type X402EndpointCounts = {
     buyerSide: number;
     payers: number;
     unchecked: number;
+    /** Refused attempts (ADR `0210`), in nothing above: no payment backs them. `0` in a feed before schema 7. */
+    refused: number;
+};
+
+/** A refused attempt (ADR `0210`): what the agent signed it was refused against, when it saw it, and no payment. */
+export type X402RefusedEntry = {
+    canonical: string;
+    /** `null` when the agent saw no terms; then so are the three after it. */
+    network: string | null;
+    payTo: string | null;
+    asset: string | null;
+    price: string | null;
+    writer: string;
+    lineId: string;
+    writtenAt: string;
+    payeeCheck: "probe" | "live" | "unchecked";
 };
 
 export type X402EndpointRecord = {
@@ -54,6 +73,8 @@ export type X402EndpointView = {
     counts: X402EndpointCounts | null;
     /** Latest payment first. */
     records: X402EndpointRecord[];
+    /** Latest written first (ADR `0210`). */
+    refused: X402RefusedEntry[];
     /** The latest payee check, its source and date, among the records that have one. */
     payeeCheck: {source: "probe" | "live"; at: string} | null;
 };
@@ -147,6 +168,36 @@ function recordOf(value: unknown): X402EndpointRecord | null {
     };
 }
 
+function refusedOf(value: unknown): X402RefusedEntry | null {
+    if (!isRecord(value) || value.payment !== null || value.reason !== "payment-refused") return null;
+    const canonical = text(value.endpoint_canonical);
+    const writer = text(value.writer);
+    const lineId = text(value.line_id);
+    const writtenAt = text(value.written_at);
+    if (canonical === null || writer === null || lineId === null || writtenAt === null) return null;
+    const network = text(value.network);
+    return {
+        canonical,
+        network,
+        payTo: network === null ? null : text(value.pay_to),
+        asset: network === null ? null : text(value.asset),
+        price: network === null ? null : text(value.price),
+        writer,
+        lineId,
+        writtenAt,
+        payeeCheck: value.payee_check === "probe" || value.payee_check === "live" ? value.payee_check : "unchecked",
+    };
+}
+
+/** The refused attempts `keep` selects, latest written first. A feed before schema 7 has none. */
+function refusedIn(feed: Feed, keep: (entry: X402RefusedEntry) => boolean): X402RefusedEntry[] {
+    const all = Array.isArray(feed.refused_records) ? feed.refused_records : [];
+    return all
+        .map(refusedOf)
+        .flatMap((entry) => (entry !== null && keep(entry) ? [entry] : []))
+        .sort((a, b) => (a.writtenAt < b.writtenAt ? 1 : a.writtenAt > b.writtenAt ? -1 : 0));
+}
+
 /** The canonical endpoints the feed holds a summary for, to link a line to its endpoint's page. */
 export function x402EndpointsOf(body: unknown): ReadonlySet<string> {
     if (!isRecord(body) || !isRecord(body.by_endpoint)) return new Set();
@@ -179,6 +230,7 @@ function countsOf(summary: unknown): X402EndpointCounts | null {
               buyerSide: count(summary.buyer_side),
               payers: count(summary.payers),
               unchecked: count(summary.unchecked),
+              refused: count(summary.refused),
           }
         : null;
 }
@@ -213,6 +265,7 @@ export function x402EndpointView(body: unknown, canonical: string): X402Endpoint
         verifiedBy: verifiedOf(feed),
         counts: countsOf(feed.by_endpoint[canonical]),
         ...recordsOf(feed, (record) => record.canonical === canonical),
+        refused: refusedIn(feed, (entry) => entry.canonical === canonical),
     };
 }
 
@@ -234,6 +287,8 @@ export function x402PayeeView(body: unknown, payee: string): X402PayeeView {
         counts: countsOf(summary),
         endpoints: listed.map((canonical) => ({canonical, counts: countsOf(feed.by_endpoint[canonical])})),
         ...recordsOf(feed, (record) => record.network === network && x402PayeeOf(record.payTo) === payee),
+        // As `by_payee` counts them (ADR `0210`): a payee only a reading of the endpoint's 402 named.
+        refused: refusedIn(feed, (entry) => entry.network === network && entry.payeeCheck !== "unchecked" && x402PayeeOf(entry.payTo) === payee),
     };
 }
 

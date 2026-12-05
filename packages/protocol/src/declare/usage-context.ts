@@ -36,7 +36,7 @@ import {BECAUSE_LABEL, HAS_OUTCOME_LABEL, USAGE_OUTCOMES, USAGE_REASONS, type Us
  * `0049`), and whoever reads this reads who wrote it.
  */
 // The closed words, in a module with no dependency so the runtime hook can read lines (task 99, ADR `0168`).
-export {BECAUSE_LABEL, BUYER_SIDE_REASONS, HAS_OUTCOME_LABEL, PAID_REASONS, USAGE_OUTCOMES, USAGE_REASONS, type UsageOutcome, type UsageReason} from "./usage-words.js";
+export {BECAUSE_LABEL, BUYER_SIDE_REASONS, HAS_OUTCOME_LABEL, PAID_REASONS, PAYMENT_REFUSED, USAGE_OUTCOMES, USAGE_REASONS, type UsageOutcome, type UsageReason} from "./usage-words.js";
 
 export type UsageContextRefusal = {
     status: "refused";
@@ -57,6 +57,12 @@ export type UsageContextPlan = {
     contextTripleId: Hex | null;
     outcomeTripleId: Hex | null;
     reasonTripleId: Hex | null;
+    /**
+     * The index in `calls` of the call that creates the reason level, or `null` when this plan does not create it. A
+     * refused line has no payment level, so the x402 feed lists it when ARP's sponsoring service created its reason
+     * level, `(outcome, because, payment-refused)` (task 158, ADR `0210`).
+     */
+    reasonCallIndex: number | null;
     /** `(outcome, paid with, payment)`, ADR `0159`. */
     paymentTripleId: Hex | null;
     /**
@@ -231,10 +237,13 @@ export async function prepareUsageContext(params: {
         outcomeTripleId = await triple(contextTripleId ?? params.usesTripleId, predicate, outcomeId, `say this use ${params.outcome}`);
     }
     let reasonTripleId: Hex | null = null;
+    let reasonCallIndex: number | null = null;
     if (params.reason !== undefined && outcomeTripleId !== null) {
         const predicate = await atom(BECAUSE_LABEL, `the word "${BECAUSE_LABEL}"`);
         const reasonId = await atom(params.reason, `the word "${params.reason}"`);
+        const before = calls.length;
         reasonTripleId = await triple(outcomeTripleId, predicate, reasonId, `say it failed because of ${params.reason}`);
+        if (calls[before]?.kind === "create-triple") reasonCallIndex = before;
     }
     let paymentTripleId: Hex | null = null;
     let paymentCallIndex: number | null = null;
@@ -265,6 +274,7 @@ export async function prepareUsageContext(params: {
         contextTripleId,
         outcomeTripleId,
         reasonTripleId,
+        reasonCallIndex,
         paymentTripleId,
         paymentCallIndex,
         needTripleId,

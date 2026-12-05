@@ -21,8 +21,11 @@
 import {normaliseToolUrl} from "./declare/tool-url.js";
 import {redactEndpointUrl} from "./endpoint-redaction.js";
 
-/** The feed schemas this reader knows: 5 (task 150) and 6, which adds fields this reader does not need (task 156). */
-export const X402_PAY_SCHEMAS: ReadonlySet<string> = new Set(["arp.x402-outcomes/5", "arp.x402-outcomes/6"]);
+/**
+ * The feed schemas this reader knows: 5 (task 150), 6, which adds fields this reader does not need (task 156), and 7,
+ * which counts refused attempts, `refused` in `by_endpoint` (task 158, ADR `0210`).
+ */
+export const X402_PAY_SCHEMAS: ReadonlySet<string> = new Set(["arp.x402-outcomes/5", "arp.x402-outcomes/6", "arp.x402-outcomes/7"]);
 
 /** At most this many endpoints or payees get a sentence, so one call never floods the context. */
 export const MAX_SENTENCES = 3;
@@ -163,13 +166,13 @@ export function x402EndpointPage(site: string, canonical: string): string {
 /** One sentence on what the feed holds for an endpoint, or `null` when it holds no record of it. */
 export function endpointSentence(view: X402PayView, canonical: string, site: string): string | null {
     const counts = view.byEndpoint.get(canonical);
-    if (counts === undefined || counts.records + counts.unchecked === 0) return null;
+    if (counts === undefined || counts.records + counts.unchecked + (counts.refused ?? 0) === 0) return null;
     const parts = [
         `${counts.worked} worked`,
         `${counts.failed} failed`,
         `${counts.noDelivery} no-delivery`,
         `${counts.buyerSide} buyer-side`,
-        ...(counts.refused === null ? [] : [`${counts.refused} refused`]),
+        ...(counts.refused === null || counts.refused === 0 ? [] : [`${counts.refused} refused (the agent's word, no payment behind it)`]),
         `${counts.payers} distinct paying ${counts.payers === 1 ? "address" : "addresses"}`,
     ];
     const unchecked = counts.unchecked === 0 ? "" : `; ${counts.unchecked} more whose payee no reading confirmed`;

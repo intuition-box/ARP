@@ -199,8 +199,8 @@ describe("prepareUsageContext", () => {
         }
     });
 
-    it("has seven reasons and no eighth, two of them the buyer's side (ADR 0205)", () => {
-        expect(USAGE_REASONS).toEqual(["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only"]);
+    it("has eight reasons and no ninth, two of them the buyer's side (ADR 0205), payment-refused in neither set (ADR 0210)", () => {
+        expect(USAGE_REASONS).toEqual(["missing-key", "missing-program", "missing-file", "not-the-right-tool", "no-delivery", "timed-out", "proof-only", "payment-refused"]);
         expect([...BUYER_SIDE_REASONS]).toEqual(["timed-out", "proof-only"]);
         expect([...PAID_REASONS]).toEqual(["no-delivery", "proof-only"]);
         expect(isUsageReason("because I said so")).toBe(false);

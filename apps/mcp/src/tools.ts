@@ -342,13 +342,14 @@ export const TOOLS = [
         },
         reason: {
           type: 'string',
-          enum: ['missing-key', 'missing-program', 'missing-file', 'not-the-right-tool', 'no-delivery', 'timed-out', 'proof-only'],
+          enum: ['missing-key', 'missing-program', 'missing-file', 'not-the-right-tool', 'no-delivery', 'timed-out', 'proof-only', 'payment-refused'],
           description:
             'Optional, with `outcome: failed`. Why it failed; one more paid triple per tool. An agent that can ' +
             'supply what was missing is not told this failure concerns it. `no-delivery`: paid, the seller ' +
             'answered, nothing usable. `timed-out`: you stopped waiting before any response. `proof-only`: the ' +
-            'payment\'s proof came back, the result did not. The last two are your side of the call and never ' +
-            'count against the tool.',
+            'payment\'s proof came back, the result did not. Those two are your side of the call and never ' +
+            'count against the tool. `payment-refused`: an x402 payment was refused before it settled; ARP\'s x402 ' +
+            'feed counts it apart, never as a failure.',
         },
         needs: {
           type: 'string',

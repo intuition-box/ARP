@@ -521,6 +521,82 @@ describe("writeLineChecked", () => {
                 expect(x402LineInput({...row, endpoint: null}, {toolUrl: "https://api.example.com/w?x=1"}, null)).toMatchObject({toolUrl: "https://api.example.com/w?x="});
             });
 
+            describe("a refused payment (task 158, ADR 0210)", () => {
+                const refused = {
+                    ...row,
+                    call: "toolu_01ABC",
+                    outcome: "payment_refused" as const,
+                    settlement: null,
+                    terms: {...row.terms, network: "eip155:84532"},
+                };
+
+                it("is failed, payment-refused, with the terms and their network, and no payment", () => {
+                    expect(x402LineInput(refused, {}, {answer: "refused", reason: null})).toEqual({
+                        toolUrl: row.endpoint,
+                        outcome: "failed",
+                        reason: "payment-refused",
+                        refusal: {terms: {payTo: SPONSOR, asset: USDC, price: "20000", receivedAt: 1_762_716_700, network: "eip155:84532"}},
+                    });
+                    expect(x402LineInput({...refused, terms: null}, {}, null)).toEqual({toolUrl: row.endpoint, outcome: "failed", reason: "payment-refused", refusal: {}});
+                    expect(x402LineInput({...refused, endpoint: null}, {toolUrl: "https://api.example.com/w?x=1", domain: "data"}, null)).toMatchObject({
+                        toolUrl: "https://api.example.com/w?x=",
+                        domain: "data",
+                    });
+                });
+
+                it("refuses another outcome or reason, a declined line, and a call with no URL", () => {
+                    expect((x402LineInput(refused, {outcome: "worked"}, null) as Error).message).toContain("--reason payment-refused, and nothing else");
+                    expect((x402LineInput(refused, {reason: "no-delivery"}, null) as Error).message).toContain("nothing else");
+                    expect((x402LineInput(refused, {}, {answer: "no", reason: null}) as Error).message).toContain("declined");
+                    expect((x402LineInput({...refused, endpoint: null}, {}, null) as Error).message).toContain("--tool");
+                });
+
+                it("signs the endpoint, the payee as a CAIP-10 account and no payment, with no payment read", async () => {
+                    let signed: SignedLineRequest | undefined;
+                    const {config, agent} = setup((body) => {
+                        signed = body.request;
+                        return ok;
+                    });
+                    const input = x402LineInput(refused, {}, null);
+                    if (input instanceof Error) throw input;
+                    await writeLineChecked({config, isCategory: async () => true, agent: () => agent}, input);
+                    expect(signed?.request).toMatchObject({
+                        reason: "payment-refused",
+                        payment: "",
+                        endpoint: row.endpoint,
+                        payTo: `eip155:84532:${SPONSOR}`,
+                        asset: USDC,
+                        price: "20000",
+                        termsAt: 1_762_716_700,
+                        version: "",
+                    });
+                    expect(await verifyLineRequest(signed, Math.floor(Date.now() / 1000))).toEqual({status: "valid", address: account.address});
+                    await expect(writeLineChecked({config, isCategory: async () => true, agent: () => agent}, {...input, toolUrl: "github.com/x"})).rejects.toThrow(
+                        "is not the exact http(s) URL that was called",
+                    );
+                });
+
+                it("by hand: --reason payment-refused, the exact URL, and the terms with --network or none", () => {
+                    const args = {toolUrl: "https://api.example.com/v1/feed?k=v", outcome: "failed", domain: undefined, reason: "payment-refused"};
+                    expect(lineFromArgs(args)).toEqual({toolUrl: "https://api.example.com/v1/feed?k=", outcome: "failed", reason: "payment-refused", refusal: {}});
+                    const terms = {network: "eip155:84532", payTo: SPONSOR, asset: USDC, price: "1", termsAt: "1762716700"};
+                    expect(lineFromArgs({...args, ...terms})).toMatchObject({refusal: {terms: {network: "eip155:84532", payTo: SPONSOR, price: "1"}}});
+                    for (const [extra, message] of [
+                        [{paymentTx: TX, network: "eip155:8453"}, "names no payment"],
+                        [{toolUrl: "api.example.com/x"}, "the exact URL you called"],
+                        [{network: "eip155:8453"}, "or none"],
+                        [{payTo: SPONSOR}, "or none"],
+                        [{needs: "OPENAI_API_KEY"}, "follows a missing-program or missing-key failure"],
+                    ] as const) {
+                        const answer = lineFromArgs({...args, ...extra});
+                        expect(answer).toBeInstanceOf(Error);
+                        expect((answer as Error).message).toContain(message);
+                    }
+                    const dir = lineFromArgs({...args, toolUrl: "https://github.com/a/b?skill=c", skillDir: "/tmp"});
+                    expect(dir).toBeInstanceOf(Error);
+                });
+            });
+
             it("says what is missing: a URL, a settlement", () => {
                 expect((x402LineInput({...row, endpoint: null}, {}, null) as Error).message).toContain("--tool");
                 expect((x402LineInput({...row, settlement: null}, {}, null) as Error).message).toContain("settled no payment");

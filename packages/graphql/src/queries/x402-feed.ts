@@ -46,3 +46,13 @@ export const X402_REASONS_QUERY = `query X402Reasons($ids: [String!]!, $because:
         ${LEVEL}
     }
 }`;
+
+/**
+ * Every refused attempt's reason level (task 158, ADR `0210`): `(outcome, because, payment-refused)`. A refused x402
+ * payment has no payment level, so its line is found by its reason, whose word is the closed `payment-refused`.
+ */
+export const X402_REFUSED_LEVELS_QUERY = `query X402RefusedLevels($because: String!, $refused: String!, $limit: Int!, $offset: Int!) {
+    triples(where: {predicate_id: {_eq: $because}, object_id: {_eq: $refused}}, order_by: {term_id: asc}, limit: $limit, offset: $offset) {
+        ${LEVEL}
+    }
+}`;

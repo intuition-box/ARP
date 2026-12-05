@@ -2,7 +2,15 @@ import {keccak256, stringToBytes, type Hex} from "viem";
 import {privateKeyToAccount} from "viem/accounts";
 import {describe, expect, it} from "vitest";
 
-import {lineRequestTypedData, lineTermsOf, signLineRequest, verifyLineRequest, type LineRequest} from "../src/sponsor/line.js";
+import {
+    isRefusedLineRequest,
+    lineRequestTypedData,
+    lineTermsOf,
+    refusedTermsOf,
+    signLineRequest,
+    verifyLineRequest,
+    type LineRequest,
+} from "../src/sponsor/line.js";
 
 // A fixed test key, generated for nothing and holding nothing.
 const AGENT = privateKeyToAccount(`0x${"68".repeat(32)}`);
@@ -58,7 +66,7 @@ describe("the line request, version 5 (ADRs 0159, 0162, 0166, 0189)", () => {
         for (const over of [{payTo: TERMS.payTo}, {asset: TERMS.asset}, {price: "1"}, {termsAt: NOW}]) {
             expect(await verifyLineRequest(await signLineRequest(request({...SKILL_LINE, reason: "", ...over}), 13579, AGENT), NOW)).toMatchObject({
                 status: "malformed",
-                reason: "terms only follow a payment",
+                reason: "terms only follow a payment or a refused one",
             });
         }
     });
@@ -111,7 +119,7 @@ describe("the line request, version 5 (ADRs 0159, 0162, 0166, 0189)", () => {
         }
         expect(await verifyLineRequest(await signLineRequest(request({...NO_TERMS, reason: "", payment: ""}), 13579, AGENT), NOW)).toMatchObject({
             status: "malformed",
-            reason: "an endpoint only follows a payment",
+            reason: "an endpoint only follows a payment or a refused one",
         });
     });
 
@@ -169,7 +177,7 @@ describe("the line request's need (task 97, ADR 0166)", () => {
         }
         expect(await verifyLineRequest(await signLineRequest(request({reason: "missing-program", need: "ffmpeg"}), 13579, AGENT), NOW)).toMatchObject({
             status: "malformed",
-            reason: "a need names a skill's word, and a paid endpoint has no SKILL.md",
+            reason: "a need names a skill's word, and an x402 endpoint has no SKILL.md",
         });
     });
 
@@ -184,5 +192,37 @@ describe("the line request's need (task 97, ADR 0166)", () => {
         });
         expect(await verifyLineRequest({request: v3, chainId: 13579, signature}, NOW)).toMatchObject({status: "malformed", reason: "need"});
         expect((await verifyLineRequest({request: request({...SKILL_LINE, reason: ""}), chainId: 13579, signature}, NOW)).status).toBe("mismatch");
+    });
+});
+
+describe("a refused payment's request, still version 6 (task 158, ADR 0210)", () => {
+    const REFUSED = {reason: "payment-refused", payment: "", endpoint: CALLED} as const;
+    const REFUSED_TERMS = {...TERMS, payTo: `eip155:8453:${TERMS.payTo}`};
+    const verdict = async (over: Partial<LineRequest>) => verifyLineRequest(await signLineRequest(request({...REFUSED, ...over}), 13579, AGENT), NOW);
+
+    it("names the endpoint and no payment, with the terms it was refused against or none", async () => {
+        expect(await verdict(NO_TERMS)).toEqual({status: "valid", address: AGENT.address});
+        expect(await verdict(REFUSED_TERMS)).toEqual({status: "valid", address: AGENT.address});
+        expect(isRefusedLineRequest(request(REFUSED))).toBe(true);
+        expect(isRefusedLineRequest(request())).toBe(false);
+        expect(refusedTermsOf(request({...REFUSED, ...REFUSED_TERMS}))).toEqual({network: "eip155:8453", asset: TERMS.asset, payTo: TERMS.payTo, amount: 20_000n});
+        expect(refusedTermsOf(request({...REFUSED, ...NO_TERMS}))).toBeNull();
+        expect(refusedTermsOf(request(REFUSED_TERMS))).toBeNull();
+    });
+
+    it("refuses a payment, a missing or inexact endpoint, partial or malformed terms, a need and a version", async () => {
+        const cases: [Partial<LineRequest>, string][] = [
+            [{payment: PAYMENT, ...REFUSED_TERMS}, "a refused payment names no payment: nothing settled"],
+            [{endpoint: "", ...NO_TERMS}, "a refused payment names the exact http(s) URL that was called"],
+            [{endpoint: "seller.example/api", ...NO_TERMS}, "a refused payment names the exact http(s) URL that was called"],
+            [{...REFUSED_TERMS, payTo: TERMS.payTo}, "a refused payment names the payTo it was refused against as eip155:<chain>:0x…"],
+            [{...REFUSED_TERMS, asset: ""}, "a refused payment names the asset it was refused against"],
+            [{...REFUSED_TERMS, price: "0"}, "a refused payment names the price it was refused against, a positive integer in the asset's smallest unit"],
+            [{...REFUSED_TERMS, termsAt: 0}, "a refused payment names when its terms were received"],
+            [{...NO_TERMS, need: "OPENAI_API_KEY"}, "a need follows a missing-program or missing-key failure"],
+            [{...NO_TERMS, version: `0x${"ab".repeat(32)}`}, "a version names a skill's directory, and an x402 endpoint has none"],
+        ];
+        for (const [over, reason] of cases) expect(await verdict(over)).toMatchObject({status: "malformed", reason});
+        expect(await verdict({...NO_TERMS, outcome: "worked"})).toMatchObject({status: "malformed", reason: "a reason only follows a failure"});
     });
 });

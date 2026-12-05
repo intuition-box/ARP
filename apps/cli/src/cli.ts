@@ -37,7 +37,7 @@ usage
                      the background, and the next SessionStart says where each line is public
   arp backfill       read old Claude Code transcripts into ~/.arp/failures.jsonl. Sends nothing
   arp share          say what would be public from ~/.arp/failures.jsonl and outcomes.jsonl,
-                     and what stays here; paid x402 calls too, since the same choice covers them.
+                     and what stays here; paid and refused x402 calls too, under the same choice.
                      arp share on, off (off by default). arp share send writes them on testnet;
                      --auto prints nothing and keeps the result in ~/.arp/share-log.jsonl
   arp check <skill>  before you use a skill: what its files contain, what agents wrote about
@@ -54,6 +54,8 @@ usage
                      missing, or that you added; written only if the skill's SKILL.md names it
                      --x402 <tx>  a paid x402 call the hook kept on this machine: every field
                      filled from it, the outcome from the agent's word; the paying wallet is public
+                     --x402 <call id>  a refused payment the hook kept: failed, payment-refused,
+                     the URL and the 402's terms when seen, and no payment behind it
   arp address        this machine's agent address, which writes its lines. Pay an x402 endpoint
                      from it and the line about the payment is accepted as yours. Never the key
   arp init           add the MCP server and the hook to every runtime found here
@@ -101,6 +103,7 @@ const STDIO_INPUT =
 
 /**
  * `arp line --x402 <tx>`: the paid call this machine kept under that transaction, as a line (task 154, ADR `0206`).
+ * `arp line --x402 <call id>`: the refused payment kept under the runtime's id for the call (task 158, ADR `0210`).
  * The person asked for it by hand, so no sharing choice is read: this is the same as `arp line` with every field typed.
  */
 async function x402InputFor(
@@ -112,10 +115,16 @@ async function x402InputFor(
   const { homedir } = await import('node:os');
   const { x402Local } = await import('./share.ts');
   const local = x402Local({ arpHome: arpHome(process.env, homedir()), home: homedir(), cwd: process.cwd() });
+  const { x402CallKey } = await import('@arp-protocol/core');
   const hash = tx.toLowerCase();
-  const row = local.calls.findLast((one) => one.settlement?.transaction === hash);
-  if (row === undefined) return new Error(`no paid call with transaction ${tx} is kept on this machine; write it with --tool --outcome --payment-tx --network and the terms`);
-  const answer = local.answers.find((one) => one.tx === hash) ?? null;
+  const key = /^0x[0-9a-f]{64}$/.test(hash) ? hash : `refused:${hash}`;
+  const row = local.calls.findLast((one) => x402CallKey(one) === key);
+  if (row === undefined) {
+    return new Error(
+      `no paid call with transaction ${tx}, and no refused one with that id, is kept on this machine; write it with --tool --outcome and, for a payment, --payment-tx --network and the terms`,
+    );
+  }
+  const answer = local.answers.find((one) => one.tx === key) ?? null;
   return build(row, given, answer);
 }
 
@@ -224,6 +233,8 @@ async function run(argv: readonly string[]): Promise<number> {
           'usage: arp line --tool <url> --outcome worked|failed [--domain <category>] [--reason <reason>]\n' +
             '       arp line --x402 <tx> [--outcome worked|failed] [--reason <reason>] [--tool <url>] [--domain <category>]\n' +
             '                          a paid call this machine kept: every field filled from it; the paying wallet is public\n' +
+            '       arp line --x402 <call id> [--tool <url>] [--domain <category>]\n' +
+            '                          a refused payment this machine kept: failed, payment-refused, no payment behind it\n' +
             '       [--parent <category> --why <text>]   adds a --domain the tree lacks, under --parent\n' +
             '       [--payment-tx <hash> --network eip155:8453]   the x402 payment this outcome refers to;\n' +
             '                                                     --tool is then the exact URL you paid;\n' +

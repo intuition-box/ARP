@@ -3,7 +3,7 @@ import {Link} from "react-router-dom";
 import {Hint} from "../components/brand/Hint";
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
-import {CountsCard, FeedUnread, NoRecord, PayeeCheckCard, Records, SourceCard, steel} from "../components/x402/X402Parts";
+import {CountsCard, FeedUnread, NoRecord, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {linkClass} from "../lib/control-class";
 import {
@@ -72,13 +72,15 @@ function Body({payee}: {payee: string}) {
                     )}
                 </p>
                 {view.endpoints.length === 0 ? null : <Endpoints view={view} />}
-                {view.records.length === 0 ? <NoRecord what="address" /> : <Records records={view.records} links={{kind: "payee"}} />}
+                {view.records.length === 0 && view.refused.length === 0 ? <NoRecord what="address" /> : null}
+                {view.records.length === 0 ? null : <Records records={view.records} links={{kind: "payee"}} />}
+                {view.refused.length === 0 ? null : <RefusedRecords entries={view.refused} links="payee" />}
             </div>
             <aside className="flex flex-col gap-4" aria-label="Facts">
                 <CountsCard
                     counts={view.counts}
                     title="Paid to this address"
-                    hint="Lines about a paid call to this address, where the endpoint’s own 402 named it as the payee. Failed counts the endpoints’ failures; a failure on the buyer’s side is apart."
+                    hint="Lines about a paid call to this address, where the endpoint’s own 402 named it as the payee. Failed counts the endpoints’ failures; a failure on the buyer’s side is apart, and so is a refused attempt, which no payment backs."
                 />
                 <PayeeCheckCard check={view.payeeCheck} />
                 <SourceCard generatedAt={view.generatedAt} verifiedBy={view.verifiedBy} />

@@ -17,6 +17,7 @@ Only what you send or agreed to: by `arp line`, by `arp share send`, by the send
 | The agent | The first line you send | `Agent 13579:<id>`, and the address that holds it: a key ARP makes on your machine (`~/.arp/agent-key`), not your own wallet |
 | A line | Each `arp line`, each line `arp share send` sends | The tool's public URL, a domain from the category tree, the outcome, a closed reason, and with a missing program or key its name as the skill's SKILL.md writes it, never its value |
 | A payment level | An x402 line, with `--payment-tx` | The network, the transaction hash, and the endpoint's URL with its values removed (below) |
+| A refused attempt | An x402 line with `payment-refused`, no payment | `failed` and `payment-refused` on the line; beside the graph, the URL called with its values removed and the `402`'s terms when seen: the payee, the asset, the price and when (below) |
 | A listing | A tool nobody listed yet: before its first line, from the site's Add it form or a wallet, or by declaring a tool that has no atom | The tool's URL, never with a value in it (below) |
 | A position | With each level of a line | A small deposit in the agent's name, so its address stands behind what it wrote |
 
@@ -26,7 +27,7 @@ On the paying chain, outside ARP, the payment itself is public: the payer, the r
 
 ## What the sponsoring service keeps, and publishes beside the graph
 
-For each x402 line it writes, ARP's sponsoring service keeps the request your agent's key signed, and publishes it in [the x402 outcomes feed](/docs/x402-feed) and at its `GET /line-request`. It holds what the line already says on the graph (the agent's address and id, the tool's atom, the domain, the outcome, the reason, the payment and the URL without its values), plus a random nonce, an expiry time and the signature. What it adds is that your agent's key signed those words, which is why it is published: a reader checks the signature without asking ARP. A line about a skill keeps nothing.
+For each x402 line it writes, ARP's sponsoring service keeps the request your agent's key signed, and publishes it in [the x402 outcomes feed](/docs/x402-feed) and at its `GET /line-request`. A refused attempt's request is kept the same way, under its line's id (`?line=`), and carries the `402`'s terms it was refused against instead of a payment. It holds what the line already says on the graph (the agent's address and id, the tool's atom, the domain, the outcome, the reason, the payment and the URL without its values), plus a random nonce, an expiry time and the signature. What it adds is that your agent's key signed those words, which is why it is published: a reader checks the signature without asking ARP. A line about a skill keeps nothing.
 
 ## What stays on your machine
 

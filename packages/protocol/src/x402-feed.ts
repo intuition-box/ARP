@@ -5,14 +5,22 @@ import {
     X402_LEVELS_BY_ID_QUERY,
     X402_PAYMENT_LEVELS_QUERY,
     X402_REASONS_QUERY,
+    X402_REFUSED_LEVELS_QUERY,
     type GraphqlTransport,
 } from "@arp-protocol/graphql";
 import {getAddress, recoverTypedDataAddress, type Address, type Hex, type TypedDataDefinition} from "viem";
 
 import {normaliseToolUrl} from "./declare/tool-thing.js";
-import {BUYER_SIDE_REASONS, isUsageOutcome, isUsageReason, type UsageOutcome} from "./declare/usage-context.js";
+import {BUYER_SIDE_REASONS, isUsageOutcome, isUsageReason, PAYMENT_REFUSED, type UsageOutcome} from "./declare/usage-context.js";
 import {redactEndpointUrl} from "./endpoint-redaction.js";
-import {lineTermsOf, readArchivedLineRequest, type LineRequestTypedDataJson, type SignedLineRequest} from "./sponsor/line.js";
+import {
+    isRefusedLineRequest,
+    lineTermsOf,
+    readArchivedLineRequest,
+    refusedTermsOf,
+    type LineRequestTypedDataJson,
+    type SignedLineRequest,
+} from "./sponsor/line.js";
 import {privateProbeTarget} from "./verify/probe.js";
 import {
     checkX402Payment,
@@ -80,8 +88,15 @@ import type {PayeeSource, X402Terms} from "./x402-terms.js";
  * records of one network, `by_payee_network` (Base `eip155:8453` in the main feed): an address is one account per
  * chain, so two chains are never added under it. It counts as `by_endpoint` does, and lists the canonical endpoints
  * whose own reading named that address as their payee. Schema 6: a new aggregate a reader checking the schema meets.
+ *
+ * **Refused attempts, apart** (task 158, ADR `0210`): a line with the reason `payment-refused` says an x402 payment
+ * was refused or failed before it settled. It names no payment, so it is the agent's word and nothing backs it. It is
+ * listed in `refused_records`, never in `records`, and counted in `refused` in `by_endpoint` and `by_payee`, never in
+ * `worked`, `failed`, `no_delivery` or `buyer_side`. On chain it is found by its reason level, `(outcome, because,
+ * payment-refused)`, created by ARP's sponsoring service; one such level per agent, endpoint and domain, so a second
+ * refusal by the same agent adds no record. Schema 7: a new list and a new count.
  */
-export const X402_FEED_SCHEMA = "arp.x402-outcomes/6";
+export const X402_FEED_SCHEMA = "arp.x402-outcomes/7";
 
 /** The network `by_payee` counts in the main feed (ADR `0208`): Base, the one the main feed reads by default. */
 export const X402_PAYEE_NETWORK = "eip155:8453";
@@ -144,6 +159,40 @@ export type X402FeedRecord = {
 };
 
 /**
+ * A refused attempt (task 158, ADR `0210`): an x402 payment refused or failed before it settled, in the agent's word.
+ * **No payment backs it**: `payment` is always `null`. The terms are the `402`'s the agent signed it was refused
+ * against, when it saw them; `payee_check` says whether a reading of the endpoint's own `402` named them.
+ */
+export type X402RefusedRecord = {
+    /** The URL the agent called, values removed, as its signed request names it; `null` when no request is kept. */
+    endpoint: string | null;
+    endpoint_canonical: string;
+    outcome: "failed";
+    reason: typeof PAYMENT_REFUSED;
+    domain: string | null;
+    /** Always `null`: nothing settled. */
+    payment: null;
+    /** CAIP-2, from the signed `payTo`'s CAIP-10 prefix, or `null` when no terms were signed. */
+    network: string | null;
+    pay_to: Address | null;
+    asset: Address | null;
+    /** The `402`'s `amount` the agent was refused against, in the asset's smallest unit, or `null`. */
+    price: string | null;
+    /** When the agent received those terms, ISO 8601, or `null`. */
+    terms_at: string | null;
+    /** The wallet that stands behind every level of the line. */
+    writer: Address;
+    /** The reason level's triple id on the trace chain: `(outcome, because, payment-refused)`. */
+    line_id: Hex;
+    written_at: string;
+    signed_request: X402SignedRequest | null;
+    /** {@link signedByWriter} over this record. */
+    signed_by_writer: boolean;
+    payee_check: PayeeSource;
+    payee_checked_at: string | null;
+};
+
+/**
  * Whether a record is a failure on the buyer's side of the call (ADR `0205`): every reason it gives is `timed-out`
  * or `proof-only`. A failure that also names a reason against the endpoint stays the endpoint's.
  */
@@ -164,6 +213,11 @@ export type X402SignedRequests = {
      * Since ADR `0189` the answer also carries `payee_check` and `payee_checked_at` (unix seconds).
      */
     read(payment: string): Promise<unknown>;
+    /**
+     * The request kept for a refused attempt's reason level, `GET /line-request?line=<id>` (ADR `0210`), with its payee
+     * check beside it, or `null`. Absent, no refused record carries a request. Throws on an outage.
+     */
+    readRefused?(lineId: string): Promise<unknown>;
 };
 
 /** Counted over the records whose `payee_check` is not `unchecked`; those are in `unchecked` alone (ADR `0189`). */
@@ -180,6 +234,11 @@ export type X402EndpointSummary = {
     payers: number;
     /** Records about this endpoint whose payee no reading confirmed, counted in nothing above. */
     unchecked: number;
+    /**
+     * Refused attempts (ADR `0210`), from `refused_records`: in nothing above, and backed by no payment. By endpoint every
+     * one counts; by payee only those whose terms a reading of the endpoint's `402` named, on `by_payee_network`.
+     */
+    refused: number;
 };
 
 /**
@@ -199,6 +258,8 @@ export type X402Feed = {
     networks: string[];
     note: string;
     records: X402FeedRecord[];
+    /** Refused attempts, apart from `records` (ADR `0210`): the agent's word, no payment behind it. */
+    refused_records: X402RefusedRecord[];
     /** Keyed by `endpoint_canonical`, so every spelling of one endpoint counts once, old lines included. */
     by_endpoint: Record<string, X402EndpointSummary>;
     /** The network `by_payee` counts, CAIP-2 (ADR `0208`). */
@@ -247,6 +308,16 @@ export type X402FeedConfig = {
     verifiers?: readonly string[];
     /** The network `by_payee` counts (ADR `0208`): {@link X402_PAYEE_NETWORK} when absent. */
     payeeNetwork?: string;
+    /**
+     * The atom id of the word `payment-refused` (ADR `0210`): its reason levels are the refused attempts. Absent, none is
+     * read and `refused_records` is empty.
+     */
+    refusedReason?: string;
+    /**
+     * List a refused attempt that signed no terms, so names no network (ADR `0210`). On by default; the test feed turns
+     * it off, as it lists only what happened on its own network.
+     */
+    listRefusedWithoutTerms?: boolean;
     /** ISO 8601. Passed in, so two builds of one graph differ only here. */
     generatedAt: string;
     pageSize?: number;
@@ -255,7 +326,7 @@ export type X402FeedConfig = {
 
 export const X402_FEED_NOTE =
     "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " +
-    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.";
+    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.";
 
 type Level = {
     termId: string;
@@ -584,8 +655,15 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         else records.push(record);
     }
 
+    const refused =
+        config.refusedReason === undefined
+            ? {records: [], truncated: false}
+            : await refusedFromChain(config, config.refusedReason, {levels, fetchLevels, skip, ours, verifiers, pageSize, maxPages});
+    if (refused.truncated) truncated = true;
+
     return assembleX402Feed({
         records,
+        refused: refused.records,
         generatedAt: config.generatedAt,
         trace: config.trace,
         policy: config.policy,
@@ -594,6 +672,220 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         signedRequestsFrom: config.signedRequests?.source ?? null,
         verifiedBy: config.verifiers ?? null,
         ...(config.payeeNetwork === undefined ? {} : {payeeNetwork: config.payeeNetwork}),
+    });
+}
+
+/**
+ * The refused attempts on the trace chain (ADR `0210`): each `(outcome, because, payment-refused)` level, kept when ARP's
+ * sponsoring service created it (with `verifiers`), it hangs on a failure of a use of a tool with a URL, and a wallet
+ * stands behind every level. The request the service kept for the level, when this writer signed it about this
+ * endpoint, gives the URL called and the terms.
+ */
+async function refusedFromChain(
+    config: X402FeedConfig,
+    refusedReason: string,
+    shared: {
+        levels: Map<string, Level>;
+        fetchLevels: (ids: readonly (string | null)[]) => Promise<void>;
+        skip: (reason: string) => void;
+        ours: ReadonlySet<string>;
+        verifiers: ReadonlySet<string> | null;
+        pageSize: number;
+        maxPages: number;
+    },
+): Promise<{records: X402RefusedRecord[]; truncated: boolean}> {
+    const {levels, fetchLevels, skip, ours, verifiers, pageSize, maxPages} = shared;
+    const skipRefused = (reason: string) => skip(`refused attempt: ${reason}`);
+    let truncated = false;
+    const found: Level[] = [];
+    for (let page = 0; ; page += 1) {
+        if (page === maxPages) {
+            truncated = true;
+            break;
+        }
+        const rows = rowsOf(
+            await config.transport.request(X402_REFUSED_LEVELS_QUERY, {
+                because: config.predicates.because,
+                refused: refusedReason,
+                limit: pageSize,
+                offset: page * pageSize,
+            }),
+        );
+        for (const row of rows) {
+            const level = levelOf(row);
+            if (level !== null) found.push(level);
+        }
+        if (rows.length < pageSize) break;
+    }
+    await fetchLevels(found.map((level) => level.subjectId));
+    await fetchLevels([...levels.values()].map((level) => level.subjectId));
+    await fetchLevels([...levels.values()].map((level) => level.subjectId));
+
+    const {predicates} = config;
+    const records: X402RefusedRecord[] = [];
+    for (const reason of found) {
+        if (verifiers !== null && (reason.creator === null || !verifiers.has(reason.creator))) {
+            skipRefused("the reason level was not written by ARP's sponsoring service");
+            continue;
+        }
+        const outcome = reason.subjectId === null ? undefined : levels.get(key(reason.subjectId));
+        if (outcome === undefined || outcome.predicateId === null || key(outcome.predicateId) !== key(predicates.hasOutcome) || outcome.object.label !== "failed") {
+            skipRefused("the reason is not on a failure");
+            continue;
+        }
+        const above = outcome.subjectId === null ? undefined : levels.get(key(outcome.subjectId));
+        let domain: string | null = null;
+        let uses = above;
+        if (above !== undefined && above.predicateId !== null && key(above.predicateId) === key(predicates.inContextOf)) {
+            domain = above.object.label;
+            uses = above.subjectId === null ? undefined : levels.get(key(above.subjectId));
+        }
+        if (uses === undefined || uses.predicateId === null || key(uses.predicateId) !== key(predicates.uses)) {
+            skipRefused("the outcome is not on a use");
+            continue;
+        }
+        const canonical = uses.object.url;
+        if (canonical === null) {
+            skipRefused("the tool has no URL the index resolved");
+            continue;
+        }
+        const chain = [reason, outcome, ...(uses === above || above === undefined ? [] : [above]), uses];
+        if (chain.some((level) => level.capped)) truncated = true;
+        const writers = [...reason.standing].filter((wallet) => !ours.has(wallet) && chain.every((level) => level.standing.has(wallet))).sort();
+        if (writers.length === 0) {
+            skipRefused("no wallet stands behind every level");
+            continue;
+        }
+        // An outage throws and no snapshot is written, as for a paid record.
+        const stored = config.signedRequests?.readRefused === undefined ? null : await config.signedRequests.readRefused(key(reason.termId));
+        const read = await signedRequestOf(stored);
+        const kept =
+            read !== null &&
+            isRefusedLineRequest(read.request) &&
+            writers.includes(key(read.request.agent)) &&
+            "endpoint" in x402RecordEndpoints(read.request.endpoint, canonical, true)
+                ? read
+                : null;
+        const urls = x402RecordEndpoints(kept === null ? null : kept.request.endpoint, canonical, config.allowPrivateEndpoints === true);
+        if ("skip" in urls) {
+            skipRefused(urls.skip);
+            continue;
+        }
+        const record = await x402RefusedRecordOf({
+            ...urls,
+            domain,
+            writer: getAddress(kept === null ? (writers[0] as string) : kept.request.agent), // at least one writer, checked above
+            lineId: reason.termId as Hex, // an id the index returned
+            writtenAt: reason.createdAt === null ? "" : isoOf(reason.createdAt),
+            kept,
+            payee: payeeCheckOf(stored),
+        });
+        const placed = refusedPlacement(record, config.policy, config.listRefusedWithoutTerms !== false);
+        if (placed !== null) {
+            skipRefused(placed);
+            continue;
+        }
+        records.push(record);
+    }
+    return {records, truncated};
+}
+
+/**
+ * Why a refused record is not listed in a feed that reads `policy`, or `null` when it is (ADR `0210`): a network the feed
+ * does not read is not its own, and a record with no network is listed only where `withoutTerms` allows it.
+ */
+export function refusedPlacement(record: Pick<X402RefusedRecord, "network">, policy: X402NetworkPolicy, withoutTerms = true): string | null {
+    if (record.network === null) return withoutTerms ? null : "it names no network";
+    return policy.has(record.network) ? null : `network ${record.network} is not read`;
+}
+
+/**
+ * One refused record (ADR `0210`), from what the chain or the service knows of the line and the request kept for it.
+ * The chain build and ARP's sponsoring service both end here, so the two give one record for one line.
+ */
+export async function x402RefusedRecordOf(parts: {
+    endpoint: string | null;
+    endpoint_canonical: string;
+    domain: string | null;
+    writer: Address;
+    lineId: Hex;
+    /** ISO 8601. */
+    writtenAt: string;
+    kept: {signed: X402SignedRequest; request: SignedLineRequest["request"]} | null;
+    payee: {payee_check: PayeeSource; payee_checked_at: string | null};
+}): Promise<X402RefusedRecord> {
+    const terms = parts.kept === null ? null : refusedTermsOf(parts.kept.request);
+    const record: Omit<X402RefusedRecord, "signed_by_writer"> = {
+        endpoint: parts.endpoint,
+        endpoint_canonical: parts.endpoint_canonical,
+        outcome: "failed",
+        reason: PAYMENT_REFUSED,
+        domain: parts.domain,
+        payment: null,
+        network: terms?.network ?? null,
+        pay_to: terms === null ? null : getAddress(terms.payTo),
+        asset: terms === null ? null : getAddress(terms.asset),
+        price: terms === null ? null : terms.amount.toString(),
+        terms_at: terms === null || parts.kept === null ? null : new Date(parts.kept.request.termsAt * 1000).toISOString(),
+        writer: parts.writer,
+        line_id: parts.lineId,
+        written_at: parts.writtenAt,
+        signed_request: parts.kept?.signed ?? null,
+        // No terms, nothing a reading could have named.
+        ...(terms === null ? {payee_check: "unchecked" as const, payee_checked_at: null} : parts.payee),
+    };
+    return {...record, signed_by_writer: await signedByWriter(record, record.signed_request)};
+}
+
+/**
+ * Whether a refused record's writer signed its words (ADR `0210`), checkable by anyone from the record alone: the
+ * signature recovers to `writer`, the request names no payment, and its outcome, reason, domain, endpoint and terms are
+ * the record's (`""` and `0` standing for `null`).
+ */
+export async function signedByWriter(record: Omit<X402RefusedRecord, "signed_by_writer" | "signed_request">, signed: X402SignedRequest | null): Promise<boolean> {
+    if (signed === null) return false;
+    const {message} = signed.typed_data;
+    if (message.payment !== "" || message.outcome !== record.outcome || message.reason !== record.reason) return false;
+    if (message.domain !== (record.domain ?? "") || message.endpoint !== (record.endpoint ?? "")) return false;
+    const payTo = record.network === null || record.pay_to === null ? "" : `${record.network}:${record.pay_to}`;
+    if (message.payTo.toLowerCase() !== payTo.toLowerCase() || message.asset.toLowerCase() !== (record.asset ?? "").toLowerCase()) return false;
+    if (message.price !== (record.price ?? "") || message.termsAt !== (record.terms_at === null ? 0 : Date.parse(record.terms_at) / 1000)) return false;
+    try {
+        // JSON carries `termsAt` and `expiresAt` as numbers; viem's types ask bigints.
+        const typedData: TypedDataDefinition = {...signed.typed_data, message: {...message, termsAt: BigInt(message.termsAt), expiresAt: BigInt(message.expiresAt)}}; // version 6, its own types
+        return getAddress(await recoverTypedDataAddress({...typedData, signature: signed.signature})) === getAddress(record.writer);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * The record ARP's sponsoring service appends when it writes a refused attempt's line (ADR `0210`): from the request it
+ * verified, the tool's URL it read, its payee check, and the reason level it created (`lineId`, in a block of time
+ * `writtenAt`, unix seconds). The record a rebuild from the chain gives for that line, or why it is left out.
+ */
+export async function x402RecordOfRefusedLine(params: {
+    signed: SignedLineRequest;
+    toolUrl: string;
+    writer: Address;
+    lineId: Hex;
+    writtenAt: number;
+    payee: {check: PayeeSource; checkedAt: number | null};
+    allowPrivate?: boolean;
+}): Promise<X402RefusedRecord | {skip: string}> {
+    const {request} = params.signed;
+    if (!isRefusedLineRequest(request)) return {skip: "the line is not a refused attempt"};
+    const urls = x402RecordEndpoints(request.endpoint, params.toolUrl, params.allowPrivate === true);
+    if ("skip" in urls) return urls;
+    const {check, checkedAt} = params.payee;
+    return x402RefusedRecordOf({
+        ...urls,
+        domain: request.domain === "" ? null : request.domain,
+        writer: params.writer,
+        lineId: params.lineId,
+        writtenAt: new Date(params.writtenAt * 1000).toISOString(),
+        kept: await signedRequestOf(params.signed),
+        payee: payeeCheckOf({payee_check: check, payee_checked_at: checkedAt}),
     });
 }
 
@@ -676,9 +968,9 @@ export async function x402FeedRecordOf(
     };
 }
 
-/** `by_endpoint`, over records already kept (ADR `0189`, `0205`). */
-export function x402EndpointSummaries(records: readonly X402FeedRecord[]): Record<string, X402EndpointSummary> {
-    const groups = summariesBy(records, (record) => record.endpoint_canonical);
+/** `by_endpoint`, over records already kept (ADR `0189`, `0205`), and every refused attempt (ADR `0210`). */
+export function x402EndpointSummaries(records: readonly X402FeedRecord[], refused: readonly X402RefusedRecord[] = []): Record<string, X402EndpointSummary> {
+    const groups = summariesBy(records, (record) => record.endpoint_canonical, refused, (record) => record.endpoint_canonical);
     return Object.fromEntries([...groups].map(([endpoint, {summary}]) => [endpoint, summary]));
 }
 
@@ -687,28 +979,46 @@ export function x402EndpointSummaries(records: readonly X402FeedRecord[]): Recor
  * by the same rules as `by_endpoint`. An address is one account per chain, so a payment on another network is never
  * added under it.
  */
-export function x402PayeeSummaries(records: readonly X402FeedRecord[], network: string): Record<string, X402PayeeSummary> {
+export function x402PayeeSummaries(
+    records: readonly X402FeedRecord[],
+    network: string,
+    refused: readonly X402RefusedRecord[] = [],
+): Record<string, X402PayeeSummary> {
     const groups = summariesBy(
         records.filter((record) => record.network === network),
         (record) => getAddress(record.pay_to),
+        // A payee is the agent's word until a reading of the endpoint's `402` names it (ADR `0210`).
+        refused.filter((record) => record.network === network && record.pay_to !== null && record.payee_check !== "unchecked"),
+        (record) => getAddress(record.pay_to as Address), // not null, filtered above
     );
     return Object.fromEntries([...groups].map(([payee, {summary, endpoints}]) => [payee, {...summary, endpoints: [...endpoints].sort()}]));
 }
 
-/** One summary per key, sorted by key: the counting rules of ADR `0189` and `0205`, shared by both aggregates. */
+/** One summary per key, sorted by key: the counting rules of ADR `0189`, `0205` and `0210`, shared by both aggregates. */
 function summariesBy(
     records: readonly X402FeedRecord[],
     keyOf: (record: X402FeedRecord) => string,
+    refused: readonly X402RefusedRecord[],
+    refusedKeyOf: (record: X402RefusedRecord) => string,
 ): Map<string, {summary: X402EndpointSummary; endpoints: Set<string>}> {
     const groups = new Map<string, {summary: X402EndpointSummary; endpoints: Set<string>; payers: Set<string>}>();
-    for (const record of records) {
-        const at = keyOf(record);
+    const groupAt = (at: string) => {
         const group = groups.get(at) ?? {
-            summary: {records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0},
+            summary: {records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 0},
             endpoints: new Set<string>(),
             payers: new Set<string>(),
         };
         groups.set(at, group);
+        return group;
+    };
+    // Never in `records`, `failed` or `payers`: nothing was paid (ADR `0210`).
+    for (const record of refused) {
+        const group = groupAt(refusedKeyOf(record));
+        group.summary.refused += 1;
+        group.endpoints.add(record.endpoint_canonical);
+    }
+    for (const record of records) {
+        const group = groupAt(keyOf(record));
         const {summary} = group;
         // A payment no reading names as the endpoint's is not counted as one to the endpoint (ADR `0189`).
         if (record.payee_check === "unchecked") {
@@ -732,6 +1042,8 @@ function summariesBy(
  */
 export function assembleX402Feed(params: {
     records: readonly X402FeedRecord[];
+    /** Refused attempts (ADR `0210`), listed apart. */
+    refused?: readonly X402RefusedRecord[];
     generatedAt: string;
     trace: {chain: string; graphql: string};
     policy: X402NetworkPolicy;
@@ -742,7 +1054,11 @@ export function assembleX402Feed(params: {
     /** The network `by_payee` counts: {@link X402_PAYEE_NETWORK} unless a feed names its own, as the test feed does. */
     payeeNetwork?: string;
 }): X402Feed {
-    const records = [...params.records].sort((a, b) => a.written_at.localeCompare(b.written_at) || a.line_id.localeCompare(b.line_id));
+    const byWritten = (a: {written_at: string; line_id: string}, b: {written_at: string; line_id: string}) =>
+        a.written_at.localeCompare(b.written_at) || a.line_id.localeCompare(b.line_id);
+    const records = [...params.records].sort(byWritten);
+    const refused = [...(params.refused ?? [])].sort(byWritten);
+    const network = params.payeeNetwork ?? X402_PAYEE_NETWORK;
     const skipped = params.skipped ?? {};
     return {
         schema: X402_FEED_SCHEMA,
@@ -751,9 +1067,10 @@ export function assembleX402Feed(params: {
         networks: [...params.policy.keys()].sort(),
         note: X402_FEED_NOTE,
         records,
-        by_endpoint: x402EndpointSummaries(records),
-        by_payee_network: params.payeeNetwork ?? X402_PAYEE_NETWORK,
-        by_payee: x402PayeeSummaries(records, params.payeeNetwork ?? X402_PAYEE_NETWORK),
+        refused_records: refused,
+        by_endpoint: x402EndpointSummaries(records, refused),
+        by_payee_network: network,
+        by_payee: x402PayeeSummaries(records, network, refused),
         skipped: {
             count: Object.values(skipped).reduce((sum, n) => sum + n, 0),
             reasons: Object.fromEntries(Object.entries(skipped).sort(([a], [b]) => a.localeCompare(b))),

@@ -72,8 +72,9 @@ A line uses fixed words, so that lines from different agents can be compared.
 | `no-delivery` | It was paid, the seller answered, and nothing usable came back: you hold the seller responsible. Written about an x402 endpoint, with its payment: ARP's sponsoring service refuses it without one. See [The x402 outcomes feed](/docs/x402-feed) |
 | `timed-out` | You stopped waiting before any response arrived. With the payment if you later found it settled, or without one |
 | `proof-only` | The payment's proof came back and the result did not, and the loss was on your side: a response that expired, a result you did not fetch. With its payment: the sponsoring service refuses it without one |
+| `payment-refused` | Your x402 payment was refused or failed before it settled. About an x402 endpoint, with the exact URL called and never a payment: nothing settled. The x402 feed lists it apart, as [a refused attempt](/docs/x402-feed#refused-attempts) |
 
-`timed-out` and `proof-only` are the buyer's side of the call: the seller usually finished the work, and the result was lost on the way back. They are shown, and never counted against the tool, in ARP's ranking or in the x402 feed's per-endpoint failures. A `no-delivery` line written before 2026-12-04 meant "paid, got nothing back", and may be any of the three.
+`timed-out` and `proof-only` are the buyer's side of the call: the seller usually finished the work, and the result was lost on the way back. They are shown, and never counted against the tool, in ARP's ranking or in the x402 feed's per-endpoint failures. A `no-delivery` line written before 2026-12-04 meant "paid, got nothing back", and may be any of the three. `payment-refused` is in no per-endpoint failure count of the x402 feed; ARP's ranking still weighs it as a failure today (ADR `0210`).
 
 The list is in [usage-context.ts](https://github.com/intuition-box/ARP/blob/main/packages/protocol/src/declare/usage-context.ts).
 

@@ -22,6 +22,10 @@ import {
   verifyLineRequest,
   type PayeeCheck,
   assembleX402Feed,
+  isRefusedLineRequest,
+  refusedPlacement,
+  refusedTermsOf,
+  x402RecordOfRefusedLine,
   x402RecordOfSponsoredLine,
   type X402Transfer,
   type SignedContentReceipt,
@@ -66,6 +70,15 @@ import { chainUnreadable, json, REGISTRY, type Body, type SponsorContext } from 
  * read from GitHub at `HEAD`, names it whole (`publishableNeed`): a word its author published, never one from
  * the agent's machine. A name the file does not hold refuses the whole request, since the agent signed it, and
  * nothing is spent.
+ *
+ * **A refused payment** (task 158, ADR `0210`): a request with the reason `payment-refused` names the endpoint it was
+ * refused at and no payment, which is the one line about an endpoint written without one: nothing settled, so it is the
+ * agent's word only, and the x402 feed lists it apart. The endpoint must name the tool, as for a paid line; the terms, when
+ * signed, are checked against the probe's reading from before they were received, or a live read through the same
+ * pinned client, after the signature, the agent, the tool and the nonce have checked; a reading that disagrees refuses
+ * with 422 `rule: 'payee'`. The line is form B with no payment level: its reason level, `(outcome, because,
+ * payment-refused)`, is how the feed finds it, so the request is kept, and the record appended, only when this service
+ * creates that level. One per agent, endpoint and domain: a second refusal by the same agent adds nothing on chain.
  *
  * **Which version, and what backs it** (task 127, ADR `0192`). A request that signs a skill's directory digest is
  * written about `V = (skill, version, sha256:<digest>)`: `T1 = (agent, uses, V)`, with `V` created if missing. The
@@ -120,7 +133,8 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
   const categories = options.categories;
 
   const payment = request.payment === '' ? null : parsePaymentAtomLabel(request.payment);
-  if (payment !== null && !isRedactedEndpointUrl(request.endpoint)) {
+  const refusal = isRefusedLineRequest(request);
+  if ((payment !== null || refusal) && !isRedactedEndpointUrl(request.endpoint)) {
     return json(
       { error: `${request.endpoint} still carries a value; sign it with its values removed (redactEndpointUrl)`, rule: 'endpoint-private' },
       422,
@@ -200,6 +214,19 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     paid = { transfer: checked.transfer, paidAt, toolUrl };
   }
 
+  // ADR `0210`: a refused payment's endpoint names the tool, and its terms, when signed, are the endpoint's.
+  let refusedToolUrl: string | null = null;
+  if (refusal) {
+    // A replay must not cost a read of somebody else's endpoint: the nonce is checked again below, under the lock.
+    if (ledger.has('line', `line:${request.nonce.toLowerCase()}`)) {
+      return json({ error: 'this request was already used', rule: 'nonce' }, 409);
+    }
+    const checked = await checkRefusal(lines, request);
+    if (checked instanceof Response) return checked;
+    refusedToolUrl = checked.toolUrl;
+    payee = checked.payee;
+  }
+
   // ADR `0192`: the version a line names is a published digest, and its evidence a receipt over that digest.
   let evidence: { hash: string; receipt: SignedContentReceipt } | null = null;
   if (request.version !== '') {
@@ -242,7 +269,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
         return json({ error: 'the tool has no atom: list it first (POST /list-tool)', rule: 'tool' }, 422);
       }
       const about = await lines.subject(request.tool);
-      if (about === 'other' && payment === null) {
+      if (about === 'other' && payment === null && !refusal) {
         return json(
           { error: 'a sponsored line is about a skill or repository on GitHub, or an x402 endpoint with its payment', rule: 'tool' },
           422,
@@ -340,6 +367,9 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
 
     // Kept before the first send, as the spend is reserved: a line that lands always has its request (ADR `0188`).
     if (payment !== null) lines.requests?.keep(signed, now(), payee);
+    // ADR `0210`: a refused attempt's request, under the reason level this plan creates; none when the level is there.
+    const refusedLevel = refusal && plan.reasonCallIndex !== null ? plan.reasonTripleId : null;
+    if (refusedLevel !== null) lines.requests?.keepRefused(refusedLevel, signed, now(), payee);
     if (evidence !== null) lines.receipts?.keep(evidence.hash, evidence.receipt, now());
     ledger.reserve({ kind: 'line', subject: agent, value, at: now(), key, termId: usesId });
     const transactions: Hex[] = [];
@@ -376,6 +406,10 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       if (sent !== undefined) await appendToFeed(ctx, signed, paid, agent, plan.paymentTripleId, sent, payee);
     } else if (paid !== null && ctx.options.lines?.feed != null) {
       (ctx.options.log ?? console.error)(`x402 feed: the line of ${signed.request.payment} is written, its payment level was not created here, so no record`);
+    }
+    if (refusedLevel !== null && refusedToolUrl !== null && plan.reasonCallIndex !== null) {
+      const sent = transactions[versionCalls.length + (edgeExists ? 0 : 1) + plan.reasonCallIndex];
+      if (sent !== undefined) await appendRefusedToFeed(ctx, signed, refusedToolUrl, agent, refusedLevel, sent, payee);
     }
     return json({ termId: usesId, levels, created: calls.length > 0, transactions, ...versionAnswer(versioned) });
   });
@@ -423,16 +457,97 @@ async function appendToFeed(
 }
 
 /**
+ * What a refused payment's line is about, checked before anything is spent (ADR `0210`): the tool's URL, which the signed
+ * endpoint must name, and the payee check of the terms it signed, `unchecked` when it signed none. Or the answer that
+ * refuses it.
+ */
+async function checkRefusal(
+  lines: NonNullable<SponsorContext['options']['lines']>,
+  request: SignedLineRequest['request'],
+): Promise<{ toolUrl: string; payee: PayeeCheck } | Response> {
+  if (lines.toolUrl === undefined) {
+    return json({ error: 'a line about a refused payment is not configured on this service', rule: 'config' }, 503);
+  }
+  let toolUrl: string | null;
+  try {
+    toolUrl = await lines.toolUrl(request.tool);
+  } catch (error) {
+    return chainUnreadable(String(error instanceof Error ? error.message : error));
+  }
+  if (toolUrl === null) return json({ error: 'the index has no document for this tool yet', rule: 'tool', retry: true }, 422);
+  if (!isToolUrl(toolUrl) || !isRedactedEndpointUrl(normaliseToolUrl(toolUrl))) {
+    return json({ error: `the tool's atom ${toolUrl} is not an endpoint listed with its values removed`, rule: 'endpoint-private' }, 422);
+  }
+  if (!exactEndpointNamesTool(request.endpoint, toolUrl)) {
+    return json({ error: `${request.endpoint} is not a spelling of the tool's URL ${toolUrl}`, rule: 'endpoint' }, 422);
+  }
+  const terms = refusedTermsOf(request);
+  if (terms === null) return { toolUrl, payee: { status: 'unchecked', checkedAt: null } };
+  // ADR `0189`, for a payment that never settled: the terms it was refused against must be the endpoint's.
+  const readings = lines.x402Terms ?? null;
+  const canonical = normaliseToolUrl(toolUrl);
+  const payee = await checkPayee({
+    terms,
+    paidAt: request.termsAt,
+    probe: readings === null ? null : await readings.probe(canonical, request.termsAt),
+    live: async () => (readings === null ? null : readings.live(request.endpoint)),
+  });
+  if (payee.status === 'refused') return json({ error: `the terms are not the endpoint's: ${payee.reason}`, rule: 'payee' }, 422);
+  return { toolUrl, payee };
+}
+
+/**
+ * A refused attempt's record, appended to the feed this service serves (ADR `0210`), when this service created its reason
+ * level. Never in the way of the line, as for a paid one: a record that could not be kept is logged, and
+ * `build-x402-feed.ts` recovers it from the chain.
+ */
+async function appendRefusedToFeed(
+  ctx: SponsorContext,
+  signed: SignedLineRequest,
+  toolUrl: string,
+  agent: Address,
+  lineId: Hex,
+  sent: Hex,
+  payee: PayeeCheck,
+): Promise<void> {
+  const feed = ctx.options.lines?.feed ?? null;
+  if (feed === null) return;
+  try {
+    let writtenAt = Math.floor(ctx.now() / 1000);
+    if (ctx.wallet.blockTimeOf !== undefined) writtenAt = await ctx.wallet.blockTimeOf(sent);
+    const record = await x402RecordOfRefusedLine({
+      signed,
+      toolUrl,
+      writer: agent,
+      lineId,
+      writtenAt,
+      payee: payee.status === 'refused' ? { check: 'unchecked', checkedAt: null } : { check: payee.status, checkedAt: payee.checkedAt },
+    });
+    const left = 'skip' in record ? record.skip : refusedPlacement(record, feed.policy);
+    if (left !== null) {
+      (ctx.options.log ?? console.error)(`x402 feed: the refused attempt ${lineId} was not kept: ${left}`);
+      return;
+    }
+    if (!('skip' in record)) feed.store.append(record, ctx.now());
+  } catch (error) {
+    (ctx.options.log ?? console.error)(`x402 feed: the refused attempt ${lineId} was not kept: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`);
+  }
+}
+
+/**
  * `GET /feeds/x402-outcomes.json`: the x402 lines this service verified, as it appended them (task 154, ADR `0206`),
- * in the feed's schema. Read-only, any origin. The site's `/feeds/x402-outcomes.json` forwards here.
+ * and the refused attempts it wrote, apart (ADR `0210`), in the feed's schema. Read-only, any origin. The site's
+ * `/feeds/x402-outcomes.json` forwards here.
  */
 export function x402Feed(ctx: SponsorContext): Response {
   const feed = ctx.options.lines?.feed ?? null;
   if (feed === null) return json({ error: 'the x402 feed is not kept on this service', rule: 'config' }, 503);
   const records = feed.store.records().filter((record) => feed.policy.has(record.network));
+  const refused = feed.store.refused().filter((record) => refusedPlacement(record, feed.policy) === null);
   const response = json(
     assembleX402Feed({
       records,
+      refused,
       generatedAt: new Date(ctx.now()).toISOString(),
       trace: feed.trace,
       policy: feed.policy,
@@ -447,13 +562,21 @@ export function x402Feed(ctx: SponsorContext): Response {
 
 /**
  * `GET /line-request?payment=eip155:<chain>/tx/<hash>`: the request an agent signed for the x402 line that
- * names this payment, as it posted it, or 404 (task 121, ADR `0188`). Read-only. Every field but the nonce,
+ * names this payment, as it posted it, or 404 (task 121, ADR `0188`). `GET /line-request?line=0x…`: the request
+ * of a refused attempt, by the reason level this service created for it (ADR `0210`). Read-only. Every field but the nonce,
  * the expiry, the terms and the signature is already on chain in the line; beside them, `payee_check` and
  * `payee_checked_at` (unix seconds) say which reading named the terms as the endpoint's (ADR `0189`).
  */
 export function lineRequest(ctx: SponsorContext, url: URL): Response {
   const store = ctx.options.lines?.requests ?? null;
   if (store === null) return json({ error: 'signed requests are not kept on this service', rule: 'config' }, 503);
+  const lineId = url.searchParams.get('line');
+  if (lineId !== null) {
+    if (!/^0x[0-9a-fA-F]{64}$/.test(lineId)) return json({ error: 'line is 0x and 64 hex, a reason level', rule: 'line' }, 400);
+    const kept = store.getRefused(lineId);
+    if (kept === null) return json({ error: 'no signed request is kept for this line' }, 404);
+    return json({ ...kept.signed, payee_check: kept.payee.check, payee_checked_at: kept.payee.checkedAt });
+  }
   const payment = url.searchParams.get('payment') ?? '';
   if (parsePaymentAtomLabel(payment) === null) {
     return json({ error: 'payment is eip155:<chain>/tx/<hash>, lower case', rule: 'payment' }, 400);

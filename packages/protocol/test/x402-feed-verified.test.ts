@@ -1,4 +1,4 @@
-import {X402_LEVELS_BY_ID_QUERY, X402_PAYMENT_LEVELS_QUERY, X402_REASONS_QUERY, type GraphqlTransport} from "@arp-protocol/graphql";
+import {X402_LEVELS_BY_ID_QUERY, X402_PAYMENT_LEVELS_QUERY, X402_REASONS_QUERY, X402_REFUSED_LEVELS_QUERY, type GraphqlTransport} from "@arp-protocol/graphql";
 import {getAddress, keccak256, pad, stringToBytes, type Hex} from "viem";
 import {privateKeyToAccount} from "viem/accounts";
 import {describe, expect, it} from "vitest";
@@ -9,9 +9,11 @@ import {
     assembleX402Feed,
     buildX402Feed,
     x402RecordEndpoints,
+    x402RecordOfRefusedLine,
     x402RecordOfSponsoredLine,
     x402RecordReason,
     type X402FeedRecord,
+    type X402RefusedRecord,
 } from "../src/x402-feed.js";
 import {checkX402Payment, x402Policy} from "../src/x402-payment.js";
 import {FIXTURE, PAYER, PAY_TO, recordedReads, TX, type Fixture} from "./x402-fixture.js";
@@ -223,6 +225,146 @@ describe("the sponsoring service's feed and a rebuild from the chain (task 154, 
         expect(record).toEqual({skip: "the endpoint is a loopback or private address"});
         const named = await x402RecordOfSponsoredLine({signed: {...signed, request: {...signed.request, payment: ""}}, toolUrl: ENDPOINT, transfer, paidAt: 1, writer: AGENT.address, lineId: id(1) as Hex, writtenAt: 2, payee: {check: "unchecked", checkedAt: null}});
         expect(named).toEqual({skip: "the line names no payment"});
+    });
+});
+
+describe("a refused attempt, appended and rebuilt (task 158, ADR 0210)", () => {
+    const REFUSED_ATOM = id(6);
+    const REFUSED_TERMS = {payTo: `eip155:8453:${PAY_TO}`, asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", price: "20000", termsAt: 1_762_716_700};
+    const refusal = (over: Partial<LineRequest> = {}) => request({outcome: "failed", reason: "payment-refused", payment: "", ...REFUSED_TERMS, ...over});
+
+    /** One refused line as the service writes it: uses → in context of → failed → because payment-refused, no payment level. */
+    function chainRefused(base: number, req: LineRequest, creator = SPONSOR): Row[] {
+        return [
+            row(base + 1, base + 2, PRED.because, "payment-refused", creator, {object: {term_id: REFUSED_ATOM, label: "payment-refused", data: "payment-refused", value: null}}),
+            row(base + 2, base + 3, PRED.hasOutcome, "failed", SPONSOR),
+            row(base + 3, base + 4, PRED.inContextOf, req.domain, SPONSOR),
+            row(base + 4, null, PRED.uses, "weather", SPONSOR, {
+                subject: {term_id: id(base + 900), label: "Agent 13579:9"},
+                object: {term_id: id(base + 901), label: "weather", value: {thing: {url: ENDPOINT}}},
+            }),
+        ];
+    }
+
+    function refusedGraph(rows: Row[]): GraphqlTransport {
+        const paid = graph(rows);
+        return {
+            async request(query, variables) {
+                if (query === X402_REFUSED_LEVELS_QUERY) {
+                    const offset = Number(variables["offset"]);
+                    const found = rows.filter((r) => r.predicate_id === variables["because"] && r.object.term_id === variables["refused"]);
+                    return {triples: found.slice(offset, offset + Number(variables["limit"]))};
+                }
+                return paid.request(query, variables);
+            },
+        };
+    }
+
+    async function rebuiltRefused(rows: Row[], kept: Record<string, SignedLineRequest>, over: Partial<Parameters<typeof buildX402Feed>[0]> = {}) {
+        return buildX402Feed({
+            transport: refusedGraph(rows),
+            trace: TRACE,
+            predicates: PRED,
+            payers: [SPONSOR],
+            policy,
+            readsFor: () => recordedReads(PAID_BY_AGENT),
+            signedRequests: {
+                source: "https://sponsor.arp.intuition.box/line-request",
+                read: async () => null,
+                readRefused: async (lineId) => (kept[lineId] === undefined ? null : {...kept[lineId], payee_check: "probe", payee_checked_at: CHECKED_AT}),
+            },
+            verifiers: [SPONSOR],
+            refusedReason: REFUSED_ATOM,
+            generatedAt: "2026-12-05T00:00:00.000Z",
+            ...over,
+        });
+    }
+
+    const serviceFeed = (refused: X402RefusedRecord[]) =>
+        assembleX402Feed({
+            records: [],
+            refused,
+            generatedAt: "2026-12-05T00:00:00.000Z",
+            trace: TRACE,
+            policy,
+            signedRequestsFrom: "https://sponsor.arp.intuition.box/line-request",
+            verifiedBy: [SPONSOR],
+        });
+
+    async function appendedRefused(signed: SignedLineRequest, lineId: Hex, check: "probe" | "unchecked" = "probe"): Promise<X402RefusedRecord> {
+        const record = await x402RecordOfRefusedLine({
+            signed,
+            toolUrl: ENDPOINT,
+            writer: AGENT.address,
+            lineId,
+            writtenAt: WRITTEN_AT,
+            payee: check === "probe" ? {check, checkedAt: CHECKED_AT} : {check, checkedAt: null},
+        });
+        if ("skip" in record) throw new Error(record.skip);
+        return record;
+    }
+
+    it("gives the same refused record, by_endpoint and by_payee, counted in refused and nowhere else", async () => {
+        const signed = await signLineRequest(refusal(), 13579, AGENT);
+        const record = await appendedRefused(signed, id(1) as Hex);
+        const service = serviceFeed([record]);
+        const chain = await rebuiltRefused(chainRefused(0, signed.request), {[id(1)]: signed});
+        expect(chain.refused_records).toEqual(service.refused_records);
+        expect(chain.records).toEqual([]);
+        expect(chain.by_endpoint).toEqual(service.by_endpoint);
+        expect(chain.by_payee).toEqual(service.by_payee);
+        expect(chain.by_endpoint[ENDPOINT]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1});
+        expect(chain.by_payee[getAddress(PAY_TO)]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1, endpoints: [ENDPOINT]});
+        expect(record).toMatchObject({
+            endpoint: CALLED,
+            endpoint_canonical: ENDPOINT,
+            payment: null,
+            network: "eip155:8453",
+            pay_to: getAddress(PAY_TO),
+            price: "20000",
+            terms_at: new Date(REFUSED_TERMS.termsAt * 1000).toISOString(),
+            writer: AGENT.address,
+            signed_by_writer: true,
+            payee_check: "probe",
+        });
+    });
+
+    it("a refused attempt with no terms is listed by endpoint only, unchecked, and not in the test feed", async () => {
+        const signed = await signLineRequest(refusal({payTo: "", asset: "", price: "", termsAt: 0}), 13579, AGENT);
+        const record = await appendedRefused(signed, id(1) as Hex, "unchecked");
+        const chain = await rebuiltRefused(chainRefused(0, signed.request), {[id(1)]: signed});
+        expect(chain.refused_records).toEqual(serviceFeed([record]).refused_records);
+        expect(record).toMatchObject({network: null, pay_to: null, payee_check: "unchecked", signed_by_writer: true});
+        expect(chain.by_endpoint[ENDPOINT]?.refused).toBe(1);
+        expect(chain.by_payee).toEqual({});
+        const test = await rebuiltRefused(chainRefused(0, signed.request), {[id(1)]: signed}, {listRefusedWithoutTerms: false});
+        expect(test.refused_records).toEqual([]);
+        expect(test.skipped.reasons).toEqual({"refused attempt: it names no network": 1});
+    });
+
+    it("an unchecked payee is not counted by payee, and a network the feed does not read is left out", async () => {
+        const signed = await signLineRequest(refusal(), 13579, AGENT);
+        expect(serviceFeed([await appendedRefused(signed, id(1) as Hex, "unchecked")]).by_payee).toEqual({});
+        const sepolia = await signLineRequest(refusal({payTo: `eip155:84532:${PAY_TO}`}), 13579, AGENT);
+        const chain = await rebuiltRefused(chainRefused(0, sepolia.request), {[id(1)]: sepolia});
+        expect(chain.refused_records).toEqual([]);
+        expect(chain.skipped.reasons).toEqual({"refused attempt: network eip155:84532 is not read": 1});
+    });
+
+    it("leaves out a reason level anyone else created, one not on a failure, and ignores a request another wallet signed", async () => {
+        const signed = await signLineRequest(refusal(), 13579, AGENT);
+        const theirs = await rebuiltRefused(chainRefused(0, signed.request, STRANGER), {[id(1)]: signed});
+        expect(theirs.refused_records).toEqual([]);
+        expect(theirs.skipped.reasons).toEqual({"refused attempt: the reason level was not written by ARP's sponsoring service": 1});
+        const worked = chainRefused(0, signed.request).map((r) => (r.predicate_id === PRED.hasOutcome ? {...r, object: {...r.object, label: "worked"}} : r));
+        expect((await rebuiltRefused(worked, {})).skipped.reasons).toEqual({"refused attempt: the reason is not on a failure": 1});
+        const stranger = privateKeyToAccount(`0x${"69".repeat(32)}`);
+        const notTheirs = await signLineRequest(refusal({agent: stranger.address}), 13579, stranger);
+        const chain = await rebuiltRefused(chainRefused(0, signed.request), {[id(1)]: notTheirs});
+        expect(chain.refused_records[0]).toMatchObject({endpoint: null, network: null, signed_request: null, signed_by_writer: false, payee_check: "unchecked"});
+        expect(await x402RecordOfRefusedLine({signed: await signLineRequest(request(), 13579, AGENT), toolUrl: ENDPOINT, writer: AGENT.address, lineId: id(1) as Hex, writtenAt: 1, payee: {check: "unchecked", checkedAt: null}})).toEqual({
+            skip: "the line is not a refused attempt",
+        });
     });
 });
 

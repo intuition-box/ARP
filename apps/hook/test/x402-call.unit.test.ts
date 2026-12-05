@@ -165,3 +165,48 @@ describe('onStopX402, in process', () => {
     expect(() => onStopX402('s1', `arp-x402: ${TX} worked`, NOW)).not.toThrow();
   });
 });
+
+describe('a refused payment (task 158, ADR 0210)', () => {
+  const refusal = { success: false, network: 'base', errorReason: 'insufficient_funds', payer: PAYER };
+
+  test('is kept with its terms on the network the refusal names, and proposed under its call id', () => {
+    const text = `${JSON.stringify({ x402Version: 2, resource: { url: 'https://api.example.com/q?k=v' }, accepts })} ${JSON.stringify(refusal)}`;
+    const proposal = record({ tool_name: 'mcp__api__q', tool_use_id: 'toolu_01ABC', tool_input: {}, tool_response: { isError: true, content: [{ type: 'text', text }] } });
+    const [row] = calls();
+    expect(row?.outcome).toBe('payment_refused');
+    expect(row?.settlement).toBeNull();
+    expect(row?.endpoint).toBe('https://api.example.com/q?k=');
+    expect(row?.terms).toMatchObject({ payTo: PAY_TO, asset: USDC, price: '1000', network: 'eip155:8453', from: 'same-call' });
+    expect(proposal).toContain('arp-x402: toolu_01ABC refused');
+    expect(proposal).toContain('arp-x402: toolu_01ABC no');
+    expect(proposal).toContain('no payment backs it');
+    expect(proposal).toContain(shareQuestionForX402());
+  });
+
+  test('takes the terms of the 402 before it, on its only network, and names none when the 402 offered two networks', () => {
+    const required = JSON.stringify({ x402Version: 2, accepts });
+    record({ tool_name: 'mcp__api__q', tool_use_id: 'toolu_a', tool_input: { url: 'https://api.example.com/e' }, tool_response: { isError: true, content: [{ type: 'text', text: required }] } });
+    record({ tool_name: 'mcp__api__q', tool_use_id: 'toolu_b', tool_input: { url: 'https://api.example.com/e' }, tool_response: { isError: true, content: [{ type: 'text', text: 'payment rejected' }] } });
+    expect(calls().map((one) => one.outcome)).toEqual(['payment_required', 'payment_refused']);
+    expect(calls()[1]?.terms).toMatchObject({ payTo: PAY_TO, from: 'earlier-402', network: 'eip155:8453' });
+    const two = JSON.stringify({ x402Version: 2, accepts: [...accepts, { ...accepts[0], network: 'eip155:84532' }] });
+    record({ tool_name: 'mcp__api__r', tool_use_id: 'toolu_c', tool_input: {}, tool_response: { isError: true, content: [{ type: 'text', text: `${two} payment failed` }] } });
+    expect(calls()[2]?.terms).toBeNull();
+    expect(calls()[2]?.termsMissing).toBe('the 402 offered 2 networks and the refusal named none');
+  });
+
+  test('reads the refusal network from a payload object, and proposes nothing without a call id', () => {
+    const proposal = record({ tool_name: 'mcp__api__q', tool_input: {}, tool_response: { isError: true, payment: refusal, x402Version: 2, accepts } });
+    expect(calls()[0]?.terms).toMatchObject({ network: 'eip155:8453' });
+    expect(proposal).toBeNull();
+  });
+
+  test('under sharing off, says how to write it by hand; the answer is kept under refused:<id>', () => {
+    mkdirSync(join(dir, 'home'), { recursive: true });
+    writeFileSync(home('sharing.json'), JSON.stringify({ on: false }));
+    const proposal = record({ tool_name: 'mcp__api__q', tool_use_id: 'toolu_01ABC', tool_input: {}, tool_response: { isError: true, content: [{ type: 'text', text: 'insufficient funds' }] } });
+    expect(proposal).toContain('arp line --x402 toolu_01ABC');
+    onStopX402('s1', 'arp-x402: toolu_01ABC failed no-delivery\narp-x402: toolu_01ABC refused', NOW);
+    expect(answers().map((one) => [one.tx, one.answer])).toEqual([['refused:toolu_01abc', 'refused']]);
+  });
+});

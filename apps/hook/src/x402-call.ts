@@ -14,6 +14,11 @@
  * the same endpoint just before (`termsForPaidCall`). When neither is there the row says why, and `arp share send`
  * reads them from the payment itself (`apps/mcp/src/line.ts`, `x402LineInput`).
  *
+ * **A refused payment** (task 158, ADR `0210`) is proposed the same way, known by the call's own id: `arp-x402: <id>
+ * refused|no`. Its terms carry their network, the one the refusal names or the `402`'s only one (`termsForRefusedCall`);
+ * nothing else names it, and there is no payment to read them from. Without terms the line names none. The hook never
+ * blocks: it records and proposes after the call.
+ *
  * **No network.** Nothing here reads a chain or an endpoint: the row is what the payload showed, and the response
  * itself is never kept. The tool's content is read to find the `402`, its URL and the settlement, then dropped.
  */
@@ -27,6 +32,8 @@ import {
   parseX402Answers,
   parseX402Calls,
   termsForPaidCall,
+  termsForRefusedCall,
+  x402CallKey,
   X402_CALL_OUTCOMES,
   X402_PAID_OUTCOMES,
   x402AnswersIn,
@@ -36,7 +43,7 @@ import {
   x402ProposalText,
   type X402Sharing,
 } from '../../../packages/protocol/src/x402-local.ts';
-import { x402OffersOfRequired } from '../../../packages/protocol/src/x402-terms.ts';
+import { x402NetworkOf, x402OffersOfRequired } from '../../../packages/protocol/src/x402-terms.ts';
 
 import { appendOwn } from './append.ts';
 import { type Classified, settlementOf } from './classify.ts';
@@ -161,6 +168,29 @@ function endpointOf(url: string | null): string | null {
   }
 }
 
+/**
+ * The network a refusal names, as x402's `SettleResponse` with `success: false` does, CAIP-2, or `null`. Read from the
+ * payload as an object, or as JSON in its text.
+ */
+export function refusedNetworkOf(call: ToolCall): string | null {
+  const unsettled = (value: unknown): string | null =>
+    isRecord(value) && value['success'] === false && typeof value['network'] === 'string' ? x402NetworkOf(value['network']) : null;
+  let found: string | null = null;
+  const visit = (value: unknown, depth: number) => {
+    if (found !== null || depth > 4) return;
+    if (typeof value === 'string') {
+      if (value.includes('"success"')) for (const object of objectsIn(value.slice(0, 64_000))) visit(parsedJson(object), depth + 1);
+      return;
+    }
+    found = unsettled(value);
+    const items = Array.isArray(value) ? value : isRecord(value) ? Object.values(value) : [];
+    for (const item of items) visit(item, depth + 1);
+  };
+  visit(call.response, 0);
+  if (call.error !== null) visit(call.error, 0);
+  return found;
+}
+
 function readIfThere(path: string): string {
   return existsSync(path) ? readFileSync(path, 'utf8') : '';
 }
@@ -187,6 +217,19 @@ export function x402RowOf(
   const settlement = X402_PAID_OUTCOMES.has(classified.outcome) ? settlementOf(call) : null;
   let terms: X402CallRow['terms'] = null;
   let termsMissing: string | null = null;
+  if (classified.outcome === 'payment_refused') {
+    const found = termsForRefusedCall({
+      offers,
+      refusedOn: refusedNetworkOf(call),
+      startedAt,
+      earlier,
+      session: call.session,
+      endpoint,
+      now: nowSeconds,
+    });
+    if ('terms' in found) terms = found.terms;
+    else termsMissing = found.missing;
+  }
   if (settlement !== null) {
     const found = termsForPaidCall({
       offers,
@@ -220,15 +263,15 @@ export function x402RowOf(
 function sharingFor(home: string, row: X402CallRow, now: Date): { sharing: X402Sharing; question: string | null } {
   const path = join(home, 'sharing.json');
   if (existsSync(path)) return { sharing: sharingChoiceOf(readFileSync(path, 'utf8'))?.on === true ? 'always' : 'off', question: null };
-  const tx = row.settlement?.transaction;
-  if (row.session !== null && tx !== undefined && offerShareX402(row.session, tx, now)) {
+  const tx = x402CallKey(row);
+  if (row.session !== null && tx !== null && offerShareX402(row.session, tx, now)) {
     return { sharing: 'undecided', question: shareQuestionForX402() };
   }
   return { sharing: 'off', question: null };
 }
 
 /**
- * Keeps an x402 call in `x402-calls.jsonl`, and for a paid one returns the proposal for the model, or `null`.
+ * Keeps an x402 call in `x402-calls.jsonl`, and for a paid or refused one returns the proposal for the model, or `null`.
  * Never throws: a record not kept must not stop a session.
  */
 export function recordX402Call(call: ToolCall, classified: Classified, now: Date = new Date()): string | null {
@@ -240,7 +283,7 @@ export function recordX402Call(call: ToolCall, classified: Classified, now: Date
     if (row === null) return null;
     mkdirSync(home, { recursive: true });
     appendOwn(path, `${JSON.stringify(row)}\n`);
-    if (row.settlement === null) return null;
+    if (x402CallKey(row) === null) return null;
     const { sharing, question } = sharingFor(home, row, now);
     return x402ProposalText(row, sharing, question);
   } catch {
@@ -249,8 +292,8 @@ export function recordX402Call(call: ToolCall, classified: Classified, now: Date
 }
 
 /**
- * `onStop` in `worked.ts`: the `arp-x402:` lines in the last message, for the paid calls of this session not yet
- * answered, into `x402-answers.jsonl`. A `no` is kept even after another answer: it withdraws the line.
+ * `onStop` in `worked.ts`: the `arp-x402:` lines in the last message, for the paid and refused calls of this session not
+ * yet answered, into `x402-answers.jsonl`. A `no` is kept even after another answer: it withdraws the line.
  */
 export function onStopX402(session: string, last: string, now: Date = new Date()): void {
   try {
@@ -261,7 +304,8 @@ export function onStopX402(session: string, last: string, now: Date = new Date()
     const answered = new Set(answers.filter((one) => one.answer !== 'no').map((one) => one.tx));
     const proposed = new Map<string, X402CallOutcome>();
     for (const row of calls) {
-      if (row.session === session && row.settlement !== null) proposed.set(row.settlement.transaction, row.outcome);
+      const key = x402CallKey(row);
+      if (row.session === session && key !== null) proposed.set(key, row.outcome);
     }
     for (const [tx, word] of x402AnswersIn(last, proposed)) {
       if (word.answer !== 'no' && answered.has(tx)) continue;

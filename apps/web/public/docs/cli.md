@@ -64,10 +64,10 @@ The runtime hook. It reads one tool-call payload on stdin, appends at most one l
 | `.arp/searches.jsonl` (next to it) | The searches made with `arp_pulse` |
 | `~/.arp/failures.jsonl` | A skill's failure: the skill, its source, the domain and a closed reason. Never the command or its output |
 | `~/.arp/asked.jsonl`, `~/.arp/outcomes.jsonl` | The skills it asked about when they loaded, and on `Stop` the model's closing line, `worked`, `failed` or `unsure`. Never the model's message |
-| `~/.arp/share-question.json`, `~/.arp/share-once.jsonl`, `~/.arp/sharing.json` | While sharing is undecided, the one question it puts at the first skills install, skill use or paid x402 call, and on `Stop` the answer line, `arp-share: once`, `always` or `no` ([Sharing](/docs/local-memory#sharing)) |
-| `~/.arp/x402-calls.jsonl`, `~/.arp/x402-answers.jsonl` | Each x402 call an MCP tool or a shell command made: the URL with its values removed, the outcome, and for a paid one the settlement's network, transaction and payer and the `402`'s terms when the call showed them. On `Stop`, the agent's line about a paid call, `arp-x402: <tx> worked`, `failed <reason>` or `no`. Never the response ([Try x402](/docs/try-x402)) |
+| `~/.arp/share-question.json`, `~/.arp/share-once.jsonl`, `~/.arp/sharing.json` | While sharing is undecided, the one question it puts at the first skills install, skill use or paid or refused x402 call, and on `Stop` the answer line, `arp-share: once`, `always` or `no` ([Sharing](/docs/local-memory#sharing)) |
+| `~/.arp/x402-calls.jsonl`, `~/.arp/x402-answers.jsonl` | Each x402 call an MCP tool or a shell command made: the URL with its values removed, the outcome, and for a paid one the settlement's network, transaction and payer and the `402`'s terms when the call showed them. For a refused payment, the tool call's id. On `Stop`, the agent's line about a paid call, `arp-x402: <tx> worked`, `failed <reason>` or `no`, or about a refused one, `arp-x402: <call id> refused` or `no`. Never the response ([Try x402](/docs/try-x402)) |
 
-After a paid x402 call, it hands the agent the line it could write, with what would be public and the wallet that paid; the sharing choice decides whether it is sent. MCP calls are waited on for that, so the proposal reaches the same reply; a shell command's reaches the next one.
+After a paid x402 call, it hands the agent the line it could write, with what would be public and the wallet that paid; after a payment refused before it settled, the line that says so, with no payment behind it. The sharing choice decides whether either is sent, and the hook never stops a call. MCP calls are waited on for that, so the proposal reaches the same reply; a shell command's reaches the next one.
 
 On `SessionEnd`, with sharing on or a "yes, this once" from that session, it starts `arp share send --auto` detached and returns. `ARP_SHARE_AUTO=off` stops the question and that send.
 
@@ -85,7 +85,7 @@ arp backfill
 
 ### arp share
 
-Say what would be public from your local failure memory, the model's `worked` answers and the paid x402 calls the agent answered for, what stays on this machine, and when and how sharing was chosen. A paid call is listed with the wallet that paid it, which becomes public with its line. Sharing is off until you turn it on, or answer "always" or "yes, this once" to the hook's one question.
+Say what would be public from your local failure memory, the model's `worked` answers and the paid and refused x402 calls the agent answered for, what stays on this machine, and when and how sharing was chosen. A paid call is listed with the wallet that paid it, which becomes public with its line. Sharing is off until you turn it on, or answer "always" or "yes, this once" to the hook's one question.
 
 ```bash
 arp share              # show what would be public, and what stays here
@@ -123,16 +123,16 @@ arp line --tool https://api.example.com/x402/weather --outcome failed --reason n
 | `--domain <category>` | no | A category that already exists, or a new one with `--parent` and `--why` |
 | `--parent <category>` | only for a new `--domain` | The existing category it goes under |
 | `--why <text>` | with `--parent` | Why no existing category fits. Kept with the category |
-| `--reason` | no, only with `--outcome failed` | `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool`, `no-delivery` and `proof-only` (only with `--payment-tx`), `timed-out` (with or without it) |
+| `--reason` | no, only with `--outcome failed` | `missing-key`, `missing-program`, `missing-file`, `not-the-right-tool`, `no-delivery` and `proof-only` (only with `--payment-tx`), `timed-out` (with or without it), `payment-refused` (never with it: an x402 payment refused before it settled, with `--tool` the exact URL called and, when the `402` was seen, `--network` and the four terms it was refused against) |
 | `--payment-tx <hash>` | with `--network` | The transaction that settled an x402 payment. Read on its network before anything is signed; nothing is signed there |
-| `--network <caip2>` | with `--payment-tx` | `eip155:8453` (Base) |
+| `--network <caip2>` | with `--payment-tx`, or with `--reason payment-refused` and its terms | `eip155:8453` (Base); for a refused payment, the network its `402` named |
 | `--pay-to <address>` | with `--payment-tx` | The `payTo` of the endpoint's `402` you paid against |
 | `--asset <address>` | with `--payment-tx` | Its `asset` |
 | `--price <units>` | with `--payment-tx` | Its `amount`, in the asset's smallest unit: `20000` is 0.02 USDC |
 | `--terms-at <time>` | with `--payment-tx` | When that `402` came: unix seconds or ISO 8601 |
 | `--skill-dir <path>` | no, a skill's URL only | The directory the skill ran from. The line names that version of its files, `(skill, version, sha256:<digest>)`, and is backed by a receipt from ARP's content server over the same files when `~/.arp/receipts.jsonl` holds one. A digest that is not the skill's at `HEAD`, nor a receipt's, is dropped and the line written without a version |
 
-`--x402 <transaction>` writes the line about a paid call the hook kept, every field filled from it: the URL with its values removed, the network and transaction, the `402`'s terms, and the outcome the agent gave. `--outcome`, `--reason`, `--domain` and `--tool` override it. When the hook saw no `402`, the terms are the payment's one transfer, received when the call started; the sponsoring service still checks them against the endpoint's own `402`. The person asked for it by hand, so no sharing choice is read.
+`--x402 <transaction>` writes the line about a paid call the hook kept, every field filled from it: the URL with its values removed, the network and transaction, the `402`'s terms, and the outcome the agent gave. `--outcome`, `--reason`, `--domain` and `--tool` override it. When the hook saw no `402`, the terms are the payment's one transfer, received when the call started; the sponsoring service still checks them against the endpoint's own `402`. `--x402 <call id>` writes the line about a refused payment the hook kept: failed, `payment-refused`, the URL, the `402`'s terms when seen, and no payment. The person asked for it by hand, so no sharing choice is read.
 
 ```bash
 arp line --x402 0x…

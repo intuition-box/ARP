@@ -14,6 +14,9 @@ import {
     x402PayViewOf,
 } from "../src/x402-at-pay.js";
 import {InvalidToolUrlError, normaliseToolUrl} from "../src/declare/tool-thing.js";
+import {X402_DEFAULT_NETWORKS} from "../src/arp/x402-networks.js";
+import {assembleX402Feed, type X402RefusedRecord} from "../src/x402-feed.js";
+import {x402Policy} from "../src/x402-payment.js";
 
 /** Task 157, ADR `0209`: what the x402 feed says about an endpoint or a payee, at pay time. */
 
@@ -104,14 +107,58 @@ describe("before the call", () => {
                 `2 distinct paying addresses; 1 more whose payee no reading confirmed. The index last checked its payee as ${P1} on 2026-12-03 ` +
                 `(a live read of its 402). Records: ${SITE}/x402?u=${encodeURIComponent(ENDPOINT)}`,
         );
+        // A schema 7 count of none adds nothing to the sentence.
+        const none = view();
+        const counts = none.byEndpoint.get(ENDPOINT);
+        if (counts === undefined) throw new Error("the fixture counts the endpoint");
+        none.byEndpoint.set(ENDPOINT, {...counts, refused: 0});
+        expect(endpointSentence(none, ENDPOINT, SITE)).not.toContain("refused");
     });
 
     it("names refused when the feed counts it, and the probe", () => {
         const line = endpointSentence(view(), OTHER, `${SITE}/`);
         expect(line).toContain("1 paid record for");
-        expect(line).toContain("2 refused, 1 distinct paying address.");
+        expect(line).toContain("2 refused (the agent's word, no payment behind it), 1 distinct paying address.");
         expect(line).toContain("(ARP's probe)");
         expect(line).toContain(x402EndpointPage(SITE, OTHER));
+    });
+
+    it("counts a schema 7 feed's refused attempts, even for an endpoint with no paid record (task 158, ADR 0210)", () => {
+        const refused: X402RefusedRecord = {
+            endpoint: OTHER,
+            endpoint_canonical: OTHER,
+            outcome: "failed",
+            reason: "payment-refused",
+            domain: null,
+            payment: null,
+            network: null,
+            pay_to: null,
+            asset: null,
+            price: null,
+            terms_at: null,
+            writer: P2,
+            line_id: `0x${"01".repeat(32)}`,
+            written_at: "2026-12-05T08:00:00.000Z",
+            signed_request: null,
+            signed_by_writer: false,
+            payee_check: "unchecked",
+            payee_checked_at: null,
+        };
+        const feed = assembleX402Feed({
+            records: [],
+            refused: [refused],
+            generatedAt: "2026-12-05T09:00:00.000Z",
+            trace: {chain: "eip155:13579", graphql: "https://testnet.intuition.sh/v1/graphql"},
+            policy: x402Policy(X402_DEFAULT_NETWORKS),
+            signedRequestsFrom: null,
+            verifiedBy: null,
+        });
+        const parsed = x402PayViewOf(JSON.parse(JSON.stringify(feed)));
+        expect(parsed).not.toBeNull();
+        const line = parsed === null ? null : endpointSentence(parsed, OTHER, SITE);
+        expect(line).toContain("holds 0 paid records for");
+        expect(line).toContain("0 failed");
+        expect(line).toContain("1 refused (the agent's word, no payment behind it)");
     });
 
     it("says no payee was confirmed when none was, and nothing for an endpoint with no record", () => {

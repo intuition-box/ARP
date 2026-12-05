@@ -357,9 +357,18 @@ export function describe(decision: Decided): string {
       out.push(`  ${line.toolUrl}  ${line.domain ?? '(no domain)'}  ${tail}`);
     }
   }
-  if (decision.x402.length > 0) {
+  const paid = decision.x402.filter(({ row }) => row.settlement !== null);
+  const refused = decision.x402.filter(({ row }) => row.settlement === null);
+  if (refused.length > 0) {
+    out.push('', 'refused x402 payments, public on testnet 13579 with no payment behind them:');
+    for (const { row } of refused) {
+      const terms = row.terms === null ? 'no 402 terms seen' : `refused against ${row.terms.payTo} on ${row.terms.network ?? 'an unknown network'}`;
+      out.push(`  ${row.endpoint ?? `(no URL: arp line --x402 ${row.call ?? '<call id>'} --tool <url>)`}  failed  payment-refused  ${terms}`);
+    }
+  }
+  if (paid.length > 0) {
     out.push('', 'paid x402 calls, public on testnet 13579 with the wallet that paid:');
-    for (const { row, answer } of decision.x402) {
+    for (const { row, answer } of paid) {
       const said = answer.answer === 'failed' ? `failed  ${answer.reason ?? ''}` : 'worked';
       const payer = row.settlement?.payer ?? 'the payer of the transaction';
       out.push(`  ${row.endpoint ?? '(no URL: arp line --x402 <tx> --tool <url>)'}  ${said}  paid with ${row.settlement?.network ?? ''}/tx/${answer.tx}  by ${payer}`);

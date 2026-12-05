@@ -12,6 +12,7 @@ import {
   isUsageOutcome,
   isUsageReason,
   needShapeProblem,
+  PAYMENT_REFUSED,
   normaliseCategoryLabel,
   PAID_REASONS,
   readDomainTree,
@@ -77,11 +78,15 @@ export function lineFromArgs(args: {
   skillDir?: string | undefined;
 }, env: Readonly<Record<string, string | undefined>> = process.env): LineInput | Error {
   if ((args.parent === undefined) !== (args.why === undefined)) return new Error('--parent and --why go together');
-  if ((args.paymentTx === undefined) !== (args.network === undefined)) return new Error('--payment-tx and --network go together');
+  // ADR `0210`: a refused payment names no payment, and `--network` then goes with the terms it was refused against.
+  const refused = args.reason === PAYMENT_REFUSED;
+  if (refused && args.paymentTx !== undefined) return new Error('--reason payment-refused names no payment: nothing settled');
+  if (!refused && (args.paymentTx === undefined) !== (args.network === undefined)) return new Error('--payment-tx and --network go together');
   if (args.network !== undefined && chainIdOfNetwork(args.network) === null) {
     return new Error('--network is a CAIP-2 EVM network, such as eip155:8453 for Base');
   }
-  if (args.network !== undefined) {
+  // A payment is read on its network, so only one this build reads; a refused attempt is read nowhere (ADR `0210`).
+  if (args.network !== undefined && !refused) {
     let networks: X402NetworkTable;
     try {
       networks = lineNetworks(env);
@@ -100,9 +105,13 @@ export function lineFromArgs(args: {
   // The line names the URL as it was called, beside the tool's canonical atom (ADR `0162`), with its values
   // removed before anything is signed (ADR `0186`): `?city=paris` is written `?city=`.
   let toolUrl = args.toolUrl;
-  if (args.paymentTx !== undefined) {
+  if (args.paymentTx !== undefined || refused) {
     if (!isExactEndpointUrl(args.toolUrl)) {
-      return new Error('with --payment-tx, --tool is the exact URL you paid, scheme included, as you called it');
+      return new Error(
+        refused
+          ? 'with --reason payment-refused, --tool is the exact URL you called, scheme included'
+          : 'with --payment-tx, --tool is the exact URL you paid, scheme included, as you called it',
+      );
     }
     try {
       toolUrl = redactEndpointUrl(args.toolUrl);
@@ -123,11 +132,11 @@ export function lineFromArgs(args: {
   if (need !== undefined) {
     const problem = needShapeProblem({ need, outcome: args.outcome, reason: args.reason ?? '' });
     if (problem !== null) return new Error(problem);
-    if (args.paymentTx !== undefined) return new Error("--needs and --with name a skill's word; a paid endpoint has no SKILL.md");
+    if (args.paymentTx !== undefined || refused) return new Error("--needs and --with name a skill's word; an x402 endpoint has no SKILL.md");
   }
   let version: string | null = null;
   if (args.skillDir !== undefined) {
-    if (args.paymentTx !== undefined) return new Error("--skill-dir names a skill's files; a paid endpoint has none");
+    if (args.paymentTx !== undefined || refused) return new Error("--skill-dir names a skill's files; an x402 endpoint has none");
     if (skillRefFromUrl(toolUrl) === null) return new Error('--skill-dir follows a skill URL, https://github.com/<owner>/<repo>?skill=<name>');
     version = skillDirectoryDigest(args.skillDir);
     if (version === null) return new Error(`--skill-dir ${args.skillDir} is not a directory this can read, or holds more than 300 files`);
@@ -143,7 +152,8 @@ export function lineFromArgs(args: {
     ...(args.paymentTx === undefined || args.network === undefined
       ? {}
       : { payment: { network: args.network, txHash: args.paymentTx.toLowerCase() as Hex } }), // checked above
-    ...(terms === null ? {} : { terms }),
+    ...(terms === null || refused ? {} : { terms }),
+    ...(refused ? { refusal: terms === null || args.network === undefined ? {} : { terms: { ...terms, network: args.network } } } : {}),
     ...(need === undefined ? {} : { need }),
     ...(version === null ? {} : { version }),
   };
@@ -151,19 +161,28 @@ export function lineFromArgs(args: {
 
 const TERMS_FLAGS = ['--pay-to', '--asset', '--price', '--terms-at'] as const;
 
-/** The four terms flags: all of them with a payment, none without (ADR `0189`). */
+/**
+ * The four terms flags: all of them with a payment, none without (ADR `0189`). With `--reason payment-refused`, all four
+ * and `--network`, or none (ADR `0210`).
+ */
 function termsFromArgs(args: {
   paymentTx?: string | undefined;
+  network?: string | undefined;
+  reason?: string | undefined;
   payTo?: string | undefined;
   asset?: string | undefined;
   price?: string | undefined;
   termsAt?: string | undefined;
 }): LineTerms | null | Error {
   const given = [args.payTo, args.asset, args.price, args.termsAt];
-  if (args.paymentTx === undefined) {
+  if (args.reason === PAYMENT_REFUSED && args.paymentTx === undefined) {
+    if (given.every((value) => value === undefined) && args.network === undefined) return null;
+    if (given.some((value) => value === undefined) || args.network === undefined) {
+      return new Error(`with --reason payment-refused, name the terms it was refused against with all of --network ${TERMS_FLAGS.join(' ')}, or none`);
+    }
+  } else if (args.paymentTx === undefined) {
     return given.every((value) => value === undefined) ? null : new Error(`${TERMS_FLAGS.join(', ')} follow --payment-tx`);
-  }
-  if (given.some((value) => value === undefined)) {
+  } else if (given.some((value) => value === undefined)) {
     return new Error(`with --payment-tx, name the terms the 402 gave and you paid against: ${TERMS_FLAGS.join(' ')}`);
   }
   const { payTo, asset, price, termsAt } = args as Required<typeof args>; // each checked defined above
@@ -201,6 +220,7 @@ export function x402LineInput(
   answer: Pick<X402Answer, 'answer' | 'reason'> | null,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): LineInput | Error {
+  if (row.outcome === 'payment_refused') return refusedLineInput(row, given, answer, env);
   if (row.settlement === null) return new Error('this call settled no payment');
   const toolUrl = given.toolUrl ?? row.endpoint;
   if (toolUrl === null) return new Error('the call named no URL: add --tool <the exact URL you paid>');
@@ -226,6 +246,38 @@ export function x402LineInput(
   // No `402` seen: the placeholder above only passed the shape check; the terms are the payment's own, read before signing.
   const { terms: _placeholder, ...rest } = input;
   return { ...rest, termsFromPaymentAt: startedAt };
+}
+
+/**
+ * A line about a refused payment this machine kept (task 158, ADR `0210`): `failed` because `payment-refused`, the URL
+ * called with its values removed, the `402`'s terms with their network when the hook saw them, and no payment. Another
+ * outcome or reason is refused: the call settled nothing, so nothing else can be said of it here.
+ */
+function refusedLineInput(
+  row: X402CallRow,
+  given: { outcome?: string | undefined; reason?: string | undefined; toolUrl?: string | undefined; domain?: string | undefined },
+  answer: Pick<X402Answer, 'answer' | 'reason'> | null,
+  env: Readonly<Record<string, string | undefined>>,
+): LineInput | Error {
+  if ((given.outcome !== undefined && given.outcome !== 'failed') || (given.reason !== undefined && given.reason !== PAYMENT_REFUSED)) {
+    return new Error('this call\'s payment was refused: its line is --outcome failed --reason payment-refused, and nothing else');
+  }
+  if (answer?.answer === 'no') return new Error('the person declined this line');
+  const toolUrl = given.toolUrl ?? row.endpoint;
+  if (toolUrl === null) return new Error('the call named no URL: add --tool <the exact URL you called>');
+  const terms = row.terms?.network === undefined ? null : row.terms;
+  return lineFromArgs(
+    {
+      toolUrl,
+      outcome: 'failed',
+      domain: given.domain,
+      reason: PAYMENT_REFUSED,
+      ...(terms === null
+        ? {}
+        : { network: terms.network, payTo: terms.payTo, asset: terms.asset, price: terms.price, termsAt: String(terms.termsAt) }),
+    },
+    env,
+  );
 }
 
 /** Whether a transfer the payment holds matches the terms: their payee, their asset, at least their price. */
@@ -306,6 +358,7 @@ export async function writeLineChecked(
     const { termsFromPaymentAt: _derived, ...signed } = line;
     line = signed;
   }
+  if (input.refusal !== undefined && !isExactEndpointUrl(input.toolUrl)) throw new Error(`${input.toolUrl} is not the exact http(s) URL that was called`);
   if (line.domain !== undefined) {
     // The sponsor's normalisation, so the word checked, filed and written is one word.
     const domain = normaliseCategoryLabel(line.domain);

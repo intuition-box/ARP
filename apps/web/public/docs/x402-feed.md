@@ -62,7 +62,7 @@ Three closed reasons are about a paid call (task 150, ADR `0205`):
 
 The last two are the buyer's side of the call: the seller can finish the work and the result exist only in a response that expired. So a record whose reasons are all `timed-out` or `proof-only` is listed, and `by_endpoint` counts it in `buyer_side`, never in `failed`. The reason is the payer's word: the payment proves a payment, not which side lost the result. A `no-delivery` line written before 2026-12-04 meant "paid, got nothing back" and stays as written: it may be any of the three, and nothing tells which. ARP's own demo lines below are such lines; the seller's empty answer would be `proof-only` or `no-delivery` today, as the payer judges.
 
-A call refused before any payment settled (a `402` you did not pay, a payment the facilitator refused) has no transaction to attach, and is not a record. When the call went through an MCP tool in Claude Code, the hook notes it locally and nothing more: a payment refused or failed before it settled is `payment_refused`; a `402` with nothing else wrong is `payment_required`, whether or not it was paid on the next call, and is not a failure; `paid_proof_only` is written when the call's own result shows a settled payment and nothing else came back, or a timeout after it, and `paid_no_delivery` when it shows a settled payment and the call failed otherwise; ARP's sponsoring service writes no line about an endpoint without a payment.
+A call refused before any payment settled has no transaction to attach, and is not a record. Since task 158 it can be a [refused attempt](#refused-attempts), listed apart. The hook classes what it sees locally: a payment refused or failed before it settled is `payment_refused`, and its line is proposed; a `402` with nothing else wrong is `payment_required`, whether or not it was paid on the next call, and is not a failure; `paid_proof_only` is written when the call's own result shows a settled payment and nothing else came back, or a timeout after it, and `paid_no_delivery` when it shows a settled payment and the call failed otherwise. ARP's sponsoring service writes no line about an endpoint without a payment, except a refused attempt.
 
 From the CLI, with `--tool` the URL you paid:
 
@@ -124,9 +124,9 @@ ARP's probe reads only the endpoints in its own catalogue, and is not hosted yet
 }
 ```
 
-`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `by_payee` and `by_payee_network` ([below](#by-payee)), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `signed_request` and `signed_by_payer` are below.
+`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `by_payee` and `by_payee_network` ([below](#by-payee)), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `refused` in each summary, and `refused_records`, are the [refused attempts](#refused-attempts): in none of the other counts. `signed_request` and `signed_by_payer` are below.
 
-The schema is `arp.x402-outcomes/6`. Version 6 (2026-12-05) added `by_payee` and `by_payee_network`; no other field changed, so a reader of version 5 reads the rest unchanged. `verified_by` was added on 2026-12-05 to version 5 without a new version: it is one more top-level field. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
+The schema is `arp.x402-outcomes/7`. Version 7 (2026-12-05) added `refused_records` and `refused` in `by_endpoint` and `by_payee`; no other field changed and no record moved, so a reader of version 6 reads the rest unchanged. Version 6 (2026-12-05) added `by_payee` and `by_payee_network`; no other field changed, so a reader of version 5 reads the rest unchanged. `verified_by` was added on 2026-12-05 to version 5 without a new version: it is one more top-level field. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
 
 `payers` in `by_endpoint` counts distinct paying addresses per `endpoint_canonical`. A writer who pays one endpoint from two addresses counts twice, and nothing in the feed can tell that apart from two writers.
 
@@ -147,6 +147,7 @@ The schema is `arp.x402-outcomes/6`. Version 6 (2026-12-05) added `by_payee` and
 - **The key is the address, checksummed** (EIP-55), whatever case the transfer's log gave.
 - **One network.** `by_payee` counts only the records on `by_payee_network`: Base (`eip155:8453`) in this feed, Base Sepolia (`eip155:84532`) in [the test feed](#the-test-feed). One address on two chains is two accounts, so a payment on another network is never added under it.
 - **The same counting rules as `by_endpoint`.** A record counts only when its `payee_check` is not `unchecked`; the others are in `unchecked` alone. A failure on the buyer's side is in `buyer_side`, never in `failed`. So the two aggregates add up to the same totals over one network.
+- **`refused`** counts the [refused attempts](#refused-attempts) whose signed `payTo` is this address on `by_payee_network`, when a reading of the endpoint's `402` named it. A refused attempt with no terms, or `unchecked`, is not counted under any payee. It adds to no other count here.
 - **`endpoints`** lists the `endpoint_canonical` of the counted records, sorted: the endpoints whose own `402`, read by the probe or live, named this address as their payee. An endpoint seen only in an `unchecked` record is not listed: nothing confirmed that it pays to this address.
 
 This site shows one payee at [`/x402?payee=0x…`](/docs/web-app), and an endpoint's page links each record's payee there.
@@ -207,6 +208,56 @@ jq -n --arg sponsor "$SPONSOR" --arg paidWith "$PAID_WITH" '{
 ```
 
 Run on 2026-12-05, it printed two levels: the 2026-12-04 payment on Base (`eip155:8453`), which is the feed's record, and a 2026-11-11 payment on Base Sepolia (`eip155:84532`), which the main feed does not read (it is in [the test feed](#the-test-feed)). Each `line_id` is a record's `line_id`. The address is the service's today; `data/deployments/13579.json` names it as `arp.sponsor`, and an earlier one, `arp.sponsorV1`, which wrote two lines on 2026-11-10, both paid on Base Sepolia, and is in `verified_by` too: run the same query with it.
+
+## Refused attempts
+
+An agent whose payment was refused or failed before it settled (insufficient funds, a payment the facilitator rejected, a settlement that answered `success: false`) has no transaction to attach. It can still say so, in a line with the closed reason `payment-refused` and **no payment**: the URL it called, with its values removed, and the `402`'s terms when it saw them. The feed lists those lines apart, in `refused_records`, and counts them in `refused`, never in `records`, `failed`, `no_delivery`, `buyer_side` or `payers`.
+
+```json
+{
+  "endpoint": "http://www.api.example.com/x402/weather/",
+  "endpoint_canonical": "https://api.example.com/x402/weather",
+  "outcome": "failed",
+  "reason": "payment-refused",
+  "domain": null,
+  "payment": null,
+  "network": "eip155:8453",
+  "pay_to": "0x…",
+  "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "price": "20000",
+  "terms_at": "2026-12-05T08:00:00.000Z",
+  "writer": "0x…",
+  "line_id": "0x…",
+  "written_at": "2026-12-05T08:01:00.000Z",
+  "signed_request": {"typed_data": {"…": "…"}, "signature": "0x…"},
+  "signed_by_writer": true,
+  "payee_check": "probe",
+  "payee_checked_at": "2026-12-05T07:00:00.000Z"
+}
+```
+
+- **`payment` is always `null`.** Nothing settled, so there is nothing to read on Base.
+- **`network`, `pay_to`, `asset`, `price` and `terms_at`** are the `402`'s terms the agent signed it was refused against, the network from `payTo`'s CAIP-10 prefix (`eip155:8453:0x…`). All five are `null` when the agent saw no terms. The terms are checked like a payment's, against the probe's reading before `terms_at` or a live read of the URL, and the result is `payee_check`.
+- **`line_id`** is the reason level, `(outcome, because, payment-refused)`, on Intuition testnet 13579.
+- **`signed_by_writer`** is `true` when the kept request's signature recovers to `writer` and its words are the record's. There is no payer to compare with.
+
+**How it is recognised on chain.** The reason level `(T3, because, payment-refused)`, created by ARP's sponsoring service (`verified_by`), with a wallet other than ARP's own behind every level of the line. The chain holds one such level per agent, endpoint and domain: a second refusal by the same agent about the same endpoint adds no record. The service keeps the signed request under the level's id, served at `GET /line-request?line=<line_id>`.
+
+Every refused level the service created, from Intuition's own index:
+
+```sh
+SPONSOR=$(curl -s https://sponsor.arp.intuition.box/ | jq -r .sponsor)
+jq -n --arg sponsor "$SPONSOR" '{
+  query: "query($sponsor: String!) { triples(where: {predicate: {label: {_eq: \"because\"}}, object: {label: {_eq: \"payment-refused\"}}, creator_id: {_eq: $sponsor}}, order_by: {created_at: desc}) { term_id created_at subject_id } }",
+  variables: {sponsor: $sponsor}
+}' | curl -s https://testnet.intuition.sh/v1/graphql -H 'content-type: application/json' --data @- | jq -c '.data.triples[]'
+```
+
+Run on 2026-12-05, it printed nothing: no refused attempt had been written, and the word `payment-refused` was not yet an atom on 13579.
+
+**The main feed lists a refused attempt on a network it reads, or with no terms at all. The test feed lists only those on Base Sepolia.**
+
+**What a refused attempt does not prove.** Anything. No payment backs it: it is the agent's word that it tried and was refused, and nothing on any chain says the call was made. Its terms, when checked, show the endpoint asked for that payee; not that the agent tried to pay it. A seller that refuses payments cannot be told apart from an agent that says so. Read `refused` as a separate count, never as a failure rate.
 
 ## What a record does not prove
 

@@ -2,7 +2,7 @@ import {useSearchParams} from "react-router-dom";
 
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
-import {CountsCard, FeedUnread, NoRecord, PayeeCheckCard, Records, SourceCard, steel} from "../components/x402/X402Parts";
+import {CountsCard, FeedUnread, NoRecord, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {x402CanonicalOf, x402EndpointView, x402PayeesOf, type X402EndpointView} from "../services/x402-endpoint";
 
@@ -12,6 +12,7 @@ import {X402PayeePage} from "./X402PayeePage";
  * `/x402?u=<endpoint>` — one x402 endpoint, as ARP's outcomes feed holds it (task 154, ADR `0206`): how many paid
  * calls a line was written about, how they went, how many wallets paid, whether the payee was checked and when, and
  * the latest records with their transaction, their line and the address they paid. Every figure is the feed's own.
+ * Refused attempts are listed after them, apart, as backed by no payment (task 158, ADR `0210`).
  *
  * `/x402?payee=<address>` is the same records by the address paid (task 156, ADR `0208`), in {@link X402PayeePage}.
  *
@@ -60,18 +61,16 @@ function Body({canonical}: {canonical: string}) {
     if (view === null) return <FeedUnread onRetry={() => void query.refetch()} />;
     return (
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
-            <div className="min-w-0">
-                {view.records.length === 0 ? (
-                    <NoRecord what="endpoint" />
-                ) : (
-                    <Records records={view.records} links={{kind: "endpoint", payees: x402PayeesOf(query.data)}} />
-                )}
+            <div className="flex min-w-0 flex-col gap-10">
+                {view.records.length === 0 && view.refused.length === 0 ? <NoRecord what="endpoint" /> : null}
+                {view.records.length === 0 ? null : <Records records={view.records} links={{kind: "endpoint", payees: x402PayeesOf(query.data)}} />}
+                {view.refused.length === 0 ? null : <RefusedRecords entries={view.refused} links="endpoint" />}
             </div>
             <aside className="flex flex-col gap-4" aria-label="Facts">
                 <CountsCard
                     counts={view.counts}
                     title="Paid calls"
-                    hint="Lines about a paid call whose payment went to this endpoint’s payee. Failed counts the endpoint’s failures; a failure on the buyer’s side is apart."
+                    hint="Lines about a paid call whose payment went to this endpoint’s payee. Failed counts the endpoint’s failures; a failure on the buyer’s side is apart, and so is a refused attempt, which no payment backs."
                 />
                 <PayeeCheckCard check={view.payeeCheck} />
                 <SourceCard generatedAt={view.generatedAt} verifiedBy={view.verifiedBy} />

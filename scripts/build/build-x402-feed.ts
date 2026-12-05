@@ -28,6 +28,10 @@
  *  each such record as it writes the line and serves the feed at `GET /feeds/x402-outcomes.json`; this script is the
  *  manual way to rebuild it from the chain, and gives the same records (`packages/protocol/test/x402-feed-verified.test.ts`).
  *
+ *  And the refused attempts (task 158, ADR `0210`): every `(failed, because, payment-refused)` level the service created,
+ *  listed apart in `refused_records` with `payment: null` and counted in `refused`. The request each was signed with is
+ *  read at `GET /line-request?line=<the level's id>`. The test feed lists only those that name its own network.
+ *
  *  The file is a dated snapshot (ADR `0154`): rerun it to refresh. It refuses to write when a paying
  *  chain or the named sponsoring service does not answer, so a record never loses a field to an outage.
  */
@@ -38,7 +42,7 @@ import {createGraphqlTransport, defaultFetch} from "../../packages/graphql/src/i
 import {createPublicClient, getAddress, http, parseAbi, stringToHex, type Address, type Hex} from "viem";
 
 import deployment from "../../data/deployments/13579.json";
-import {BECAUSE_LABEL, HAS_OUTCOME_LABEL} from "../../packages/protocol/src/declare/usage-context.ts";
+import {BECAUSE_LABEL, HAS_OUTCOME_LABEL, PAYMENT_REFUSED} from "../../packages/protocol/src/declare/usage-context.ts";
 import {multiVaultReads} from "../../packages/protocol/src/declare/multivault.ts";
 import {INTUITION_USES_TERM_ID, isContractRevert} from "../../packages/protocol/src/index.ts";
 import {x402FeedNetworks} from "../../packages/protocol/src/arp/x402-networks.ts";
@@ -55,7 +59,9 @@ if (out === "") {
 
 const chainId = deployment.chain.chainId;
 const reads = multiVaultReads({address: deployment.intuition.multiVault as Hex, chainId, rpcUrl: deployment.chain.rpcUrl}); // an address in this repo's record
-const [paidWith, hasOutcome, because] = await Promise.all([PAID_WITH_LABEL, HAS_OUTCOME_LABEL, BECAUSE_LABEL].map((label) => reads.atomId(stringToHex(label))));
+const [paidWith, hasOutcome, because, refusedReason] = await Promise.all(
+    [PAID_WITH_LABEL, HAS_OUTCOME_LABEL, BECAUSE_LABEL, PAYMENT_REFUSED].map((label) => reads.atomId(stringToHex(label))),
+);
 
 // ARP's registry on 13579 is the only one whose agents this build reads keys for. A label is anyone's
 // to write, so the feed uses an agentWallet only when the line's writer holds that agent (x402-feed.ts).
@@ -91,6 +97,12 @@ const signedRequests =
                   if (!response.ok) throw new Error(`${sponsor}/line-request answered ${response.status}`);
                   return response.json();
               },
+              async readRefused(lineId: string): Promise<unknown> {
+                  const response = await fetch(`${sponsor}/line-request?line=${encodeURIComponent(lineId)}`, {signal: AbortSignal.timeout(20_000)});
+                  if (response.status === 404) return null;
+                  if (!response.ok) throw new Error(`${sponsor}/line-request answered ${response.status}`);
+                  return response.json();
+              },
           };
 
 const reading = x402Reading(x402FeedNetworks(test ? "test" : "main", process.env), process.env);
@@ -108,10 +120,13 @@ const feed = await buildX402Feed({
     verifiers: [deployment.arp.sponsor, deployment.arp.sponsorV1],
     // ADR `0208`: `by_payee` counts one network. Base in the main feed; Base Sepolia, the test feed's only one, there.
     ...(test ? {payeeNetwork: "eip155:84532"} : {}),
+    // ADR `0210`: the refused attempts, apart. One with no terms names no network, so only the main feed lists it.
+    refusedReason,
+    ...(test ? {listRefusedWithoutTerms: false} : {}),
     generatedAt: new Date().toISOString(),
 });
 
 mkdirSync(dirname(out), {recursive: true});
 writeFileSync(out, `${JSON.stringify(test ? {test: true, ...feed} : feed, null, 2)}\n`);
 const signedByPayer = feed.records.filter((record) => record.signed_by_payer).length;
-console.log(`${feed.records.length} records (${signedByPayer} signed by the payer), ${feed.skipped.count} skipped, truncated ${feed.truncated}: ${out}`);
+console.log(`${feed.records.length} records (${signedByPayer} signed by the payer), ${feed.refused_records.length} refused, ${feed.skipped.count} skipped, truncated ${feed.truncated}: ${out}`);

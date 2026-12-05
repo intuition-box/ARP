@@ -119,7 +119,13 @@ row says why, and `arp share send` takes them from the payment itself. After a p
 the line it could write, what would be public and that the paying wallet becomes public, and asks for one closed
 line back, `arp-x402: <tx> worked|failed <reason>|no`, read on `Stop` into `~/.arp/x402-answers.jsonl`. The sharing
 choice decides whether it is sent, and the question is put here too while it is undecided. `ARP_X402=off` keeps
-nothing. No network: the hook reads what the payload showed. Lines before 2026-11-11 may say `payment`, which held
+nothing.
+
+**So does a refused payment** (task 158, ADR `0210`). A `payment_refused` call settled nothing: its row is keyed by
+the tool call's id (`refused:<id>`), its terms are those of the network the refusal names, else of the `402`'s one
+network, and the hook proposes failed, `payment-refused`, with no payment. The answer is
+`arp-x402: <call id> refused|no`; `arp share send` and `arp line --x402 <call id>` write it. The hook never blocks the
+call. No network: the hook reads what the payload showed. Lines before 2026-11-11 may say `payment`, which held
 all three.
 
 **Never** the response itself, the arguments or the error text, because those can hold a key or a

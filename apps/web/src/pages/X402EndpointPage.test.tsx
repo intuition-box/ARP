@@ -96,6 +96,75 @@ describe("X402EndpointPage (task 154)", () => {
     });
 });
 
+const refused = (over: Record<string, unknown> = {}) => ({
+    endpoint: ENDPOINT,
+    endpoint_canonical: ENDPOINT,
+    outcome: "failed",
+    reason: "payment-refused",
+    domain: null,
+    payment: null,
+    network: "eip155:8453",
+    pay_to: "0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea",
+    asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    price: "1000",
+    terms_at: "2026-12-05T07:59:00.000Z",
+    writer: "0x00000000000000000000000000000000000000Aa",
+    line_id: `0x${"71".repeat(32)}`,
+    written_at: "2026-12-05T08:30:00.000Z",
+    payee_check: "probe",
+    payee_checked_at: "2026-12-05T07:00:00.000Z",
+    ...over,
+});
+
+describe("refused attempts on the endpoint page (task 158, ADR 0210)", () => {
+    it("counts them apart and lists them after the paid records, each marked as backed by no payment", async () => {
+        serve({
+            ...FEED,
+            schema: "arp.x402-outcomes/7",
+            refused_records: [
+                refused(),
+                refused({network: null, pay_to: null, asset: null, price: null, terms_at: null, line_id: `0x${"72".repeat(32)}`, written_at: "2026-12-05T09:00:00.000Z", payee_check: "unchecked", payee_checked_at: null}),
+                refused({endpoint_canonical: "https://other.example.com/x", line_id: `0x${"73".repeat(32)}`}),
+                // Not a refused attempt: a payment, or another reason, is not this list's.
+                refused({payment: {settlement_tx: TX}, line_id: `0x${"74".repeat(32)}`}),
+                refused({reason: "no-delivery", line_id: `0x${"75".repeat(32)}`}),
+            ],
+            by_endpoint: {[ENDPOINT]: {records: 2, worked: 1, failed: 1, no_delivery: 1, buyer_side: 0, payers: 1, unchecked: 1, refused: 2}},
+        });
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        const section = await screen.findByRole("region", {name: "Refused attempts"});
+        const rows = within(section).getAllByRole("listitem");
+        expect(rows).toHaveLength(2);
+        // Latest written first; no terms seen is said, never guessed.
+        expect(rows[0]?.textContent).toContain("no terms seen");
+        expect(rows[1]?.textContent).toContain("0.001 USDC asked");
+        for (const row of rows) {
+            expect(row.textContent).toContain("no payment");
+            expect(within(row).queryByRole("link", {name: /Payment transaction/})).toBeNull();
+        }
+        expect(within(rows[1] as HTMLElement).getByRole("link", {name: /The refused attempt's line/}).getAttribute("href")).toBe(`/check/wallet/${refused().writer}`);
+        // Never in the failures: the paid records and their counts are unchanged.
+        expect(within(screen.getByRole("region", {name: "Latest records"})).getAllByRole("listitem")).toHaveLength(2);
+        const counts = screen.getByRole("region", {name: "Counts"});
+        expect(counts.textContent).toContain("failed1");
+        expect(counts.textContent).toContain("refused, no payment2");
+    });
+
+    it("shows an endpoint with only refused attempts as such, not as no record", async () => {
+        serve({...FEED, schema: "arp.x402-outcomes/7", records: [], refused_records: [refused()], by_endpoint: {[ENDPOINT]: {records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1}}});
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        expect(await screen.findByRole("region", {name: "Refused attempts"})).toBeTruthy();
+        expect(screen.queryByRole("heading", {name: "No record yet"})).toBeNull();
+        expect(screen.queryByRole("region", {name: "Latest records"})).toBeNull();
+    });
+
+    it("reads a feed before schema 7 as holding none", () => {
+        const view = x402EndpointView(FEED, ENDPOINT);
+        expect(view.refused).toEqual([]);
+        expect(view.counts?.refused).toBe(0);
+    });
+});
+
 describe("x402-endpoint service", () => {
     it("keys, links and prints as the feed does", () => {
         expect(x402CanonicalOf("http://www.API.example.com:443/x/?b=2&a=1")).toBe("https://api.example.com/x?a=1&b=2");

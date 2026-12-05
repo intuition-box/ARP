@@ -83,7 +83,7 @@ describe("the command line's refusals", () => {
         [{paymentTx: TX, network: "eip155:999999"}, "--network must be one of"],
         [{paymentTx: TX, network: "eip155:8453", toolUrl: "https://user:pass@api.example.com/x", payTo: `0x${"03".repeat(20)}`, asset: `0x${"04".repeat(20)}`, price: "1", termsAt: "1762716700"}, "credentials"],
         [{paymentTx: TX, network: "eip155:8453", payTo: `0x${"03".repeat(20)}`, asset: `0x${"04".repeat(20)}`, price: "1", termsAt: "1762716700", skillDir: "/tmp"}, "--skill-dir names a skill's files"],
-        [{paymentTx: TX, network: "eip155:8453", payTo: `0x${"03".repeat(20)}`, asset: `0x${"04".repeat(20)}`, price: "1", termsAt: "1762716700", reason: "missing-key", needs: "OPENAI_API_KEY"}, "a paid endpoint has no SKILL.md"],
+        [{paymentTx: TX, network: "eip155:8453", payTo: `0x${"03".repeat(20)}`, asset: `0x${"04".repeat(20)}`, price: "1", termsAt: "1762716700", reason: "missing-key", needs: "OPENAI_API_KEY"}, "an x402 endpoint has no SKILL.md"],
     ])("%j", (extra, message) => {
         const answer = lineFromArgs({...args, ...extra});
         expect(answer).toBeInstanceOf(Error);
