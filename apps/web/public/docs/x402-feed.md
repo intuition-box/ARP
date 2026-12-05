@@ -175,7 +175,7 @@ curl -s "$FEED" | jq -c --arg e "$ENDPOINT" '.by_endpoint[$e], ((.records[], .re
 
 A refused attempt prints with `settlement_tx` and `paid_at` `null`: nothing was paid. An endpoint or a payee the feed holds nothing on prints `null` and no record.
 
-Both were run on 2026-12-05 at 18:40 UTC against the address above, which served schema 7 with one record and no refused attempt. The first printed the payee's counts (`records` 1, `worked` 1, `refused` 0, `endpoints` the OneSource URL) and the record, `worked`, `payee_check` `live`, paid 2026-12-04; the second printed the endpoint's counts and the same record, with its `pay_to`.
+Both were run on 2026-12-05 at 18:28 UTC against the address above, which served schema 7 with one record and no refused attempt. The first printed the payee's counts (`records` 1, `worked` 1, `refused` 0, `endpoints` the OneSource URL) and the record, `worked`, `payee_check` `live`, paid 2026-12-04; the second printed the endpoint's counts and the same record, with its `pay_to`.
 
 ## When a line becomes a record
 
