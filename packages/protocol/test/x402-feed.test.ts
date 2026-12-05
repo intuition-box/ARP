@@ -125,7 +125,7 @@ describe("buildX402Feed", () => {
         expect(feed.by_endpoint[ENDPOINT]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 1});
         expect(feed.skipped).toEqual({count: 0, reasons: {}});
         expect(feed.trace.chain).toBe("eip155:13579");
-        expect(feed.schema).toBe("arp.x402-outcomes/5");
+        expect(feed.schema).toBe("arp.x402-outcomes/6");
         expect(feed.note).toContain("3 distinct wallets");
     });
 

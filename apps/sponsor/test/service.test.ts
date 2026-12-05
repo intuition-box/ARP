@@ -2666,10 +2666,24 @@ describe('POST /line', () => {
         const { response, body } = await getFeed(service, 'https://doctor.example');
         expect(response.status).toBe(200);
         expect(response.headers.get('access-control-allow-origin')).toBe('*');
-        expect(body).toMatchObject({ schema: 'arp.x402-outcomes/5', signed_requests_from: 'https://sponsor.example/line-request', networks: ['eip155:8453'] });
+        expect(body).toMatchObject({ schema: 'arp.x402-outcomes/6', signed_requests_from: 'https://sponsor.example/line-request', networks: ['eip155:8453'] });
         expect((body['records'] as unknown[]).length).toBe(1);
         expect(body['by_endpoint']).toEqual({
           'https://seller.example/x402/weather?a=&b=': { records: 1, worked: 0, failed: 1, no_delivery: 1, buyer_side: 0, payers: 1, unchecked: 0 },
+        });
+        // Task 156, ADR 0208: the same record under the address it paid, on Base.
+        expect(body['by_payee_network']).toBe('eip155:8453');
+        expect(body['by_payee']).toEqual({
+          [CALLEE.address]: {
+            records: 1,
+            worked: 0,
+            failed: 1,
+            no_delivery: 1,
+            buyer_side: 0,
+            payers: 1,
+            unchecked: 0,
+            endpoints: ['https://seller.example/x402/weather?a=&b='],
+          },
         });
       });
 

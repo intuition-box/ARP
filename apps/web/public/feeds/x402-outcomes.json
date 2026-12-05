@@ -1,6 +1,6 @@
 {
-  "schema": "arp.x402-outcomes/5",
-  "generated_at": "2026-12-04T10:19:45.561Z",
+  "schema": "arp.x402-outcomes/6",
+  "generated_at": "2026-12-05T14:28:49.649Z",
   "trace": {
     "chain": "eip155:13579",
     "graphql": "https://testnet.intuition.sh/v1/graphql"
@@ -8,7 +8,7 @@
   "networks": [
     "eip155:8453"
   ],
-  "note": "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. It proves the payment and who made it, not what the endpoint delivered. by_endpoint counts a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.",
+  "note": "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.",
   "records": [
     {
       "endpoint": "https://api.onesource.io/api/chain/block-number",
@@ -150,6 +150,21 @@
       "unchecked": 0
     }
   },
+  "by_payee_network": "eip155:8453",
+  "by_payee": {
+    "0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea": {
+      "records": 1,
+      "worked": 1,
+      "failed": 0,
+      "no_delivery": 0,
+      "buyer_side": 0,
+      "payers": 1,
+      "unchecked": 0,
+      "endpoints": [
+        "https://api.onesource.io/api/chain/block-number"
+      ]
+    }
+  },
   "skipped": {
     "count": 3,
     "reasons": {
@@ -157,5 +172,9 @@
     }
   },
   "truncated": false,
-  "signed_requests_from": "https://sponsor.arp.intuition.box/line-request"
+  "signed_requests_from": "https://sponsor.arp.intuition.box/line-request",
+  "verified_by": [
+    "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+    "0xE596096F4176b682E300d73963e7B04B383C1AA1"
+  ]
 }
