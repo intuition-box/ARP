@@ -77,8 +77,10 @@ asked again at most every ten minutes with its `ETag` and `Last-Modified`. Only 
 http(s) URL reads it. The URL about to be paid, the arguments and the `402` are matched here and never sent. It
 never blocks or asks; it gives up at 3 s and adds nothing on any failure. `ARP_X402=off` reads and adds nothing;
 `ARP_X402_FEED` names another feed URL, or `off`. A client that pays inside one call never shows the `402` to the
-agent, so there only the sentence before the call applies. Measured 2026-12-05 on Node 22.21.1 (WSL2), 25 runs each:
-the whole hook took a median 37 ms with a cached feed and a matched URL, against 33 ms for a call with no URL.
+agent, so there only the sentence before the call applies. `scripts/measure/hook-at-pay-latency.ts` times the packaged
+hook with a cached feed; its run of 2026-12-05 (`data/measurements/hook-at-pay-latency-2026-12-05T1600.json`, Node
+22.21.1, WSL2, 25 runs each) gives medians of 49.5 ms for a matched URL, 53.1 ms for a call with no URL and 41.9 ms for
+the install path, Node's start included: the match is inside the run-to-run spread.
 
 ## Install
 

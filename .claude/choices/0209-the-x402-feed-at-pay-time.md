@@ -50,8 +50,10 @@ can carry a search word, an email or a key (ADR `0186`).
 - A changed payee is stated at the `402`, the one moment it can still matter.
 
 **Negative:**
-- Every MCP call now waits for Node's start before it runs: 33 ms median for a call with no URL, 37 ms with a matched
-  URL and a cached feed (Node 22.21.1, WSL2, 25 runs each, 2026-12-05).
+- Every MCP call now waits for Node's start before it runs. `scripts/measure/hook-at-pay-latency.ts`, 2026-12-05
+  (`data/measurements/hook-at-pay-latency-2026-12-05T1600.json`, Node 22.21.1, WSL2, 25 runs each): medians 53.1 ms
+  with no URL, 49.5 ms with a matched URL and a cached feed, 41.9 ms on the install path; the match is inside the
+  spread (min 39.2, max 80.7 over the two `--at-pay` cases).
 - The site sees one download per ten minutes of calls that name a URL, so it can infer that some URL was named.
 - A client that pays inside one call never shows the `402` to the agent: only the sentence before the call applies.
 - An exact key: `?city=` and `?city=&key=` are two endpoints, as in the feed.

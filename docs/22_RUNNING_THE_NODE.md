@@ -716,7 +716,7 @@ prints `2 get(\`https://api.github.com` and `1 get(\`https://raw.githubuserconte
 which is why the check written here before task 98, `grep -cE "fetch\(|createPublicClient\("`,
 no longer proves anything: it prints `1` on 2026-11-10, and that one hit is the graph client's
 `globalThis.fetch`, the fourth request site, which only the read after a skill's failure reaches and
-whose URL is the graph's, not a literal. Since task 157 the feed's address is a literal that no `get(`
-precedes, and `grep -oE "https://arp\.intuition\.box[^\"'\`]*" dist/arp-hook.js | sort | uniq -c`
+whose URL is the graph's, not a literal. Since task 157 there is a fifth request site, the x402 feed's
+download, whose address is a literal that no `get(` precedes, and `grep -oE "https://arp\.intuition\.box[^\"'\`]*" dist/arp-hook.js | sort | uniq -c`
 prints `1 https://arp.intuition.box/feeds/x402-outcomes.json` on 2026-12-05. A payload it cannot parse exits `0` and writes
 nothing, so a hook never blocks the tool call it is watching.
