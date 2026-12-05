@@ -51,6 +51,7 @@ import { assertSponsorChain, KeyFileError, readKeyFile } from '../src/key-file.t
 import { SponsorLedger } from '../src/ledger.ts';
 import { LineReceiptStore } from '../src/line-receipts.ts';
 import { LineRequestStore } from '../src/line-requests.ts';
+import { recordsOfFeedFile, X402FeedStore } from '../src/x402-feed-store.ts';
 import { nullOnRevert } from '../src/routes/context.ts';
 import { countOutcome, sponsorCounts } from '../src/routes/stats.ts';
 import {
@@ -2604,6 +2605,129 @@ describe('POST /line', () => {
       expect((await post(paid(w, base(AGENT.address)), { request: await withPayment() })).status).toBe(200);
       const label = stringToHex(`eip155:8453/tx/${TX} ${CALLED}`);
       expect(w.sent.some((c) => c.kind === 'create-atom' && c.data.includes(label.slice(2)))).toBe(true);
+    });
+
+    describe('appends the line to the feed it serves (task 154, ADR 0206)', () => {
+      const WRITTEN_AT = Math.floor(NOW / 1000) - 5;
+      const feedOf = (store: X402FeedStore, over: { verifiedBy?: Address[] } = {}) => ({
+        store,
+        policy: x402Policy(X402_DEFAULT_NETWORKS),
+        trace: { chain: 'eip155:13579', graphql: 'https://testnet.intuition.sh/v1/graphql' },
+        signedRequestsFrom: 'https://sponsor.example/line-request',
+        verifiedBy: over.verifiedBy ?? [getAddress(`0x${'5e'.repeat(20)}`)],
+      });
+      const feeding = (w: World, store: X402FeedStore, extra: { timed?: boolean; log?: string[] } = {}) => {
+        const wallet = chainLike(w);
+        return paid(w, base(AGENT.address), {
+          wallet: extra.timed === false ? wallet : { ...wallet, blockTimeOf: async () => WRITTEN_AT },
+          lines: {
+            inContextOf: IN_CONTEXT,
+            subject: async () => 'other',
+            toolUrl: async () => TOOL_URL,
+            payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => base(AGENT.address) },
+            requests: new LineRequestStore(null),
+            x402Terms: { probe: async () => null, live: async () => ({ at: WRITTEN_AT - 1, offers: [{ network: 'eip155:8453', asset: USDC, payTo: CALLEE.address, amount: '20000' }] }) },
+            feed: feedOf(store),
+          },
+          ...(extra.log === undefined ? {} : { log: (line: string) => extra.log?.push(line) }),
+        });
+      };
+      const getFeed = async (service: ReturnType<typeof createSponsor>, origin?: string) => {
+        const response = await service.fetch(
+          new Request('http://sponsor/feeds/x402-outcomes.json', { headers: { host: 'sponsor', ...(origin === undefined ? {} : { origin }) } }),
+        );
+        return { response, body: (await response.json()) as Record<string, unknown> };
+      };
+
+      test('keeps the record a rebuild from the chain gives, and serves it to any origin', async () => {
+        const store = new X402FeedStore(null);
+        const service = feeding(seeded(), store);
+        expect((await post(service, { request: await withPayment() })).status).toBe(200);
+        expect(store.records()).toEqual([
+          expect.objectContaining({
+            endpoint: CALLED,
+            endpoint_canonical: 'https://seller.example/x402/weather?a=&b=',
+            outcome: 'failed',
+            reason: 'no-delivery',
+            domain: null,
+            settlement_tx: TX,
+            network: 'eip155:8453',
+            payer: AGENT.address,
+            pay_to: CALLEE.address,
+            amount: '20000',
+            writer: AGENT.address,
+            written_at: new Date(WRITTEN_AT * 1000).toISOString(),
+            signed_by_payer: true,
+            price: '20000',
+            payee_check: 'live',
+            payee_checked_at: new Date((WRITTEN_AT - 1) * 1000).toISOString(),
+          }),
+        ]);
+        const { response, body } = await getFeed(service, 'https://doctor.example');
+        expect(response.status).toBe(200);
+        expect(response.headers.get('access-control-allow-origin')).toBe('*');
+        expect(body).toMatchObject({ schema: 'arp.x402-outcomes/5', signed_requests_from: 'https://sponsor.example/line-request', networks: ['eip155:8453'] });
+        expect((body['records'] as unknown[]).length).toBe(1);
+        expect(body['by_endpoint']).toEqual({
+          'https://seller.example/x402/weather?a=&b=': { records: 1, worked: 0, failed: 1, no_delivery: 1, buyer_side: 0, payers: 1, unchecked: 0 },
+        });
+      });
+
+      test('names the payment level it created, and the line_id is that level', async () => {
+        const store = new X402FeedStore(null);
+        const w = seeded();
+        const answer = await post(feeding(w, store), { request: await withPayment() });
+        const { levels } = answer.body as { levels: Hex[] };
+        expect(levels).toContain(store.records()[0]?.line_id);
+      });
+
+      test('takes its own clock when it cannot read the block, and logs a record it could not keep without failing the line', async () => {
+        const store = new X402FeedStore(null);
+        expect((await post(feeding(seeded(), store, { timed: false }), { request: await withPayment() })).status).toBe(200);
+        expect(store.records()[0]?.written_at).toBe(new Date(Math.floor(NOW / 1000) * 1000).toISOString());
+        const log: string[] = [];
+        const broken = new X402FeedStore(null);
+        broken.append = () => {
+          throw new Error('disk full');
+        };
+        expect((await post(feeding(seeded(), broken, { log }), { request: await withPayment() })).status).toBe(200);
+        expect(log.join('\n')).toMatch(/x402 feed: the record of 0x[0-9a-f]{64} was not kept: disk full/);
+      });
+
+      test('appends nothing for a line without a payment, and answers 503 with no feed kept', async () => {
+        const store = new X402FeedStore(null);
+        const w = seeded();
+        const service = lineService(w, { lines: { inContextOf: IN_CONTEXT, subject: async () => 'github', feed: feedOf(store) } });
+        expect((await post(service, { request: await request() })).status).toBe(200);
+        expect(store.records()).toEqual([]);
+        expect((await getFeed(service)).body['records']).toEqual([]);
+        expect((await getFeed(lineService(seeded()))).response.status).toBe(503);
+      });
+
+      test('keeps the file across a restart, seeds it once from a snapshot, and ignores a second append of one line', async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'sponsor-x402-feed-'));
+        try {
+          const store = new X402FeedStore(null);
+          expect((await post(feeding(seeded(), store), { request: await withPayment() })).status).toBe(200);
+          const [record] = store.records();
+          if (record === undefined) throw new Error('expected a record');
+          const snapshot = join(dir, 'x402-outcomes.json');
+          writeFileSync(snapshot, JSON.stringify({ schema: 'arp.x402-outcomes/5', records: [record, { not: 'a record' }] }));
+          const path = join(dir, 'x402-feed.jsonl');
+          const seededStore = new X402FeedStore(path, () => recordsOfFeedFile(snapshot));
+          seededStore.append(record, NOW);
+          expect(seededStore.records()).toEqual([record]);
+          // Read back, never seeded again: the file is the record now.
+          expect(new X402FeedStore(path, () => [{ ...record, line_id: `0x${'99'.repeat(32)}` as Hex }]).records()).toEqual([record]);
+          writeFileSync(join(dir, 'test.json'), JSON.stringify({ test: true, records: [record] }));
+          expect(recordsOfFeedFile(join(dir, 'test.json'))).toEqual([]);
+          expect(recordsOfFeedFile(join(dir, 'absent.json'))).toEqual([]);
+          writeFileSync(join(dir, 'broken.json'), '{');
+          expect(recordsOfFeedFile(join(dir, 'broken.json'))).toEqual([]);
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      });
     });
 
     describe('keeps the request it was signed with, for the feed (task 121, ADR 0188)', () => {

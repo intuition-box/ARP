@@ -21,6 +21,9 @@ import {
   prepareUsageContext,
   verifyLineRequest,
   type PayeeCheck,
+  assembleX402Feed,
+  x402RecordOfSponsoredLine,
+  type X402Transfer,
   type SignedContentReceipt,
   type SignedLineRequest,
   type X402Terms,
@@ -124,6 +127,8 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     );
   }
   let payee: PayeeCheck = { status: 'unchecked', checkedAt: null };
+  // What the x402 feed's record is made of, once the payment has checked (task 154, ADR `0206`).
+  let paid: { transfer: X402Transfer; paidAt: number; toolUrl: string } | null = null;
   if (payment !== null) {
     const payments = lines.payments ?? null;
     if (payments === null) {
@@ -192,6 +197,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     if (payee.status === 'refused') {
       return json({ error: `the terms are not the endpoint's: ${payee.reason}`, rule: 'payee' }, 422);
     }
+    paid = { transfer: checked.transfer, paidAt, toolUrl };
   }
 
   // ADR `0192`: the version a line names is a published digest, and its evidence a receipt over that digest.
@@ -363,8 +369,75 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       transactions.push(sent.hash);
     }
     ledger.settle('line', key, { status: 'success', hash: transactions.at(-1) as Hex }); // at least one, checked above
+    // ADR `0206`: a line this service paid for and verified goes into the feed it serves, when it created the payment
+    // level itself. A level somebody created first is not this service's, and a rebuild from the chain leaves it out too.
+    if (paid !== null && plan.paymentTripleId !== null && plan.paymentCallIndex !== null) {
+      const sent = transactions[versionCalls.length + (edgeExists ? 0 : 1) + plan.paymentCallIndex];
+      if (sent !== undefined) await appendToFeed(ctx, signed, paid, agent, plan.paymentTripleId, sent, payee);
+    }
     return json({ termId: usesId, levels, created: calls.length > 0, transactions, ...versionAnswer(versioned) });
   });
+}
+
+/**
+ * One x402 line's record, appended to the feed this service serves (task 154, ADR `0206`). Never in the way of the
+ * line: it is written already, and a record that could not be kept is logged; `build-x402-feed.ts` recovers it from
+ * the chain. `written_at` is the time of the block the payment level landed in, as the index says it.
+ */
+async function appendToFeed(
+  ctx: SponsorContext,
+  signed: SignedLineRequest,
+  paid: { transfer: X402Transfer; paidAt: number; toolUrl: string },
+  agent: Address,
+  lineId: Hex,
+  sent: Hex,
+  payee: PayeeCheck,
+): Promise<void> {
+  const feed = ctx.options.lines?.feed ?? null;
+  const ref = parsePaymentAtomLabel(signed.request.payment);
+  if (feed === null || ref === null || !feed.policy.has(ref.network)) return;
+  try {
+    let writtenAt = Math.floor(ctx.now() / 1000);
+    if (ctx.wallet.blockTimeOf !== undefined) writtenAt = await ctx.wallet.blockTimeOf(sent);
+    const record = await x402RecordOfSponsoredLine({
+      signed,
+      toolUrl: paid.toolUrl,
+      transfer: paid.transfer,
+      paidAt: paid.paidAt,
+      // The holder signs and stands behind every level; its agentWallet may have paid (`x402-feed.ts`).
+      writer: agent,
+      lineId,
+      writtenAt,
+      payee: payee.status === 'refused' ? { check: 'unchecked', checkedAt: null } : { check: payee.status, checkedAt: payee.checkedAt },
+    });
+    if ('skip' in record) return;
+    feed.store.append(record, ctx.now());
+  } catch (error) {
+    (ctx.options.log ?? console.error)(`x402 feed: the record of ${lineId} was not kept: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`);
+  }
+}
+
+/**
+ * `GET /feeds/x402-outcomes.json`: the x402 lines this service verified, as it appended them (task 154, ADR `0206`),
+ * in the feed's schema. Read-only, any origin. The site's `/feeds/x402-outcomes.json` forwards here.
+ */
+export function x402Feed(ctx: SponsorContext): Response {
+  const feed = ctx.options.lines?.feed ?? null;
+  if (feed === null) return json({ error: 'the x402 feed is not kept on this service', rule: 'config' }, 503);
+  const records = feed.store.records().filter((record) => feed.policy.has(record.network));
+  const response = json(
+    assembleX402Feed({
+      records,
+      generatedAt: new Date(ctx.now()).toISOString(),
+      trace: feed.trace,
+      policy: feed.policy,
+      signedRequestsFrom: feed.signedRequestsFrom,
+      verifiedBy: feed.verifiedBy,
+    }),
+  );
+  response.headers.set('access-control-allow-origin', '*');
+  response.headers.set('cache-control', 'no-cache');
+  return response;
 }
 
 /**

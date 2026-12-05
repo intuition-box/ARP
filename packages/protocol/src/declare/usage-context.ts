@@ -59,6 +59,12 @@ export type UsageContextPlan = {
     reasonTripleId: Hex | null;
     /** `(outcome, paid with, payment)`, ADR `0159`. */
     paymentTripleId: Hex | null;
+    /**
+     * The index in `calls` of the call that creates the payment level, or `null` when this plan does not create it
+     * (no payment, or the level was already on chain). Whoever sends that call creates the level and holds its
+     * opening position: the x402 feed lists a line when ARP's sponsoring service did (task 154, ADR `0206`).
+     */
+    paymentCallIndex: number | null;
     /** `(reason, needs, name)` on a failure, or `(outcome, with, name)` on a worked line (task 97, ADR `0166`). */
     needTripleId: Hex | null;
     /** `(outcome, has evidence, evidence)`: what backs the line (task 127, ADR `0192`). */
@@ -231,10 +237,13 @@ export async function prepareUsageContext(params: {
         reasonTripleId = await triple(outcomeTripleId, predicate, reasonId, `say it failed because of ${params.reason}`);
     }
     let paymentTripleId: Hex | null = null;
+    let paymentCallIndex: number | null = null;
     if (params.payment !== undefined && outcomeTripleId !== null) {
         const predicate = await atom(PAID_WITH_LABEL, `the word "${PAID_WITH_LABEL}"`);
         const paymentId = await atom(params.payment, `the payment ${params.payment}`);
+        const before = calls.length;
         paymentTripleId = await triple(outcomeTripleId, predicate, paymentId, `say this outcome was paid with ${params.payment}`);
+        if (calls[before]?.kind === "create-triple") paymentCallIndex = before;
     }
     let needTripleId: Hex | null = null;
     const needSubject = params.outcome === "worked" ? outcomeTripleId : reasonTripleId;
@@ -257,6 +266,7 @@ export async function prepareUsageContext(params: {
         outcomeTripleId,
         reasonTripleId,
         paymentTripleId,
+        paymentCallIndex,
         needTripleId,
         evidenceTripleId,
         calls,

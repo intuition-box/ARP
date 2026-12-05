@@ -83,7 +83,14 @@ function offerOf(raw: unknown, version: number): X402Offer | null {
 export function x402OffersOf(status: number, header: (name: string) => string | null, body: string): X402Offer[] | null {
     if (status !== 402) return null;
     const encoded = header("payment-required");
-    const required = encoded === null ? parseJson(body) : decodeBase64Json(encoded);
+    return x402OffersOfRequired(encoded === null ? parseJson(body) : decodeBase64Json(encoded));
+}
+
+/**
+ * The EVM offers of an x402 `PaymentRequired` object, already parsed, or `null` when it is not one: `x402Version`
+ * and `accepts`. The hook reads it from a tool's result (task 154), where no status or header is at hand.
+ */
+export function x402OffersOfRequired(required: unknown): X402Offer[] | null {
     if (!isObject(required)) return null;
     const version = required["x402Version"];
     const accepts = required["accepts"];

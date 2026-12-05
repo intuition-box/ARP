@@ -17,10 +17,12 @@
  *  | `POST /propose-category`| a new category, its parent edge and one skill's tag | `planCategory`'s rules, a daily cap |
  *  | `POST /line`    | one form B line, with the agent's position on each level | a registered agent's signature, daily caps |
  *
- *  Four routes read and spend nothing: `GET /`, `GET /receipt?hash=<hash>`, the content receipt behind a
+ *  Five routes read and spend nothing: `GET /`, `GET /receipt?hash=<hash>`, the content receipt behind a
  *  line (task 127, ADR `0192`), `GET /line-request?payment=<label>`, the request an
- *  agent signed for an x402 line, kept for the feed (task 121, ADR `0188`), and `GET /stats`, what was
- *  paid and how each spending route answered, per UTC day (task 149, ADR `0204`).
+ *  agent signed for an x402 line, kept for the feed (task 121, ADR `0188`), `GET /stats`, what was
+ *  paid and how each spending route answered, per UTC day (task 149, ADR `0204`), and
+ *  `GET /feeds/x402-outcomes.json`, the x402 lines this service verified, appended as it wrote them (task 154,
+ *  ADR `0206`), the one route any browser origin may read.
  *
  *  `/mint-gas`, `/identity`, and the `uses` triple `/deposit` creates when it is missing, are ADR
  *  `0110`. `/list-tool` is ADR `0123`; it and `/propose-category` are the only routes a browser may
@@ -84,13 +86,14 @@ import type { RepoSpelling } from './indexer.ts';
 import type { SponsorLedger } from './ledger.ts';
 import type { LineReceiptStore } from './line-receipts.ts';
 import type { LineRequestStore } from './line-requests.ts';
+import type { X402FeedStore } from './x402-feed-store.ts';
 import { createContext, json, readBody, REGISTRY } from './routes/context.ts';
 import { deposit } from './routes/deposit.ts';
 import { gas } from './routes/gas.ts';
 import { identity } from './routes/identity.ts';
 import { info } from './routes/info.ts';
 import { mintGas } from './routes/mint-gas.ts';
-import { line, lineReceipt, lineRequest } from './routes/line.ts';
+import { line, lineReceipt, lineRequest, x402Feed } from './routes/line.ts';
 import { listTool } from './routes/list-tool.ts';
 import { proposeCategory, type CategoryLogEntry } from './routes/propose-category.ts';
 import { countOutcome, isCountedRoute, sponsorCounts, sponsorStats } from './routes/stats.ts';
@@ -111,6 +114,11 @@ export type SponsorWallet = {
   send(call: PreparedCall): Promise<SendOutcome>;
   /** A plain value transfer, used for the approval gas and for nothing else. */
   sendGas(to: Address, value: bigint): Promise<SendOutcome>;
+  /**
+   * The time of the block a sent transaction landed in, unix seconds: when a payment level was written, as the index
+   * says it (task 154, ADR `0206`). Read only. Absent, the x402 feed's record takes the service's clock.
+   */
+  blockTimeOf?(hash: Hex): Promise<number>;
 };
 
 /** Who holds an ERC-8004 token, or `null` when it does not exist, and the `agentWallet` it set. */
@@ -239,6 +247,21 @@ export type SponsorOptions = {
       probe(endpoint: string, before: number): Promise<X402TermsReading | null>;
       live(endpoint: string): Promise<X402TermsReading | null>;
     } | null;
+    /**
+     * The x402 outcomes feed this service keeps (task 154, ADR `0206`): each x402 line it writes, on a network of
+     * `policy`, is appended to `store`, and `GET /feeds/x402-outcomes.json` serves them. Absent, nothing is appended
+     * and the route answers 503.
+     */
+    feed?: {
+      store: X402FeedStore;
+      /** The main feed's networks (`x402FeedNetworks('main')`): a line paid on any other is not appended. */
+      policy: X402NetworkPolicy;
+      trace: { chain: string; graphql: string };
+      /** This service's own `GET /line-request`, as the feed names it. */
+      signedRequestsFrom: string | null;
+      /** This service's address, and its earlier one (ADR `0149`), whose payment levels the records come from. */
+      verifiedBy: readonly Address[];
+    } | null;
   } | null;
   /**
    * How each spending route answered, per UTC day, for `GET /stats` (task 149, ADR `0204`). Absent, the
@@ -250,6 +273,9 @@ export type SponsorOptions = {
   /** Where a failed request's detail goes, redacted. `console.error` by default. */
   log?: (line: string) => void;
 };
+
+/** Where the feed is served, the same path as on the public site, which forwards it here (ADR `0206`). */
+export const X402_FEED_PATH = '/feeds/x402-outcomes.json';
 
 export function createSponsor(options: SponsorOptions): {
   fetch(request: Request): Promise<Response>;
@@ -264,11 +290,14 @@ export function createSponsor(options: SponsorOptions): {
       // And `/propose-category`, the step path C takes right after a listing (ADR `0124`).
       const listing = url.pathname === '/list-tool' || url.pathname === '/propose-category';
       const corsOrigins = listing ? (options.listToolOrigins ?? []) : [];
+      // The feed is for readers anywhere (ADR `0206`): a GET that reads a public file, so any origin. Still this host only.
+      const feed = request.method === 'GET' && url.pathname === X402_FEED_PATH;
       const foreign = refuseForeignRequest(request, {
         hosts: options.hosts,
-        origins: [...(options.origins ?? []), ...corsOrigins],
+        origins: [...(options.origins ?? []), ...corsOrigins, ...(feed ? [request.headers.get('origin') ?? ''] : [])],
       });
       if (foreign !== null) return foreign;
+      if (feed) return x402Feed(ctx);
       const origin = request.headers.get('origin');
       const cors =
         origin !== null && corsOrigins.includes(origin)
@@ -301,7 +330,7 @@ export function createSponsor(options: SponsorOptions): {
       return json(
         {
           error:
-            'GET /, GET /line-request, GET /receipt, GET /stats, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
+            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
         },
         404,
       );
@@ -318,7 +347,7 @@ export function createSponsor(options: SponsorOptions): {
       return json(
         {
           error:
-            'GET /, GET /line-request, GET /receipt, GET /stats, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
+            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
         },
         404,
       );

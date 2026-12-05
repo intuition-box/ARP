@@ -423,7 +423,9 @@ describe("the request the payer signed (task 121, ADR 0188)", () => {
                         signedRequests: store(probed),
                     }),
                 );
-                expect(feed.records.map((r) => r.reason)).toEqual([[...reasons].sort().join(",")]);
+                // The signed request names `no-delivery`: where the chain holds it too, the request says which reason
+                // went with this payment (ADR 0206); otherwise the chain's reasons stand.
+                expect(feed.records.map((r) => r.reason)).toEqual([reasons.includes("no-delivery") ? "no-delivery" : [...reasons].sort().join(",")]);
                 expect(feed.by_endpoint[ENDPOINT]).toEqual({records: 1, worked: 0, payers: 1, unchecked: 0, ...counts});
             }
         });

@@ -15,9 +15,10 @@
 !packages/protocol
 !packages/graphql
 
-# The two data files it reads at start.
+# The data files it reads at start. The x402 feed's snapshot seeds the feed it keeps, once (ADR `0206`).
 !data/deployments/13579.json
 !data/catalogue/domains.proposal.json
+!apps/web/public/feeds/x402-outcomes.json
 
 # Dropped again inside what was allowed.
 **/node_modules

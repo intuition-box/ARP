@@ -432,6 +432,7 @@ export {
     checkPayee,
     readingDisagrees,
     x402OffersOf,
+    x402OffersOfRequired,
     type PayeeCheck,
     type PayeeSource,
     type X402Offer,
@@ -454,8 +455,15 @@ export {
     type ToolUrlVerdict,
 } from "./tool-url-values.js";
 export {
+    assembleX402Feed,
     buildX402Feed,
     signedByPayer,
+    x402EndpointSummaries,
+    x402FeedRecordOf,
+    x402RecordEndpoints,
+    x402RecordOfSponsoredLine,
+    x402RecordReason,
+    type X402LineFacts,
     X402_FEED_NOTE,
     X402_FEED_SCHEMA,
     type X402AgentKeys,

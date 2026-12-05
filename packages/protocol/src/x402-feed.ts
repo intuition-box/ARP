@@ -17,12 +17,14 @@ import {privateProbeTarget} from "./verify/probe.js";
 import {
     checkX402Payment,
     exactEndpointNamesTool,
+    parsePaymentAtomLabel,
     parsePaymentLevelLabel,
     paymentAtomLabel,
     type X402NetworkPolicy,
+    type X402Transfer,
     type X402TransferReads,
 } from "./x402-payment.js";
-import type {PayeeSource} from "./x402-terms.js";
+import type {PayeeSource, X402Terms} from "./x402-terms.js";
 
 /**
  * The x402 outcomes feed (task 89, ADR `0159`): every line about an endpoint that names its payment,
@@ -63,6 +65,16 @@ import type {PayeeSource} from "./x402-terms.js";
  * **A failure on the buyer's side is not the endpoint's** (task 150, ADR `0205`): a record whose reasons are all
  * `timed-out` or `proof-only` stays in `records`, and `by_endpoint` counts it in `buyer_side`, never in `failed`.
  * Schema 5, because `failed` changed meaning and `buyer_side` is new.
+ *
+ * **Lines ARP's sponsoring service verified** (task 154, ADR `0206`): with `verifiers`, a line counts only when its
+ * payment level was created by one of those addresses, which holds the level's opening position. The service
+ * creates that level only after it checked the payment on its own chain and the payee, and keeps the signed
+ * request, so the set is "x402 lines the service verified", and anyone reproduces it from the chain. The service
+ * appends each record as it writes the line ({@link x402FeedRecordOf}, {@link assembleX402Feed}); a rebuild from
+ * the chain with the same verifiers gives the same records. A line written on Intuition without the service is
+ * still public there, and not in this feed. `reason` is the signed request's when one is kept and the writer
+ * stands behind it on chain: the chain hangs every reason and every payment of one outcome on that outcome, so
+ * two paid lines sharing an outcome cannot be told apart there. Added fields, so the schema stays 5.
  */
 export const X402_FEED_SCHEMA = "arp.x402-outcomes/5";
 
@@ -178,6 +190,11 @@ export type X402Feed = {
     truncated: boolean;
     /** Where `signed_request` was read, or `null` when this build read no signed request at all. */
     signed_requests_from: string | null;
+    /**
+     * The addresses whose payment levels the records come from: ARP's sponsoring service, which created each level
+     * after it verified the payment (ADR `0206`). `null` when the feed was built with no such filter.
+     */
+    verified_by: string[] | null;
 };
 
 /** The holder and `agentWallet` of the agent an identity atom names, or `null` when it names none this reader can read. */
@@ -202,6 +219,11 @@ export type X402FeedConfig = {
     allowPrivateEndpoints?: boolean;
     /** Absent, every record's `signed_request` is `null` and `signed_by_payer` false. */
     signedRequests?: X402SignedRequests;
+    /**
+     * ARP's sponsoring service's addresses (ADR `0206`): a payment level any other address created is left out.
+     * Absent, every creator counts, as before task 154.
+     */
+    verifiers?: readonly string[];
     /** ISO 8601. Passed in, so two builds of one graph differ only here. */
     generatedAt: string;
     pageSize?: number;
@@ -222,6 +244,8 @@ type Level = {
     object: {label: string | null; data: string | null; url: string | null};
     /** The creator and every holder, lower case. */
     standing: Set<string>;
+    /** Who created the triple, lower case, or `null` when the index does not say. */
+    creator: string | null;
     /** The index caps a nested list at 100 with no sign of the cut. */
     capped: boolean;
 };
@@ -246,6 +270,7 @@ function levelOf(row: Record<string, unknown>): Level | null {
         subject: {atomId: subject === null ? null : readString(subject, "term_id"), label: subject === null ? null : readString(subject, "label")},
         object: {label: object === null ? null : readString(object, "label"), data: object === null ? null : readString(object, "data"), url: thing === null ? null : readString(thing, "url")},
         standing: new Set(wallets.filter((wallet): wallet is string => wallet !== null).map(key)),
+        creator: readString(row, "creator_id")?.toLowerCase() ?? null,
         capped: holders.length >= NESTED_CAP,
     };
 }
@@ -297,7 +322,7 @@ export async function signedByPayer(
  * at a time just before its expiry: it was spent when the line was written, so only its shape and its
  * signature are in question here.
  */
-async function signedRequestOf(stored: unknown): Promise<{signed: X402SignedRequest; request: SignedLineRequest["request"]} | null> {
+export async function signedRequestOf(stored: unknown): Promise<{signed: X402SignedRequest; request: SignedLineRequest["request"]} | null> {
     if (typeof stored !== "object" || stored === null) return null;
     const {request} = stored as Partial<SignedLineRequest>; // checked by `verifyLineRequest` below
     if (typeof request !== "object" || request === null || typeof request.expiresAt !== "number") return null;
@@ -309,7 +334,7 @@ async function signedRequestOf(stored: unknown): Promise<{signed: X402SignedRequ
 }
 
 /** The service's payee check kept beside a request (ADR `0189`), or `unchecked` when it kept none this reads. */
-function payeeCheckOf(stored: unknown): {payee_check: PayeeSource; payee_checked_at: string | null} {
+export function payeeCheckOf(stored: unknown): {payee_check: PayeeSource; payee_checked_at: string | null} {
     const unchecked = {payee_check: "unchecked" as const, payee_checked_at: null};
     if (typeof stored !== "object" || stored === null) return unchecked;
     const {payee_check: check, payee_checked_at: at} = stored as {payee_check?: unknown; payee_checked_at?: unknown}; // each read below
@@ -379,9 +404,15 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         }
     }
 
-    type Candidate = {payment: Level; record: Omit<X402FeedRecord, "payer" | "pay_to" | "amount" | "asset" | "paid_at" | "writer" | "signed_request" | "signed_by_payer" | "price" | "payee_check" | "payee_checked_at">; writers: Set<string>; owner: Address | null; agentWallet: Address | null};
+    type Candidate = {payment: Level; record: X402LineFacts; chainReasons: string[]; writers: Set<string>; owner: Address | null; agentWallet: Address | null};
     const candidates: Candidate[] = [];
+    const verifiers = config.verifiers === undefined ? null : new Set(config.verifiers.map(key));
     for (const payment of payments) {
+        // ADR `0206`: only a payment level ARP's sponsoring service created, after it verified the payment.
+        if (verifiers !== null && (payment.creator === null || !verifiers.has(payment.creator))) {
+            skip("the payment level was not written by ARP's sponsoring service");
+            continue;
+        }
         // `data`, not `label`: the index cuts a label at 256 characters and the exact URL can be longer.
         const written = payment.object.data ?? payment.object.label;
         const level = written === null ? null : parsePaymentLevelLabel(written);
@@ -415,26 +446,9 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
             skip("the tool has no URL the index resolved");
             continue;
         }
-        if (level.endpoint !== null && !exactEndpointNamesTool(level.endpoint, canonical)) {
-            skip("the exact URL does not normalise to the tool's URL");
-            continue;
-        }
-        if (config.allowPrivateEndpoints !== true && privateProbeTarget(canonical) !== null) {
-            skip("the endpoint is a loopback or private address");
-            continue;
-        }
-        // Reduced on read as well as at the payer (ADR `0186`): what the chain holds is not what the file says.
-        let endpoint: string | null;
-        let endpointCanonical: string;
-        try {
-            endpoint = level.endpoint === null ? null : redactEndpointUrl(level.endpoint);
-            endpointCanonical = normaliseToolUrl(redactEndpointUrl(canonical));
-        } catch {
-            skip("the URL carries credentials or has no redacted form");
-            continue;
-        }
-        if (endpoint !== null && !exactEndpointNamesTool(endpoint, endpointCanonical)) {
-            skip("the exact URL no longer reduces to the tool's once its values are removed");
+        const urls = x402RecordEndpoints(level.endpoint, canonical, config.allowPrivateEndpoints === true);
+        if ("skip" in urls) {
+            skip(urls.skip);
             continue;
         }
         const chain = [payment, outcome, ...(uses === above ? [] : above === undefined ? [] : [above]), uses];
@@ -462,9 +476,9 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
             writers,
             owner,
             agentWallet,
+            chainReasons: reasons,
             record: {
-                endpoint,
-                endpoint_canonical: endpointCanonical,
+                ...urls,
                 outcome: outcome.object.label,
                 reason: reasons.length === 0 ? null : [...new Set(reasons)].sort().join(","),
                 domain,
@@ -518,16 +532,19 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         }
         const payer = checked.transfer.payer;
         const writer = candidate.writers.has(key(payer)) ? payer : (candidate.owner ?? payer);
-        const signed = kept?.signed ?? null;
-        const paid = {...record, payer, pay_to: checked.transfer.payTo, amount: checked.transfer.amount.toString(), asset: checked.transfer.asset, paid_at: paidAt, writer};
-        verified.push({
-            ...paid,
-            signed_request: signed,
-            signed_by_payer: await signedByPayer(paid, signed),
-            price: terms === null ? null : terms.amount.toString(),
-            // Terms the transfer matched, or nothing the service's check could have been about.
-            ...(terms === null ? {payee_check: "unchecked" as const, payee_checked_at: null} : payeeCheckOf(stored)),
-        });
+        verified.push(
+            await x402FeedRecordOf({
+                ...record,
+                reason: x402RecordReason(kept === null ? null : kept.request.reason, candidate.chainReasons, record.reason),
+                transfer: checked.transfer,
+                paidAt: checked.paidAt,
+                writer,
+                signed: kept?.signed ?? null,
+                terms,
+                // Terms the transfer matched, or nothing the service's check could have been about.
+                payee: terms === null ? {payee_check: "unchecked", payee_checked_at: null} : payeeCheckOf(stored),
+            }),
+        );
     }
     if (unreadable.length > 0) throw new Error(`a paying chain could not be read, so no snapshot is written: ${unreadable[0]}`);
 
@@ -544,7 +561,99 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         else records.push(record);
     }
 
-    records.sort((a, b) => a.written_at.localeCompare(b.written_at) || a.line_id.localeCompare(b.line_id));
+    return assembleX402Feed({
+        records,
+        generatedAt: config.generatedAt,
+        trace: config.trace,
+        policy: config.policy,
+        skipped,
+        truncated,
+        signedRequestsFrom: config.signedRequests?.source ?? null,
+        verifiedBy: config.verifiers ?? null,
+    });
+}
+
+/** What a line says, read from the chain or known to the service that wrote it: everything but the payment's facts. */
+export type X402LineFacts = Pick<
+    X402FeedRecord,
+    "endpoint" | "endpoint_canonical" | "outcome" | "reason" | "domain" | "settlement_tx" | "network" | "line_id" | "written_at"
+>;
+
+/**
+ * The URL a line paid and its tool's canonical URL, both with their values removed (ADR `0186`), or why the line is
+ * left out. `exact` is the payment level's URL as written, `null` for a line older than task 93; `toolUrl` the tool
+ * atom's. Shared by the chain build and the sponsoring service's append (ADR `0206`), so both say the same.
+ */
+export function x402RecordEndpoints(
+    exact: string | null,
+    toolUrl: string,
+    allowPrivate = false,
+): {endpoint: string | null; endpoint_canonical: string} | {skip: string} {
+    if (exact !== null && !exactEndpointNamesTool(exact, toolUrl)) return {skip: "the exact URL does not normalise to the tool's URL"};
+    if (!allowPrivate && privateProbeTarget(toolUrl) !== null) return {skip: "the endpoint is a loopback or private address"};
+    // Reduced on read as well as at the payer (ADR `0186`): what the chain holds is not what the file says.
+    let endpoint: string | null;
+    let canonical: string;
+    try {
+        endpoint = exact === null ? null : redactEndpointUrl(exact);
+        canonical = normaliseToolUrl(redactEndpointUrl(toolUrl));
+    } catch {
+        return {skip: "the URL carries credentials or has no redacted form"};
+    }
+    if (endpoint !== null && !exactEndpointNamesTool(endpoint, canonical)) {
+        return {skip: "the exact URL no longer reduces to the tool's once its values are removed"};
+    }
+    return {endpoint, endpoint_canonical: canonical};
+}
+
+/**
+ * A record's reason (ADR `0206`): the signed request's, when one is kept and the writer stands behind it on chain;
+ * `null` when the kept request names none; otherwise what the chain holds (`fallback`, every reason the writer stands
+ * behind on the outcome). The chain hangs every reason and every payment of one outcome on that outcome, so only the
+ * request says which reason went with which payment.
+ */
+export function x402RecordReason(signed: string | null, chain: readonly string[], fallback: string | null): string | null {
+    if (signed === null) return fallback;
+    if (signed === "") return null;
+    return chain.includes(signed) ? signed : fallback;
+}
+
+/**
+ * One record, from a line's facts and its payment's (ADR `0206`). The chain build calls it once a payment has checked;
+ * ARP's sponsoring service calls it as it writes the line, with the same transfer `checkX402Payment` returned there.
+ */
+export async function x402FeedRecordOf(
+    parts: X402LineFacts & {
+        transfer: X402Transfer;
+        /** The settlement block's time, unix seconds. */
+        paidAt: number;
+        writer: Address;
+        signed: X402SignedRequest | null;
+        terms: X402Terms | null;
+        payee: {payee_check: PayeeSource; payee_checked_at: string | null};
+    },
+): Promise<X402FeedRecord> {
+    const {transfer, paidAt, writer, signed, terms, payee, ...facts} = parts;
+    const paid = {
+        ...facts,
+        payer: transfer.payer,
+        pay_to: transfer.payTo,
+        amount: transfer.amount.toString(),
+        asset: transfer.asset,
+        paid_at: new Date(paidAt * 1000).toISOString(),
+        writer,
+    };
+    return {
+        ...paid,
+        signed_request: signed,
+        signed_by_payer: await signedByPayer(paid, signed),
+        price: terms === null ? null : terms.amount.toString(),
+        ...payee,
+    };
+}
+
+/** `by_endpoint`, over records already kept (ADR `0189`, `0205`). */
+export function x402EndpointSummaries(records: readonly X402FeedRecord[]): Record<string, X402EndpointSummary> {
     const byEndpoint: Record<string, X402EndpointSummary> = {};
     const payersOf = new Map<string, Set<string>>();
     for (const record of records) {
@@ -561,17 +670,83 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         payersOf.set(record.endpoint_canonical, (payersOf.get(record.endpoint_canonical) ?? new Set()).add(key(record.payer)));
         summary.payers = payersOf.get(record.endpoint_canonical)?.size ?? 0;
     }
-    const skippedCount = Object.values(skipped).reduce((sum, n) => sum + n, 0);
+    return Object.fromEntries(Object.entries(byEndpoint).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
+ * The feed around its records: sorted by when they were written, `by_endpoint` counted over them. The chain build and
+ * the sponsoring service's `GET /feeds/x402-outcomes.json` both end here (ADR `0206`).
+ */
+export function assembleX402Feed(params: {
+    records: readonly X402FeedRecord[];
+    generatedAt: string;
+    trace: {chain: string; graphql: string};
+    policy: X402NetworkPolicy;
+    skipped?: Record<string, number>;
+    truncated?: boolean;
+    signedRequestsFrom: string | null;
+    verifiedBy: readonly string[] | null;
+}): X402Feed {
+    const records = [...params.records].sort((a, b) => a.written_at.localeCompare(b.written_at) || a.line_id.localeCompare(b.line_id));
+    const skipped = params.skipped ?? {};
     return {
         schema: X402_FEED_SCHEMA,
-        generated_at: config.generatedAt,
-        trace: config.trace,
-        networks: [...config.policy.keys()].sort(),
+        generated_at: params.generatedAt,
+        trace: params.trace,
+        networks: [...params.policy.keys()].sort(),
         note: X402_FEED_NOTE,
         records,
-        by_endpoint: Object.fromEntries(Object.entries(byEndpoint).sort(([a], [b]) => a.localeCompare(b))),
-        skipped: {count: skippedCount, reasons: Object.fromEntries(Object.entries(skipped).sort(([a], [b]) => a.localeCompare(b)))},
-        truncated,
-        signed_requests_from: config.signedRequests?.source ?? null,
+        by_endpoint: x402EndpointSummaries(records),
+        skipped: {
+            count: Object.values(skipped).reduce((sum, n) => sum + n, 0),
+            reasons: Object.fromEntries(Object.entries(skipped).sort(([a], [b]) => a.localeCompare(b))),
+        },
+        truncated: params.truncated ?? false,
+        signed_requests_from: params.signedRequestsFrom,
+        verified_by: params.verifiedBy === null ? null : params.verifiedBy.map((address) => getAddress(address)),
     };
+}
+
+/**
+ * The record ARP's sponsoring service appends when it writes an x402 line (task 154, ADR `0206`): from the request it
+ * verified, the tool's URL it read, the transfer `checkX402Payment` returned, the payee check it made, and the payment
+ * level it created (`lineId`, in a block of time `writtenAt`, unix seconds). The record a rebuild from the chain gives
+ * for that line, or why it is left out of the feed (an endpoint the main feed never lists).
+ */
+export async function x402RecordOfSponsoredLine(params: {
+    signed: SignedLineRequest;
+    toolUrl: string;
+    transfer: X402Transfer;
+    paidAt: number;
+    writer: Address;
+    lineId: Hex;
+    writtenAt: number;
+    payee: {check: PayeeSource; checkedAt: number | null};
+    allowPrivate?: boolean;
+}): Promise<X402FeedRecord | {skip: string}> {
+    const {request} = params.signed;
+    const ref = parsePaymentAtomLabel(request.payment);
+    if (ref === null) return {skip: "the line names no payment"};
+    const urls = x402RecordEndpoints(request.endpoint === "" ? null : request.endpoint, params.toolUrl, params.allowPrivate === true);
+    if ("skip" in urls) return urls;
+    const kept = await signedRequestOf(params.signed);
+    const terms = kept === null ? null : lineTermsOf(kept.request);
+    const {check, checkedAt} = params.payee;
+    return x402FeedRecordOf({
+        ...urls,
+        outcome: request.outcome,
+        reason: request.reason === "" ? null : request.reason,
+        domain: request.domain === "" ? null : request.domain,
+        settlement_tx: ref.txHash,
+        network: ref.network,
+        line_id: params.lineId,
+        written_at: new Date(params.writtenAt * 1000).toISOString(),
+        transfer: params.transfer,
+        paidAt: params.paidAt,
+        writer: params.writer,
+        signed: kept?.signed ?? null,
+        terms,
+        // The same reading `payeeCheckOf` gives of the request the service keeps beside it.
+        payee: payeeCheckOf(terms === null ? null : {payee_check: check, payee_checked_at: checkedAt}),
+    });
 }

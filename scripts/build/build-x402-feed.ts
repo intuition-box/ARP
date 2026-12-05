@@ -23,6 +23,11 @@
  *  checked against them, and the service's `payee_check` beside the request becomes the record's; without
  *  one, every record is `unchecked` and counted apart in `by_endpoint`.
  *
+ *  Only the lines ARP's sponsoring service verified (task 154, ADR `0206`): a payment level counts when its creator is
+ *  the service's address, now or before 2026-11-09, as `data/deployments/13579.json` records them. The service appends
+ *  each such record as it writes the line and serves the feed at `GET /feeds/x402-outcomes.json`; this script is the
+ *  manual way to rebuild it from the chain, and gives the same records (`packages/protocol/test/x402-feed-verified.test.ts`).
+ *
  *  The file is a dated snapshot (ADR `0154`): rerun it to refresh. It refuses to write when a paying
  *  chain or the named sponsoring service does not answer, so a record never loses a field to an outage.
  */
@@ -98,6 +103,9 @@ const feed = await buildX402Feed({
     readsFor: reading.readsFor,
     agentKeys,
     ...(signedRequests === undefined ? {} : {signedRequests}),
+    // ADR `0206`: only the lines ARP's sponsoring service verified, which are the payment levels it created. Its
+    // address now and its address before 2026-11-09 (ADR `0149`), from this repo's deployment record.
+    verifiers: [deployment.arp.sponsor, deployment.arp.sponsorV1],
     generatedAt: new Date().toISOString(),
 });
 

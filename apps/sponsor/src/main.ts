@@ -42,6 +42,7 @@ import {
   resolveIdentityAtomStrict,
   X402_DEFAULT_NETWORKS,
   x402NetworksFrom,
+  x402Policy,
   x402Reading,
   type PreparedCall,
   type SponsorLimits,
@@ -71,6 +72,7 @@ import { SponsorLedger } from './ledger.ts';
 import { sponsorCounts } from './routes/stats.ts';
 import { LineReceiptStore } from './line-receipts.ts';
 import { LineRequestStore } from './line-requests.ts';
+import { recordsOfFeedFile, X402FeedStore } from './x402-feed-store.ts';
 import { liveTerms, probeTerms } from './x402-terms-read.ts';
 import { listenFrom, type Listen } from './listen.ts';
 import { categoryLog, categoryTree, compoundsFrom, lineSubjectCheck, lineToolUrl, toolCheck } from './categories.ts';
@@ -130,9 +132,15 @@ let CATEGORY_LOG: string;
 let LINE_REQUESTS: string;
 let LINE_RECEIPTS: string;
 let STATS: string;
+let X402_FEED: string;
 let ledger: SponsorLedger;
 let lineRequests: LineRequestStore;
 let lineReceipts: LineReceiptStore;
+let x402Feed: X402FeedStore;
+// ADR `0206`: the first time, the feed is seeded from the snapshot built from the chain, committed in this repository.
+const X402_FEED_SEED =
+  (process.env.SPONSOR_X402_FEED_SEED ?? '').trim() ||
+  fileURLToPath(new URL('../../web/public/feeds/x402-outcomes.json', import.meta.url));
 try {
   LEDGER = stateFile(process.env.SPONSOR_LEDGER, 'sponsor-ledger.jsonl');
   CATEGORY_LOG = stateFile(process.env.SPONSOR_CATEGORY_LOG, 'category-log.jsonl');
@@ -145,6 +153,9 @@ try {
   lineReceipts = new LineReceiptStore(LINE_RECEIPTS);
   // ADR `0204`: how each spending route answered, per day, for GET /stats. What was paid is the ledger's.
   STATS = stateFile(process.env.SPONSOR_STATS, 'sponsor-stats.json');
+  // ADR `0206`: the x402 lines this service verified, appended as it writes them, served at GET /feeds/x402-outcomes.json.
+  X402_FEED = stateFile(process.env.SPONSOR_X402_FEED, 'x402-feed.jsonl');
+  x402Feed = new X402FeedStore(X402_FEED, () => recordsOfFeedFile(X402_FEED_SEED));
 } catch (error) {
   fail(String(error instanceof Error ? error.message : error));
 }
@@ -298,6 +309,10 @@ const wallet: SponsorWallet = {
   async sendGas(to: Address, value: bigint) {
     return mined(await walletClient.sendTransaction({ to, value }));
   },
+  async blockTimeOf(hash: Hex) {
+    const receipt = await publicClient.getTransactionReceipt({ hash });
+    return Number((await publicClient.getBlock({ blockNumber: receipt.blockNumber })).timestamp);
+  },
 };
 
 const registryAbi = parseAbi([
@@ -412,6 +427,15 @@ const service = createSponsor({
       probe: PROBE_URL === '' ? async () => null : probeTerms(PROBE_URL, { log: (line) => process.stderr.write(`${line}\n`) }),
       live: liveTerms(pinnedAsk({ allowPrivate: ALLOW_PRIVATE_TOOL_CHECK }), Date.now),
     },
+    // ADR `0206`: the main feed reads Base alone, whatever ARP_X402_NETWORKS adds for a demo.
+    feed: {
+      store: x402Feed,
+      policy: x402Policy(X402_DEFAULT_NETWORKS),
+      trace: { chain: `eip155:${intuitionTestnet.id}`, graphql: deployments.chain.graphqlUrl },
+      signedRequestsFrom:
+        LISTEN.hosts.length > loopbackHosts(PORT).length ? `https://${LISTEN.hosts.at(-1)}/line-request` : null,
+      verifiedBy: [...new Set([account.address, getAddress(deployments.arp.sponsorV1)])],
+    },
   },
   categories: {
     ...CATEGORY_TREE,
@@ -481,6 +505,7 @@ export async function main(): Promise<void> {
   process.stderr.write(`  ledger     ${LEDGER}\n`);
   process.stderr.write(`  requests   ${LINE_REQUESTS}\n`);
   process.stderr.write(`  receipts   ${LINE_RECEIPTS}\n`);
+  process.stderr.write(`  x402 feed  ${X402_FEED} (GET /feeds/x402-outcomes.json, ADR 0206)\n`);
   process.stderr.write(`  stats      ${STATS} (GET /stats, ADR 0204)\n`);
   process.stderr.write(`  x402 terms ${PROBE_URL === '' ? 'live read only (no ARP_PROBE_URL)' : `probe ${PROBE_URL}, then a live read`}\n`);
 }

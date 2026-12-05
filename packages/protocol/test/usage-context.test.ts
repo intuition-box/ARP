@@ -140,6 +140,24 @@ describe("prepareUsageContext", () => {
         expect((args?.[0] as Hex[])[0]).toBe(result.outcomeTripleId);
         expect((args?.[1] as Hex[])[0]).toBe(atomIdFor("paid with"));
         expect((args?.[2] as Hex[])[0]).toBe(atomIdFor(payment));
+        // The index of the call that creates the payment level, so its sender is known to be its creator (ADR 0206).
+        expect(result.paymentCallIndex).not.toBeNull();
+        expect(result.calls[result.paymentCallIndex ?? -1]).toBe(last);
+    });
+
+    it("names no payment call when the payment level is already on chain", async () => {
+        const payment = `eip155:8453/tx/0x${"ef".repeat(32)}`;
+        const first = await plan([EDGE], {outcome: "worked", payment});
+        if (first.status !== "planned" || first.paymentTripleId === null || first.outcomeTripleId === null) throw new Error("expected a plan");
+        const again = await plan([EDGE, first.outcomeTripleId, first.paymentTripleId], {outcome: "worked", payment});
+        if (again.status !== "planned") throw new Error("expected a plan");
+        expect(again.paymentCallIndex).toBeNull();
+    });
+
+    it("names no payment call when the plan carries no payment", async () => {
+        const result = await plan([EDGE], {outcome: "worked"});
+        if (result.status !== "planned") throw new Error("expected a plan");
+        expect(result.paymentCallIndex).toBeNull();
     });
 
     it("refuses a payment with no outcome to attach it to", async () => {
