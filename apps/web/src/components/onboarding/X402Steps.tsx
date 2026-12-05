@@ -31,9 +31,10 @@ export function X402Fund({address, onAddress}: {address: string; onAddress: (add
                 spellCheck={false}
                 autoComplete="off"
                 aria-invalid={address.trim() !== "" && !valid}
+                aria-describedby="start-x402-address-status"
                 className="min-w-0 rounded-[var(--radius-control)] border border-[color:var(--color-rule-strong)] bg-[color:var(--color-bg)] px-3.5 py-2.5 font-mono text-[13px]"
             />
-            <p aria-live="polite" className={status}>
+            <p id="start-x402-address-status" aria-live="polite" className={status}>
                 {!valid
                     ? address.trim() === ""
                         ? ""

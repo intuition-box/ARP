@@ -170,5 +170,6 @@ export function x402Amount(amount: string, asset: string): string {
 export async function fetchX402Feed(fetcher: typeof fetch = fetch): Promise<unknown> {
     const response = await fetcher(X402_FEED_PATH, {headers: {accept: "application/json"}});
     if (!response.ok) throw new Error(`the feed answered ${response.status}`);
+    // Widening only: the body is narrowed by x402EndpointsOf and latestPaidBy, never trusted as a shape.
     return (await response.json()) as unknown;
 }
