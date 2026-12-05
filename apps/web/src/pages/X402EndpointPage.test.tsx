@@ -33,7 +33,7 @@ const FEED = {
     generated_at: "2026-12-05T09:00:00.000Z",
     records: [
         record(),
-        record({outcome: "failed", reason: "no-delivery", settlement_tx: `0x${"cc".repeat(32)}`, line_id: `0x${"57".repeat(32)}`, paid_at: "2026-12-05T08:00:00.000Z", payee_check: "unchecked", payee_checked_at: null}),
+        record({outcome: "failed", reason: "no-delivery", settlement_tx: `0x${"cc".repeat(32)}`, line_id: `0x${"57".repeat(32)}`, paid_at: "2026-12-05T08:00:00.000Z", payee_check: "unchecked", payee_checked_at: null, pay_to: "0x000000000000000000000000000000000000dEaD"}),
         record({endpoint_canonical: "https://other.example.com/x", line_id: `0x${"58".repeat(32)}`}),
         {endpoint_canonical: ENDPOINT, outcome: "maybe"},
     ],
@@ -65,6 +65,8 @@ describe("X402EndpointPage (task 154)", () => {
         expect(within(rows[1] as HTMLElement).getByRole("link", {name: /The line/}).getAttribute("href")).toBe(`/check/wallet/${record().writer}`);
         // Task 156: the address the payment went to, linked to everything paid to it.
         expect(within(rows[1] as HTMLElement).getByRole("link", {name: `Everything paid to ${record().pay_to}`}).getAttribute("href")).toBe(`/x402?payee=${record().pay_to}`);
+        // A payee the feed does not count stays plain text.
+        expect(within(rows[0] as HTMLElement).queryByRole("link", {name: /Everything paid to/})).toBeNull();
         const counts = screen.getByRole("region", {name: "Counts"});
         expect(counts.textContent).toContain("paying wallets1");
         expect(counts.textContent).toContain("payee not checked1");

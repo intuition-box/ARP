@@ -63,7 +63,8 @@ function Body({payee}: {payee: string}) {
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
             <div className="flex min-w-0 flex-col gap-10">
                 <p className="font-mono text-[length:var(--text-body-sm)]">
-                    <span className={steel}>on {X402_NETWORK_NAMES[view.network] ?? view.network} · </span>
+                    <span className={steel}>on {X402_NETWORK_NAMES[view.network] ?? view.network}</span>
+                    {explorer === null ? null : <span className={steel}> · </span>}
                     {explorer === null ? null : (
                         <a href={explorer} target="_blank" rel="noreferrer" className={linkClass} aria-label={`The address ${payee} on the block explorer`}>
                             explorer ↗
