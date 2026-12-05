@@ -1,5 +1,6 @@
 # Project state
 
+**Updated** 2026-12-05 (task 156, the x402 feed by payee: ADR `0208`). Before that
 **Updated** 2026-12-05 (task 155, agent 13579:12 is shown: ADR `0207`). Before that
 **Updated** 2026-12-05 (task 157, the x402 feed at pay time: ADR `0209`). Before that
 **Updated** 2026-12-05 (task 154, the x402 path for a stranger: ADR `0206`). Before that
