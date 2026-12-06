@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-06 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-205 decisions. Newest last. `choices/README.md` says when to write one.
+206 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -257,3 +257,4 @@ Read these before relying on them.
 | [0213](0213-a-tool-atom-is-published-before-it-is-created.md) | 2026-12-06 | Accepted | A tool atom's document is published before the atom is created, by anyone, through the sponsor |
 | [0214](0214-an-x402-buyer-writes-its-line-with-one-signature.md) | 2026-12-06 | Accepted. Superseded in part by ADR `0215`, 2026-12-06: points 2 to 4 (the agent minted for a buyer) and point 7 (the call outside the MultiVault) are withdrawn, and point 5's subject condition is replaced: the line is about the buyer's own `caip10:` account, and nothing is minted. | An x402 buyer writes its line with one signature, and ARP gives it an agent |
 | [0215](0215-a-buyers-line-is-about-its-own-account.md) | 2026-12-06 | Accepted | A buyer's line is about its own account, and nothing is minted for it |
+| [0216](0216-paycheck-grade-at-pay-time.md) | 2026-12-06 | Accepted | PayCheck's grade at pay time, a named third-party source beside ARP's counts |
