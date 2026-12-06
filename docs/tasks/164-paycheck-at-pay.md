@@ -1,6 +1,6 @@
 # Task 164 — PayCheck's grade at pay time, as a named source beside ARP's counts
 
-**Status:** in progress 2026-12-06. Brief from Maxime after an exchange with Lumière PayCheck (2026-12-05 and 06). Written as 163 in a private plan; renumbered 164 because 163 is the x402 buyer line (ADR `0214`).
+**Status:** complete 2026-12-06 on `task/164-paycheck-at-pay`, `task-verifier` PASS (second round), post-mortem `.claude/learning/153-paycheck-at-pay.md`. Brief from Maxime after an exchange with Lumière PayCheck (2026-12-05 and 06). Written as 163 in a private plan; renumbered 164 because 163 is the x402 buyer line (ADR `0214`).
 **ADR:** `0216`, amending `0209` (the x402 feed at pay time): a second read at pay time, from a third party, and what leaves the machine.
 **Rules:** `code.md`, `security.md` (a network call at pay time, third-party data shown to the agent), `claims.md` (what ARP says PayCheck is and does), `portability.md`, `workflow.md`. Gates as task 157: `packages/protocol`, `apps/hook` (per-file coverage threshold), root `bun run check`, `test:scripts`, root `bun run test`.
 **Required skills:** `arp-contributing`.

@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-06 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-156 entries, one per completed task. Written by `task-verifier` on a pass.
+157 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -162,3 +162,4 @@
 | [150](150-a-tool-atom-is-never-unknown.md) | `docs/tasks/162-a-tool-atom-is-never-unknown.md` | PASS | A tool atom is never Unknown |
 | [151](151-an-x402-line-without-installing-arp.md) | `docs/tasks/163-an-x402-line-without-installing-arp.md` | PASS (second round; the first failed on one uncommitted measurement) | An x402 line without installing ARP |
 | [152](152-a-buyers-line-is-about-its-own-account.md) | `docs/tasks/163-an-x402-line-without-installing-arp.md`, section "Amendment: B2, the buyer's own account" | PASS (second pass; the first failed on the gate and the ADR header listed below) | A buyer's line is about its own account (task 163, amendment B2) |
+| [153](153-paycheck-at-pay.md) | `docs/tasks/164-paycheck-at-pay.md` | PASS (second run | PayCheck's grade at pay time, as a named source beside ARP's counts |
