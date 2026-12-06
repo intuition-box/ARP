@@ -3,7 +3,17 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
-## 0.0.10 — not yet published
+## 0.0.11 — not yet published
+
+- **A new tool's document is published before its atom is planned** (task 162, ADR `0213`). `arp_declare_used` and
+  `arp_declare_session` ask ARP's sponsoring service (`POST /pin-tool`, the tool's URL and nothing else) to publish
+  the document a new tool atom derives from, before answering. When it cannot be published, no plan is answered:
+  an atom created without its document reads as `Unknown`. One new outbound call, to `ARP_SPONSOR`, in every mode.
+- **The two declaration planners are no longer marked read-only** (task 162). They publish a document before
+  answering: `readOnlyHint` false, `destructiveHint` false, `idempotentHint` true. A client that approves reads on
+  its own now asks first.
+
+## 0.0.10 — published 2026-12-05
 
 - **A refused x402 payment is not held against the endpoint in `arp_pulse`'s score** (task 159, ADR `0211`,
   `pulse-score-5`). The x402 feed already counted it apart.
