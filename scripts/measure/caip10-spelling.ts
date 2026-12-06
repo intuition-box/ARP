@@ -1,3 +1,5 @@
+export {};
+
 /** How many `eip155` Caip10 atoms are spelled in lower case, on testnet 13579 and mainnet 1155. Read-only.
  *
  *  ADR `0215` writes a buyer's account atom checksummed and says that spelling is the predominant one, not the only

@@ -3,8 +3,9 @@
 **Status:** Accepted
 **Date:** 2026-12-06
 **Supersedes:** ADR `0214` points 2 to 4 (the agent minted on ARP's registry for a buyer, its identity atoms, the one
-agent per address). Points 1, 5 and 6 of `0214` stand: the buyer's request, the positions in the service's name,
-`backed_by: "signature"`.
+agent per address) and point 7 (the service's one call outside the MultiVault, withdrawn). Point 5 stands except its
+subject condition, "the line is about the agent that payer holds", which point 3 below replaces. Points 1 and 6 stand:
+the buyer's request, the positions in the service's name, `backed_by: "signature"`.
 **Amends:** ADR `0032` (a `uses` edge is about a registration-derived atom, never a `caip10:` one): one exception, a
 buyer's x402 line. ADR `0094` §3 is whole again: the sponsoring service calls the MultiVault and nothing else.
 **Triggered by:** the user, 2026-12-06, after task 163 shipped design B1: « un wallet qui a payé peut aller farmer une

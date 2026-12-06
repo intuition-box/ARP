@@ -2,13 +2,14 @@
 
 **Generated** 2026-12-06 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-204 decisions. Newest last. `choices/README.md` says when to write one.
+205 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
 Read these before relying on them.
 
 - **0015** (Accepted in part — the trust-provider role is **rejected** by ADR `0046`) — Adopt the canonical Intuition ERC-8004 pattern; ARP publishes as a trust provider
+- **0032** (Accepted. One exception since ADR `0215` (2026-12-06): a buyer's x402 line, written by the sponsoring service with no agent, is about the payer's `caip10:` account atom, on purpose and documented as invisible to a reader that starts from an ERC-8004 agent.) — A `uses` edge is a claim about the identity, not a record of the account
 - **0041** (Accepted. Amended by `0082` (2026-10-30): a `packages/graphql` read layer goes under it.) — One protocol package, not two, and it is called what it is
 - **0045** (Accepted. **Amended by ADR `0092`** (2026-10-30): ARP may host a service that pays or) — the invariant is the request path, not the runtime
 - **0046** (Superseded by `0137` (2026-11-05): ARP will compute a score. This still describes what ships until one does.) — ARP scores nobody; it makes staking possible and reads the result
@@ -39,12 +40,13 @@ Read these before relying on them.
 - **0152** (Accepted; §5, §6 and §6's 2026-11-10 amendment reversed by ADR `0197` (2026-11-11: the) — The landing is one camera through a galaxy, and the claim field is on it
 - **0154** (Proposed) — Public read pages are dated static snapshots, not a live endpoint
 - **0155** (Accepted. Amended by ADR `0161` (2026-11-10): ARP's hosted read-only MCP endpoint receives the words of a caller who chooses it, and keeps none; point 3 holds for everything a person installs.) — A word names a node through a local alias table; the words never leave the machine
-- **0159** (Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`. Amended by ADR `0214`, 2026-12-06: point 6's "a wallet other than ARP's stands behind every level" has one exception, a buyer's line, kept on the buyer's signed request when the payer signed it and holds the line's agent (`backed_by: "signature"`).) — An x402 line names its payment in one more level, and a feed keeps it only when the payment checks
+- **0159** (Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`. Amended by ADR `0214`, 2026-12-06: point 6's "a wallet other than ARP's stands behind every level" has one exception, a buyer's line, kept on the buyer's signed request when the payer signed it and holds the line's agent (`backed_by: "signature"`). Amended by ADR `0215`, 2026-12-06: that line is about the payer's own `caip10:` account on the network it paid on, not an agent.) — An x402 line names its payment in one more level, and a feed keeps it only when the payment checks
 - **0164** (Accepted (the user saw both versions, 2026-11-10; on `feat/95-agent-lines`)) — The agent page leads with lines, and shows no payment yet
 - **0169** (Accepted. **Amended by ADR `0179`** (2026-11-10): asked when the skill loads, read at `Stop`, never continuing the turn; points 1, 2, the loop guard and the token cost below are superseded there.) — The model says whether a skill worked, at the end of a turn, once per skill
 - **0182** (Accepted (the user approved the design, 2026-11-10)) — Before you install answers the questions a person asks, in the content column
 - **0185** (Accepted (the decision). ~~Not built: the code waits for the user's return.~~ **Built by task 127, and amended by ADR `0192`** (2026-11-11): the version hangs from the skill, `(skill, version, sha256:<digest>)`, and the line uses that triple; it is not a level of the line, as item 1 below says.) — A skill's version is the digest of its directory, and a line will carry it
 - **0192** (Accepted. Amends ADR `0185` on where the version hangs; the digest stays `0185`'s.) — A line names what its subject is, which version was used, and what backs it
+- **0214** (Accepted. Superseded in part by ADR `0215`, 2026-12-06: points 2 to 4 (the agent minted for a buyer) and point 7 (the call outside the MultiVault) are withdrawn, and point 5's subject condition is replaced: the line is about the buyer's own `caip10:` account, and nothing is minted.) — An x402 buyer writes its line with one signature, and ARP gives it an agent
 
 ## All
 
@@ -81,7 +83,7 @@ Read these before relying on them.
 | [0029](0029-the-page-states-facts-and-stops-explaining-them.md) | 2026-09-17 | Accepted | The page states facts and stops explaining them |
 | [0030](0030-the-use-edge-is-chosen-on-meaning.md) | 2026-10-16 | Accepted | The `use` edge is chosen on meaning, not on publication |
 | [0031](0031-claims-carry-their-bounds.md) | 2026-10-16 | Accepted | A claim carries its bounds, or it is not written |
-| [0032](0032-the-use-edge-is-a-claim-about-the-identity.md) | 2026-10-16 | Accepted | A `uses` edge is a claim about the identity, not a record of the account |
+| [0032](0032-the-use-edge-is-a-claim-about-the-identity.md) | 2026-10-16 | Accepted. One exception since ADR `0215` (2026-12-06): a buyer's x402 line, written by the sponsoring service with no agent, is about the payer's `caip10:` account atom, on purpose and documented as invisible to a reader that starts from an ERC-8004 agent. | A `uses` edge is a claim about the identity, not a record of the account |
 | [0033](0033-the-hackathon-surface-is-set-aside.md) | 2026-10-17 | Accepted | The hackathon surface is set aside; agents bring their own identity |
 | [0034](0034-the-deposit-is-the-attestation.md) | 2026-10-19 | Accepted | The deposit is the attestation |
 | [0035](0035-the-agent-stakes-its-own-trust-and-arp-is-not-a-party.md) | 2026-10-19 | Accepted | The agent stakes its own operator's TRUST, and ARP is not a party |
@@ -205,7 +207,7 @@ Read these before relying on them.
 | [0155](0155-words-to-the-tree-stay-local.md) | 2026-11-09 | Accepted. Amended by ADR `0161` (2026-11-10): ARP's hosted read-only MCP endpoint receives the words of a caller who chooses it, and keeps none; point 3 holds for everything a person installs. | A word names a node through a local alias table; the words never leave the machine |
 | [0156](0156-the-8004-sieve-orders-the-directory.md) | 2026-11-09 | Accepted | The 8004 sieve orders the agent directory, and only callable endpoints count |
 | [0157](0157-installs-offer-sharing-off-by-default.md) | 2026-11-09 | Accepted | Every install offers sharing once, off unless the person agrees |
-| [0159](0159-an-x402-line-names-its-payment-and-a-feed-checks-it.md) | 2026-11-09 | Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`. Amended by ADR `0214`, 2026-12-06: point 6's "a wallet other than ARP's stands behind every level" has one exception, a buyer's line, kept on the buyer's signed request when the payer signed it and holds the line's agent (`backed_by: "signature"`). | An x402 line names its payment in one more level, and a feed keeps it only when the payment checks |
+| [0159](0159-an-x402-line-names-its-payment-and-a-feed-checks-it.md) | 2026-11-09 | Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`. Amended by ADR `0214`, 2026-12-06: point 6's "a wallet other than ARP's stands behind every level" has one exception, a buyer's line, kept on the buyer's signed request when the payer signed it and holds the line's agent (`backed_by: "signature"`). Amended by ADR `0215`, 2026-12-06: that line is about the payer's own `caip10:` account on the network it paid on, not an agent. | An x402 line names its payment in one more level, and a feed keeps it only when the payment checks |
 | [0160](0160-a-paying-network-is-added-by-configuration-and-the-demo-pays-on-base-sepolia.md) | 2026-11-09 | Accepted | A paying network is added by configuration, and the demo agent pays on Base Sepolia |
 | [0161](0161-a-hosted-read-only-mcp-endpoint.md) | 2026-11-10 | Accepted | A hosted read-only MCP endpoint, opt-in, that keeps no word it receives |
 | [0162](0162-the-x402-feed-names-the-endpoint-exactly-as-it-was-paid.md) | 2026-11-10 | Accepted | The x402 feed names the endpoint exactly as it was paid, and the tool atom stays canonical |
@@ -253,4 +255,5 @@ Read these before relying on them.
 | [0211](0211-a-refused-payment-is-not-scored.md) | 2026-12-05 | Accepted | A refused payment is not scored against the tool |
 | [0212](0212-an-endpoints-index-on-tools.md) | 2026-12-06 | Accepted | An Endpoints index on /tools, and no index for an atom that is no address |
 | [0213](0213-a-tool-atom-is-published-before-it-is-created.md) | 2026-12-06 | Accepted | A tool atom's document is published before the atom is created, by anyone, through the sponsor |
-| [0214](0214-an-x402-buyer-writes-its-line-with-one-signature.md) | 2026-12-06 | Accepted | An x402 buyer writes its line with one signature, and ARP gives it an agent |
+| [0214](0214-an-x402-buyer-writes-its-line-with-one-signature.md) | 2026-12-06 | Accepted. Superseded in part by ADR `0215`, 2026-12-06: points 2 to 4 (the agent minted for a buyer) and point 7 (the call outside the MultiVault) are withdrawn, and point 5's subject condition is replaced: the line is about the buyer's own `caip10:` account, and nothing is minted. | An x402 buyer writes its line with one signature, and ARP gives it an agent |
+| [0215](0215-a-buyers-line-is-about-its-own-account.md) | 2026-12-06 | Accepted | A buyer's line is about its own account, and nothing is minted for it |
