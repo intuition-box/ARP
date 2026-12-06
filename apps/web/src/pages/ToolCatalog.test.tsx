@@ -11,7 +11,7 @@ const row = (index: number, source: string | null): ToolRow => ({
     name: `tool-${index}`,
     isUnnamed: false,
     source,
-    label: `tool-${index}`,
+    label: source === null ? `github.com/owner/tool-${index}` : `tool-${index}`,
     href: `/atom/0x${index}`,
     declarations: 0,
     declarers: [],

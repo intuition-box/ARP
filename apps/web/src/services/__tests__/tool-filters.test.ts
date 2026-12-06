@@ -21,11 +21,26 @@ const row = (overrides: Partial<ToolRow> = {}): ToolRow => ({
 });
 
 describe("toolIndexOf", () => {
-    it("files a skill under skills and everything else under repositories", () => {
+    it("files a skill under skills and a GitHub repository under repositories", () => {
         expect(toolIndexOf(row({name: "brainstorming", source: "obra/superpowers"}))).toBe(
             "skills",
         );
-        expect(toolIndexOf(row())).toBe("repos");
+        expect(toolIndexOf(row({label: "github.com/crytic/slither"}))).toBe("repos");
+    });
+
+    it("files any other address under endpoints, two path segments on another host included", () => {
+        expect(toolIndexOf(row({label: "api.onesource.io/api/chain/block-number"}))).toBe("endpoints");
+        expect(toolIndexOf(row({label: "seller.arp.intuition.box/x402-demo/no-delivery"}))).toBe(
+            "endpoints",
+        );
+        expect(toolIndexOf(row({label: "https://mcp.atlassian.com/v2/mcp"}))).toBe("endpoints");
+    });
+
+    it("files a label that is no address in no index", () => {
+        expect(toolIndexOf(row({label: "Unknown"}))).toBeNull();
+        expect(toolIndexOf(row({label: null}))).toBeNull();
+        expect(toolIndexOf(row({label: "a sentence with spaces"}))).toBeNull();
+        expect(toolIndexOf(row({label: "ftp://files.example.com/x"}))).toBeNull();
     });
 });
 

@@ -16,7 +16,8 @@ const row = (index: number, source: string | null, overrides: Partial<ToolRow> =
     name: `tool-${index}`,
     isUnnamed: false,
     source,
-    label: `tool-${index}`,
+    // A repository is `owner/repo` on GitHub (task 161): any other label is an endpoint or no tool.
+    label: source === null ? `github.com/owner/tool-${index}` : `tool-${index}`,
     href: `/atom/0x${index}`,
     declarations: 0,
     declarers: [],
@@ -61,6 +62,8 @@ vi.mock("../hooks/use-tag-index", () => ({
         error: null,
     }),
 }));
+const feed = vi.hoisted((): {data: unknown} => ({data: undefined}));
+vi.mock("../hooks/use-x402-feed", () => ({useX402Feed: () => ({data: feed.data})}));
 vi.mock("../hooks/use-skill-facts", () => ({
     useSkillFacts: () => ({factFor: () => null, repoFactFor: () => null}),
 }));
@@ -74,6 +77,7 @@ function catalogue(rows: ToolRow[], truncated = false): ToolCatalogView {
 beforeEach(() => {
     catalog.data = catalogue([row(1, "owner/skills"), row(2, null)]);
     catalog.error = null;
+    feed.data = undefined;
     catalog.refetch.mockClear();
     catalog.inDomain = new Set();
 });
@@ -162,5 +166,29 @@ describe("the tools page's states", () => {
         expect(range()).toHaveTextContent("1–25 of 30");
         fireEvent.click(screen.getByRole("button", {name: /^Skills/}));
         expect(screen.getByText("None in skills yet.")).toBeInTheDocument();
+    });
+
+    it("files an endpoint under endpoints, opens its x402 records when the feed has them, and lists no unreadable atom", () => {
+        const paid = "https://api.onesource.io/api/chain/block-number";
+        feed.data = {by_endpoint: {[paid]: {}}};
+        catalog.data = catalogue([
+            row(1, null, {name: "api.onesource.io/api/chain/block-number", label: "api.onesource.io/api/chain/block-number"}),
+            row(2, null, {name: "seller.example.com/x402-demo/no-delivery", label: "seller.example.com/x402-demo/no-delivery"}),
+            row(3, null, {name: "Unknown", label: "Unknown"}),
+            row(4, null),
+        ]);
+        renderWithProviders(<ToolCatalog />, {route: {path: "/tools", at: "/tools?index=endpoints"}});
+        expect(screen.getByRole("link", {name: /api\.onesource\.io/})).toHaveAttribute(
+            "href",
+            `/x402?u=${encodeURIComponent(paid)}`,
+        );
+        expect(screen.getByRole("link", {name: /x402-demo\/no-delivery/})).toHaveAttribute("href", "/atom/0x2");
+        expect(screen.queryByText("Unknown")).toBeNull();
+        expect(screen.queryByText("tool-4")).toBeNull();
+
+        fireEvent.click(screen.getByRole("button", {name: /^Repositories/}));
+        expect(screen.getByText("tool-4")).toBeInTheDocument();
+        expect(screen.queryByText(/x402-demo/)).toBeNull();
+        expect(screen.queryByText("Unknown")).toBeNull();
     });
 });

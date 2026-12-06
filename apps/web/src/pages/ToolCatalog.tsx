@@ -27,6 +27,8 @@ import {
     type ToolSortAxis,
 } from "../services/tool-catalog";
 import {useSkillFacts} from "../hooks/use-skill-facts";
+import {useX402Feed} from "../hooks/use-x402-feed";
+import {x402CanonicalOf, x402EndpointPath, x402EndpointsOf} from "../services/x402-endpoint";
 
 /**
  * `/tools` — tools, ordered by what the sponsor deposited in an agent's name.
@@ -76,7 +78,8 @@ export function ToolCatalog() {
      */
     const curveId = TOOL_CURVES[0]?.id ?? 1;
     const [searchParams, setSearchParams] = useSearchParams();
-    const index: ToolIndex = searchParams.get("index") === "repos" ? "repos" : "skills";
+    const asked = searchParams.get("index");
+    const index: ToolIndex = asked === "repos" || asked === "endpoints" ? asked : "skills";
     const query = useToolCatalog(order, curveId);
     const view = query.data;
     const axes = toolSortAxesFor(index, useReadsSignals());
@@ -142,6 +145,19 @@ export function ToolCatalog() {
         }),
     );
     const page = pageOfTools(visible, offset, TOOL_PAGE_SIZE);
+    // An endpoint ARP's x402 feed holds records for opens those records (task 161), as a line about
+    // it does on an agent's page (task 154); any other endpoint keeps its atom page.
+    const feed = useX402Feed(index === "endpoints");
+    const paidEndpoints = x402EndpointsOf(feed.data);
+    const shownRows =
+        index === "endpoints"
+            ? page.rows.map((row) => {
+                  const canonical = x402CanonicalOf(row.label);
+                  return canonical !== null && paidEndpoints.has(canonical)
+                      ? {...row, href: x402EndpointPath(canonical)}
+                      : row;
+              })
+            : page.rows;
 
     return (
         <section>
@@ -150,8 +166,9 @@ export function ToolCatalog() {
             <header className="pt-14 pb-10">
                 <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
                     <h1 className="type-display">Tools</h1>
-                    {/* **Two indexes, one read.** Skills and repositories are filed in the same
-                        catalogue, and the user asked for them to read as two lists. The switch
+                    {/* **Three indexes, one read.** Skills, repositories and endpoints are filed
+                        in the same catalogue, and the user asked for them to read as separate
+                        lists (endpoints since task 161, ADR `0212`). The switch
                         sits beside the title and a little below its baseline (user, 2026-10-30),
                         as a choice of what page you are on, not as one more toolbar control. */}
                     <DisplayTabs
@@ -177,7 +194,11 @@ export function ToolCatalog() {
             {/* The toolbar on its own rule, like the index's. It was inline with the `h1`, which
                 at `--text-display` put four controls against a single word. */}
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y border-[color:var(--color-rule)] py-3.5">
-                <Segmented label="Order" selected={axis} onChange={setAxis} options={axes} />
+                {axes.length === 0 ? (
+                    <span />
+                ) : (
+                    <Segmented label="Order" selected={axis} onChange={setAxis} options={axes} />
+                )}
                 {/* No Signal outside ARP's own tests yet, which are hidden (task 74). */}
                 {view !== undefined &&
                 !view.rows.some((row) => (row.sponsoredDeposits ?? 0) > 0) ? (
@@ -229,7 +250,7 @@ export function ToolCatalog() {
                             <p className="mt-3 text-[length:var(--text-body-sm)] text-[color:var(--color-steel)]">
                                 {picked.size > 0
                                     ? "Clear the domain filter to see them."
-                                    : `None in ${index === "skills" ? "skills" : "repositories"} yet.`}
+                                    : `None in ${TOOL_INDEXES.find((entry) => entry.id === index)?.label.toLowerCase() ?? index} yet.`}
                             </p>
                         </div>
                     ) : view.rows.length === 0 ? (
@@ -251,7 +272,7 @@ export function ToolCatalog() {
                     ) : (
                         <>
                             <ToolCatalogList
-                                rows={page.rows}
+                                rows={shownRows}
                                 curveId={view.curveId}
                                 showStars={index === "repos"}
                                 // From every row read, not the page: a repository's skills are in

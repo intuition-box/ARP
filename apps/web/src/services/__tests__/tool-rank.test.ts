@@ -153,11 +153,13 @@ describe("rankTools", () => {
             "installs",
         ]);
         expect(toolSortAxesFor("repos", true).map((axis) => axis.id)).toEqual(["signals", "stars"]);
+        expect(toolSortAxesFor("endpoints", true).map((axis) => axis.id)).toEqual(["signals"]);
     });
 
     it("offers no order on Signals when Signals cannot be read", () => {
         expect(toolSortAxesFor("skills", false).map((axis) => axis.id)).toEqual(["installs"]);
         expect(toolSortAxesFor("repos", false).map((axis) => axis.id)).toEqual(["stars"]);
+        expect(toolSortAxesFor("endpoints", false)).toEqual([]);
     });
 
     it("reads the Signals column down in order under Most signals, unknown below a known zero", () => {

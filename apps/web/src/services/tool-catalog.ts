@@ -192,25 +192,45 @@ export type ToolRow = {
 };
 
 /**
- * Which of the page's two indexes a row belongs to.
+ * Which of the page's indexes a row belongs to, or `null` for none.
  *
- * One read, shown as two lists (the user, 2026-10-29: _« comme si c'était deux index différents,
- * même si ça ne l'est pas »_). A skill carries its repository in `source`; everything else, the
- * repositories and the MCP servers among them, is the other index.
+ * One read, shown as separate lists (the user, 2026-10-29: _« comme si c'était deux index
+ * différents, même si ça ne l'est pas »_). A skill carries its repository in `source`. A repository
+ * is `owner/repo` **on GitHub**, the rule the atom page already applies (ADR `0187`): two path
+ * segments on another host, such as an x402 seller's `/x402-demo/no-delivery`, are an endpoint.
+ * Every other http(s) address an agent named is an endpoint (task 161, ADR `0212`). A label that is
+ * no address at all, such as the indexer's `Unknown` for an atom it could not read, is not a tool
+ * and goes in no index.
  *
  * It replaced the `All / Claimed / Paid for` control, which the user found unreadable and never
  * moved off `All`; nothing narrows the list by its figures now, and every figure is still on the
  * row.
  */
-export type ToolIndex = "skills" | "repos";
+export type ToolIndex = "skills" | "repos" | "endpoints";
 
 export const TOOL_INDEXES: readonly {id: ToolIndex; label: string}[] = [
     {id: "skills", label: "Skills"},
     {id: "repos", label: "Repositories"},
+    {id: "endpoints", label: "Endpoints"},
 ];
 
-export function toolIndexOf(row: ToolRow): ToolIndex {
-    return row.source === null ? "repos" : "skills";
+export function toolIndexOf(row: ToolRow): ToolIndex | null {
+    if (row.source !== null) return "skills";
+    const parsed = parseToolLabel(row.label);
+    if (parsed.kind === "repo" && parsed.host === "github.com") return "repos";
+    return isAddressLabel(row.label) ? "endpoints" : null;
+}
+
+/** Whether a label reads as an http(s) address with a dotted host, the shape a tool's label has. */
+function isAddressLabel(label: string | null): boolean {
+    const text = label?.trim() ?? "";
+    if (text.length === 0 || /\s/.test(text)) return false;
+    try {
+        const url = new URL(text.includes("://") ? text : `https://${text}`);
+        return (url.protocol === "https:" || url.protocol === "http:") && url.hostname.includes(".");
+    } catch {
+        return false;
+    }
 }
 
 /** What a repository's skills carry, for its row (task 58). */
@@ -276,7 +296,11 @@ function displayNameOf(label: string | undefined, named: boolean): string | null
     if (!named || label === undefined) return null;
     const seeded = seedTitleOf(label);
     if (seeded !== null && seeded !== undefined) return seeded;
-    return primaryNameOf(parseToolLabel(label));
+    const parsed = parseToolLabel(label);
+    // `owner/repo` without its host is a repository's name on GitHub only. Elsewhere it hid the
+    // host, and two endpoints on two sellers read as one name (task 161).
+    if (parsed.kind === "repo" && parsed.host !== "github.com") return label;
+    return primaryNameOf(parsed);
 }
 
 /** `owner/repo` under a skill's name, and nothing under anything else. */
@@ -442,9 +466,10 @@ export function toolSortAxesFor(
     readsSignals: boolean,
 ): readonly {id: ToolSortAxis; label: string}[] {
     const signals = readsSignals ? [{id: "signals" as const, label: "Most signals"}] : [];
-    return index === "skills"
-        ? [...signals, {id: "installs", label: "Most installs"}]
-        : [...signals, {id: "stars", label: "Most stars"}];
+    if (index === "skills") return [...signals, {id: "installs", label: "Most installs"}];
+    if (index === "repos") return [...signals, {id: "stars", label: "Most stars"}];
+    // An endpoint has no installs and no stars: Signals is its one figure.
+    return signals;
 }
 
 /**
