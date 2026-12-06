@@ -3,7 +3,17 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
-## 0.0.11 — not yet published
+## 0.0.12 — not yet published
+
+- **PayCheck's grade, before an x402 payment** (task 164, ADR `0216`). Beside ARP's sentence at pay time, the hook
+  gives the agent Lumière PayCheck's grade of the endpoint, on its own line: grade, verdict, whether a paid test
+  confirmed delivery, and PayCheck's page for it, where its signed per-test receipts are; after a `402`, whether the
+  payee is one PayCheck has seen or the seller declares, and a network or price it has not seen. Only the first 3 hex
+  characters of a hash of the URL are sent to lumierepaycheck.org; the match is made on your machine. Its range
+  answers are not signed. Gives up at 1.5 s, never blocks or asks. On by default; `ARP_PAYCHECK=off` turns it off.
+  `arp init` prints the notice once, and an existing install's first session after the update tells it once.
+
+## 0.0.11 — published 2026-12-06
 
 - **A new tool's document is published before its atom is planned** (task 162, ADR `0213`). `arp_declare_used` and
   `arp_declare_session` ask ARP's sponsoring service (`POST /pin-tool`, the tool's URL and nothing else) to publish

@@ -708,6 +708,15 @@ on the machine. The site sees your IP address and the time, and can infer that a
 URL, never which. The agent gets one sentence per endpoint or payee the feed holds; nothing blocks
 or asks, the read gives up at three seconds, and any failure adds nothing. `ARP_X402=off` stops it.
 
+**Beside it, Lumière PayCheck's grade** (task 164, ADR `0216`), a third party. The same rows ask
+`https://lumierepaycheck.org/v1/range/{prefix}` for each URL the call names, at most three, in
+parallel. **What leaves your machine is the prefix**: the first 3 hex characters of the SHA-256 of
+the URL in PayCheck's canonical form (no query, no fragment). Not the URL, the full hash, a wallet,
+an amount or an agent id. PayCheck sees your IP address, the time and those 3 characters, one of
+4,096 ranges (50 and 59 graded endpoints in the two read on 2026-12-06); the match is made here. Each answer, or its
+failure, is kept five minutes in `~/.arp/paycheck-ranges.json`. Its answers are not signed. It
+gives up at 1.5 s, adds nothing on any failure, and `ARP_PAYCHECK=off` stops it.
+
 
 The bundle has three request sites to those two hosts, and a command lists them:
 
@@ -722,5 +731,7 @@ no longer proves anything: it prints `1` on 2026-11-10, and that one hit is the 
 `globalThis.fetch`, the fourth request site, which only the read after a skill's failure reaches and
 whose URL is the graph's, not a literal. Since task 157 there is a fifth request site, the x402 feed's
 download, whose address is a literal that no `get(` precedes, and `grep -oE "https://arp\.intuition\.box[^\"'\`]*" dist/arp-hook.js | sort | uniq -c`
-prints `1 https://arp.intuition.box/feeds/x402-outcomes.json` on 2026-12-05. A payload it cannot parse exits `0` and writes
+prints `1 https://arp.intuition.box/feeds/x402-outcomes.json` on 2026-12-05. Since task 164 there is a sixth, PayCheck's
+range, and `grep -oE "https://lumierepaycheck\.org[^\"'\`]*" dist/arp-hook.js | sort | uniq -c` prints
+`1 https://lumierepaycheck.org` on 2026-12-06. A payload it cannot parse exits `0` and writes
 nothing, so a hook never blocks the tool call it is watching.

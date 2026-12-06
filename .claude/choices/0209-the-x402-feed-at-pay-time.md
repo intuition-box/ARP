@@ -4,6 +4,10 @@
 **Date:** 2026-12-05
 **Triggered by:** `docs/tasks/157-the-x402-feed-at-pay-time.md`, the user's decisions of 2026-12-05
 
+> **Amended 2026-12-06 by ADR `0216`** (task 164): the same rows also ask Lumière PayCheck, a third party, for its
+> grade of each URL, sending a 3-character prefix of a hash of the URL. Decision 1's "nothing about the call is sent"
+> now reads "nothing about the call is sent to ARP"; the URL itself is still never sent, to anyone.
+
 ## Context
 
 Task 154 (ADR `0206`) made ARP's x402 outcomes feed and a page per endpoint. Neither reaches an agent at the moment
