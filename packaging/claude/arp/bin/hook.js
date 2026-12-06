@@ -5872,9 +5872,13 @@ function paycheckOriginOf(env) {
   const value = env["ARP_PAYCHECK"]?.trim() ?? "";
   if (value === "off")
     return null;
-  if (/^https?:\/\//i.test(value))
+  if (!/^https?:\/\//i.test(value))
+    return PAYCHECK_ORIGIN;
+  try {
     return new URL(value).origin;
-  return PAYCHECK_ORIGIN;
+  } catch {
+    return PAYCHECK_ORIGIN;
+  }
 }
 function cacheOf(path, origin) {
   try {

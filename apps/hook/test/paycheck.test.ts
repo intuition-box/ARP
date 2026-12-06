@@ -52,6 +52,8 @@ describe('the switch', () => {
     expect(paycheckOriginOf({ ARP_X402: 'off' })).toBeNull();
     expect(paycheckOriginOf({ ARP_PAYCHECK: ' http://127.0.0.1:9/x ' })).toBe('http://127.0.0.1:9');
     expect(paycheckOriginOf({ ARP_PAYCHECK: 'file:///etc/passwd' })).toBe(PAYCHECK);
+    expect(paycheckOriginOf({ ARP_PAYCHECK: 'https://' })).toBe(PAYCHECK);
+    expect(paycheckOriginOf({ ARP_PAYCHECK: 'http://[::1' })).toBe(PAYCHECK);
   });
 
   test('ARP_PAYCHECK=off sends nothing to PayCheck', async () => {
@@ -229,5 +231,48 @@ describe('the notice', () => {
     const { paycheckNoticeOnce } = await import('../src/paycheck.ts');
     writeFileSync(join(box.dir, 'blocker'), '');
     expect(paycheckNoticeOnce({}, join(box.dir, 'blocker', 'home'), NOW)).toBeNull();
+  });
+});
+
+describe("PayCheck failing never costs ARP's sentence (task 164, verifier)", () => {
+  const FEED = JSON.stringify({
+    schema: 'arp.x402-outcomes/7',
+    generated_at: '2026-12-06T09:00:00.000Z',
+    records: [],
+    by_endpoint: { [TAF]: { records: 1, worked: 1, failed: 0, no_delivery: 0, buyer_side: 0, payers: 1, unchecked: 0 } },
+  });
+  const FEED_ON = { ARP_X402_FEED: X402_FEED_URL } as NodeJS.ProcessEnv;
+  const routed = (paycheck: (init?: RequestInit) => Promise<Response>) => async (url: string, init?: RequestInit) =>
+    url.includes('/v1/range/') ? paycheck(init) : new Response(FEED, { status: 200 });
+  const arpOnly = async () =>
+    atPayContext(pre({ url: TAF }), { env: { ...FEED_ON, ARP_PAYCHECK: 'off' }, fetch: routed(async () => new Response(RANGE)), now: NOW });
+
+  test('PayCheck hanging until aborted, at the default budgets: ARP’s output alone, in about 1.5 s', async () => {
+    const expected = await arpOnly();
+    expect(expected).toContain('holds 1 paid record');
+    const hang = (init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
+    const started = Date.now();
+    const out = await atPayContext(pre({ url: TAF }), { env: FEED_ON, fetch: routed(hang), now: NOW });
+    const elapsed = Date.now() - started;
+    expect(out).toBe(expected);
+    expect(elapsed).toBeGreaterThanOrEqual(1_400);
+    expect(elapsed).toBeLessThan(3_000);
+  });
+
+  test('PayCheck answering 429, or not JSON: ARP’s output alone', async () => {
+    const expected = await arpOnly();
+    const answers = [() => new Response('slow down', { status: 429 }), () => new Response('<html>not json', { status: 200 })];
+    for (const [index, answer] of answers.entries()) {
+      const later = new Date(NOW.getTime() + (index + 1) * PAYCHECK_TTL_MS);
+      const out = await atPayContext(pre({ url: TAF }), { env: FEED_ON, fetch: routed(async () => answer()), now: later });
+      expect(out).toBe(expected);
+    }
+  });
+
+  test('a malformed ARP_PAYCHECK still gives ARP’s sentence', async () => {
+    const out = await atPayContext(pre({ url: TAF }), { env: { ...FEED_ON, ARP_PAYCHECK: 'https://' }, fetch: routed(async () => new Response(RANGE)), now: NOW });
+    expect(out).toContain('holds 1 paid record');
+    expect(out).toContain('PayCheck (independent paid tests');
   });
 });

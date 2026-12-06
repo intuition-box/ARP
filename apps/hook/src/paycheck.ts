@@ -58,13 +58,18 @@ export type PaycheckOptions = { fetch?: FetchLike; now?: Date; budgetMs?: number
 type Kept = { fetchedAt: number; body: string | null };
 type Cache = { origin: string; ranges: Record<string, Kept> };
 
-/** PayCheck's origin, or `null` when the read is off. */
+/** PayCheck's origin, or `null` when the read is off. A value that is not an http(s) origin falls back to PayCheck's. */
 export function paycheckOriginOf(env: NodeJS.ProcessEnv): string | null {
   if (env['ARP_X402'] === 'off') return null;
   const value = env['ARP_PAYCHECK']?.trim() ?? '';
   if (value === 'off') return null;
-  if (/^https?:\/\//i.test(value)) return new URL(value).origin;
-  return PAYCHECK_ORIGIN;
+  if (!/^https?:\/\//i.test(value)) return PAYCHECK_ORIGIN;
+  // A malformed origin (`https://`) is PayCheck's, never a throw: a throw here would lose ARP's own sentence too.
+  try {
+    return new URL(value).origin;
+  } catch {
+    return PAYCHECK_ORIGIN;
+  }
 }
 
 function cacheOf(path: string, origin: string): Cache {
