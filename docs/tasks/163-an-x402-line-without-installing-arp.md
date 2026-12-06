@@ -1,6 +1,9 @@
 # Task 163 — An x402 line without installing ARP
 
-**Status:** built on `task/163-x402-line-without-install` (from `origin/dev`), awaiting review and verification.
+**Status:** complete 2026-12-06 on `task/163-x402-line-without-install` (from `origin/dev`; `17b33a3f`, `7155c5d5`, `7da3a85d`, `c671b196`).
+`intuition-integrator` PASS (second round), `task-verifier` PASS (second round), post-mortem
+`.claude/learning/151-an-x402-line-without-installing-arp.md`.
+**Post-mortem:** `151`.
 **ADR:** `0214`.
 **Rules:** `code.md`, `security.md`, `portability.md`, `workflow.md`, `claims.md`.
 **Required skills:** `arp-contributing`, `intuition`.

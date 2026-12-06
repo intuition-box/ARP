@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-06 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-203 decisions. Newest last. `choices/README.md` says when to write one.
+204 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -39,7 +39,7 @@ Read these before relying on them.
 - **0152** (Accepted; §5, §6 and §6's 2026-11-10 amendment reversed by ADR `0197` (2026-11-11: the) — The landing is one camera through a galaxy, and the claim field is on it
 - **0154** (Proposed) — Public read pages are dated static snapshots, not a live endpoint
 - **0155** (Accepted. Amended by ADR `0161` (2026-11-10): ARP's hosted read-only MCP endpoint receives the words of a caller who chooses it, and keeps none; point 3 holds for everything a person installs.) — A word names a node through a local alias table; the words never leave the machine
-- **0159** (Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`.) — An x402 line names its payment in one more level, and a feed keeps it only when the payment checks
+- **0159** (Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`. Amended by ADR `0214`, 2026-12-06: point 6's "a wallet other than ARP's stands behind every level" has one exception, a buyer's line, kept on the buyer's signed request when the payer signed it and holds the line's agent (`backed_by: "signature"`).) — An x402 line names its payment in one more level, and a feed keeps it only when the payment checks
 - **0164** (Accepted (the user saw both versions, 2026-11-10; on `feat/95-agent-lines`)) — The agent page leads with lines, and shows no payment yet
 - **0169** (Accepted. **Amended by ADR `0179`** (2026-11-10): asked when the skill loads, read at `Stop`, never continuing the turn; points 1, 2, the loop guard and the token cost below are superseded there.) — The model says whether a skill worked, at the end of a turn, once per skill
 - **0182** (Accepted (the user approved the design, 2026-11-10)) — Before you install answers the questions a person asks, in the content column
@@ -205,7 +205,7 @@ Read these before relying on them.
 | [0155](0155-words-to-the-tree-stay-local.md) | 2026-11-09 | Accepted. Amended by ADR `0161` (2026-11-10): ARP's hosted read-only MCP endpoint receives the words of a caller who chooses it, and keeps none; point 3 holds for everything a person installs. | A word names a node through a local alias table; the words never leave the machine |
 | [0156](0156-the-8004-sieve-orders-the-directory.md) | 2026-11-09 | Accepted | The 8004 sieve orders the agent directory, and only callable endpoints count |
 | [0157](0157-installs-offer-sharing-off-by-default.md) | 2026-11-09 | Accepted | Every install offers sharing once, off unless the person agrees |
-| [0159](0159-an-x402-line-names-its-payment-and-a-feed-checks-it.md) | 2026-11-09 | Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`. | An x402 line names its payment in one more level, and a feed keeps it only when the payment checks |
+| [0159](0159-an-x402-line-names-its-payment-and-a-feed-checks-it.md) | 2026-11-09 | Accepted. Amended by ADR `0205`, 2026-12-04: `no-delivery` (point 3) now requires that the seller answered; "paid, nothing back" with the loss on the buyer's side is `timed-out` or `proof-only`. Amended by ADR `0214`, 2026-12-06: point 6's "a wallet other than ARP's stands behind every level" has one exception, a buyer's line, kept on the buyer's signed request when the payer signed it and holds the line's agent (`backed_by: "signature"`). | An x402 line names its payment in one more level, and a feed keeps it only when the payment checks |
 | [0160](0160-a-paying-network-is-added-by-configuration-and-the-demo-pays-on-base-sepolia.md) | 2026-11-09 | Accepted | A paying network is added by configuration, and the demo agent pays on Base Sepolia |
 | [0161](0161-a-hosted-read-only-mcp-endpoint.md) | 2026-11-10 | Accepted | A hosted read-only MCP endpoint, opt-in, that keeps no word it receives |
 | [0162](0162-the-x402-feed-names-the-endpoint-exactly-as-it-was-paid.md) | 2026-11-10 | Accepted | The x402 feed names the endpoint exactly as it was paid, and the tool atom stays canonical |
@@ -253,3 +253,4 @@ Read these before relying on them.
 | [0211](0211-a-refused-payment-is-not-scored.md) | 2026-12-05 | Accepted | A refused payment is not scored against the tool |
 | [0212](0212-an-endpoints-index-on-tools.md) | 2026-12-06 | Accepted | An Endpoints index on /tools, and no index for an atom that is no address |
 | [0213](0213-a-tool-atom-is-published-before-it-is-created.md) | 2026-12-06 | Accepted | A tool atom's document is published before the atom is created, by anyone, through the sponsor |
+| [0214](0214-an-x402-buyer-writes-its-line-with-one-signature.md) | 2026-12-06 | Accepted | An x402 buyer writes its line with one signature, and ARP gives it an agent |
