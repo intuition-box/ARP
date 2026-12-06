@@ -1,0 +1,344 @@
+{
+ "at": "2026-12-05T14:12:30.852Z",
+ "chain": 13579,
+ "since": "2026-11-11T00:00:00.000Z",
+ "registry": "0xC165A2AD2E540A4069E02834009161E2b4490d5A",
+ "agents": {
+  "total": 46,
+  "testRange": {
+   "from": 1,
+   "to": 46
+  },
+  "after": []
+ },
+ "treatedAsOurs": [
+  {
+   "wallet": "0x906f3A52ec089f8D4E9127F91C6bE5Ae0d18f91f",
+   "role": "ARP's wallets (scripts/helpers/line-writers.ts)"
+  },
+  {
+   "wallet": "0xE596096F4176b682E300d73963e7B04B383C1AA1",
+   "role": "ARP's wallets (scripts/helpers/line-writers.ts)"
+  },
+  {
+   "wallet": "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+   "role": "ARP's wallets (scripts/helpers/line-writers.ts)"
+  },
+  {
+   "wallet": "0x9C985BEFD57e3c45372105Fe7091e132b6d7e868",
+   "role": "a test wallet of ARP's, owner of agent 7"
+  },
+  {
+   "wallet": "0xB86F5f4E338eCEEC5DD095f48acF764465587FCF",
+   "role": "a test wallet of ARP's, owner of agent 8"
+  },
+  {
+   "wallet": "0x6B020238f65628F289D04C950CFD0261FD75cB19",
+   "role": "a test wallet of ARP's, owner of agent 39 (the sponsor's mint-gas check, 2026-11-11)"
+  },
+  {
+   "wallet": "0xeB959a6B87D77A6AD77f8cf0C4ffC5e650CCCcB3",
+   "role": "a test wallet of ARP's, owner of agents 40 and 41 (the site's mint and link, task 129)"
+  },
+  {
+   "wallet": "0x61F4f0822540f42532178Cf1cbd336d006a09550",
+   "role": "a test wallet of ARP's, owner of agent 42 (a sponsored run, 2026-11-11)"
+  },
+  {
+   "wallet": "0xe422Fd91726fcd791bcD3e1Eaf3F8950A5Dd3C24",
+   "role": "a test wallet of ARP's, owner of agent 43 (the hosted content server's end-to-end check, task 131)"
+  },
+  {
+   "wallet": "0x0B2bF0E8E60A5e90ED905fE65b63A53834023C7d",
+   "role": "a test wallet of ARP's, owner of agent 44 (the Desktop extension's check, task 135)"
+  },
+  {
+   "wallet": "0xdD072CAe7F70147C9470a5748ad524268D777003",
+   "role": "a test wallet of ARP's, owner of agent 45 (the 0.0.6 end-to-end check, task 131)"
+  },
+  {
+   "wallet": "0xf806f6A5ff9e6Ac24e9796FCbA25177c8D553c9e",
+   "role": "a test wallet of ARP's, owner of agent 46 (the 0.0.7 end-to-end check, task 141)"
+  },
+  {
+   "wallet": "0xc634457aD68b037E2D5aA1C10c3930d7e4E2d551",
+   "role": "owner of test agent 1"
+  },
+  {
+   "wallet": "0x536ae1526C397159C469Cdef9CBa5d2Dc6eE875b",
+   "role": "agentWallet of test agent 1"
+  },
+  {
+   "wallet": "0x0B02795b004b8DFDeDDd5eccf58228aa321bda17",
+   "role": "owner of test agent 9"
+  },
+  {
+   "wallet": "0xf14b09ae2B528eFDf0b74d9E572D9842F0479338",
+   "role": "owner of test agent 10"
+  },
+  {
+   "wallet": "0x5c2bC643C69D3f7E226722ca5ae60B2679C72f75",
+   "role": "owner of test agent 11"
+  },
+  {
+   "wallet": "0x56BC52C2A0B863C39dBcBE9aC853f301D79bec42",
+   "role": "owner of test agent 12"
+  },
+  {
+   "wallet": "0x42c40fd615DE2C8048018b2767D6A24f24dC05DC",
+   "role": "owner of test agent 13"
+  },
+  {
+   "wallet": "0x069f6dc05D12DA32Fa8C3F78Df09f82FDb0eD110",
+   "role": "owner of test agent 14"
+  },
+  {
+   "wallet": "0x1e3Af7957467D89520927e9A467b103D2d186f68",
+   "role": "owner of test agent 15"
+  },
+  {
+   "wallet": "0x1a7D0B2De1B3A7599a15DE1Cb8a150623da60fb3",
+   "role": "owner of test agent 16"
+  },
+  {
+   "wallet": "0x7053757B525021C3651C2Ec213627Bec107B57D6",
+   "role": "owner of test agent 17"
+  },
+  {
+   "wallet": "0x585265BE90f47AFA81Faf6d9C0594f467Ef7A8a1",
+   "role": "owner of test agent 18"
+  },
+  {
+   "wallet": "0xC5aDbB71bec9b7606Ca9467f9337d589E4D5a6A2",
+   "role": "owner of test agent 19"
+  },
+  {
+   "wallet": "0x8b5381FE57F249aD29A48053c6c735C88a29933e",
+   "role": "owner of test agent 20"
+  },
+  {
+   "wallet": "0x3cF2183305994dF13dF4413B34c5b0F53D7c76FF",
+   "role": "owner of test agent 21"
+  },
+  {
+   "wallet": "0x3F5D695eD0AF1E29937d04bC81270C300287CcAd",
+   "role": "owner of test agent 22"
+  },
+  {
+   "wallet": "0x2250CFCB0802122b78Ef8258539854F57C1eEeb1",
+   "role": "owner of test agent 23"
+  },
+  {
+   "wallet": "0x6Fc30466AAF6094F9e6176524512e720A9E5349c",
+   "role": "owner of test agent 24"
+  },
+  {
+   "wallet": "0xc555637a19C0e5a8808FfCf5f3AFB70A0505f367",
+   "role": "owner of test agent 25"
+  },
+  {
+   "wallet": "0x88169bFDfffd9030303274Be7Ba8816Cd1669Bb7",
+   "role": "owner of test agent 26"
+  },
+  {
+   "wallet": "0x3950Fc040FbC91e3e84820Ce876f4c10970A0Cab",
+   "role": "owner of test agent 27"
+  },
+  {
+   "wallet": "0x9044D8Dd7F573a3F87455aAf46532fF5662fD7aD",
+   "role": "owner of test agent 28"
+  },
+  {
+   "wallet": "0x1079272dcA1ae52a187770c3b68d630B84057d71",
+   "role": "owner of test agent 29"
+  },
+  {
+   "wallet": "0x57a1E7141d2A1C6312266D81793dD5537F48B204",
+   "role": "owner of test agent 30"
+  },
+  {
+   "wallet": "0x4798F94445968a52e94fEB4C68FcD66DDf32f6ad",
+   "role": "owner of test agent 31"
+  },
+  {
+   "wallet": "0xbE79DB79Bf34A6442568Ec1e95e96A0bd46f3F4b",
+   "role": "owner of test agent 32"
+  },
+  {
+   "wallet": "0xfc55067B02798cb6b16E33a3293629BEfE00A502",
+   "role": "owner of test agent 33"
+  },
+  {
+   "wallet": "0x47A5912deeeb2B89CCf466aCa197b60167c7ba17",
+   "role": "owner of test agent 34"
+  },
+  {
+   "wallet": "0xDe1B1ad20d5ec4Ae50cAb47c55610859FEF1cE24",
+   "role": "owner of test agent 35"
+  },
+  {
+   "wallet": "0x0AD53434070Cba6558bA9595867F574eA4330216",
+   "role": "owner of test agent 36"
+  },
+  {
+   "wallet": "0x08c42BEecbE6004c2f6E66D74322f514d9ddd3BA",
+   "role": "owner of test agent 37"
+  },
+  {
+   "wallet": "0xd092f619687e774150b195f70EC54864C6053Db0",
+   "role": "owner of test agent 38"
+  }
+ ],
+ "lines": {
+  "total": 17,
+  "byLevel": {
+   "uses": 11,
+   "in context of": 0,
+   "has outcome": 6
+  },
+  "outside": 0
+ },
+ "outside": [],
+ "deposits": {
+  "total": 29,
+  "outside": []
+ },
+ "ours": [
+  {
+   "termId": "0xa7dc2ae85cf14b0c45a438c71a5ad5b141c47c56acbe0bf4bf7a62cfbdb7cc90",
+   "level": "uses",
+   "at": "2026-11-11T15:08:41+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "seller.arp.intuition.box/x402-demo/no-delivery",
+   "value": null
+  },
+  {
+   "termId": "0xd9a892d42a50c0204cdd468dfffad99eb993ff7d1df96bb5148fa0a38a186a99",
+   "level": "has outcome",
+   "at": "2026-11-11T15:08:41+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "seller.arp.intuition.box/x402-demo/no-delivery",
+   "value": "failed"
+  },
+  {
+   "termId": "0x57286bedea3de7b120cd50bf13aa8718c1d966c2ced478ce8a1b4ea717ac44fa",
+   "level": "uses",
+   "at": "2026-11-11T17:25:38+00:00",
+   "agent": "Agent 13579:43",
+   "tool": "github.com/anthropics/skills?skill=pdf",
+   "value": null
+  },
+  {
+   "termId": "0xe739bd5f63cf751c367137791b7d4d1d4c52b118da826c3cc9997377c64ad03a",
+   "level": "uses",
+   "at": "2026-11-11T17:48:42+00:00",
+   "agent": "Agent 13579:44",
+   "tool": "github.com/anthropics/skills?skill=pdf",
+   "value": null
+  },
+  {
+   "termId": "0x9280f82488001985e30a1352d397bdde5f13312f5762f12f993b00f44bcb153f",
+   "level": "uses",
+   "at": "2026-11-11T18:02:06+00:00",
+   "agent": "Agent 13579:45",
+   "tool": "github.com/anthropics/skills?skill=pdf",
+   "value": null
+  },
+  {
+   "termId": "0x484e4a5662cc6478cd66cb02689bc4c684b614031c2b37ab654e22c1e9d33e6f",
+   "level": "has outcome",
+   "at": "2026-11-11T18:02:24+00:00",
+   "agent": "Agent 13579:45",
+   "tool": "github.com/anthropics/skills?skill=pdf",
+   "value": "worked"
+  },
+  {
+   "termId": "0xc1bd2a9e28157d26cb24757326eae6d280b6d8037d3c18cfc3ebdfed5486a98f",
+   "level": "uses",
+   "at": "2026-11-12T07:53:12+00:00",
+   "agent": "Agent 13579:10",
+   "tool": "github.com/coreyhaines31/marketingskills?skill=video",
+   "value": null
+  },
+  {
+   "termId": "0xb52085f8e5c53571b7ac852438eae071b914b1f54eeb13d87c439cfddaabe57a",
+   "level": "uses",
+   "at": "2026-11-12T08:54:05+00:00",
+   "agent": "Agent 13579:46",
+   "tool": "github.com/anthropics/skills?skill=pdf",
+   "value": null
+  },
+  {
+   "termId": "0xf4780938b79af93ebf41057aa39e51a4bd5dccbae8608acf7c0f126d079e97fd",
+   "level": "has outcome",
+   "at": "2026-11-12T08:54:20+00:00",
+   "agent": "Agent 13579:46",
+   "tool": "github.com/anthropics/skills?skill=pdf",
+   "value": "worked"
+  },
+  {
+   "termId": "0x3908426c22a6e821dd881877e42b170d4558768520c4892957bb05d3131f7d9d",
+   "level": "uses",
+   "at": "2026-12-04T10:25:20+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "api.onesource.io/api/chain/block-number",
+   "value": null
+  },
+  {
+   "termId": "0xec7bcf8fef2cdac0d83e040693ac7e03da4499cd02bf4640e0055cd0eb5bd5bd",
+   "level": "has outcome",
+   "at": "2026-12-04T10:25:21+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "api.onesource.io/api/chain/block-number",
+   "value": "worked"
+  },
+  {
+   "termId": "0x028fed7eab9c11a66a891483630c9b842716acc41f1dd12089a5d012b9ca58d2",
+   "level": "uses",
+   "at": "2026-12-05T10:05:22+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "github.com/mattpocock/skills?skill=grilling",
+   "value": null
+  },
+  {
+   "termId": "0x98b1eb65121da00f3b899e5dac4d23485e29c73b50e992609618bbd1976b021f",
+   "level": "uses",
+   "at": "2026-12-05T10:13:22+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "github.com/mattpocock/skills?skill=domain-modeling",
+   "value": null
+  },
+  {
+   "termId": "0x59d2fe81055365bb16702231193cd09467490cff6f0b1b702209f70d5d35eca2",
+   "level": "uses",
+   "at": "2026-12-05T10:13:28+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "Unknown",
+   "value": null
+  },
+  {
+   "termId": "0x2b0632674e063e681550422850428948deb0b15ff7812c928b93f48da4ddc7a4",
+   "level": "uses",
+   "at": "2026-12-05T10:13:33+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "Unknown",
+   "value": null
+  },
+  {
+   "termId": "0x05a86e92c7b08afce494419281a88af5a4ffff19a0f0954948cd607387b65a36",
+   "level": "has outcome",
+   "at": "2026-12-05T12:04:14+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "github.com/mattpocock/skills?skill=grilling",
+   "value": "worked"
+  },
+  {
+   "termId": "0xe6ba705f60f8f0d4c4d4056291b3c3d3d8e6badcab6ca9ac9f6235fa7240d183",
+   "level": "has outcome",
+   "at": "2026-12-05T12:04:16+00:00",
+   "agent": "Agent 13579:12",
+   "tool": "github.com/mattpocock/skills?skill=domain-modeling",
+   "value": "worked"
+  }
+ ]
+}

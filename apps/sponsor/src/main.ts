@@ -6,7 +6,7 @@
  *      bun run apps/sponsor/src/main.ts
  *
  *  Optional, for a Desktop agent that starts with nothing (ADR `0110`): `SPONSOR_MINT_GAS_WEI` and
- *  `SPONSOR_NEW_AGENTS_PER_DAY` (default 20) turn on `POST /mint-gas`; `INTUITION_PIN_API_KEY`
+ *  `SPONSOR_NEW_AGENTS_PER_DAY` (off unless set; it counts buyers' agents too) turn on `POST /mint-gas`; `INTUITION_PIN_API_KEY`
  *  turns on `POST /identity`, and with it an x402 line from a buyer with no agent (ADR `0214`; `SPONSOR_BUYERS=off`
  *  turns that off); `SPONSOR_CONTENT_SIGNERS` lists the content servers whose receipts
  *  unlock a deposit (ADR `0109`).
