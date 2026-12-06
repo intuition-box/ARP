@@ -12,6 +12,7 @@ import {
     INTUITION_IS_A_SUB_DOMAIN_OF as SUB_DOMAIN,
     INTUITION_USES_TERM_ID as USES,
     signContentReceipt,
+    toolAtomUri,
 } from "@arp-protocol/core";
 import {afterAll, beforeAll, describe, expect, it} from "vitest";
 
@@ -220,6 +221,10 @@ beforeAll(async () => {
         void (async () => {
             const body = await readBody(request);
             response.writeHead(200, {"content-type": "application/json"});
+            if (request.url === "/pin-tool") {
+                response.end(JSON.stringify({uri: toolAtomUri((JSON.parse(body) as {url: string}).url)}));
+                return;
+            }
             // The domain tree, one edge: `marketing` under `tool`, read through the attestor's
             // positions. Answered by predicate so the tag query still gets the default payload.
             if (body.includes(SUB_DOMAIN)) {
@@ -293,6 +298,8 @@ beforeAll(async () => {
             // verdict is a constant and the bug that made it one is invisible.
             ARP_RECEIPTS: RECEIPTS_PATH,
             ARP_ACCEPTED_SIGNERS: RECEIPT_NODE.address,
+            // The sponsoring service's `POST /pin-tool`, which a plan that creates a tool atom asks first (task 162).
+            ARP_SPONSOR: `http://127.0.0.1:${PORT + 1}`,
         },
         stdio: "ignore",
     });

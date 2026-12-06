@@ -9,6 +9,7 @@ import {
     toolThingDocument,
     type ToolAtomCandidate,
     type ToolAtomLookup,
+    type PinToolAnswer,
 } from "@arp-protocol/core";
 import type {Account, Chain, Hex, PublicClient, Transport, WalletClient} from "viem";
 
@@ -39,9 +40,9 @@ import {waitAndRecord} from "./tx-record";
  *
  * Every field of the Thing derives from the normalised URL (ADR `0054`), so the atom id is a pure
  * function of what the operator typed — computable before any request, with no credential. The
- * planning step below is **two reads and no secrets**; what needs a credential is pinning, and
- * pinning only makes the document readable. `scripts/seed/pin-tool.ts` does it, retroactively, and the id
- * does not change.
+ * planning step below is **two reads and no secrets**. The document is published before the atom is
+ * created (task 162, ADR `0213`), through the sponsoring service, because an atom whose document nobody
+ * pinned reads as `Unknown`; the id does not change either way.
  *
  * ## Chain
  *
@@ -113,7 +114,8 @@ export class ToolRegisterGuardError extends Error {
         | "wrong-chain"
         | "cost-above-ceiling"
         | "already-exists"
-        | "no-position";
+        | "no-position"
+        | "not-published";
 
     constructor(code: ToolRegisterGuardError["code"], message: string) {
         super(message);
@@ -257,6 +259,12 @@ export async function submitToolRegistration(params: {
     walletClient: WalletClient<Transport, Chain, Account>;
     publicClient: PublicClient;
     registration: ToolRegistration;
+    /**
+     * Publishes the atom's document before the atom is created (task 162, ADR `0213`): an atom whose
+     * document nobody pinned reads as `Unknown` on Intuition's indexer. The hook passes the sponsor's
+     * `POST /pin-tool`; a test passes a stub.
+     */
+    publish: (url: string) => Promise<PinToolAnswer>;
 }): Promise<Hex> {
     const {walletClient, publicClient, registration} = params;
 
@@ -274,6 +282,16 @@ export async function submitToolRegistration(params: {
             "cost-above-ceiling",
             "Registering would cost more than this app's per-transaction ceiling. " +
                 "Nothing was sent.",
+        );
+    }
+
+    // Last, after every guard that costs nothing, and before the wallet opens.
+    const published = await params.publish(registration.normalisedUrl);
+    if (published.status !== "pinned" || published.uri !== registration.atomUri) {
+        throw new ToolRegisterGuardError(
+            "not-published",
+            "This tool's description could not be published, and without it the new entry would " +
+                `read as Unknown. Nothing was sent. Try again later. (${published.status === "pinned" ? "another document was published" : published.why})`,
         );
     }
 

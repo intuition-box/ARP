@@ -6,7 +6,9 @@
  *
  *  What a third party needs: a funded wallet and an ERC-8004 identity. **No API key.** A tool's
  *  atom derives from its URI (ADR `0008`) and the agent's identity atom already exists for the
- *  mirrored cohort, so nothing is pinned.
+ *  mirrored cohort. A tool atom this plan creates has its document published first, through the
+ *  sponsoring service's `POST /pin-tool` (`ARP_SPONSOR`, the hosted service by default), and no
+ *  call is printed when that fails: an atom created without it reads as `Unknown` (task 162).
  *
  *  **This script signs nothing and sends nothing, in any mode.** It prints the calls for the
  *  agent's own runtime to sign (ADR `0038`). With `--simulate` it `eth_call`s each one from the
@@ -33,6 +35,9 @@ import {
   resolveDeclarationSubject,
   type PreparedCall,
 } from '../../packages/protocol/src/declare/index.js';
+import { pinToolDocument } from '../../packages/protocol/src/sponsor/pin-tool.js';
+
+const SPONSOR = process.env.ARP_SPONSOR ?? 'https://sponsor.arp.intuition.box';
 
 const TARGETS = { mainnet: 1155, testnet: 13579 } as const;
 
@@ -145,10 +150,14 @@ for (const tool of plan.tools) {
     `     atom   ${tool.atomId}  ${tool.atomExists ? 'exists' : 'TO CREATE'}  (${tool.atomSource})\n` +
       `     edge   ${tool.tripleId}  ${tool.tripleExists ? 'exists' : 'TO CREATE'}`,
   );
-  // The atom works unpinned; a reader just sees a hash instead of a name. Said once, here, rather
-  // than left for whoever wonders why the catalogue row is blank.
-  if (tool.pinDocument !== undefined && !tool.atomExists) {
-    console.log(`     pin    bun run scripts/seed/pin-tool.ts ${tool.uri}`);
+  // Published before any call is printed: an atom created without its document reads as `Unknown`.
+  if (tool.atomSource === 'derived-thing' && !tool.atomExists) {
+    const pinned = await pinToolDocument({ sponsorUrl: SPONSOR, url: tool.uri });
+    if (pinned.status !== 'pinned') {
+      console.error(`     the document could not be published (${pinned.why}), so no call is printed. Retry later.`);
+      process.exit(1);
+    }
+    console.log(`     pinned ${pinned.uri}`);
   }
   if (tool.bareUrlWarning !== undefined) console.log(`     WARN   ${tool.bareUrlWarning}`);
 }

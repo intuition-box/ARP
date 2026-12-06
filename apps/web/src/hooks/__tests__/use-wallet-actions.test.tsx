@@ -263,6 +263,7 @@ describe("useToolRegister", () => {
             walletClient: WALLET,
             publicClient: mainnet.client,
             registration,
+            publish: expect.any(Function),
         });
     });
 });

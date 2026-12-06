@@ -29,6 +29,7 @@ const core = vi.hoisted(() => ({
     resolveDeclarationSubject: vi.fn(),
     readDomainTree: vi.fn(),
     readEdgeWriters: vi.fn(),
+    pinToolDocument: vi.fn(),
 }));
 vi.mock("@arp-protocol/core", async (original) => ({
     ...(await original<typeof import("@arp-protocol/core")>()),
@@ -78,6 +79,7 @@ beforeEach(() => {
     box.state.allExist = false;
     box.state.shares = 0n;
     core.resolveDeclarationSubject.mockReset().mockResolvedValue(SUBJECT);
+    core.pinToolDocument.mockReset().mockImplementation(async ({url}: {url: string}) => ({status: "pinned", uri: url}));
     core.readDomainTree.mockReset().mockResolvedValue(tree);
     core.readEdgeWriters.mockReset().mockResolvedValue(new Map());
     needCheck.mockReset().mockResolvedValue(null);
@@ -130,6 +132,27 @@ describe("arp_declare_used, a plain declaration", () => {
         expect(tools).toEqual([expect.objectContaining({uri: "ipfs://bafy-tool", atom_exists: false, triple_exists: false})]);
         expect((out["calls"] as {kind: string}[]).map((call) => call.kind)).toEqual(["create-atom", "create-triple"]);
         expect(BigInt(String(out["total_value_wei"]))).toBeGreaterThan(0n);
+    });
+
+    it("publishes a new tool atom's document before answering the plan, and only a new one", async () => {
+        const out = await answerOf(await declareUsed(1, {...BASE, tools: [SKILL_URL]}));
+        expect(core.pinToolDocument).toHaveBeenCalledTimes(1);
+        expect(core.pinToolDocument.mock.calls[0]?.[0]).toMatchObject({url: SKILL_URL});
+        expect((out["calls"] as {kind: string}[])[0]?.kind).toBe("create-atom");
+
+        core.pinToolDocument.mockClear();
+        box.state.allExist = true;
+        await declareUsed(1, {...BASE, tools: [SKILL_URL]});
+        expect(core.pinToolDocument).not.toHaveBeenCalled();
+    });
+
+    it("answers no plan when a new tool atom's document could not be published", async () => {
+        core.pinToolDocument.mockResolvedValue({status: "unreachable", why: "http 503"});
+        const error = await errorOf(await declareUsed(1, {...BASE, tools: [SKILL_URL]}));
+        expect(error.message).toContain("reads as Unknown");
+        expect(error.message).toContain(`${SKILL_URL}: http 503`);
+        const session = await errorOf(await declareSession(1, {...BASE, tools: [SKILL_URL]}).catch((e: unknown) => e as never));
+        expect(session).toBeDefined();
     });
 
     it("leaves the registry out of the agent reference when none was named", async () => {

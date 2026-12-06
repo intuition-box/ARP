@@ -380,9 +380,11 @@ toolAtomUri("github.com/crytic/slither");
 // "ipfs://bafkreidf2beugrdbzvidlwibi46fhyanrh7v3noaucjahsllu2xjqtas44"
 ```
 
-Pinning that document is a **separate step** — `bun run scripts/seed/pin-tool.ts <url>`. It makes the atom
-read as a name instead of a hash, because Intuition's indexer resolves `value.thing` from the CID. It
-is not needed to know the id, to plan, to create, or to stake.
+Publish that document **before** the atom is created. Intuition's indexer resolves `value.thing` from
+the CID, and an atom whose document nobody pinned reads as `Unknown`. The id, the plan and the create call
+do not need it, so nothing on chain stops an atom being created without it. ARP's own paths refuse to
+(task 162, ADR `0213`): `pinToolDocument` asks the sponsoring service's `POST /pin-tool`, which derives the
+document from the URL and pins it for anyone, and also repairs an atom already created without it.
 
 Reusing an atom that **already exists** is still preferred over minting a derived one. Pass a
 `lookup`:

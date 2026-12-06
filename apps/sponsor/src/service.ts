@@ -95,6 +95,7 @@ import { info } from './routes/info.ts';
 import { mintGas } from './routes/mint-gas.ts';
 import { line, lineReceipt, lineRequest, x402Feed } from './routes/line.ts';
 import { listTool } from './routes/list-tool.ts';
+import { pinTool } from './routes/pin-tool.ts';
 import { proposeCategory, type CategoryLogEntry } from './routes/propose-category.ts';
 import { countOutcome, isCountedRoute, sponsorCounts, sponsorStats } from './routes/stats.ts';
 
@@ -157,6 +158,8 @@ export type SponsorOptions = {
    * (`RESOLVE_AGENT_QUERY` reads the Thing's name), so creating it would spend for nothing.
    */
   pinThing?: ((thing: AgentThing) => Promise<string>) | null;
+  /** How many tool documents `POST /pin-tool` pins in one UTC day (task 162). 500 when unset. */
+  pinToolDailyCap?: number;
   /**
    * The `Host` values this service answers to: its own `127.0.0.1:<port>` and `localhost:<port>`,
    * and, hosted, its one public name (`listen.ts`, ADR `0149`). Anything else is refused before a body is read, and so is a browser `Origin` not in
@@ -288,7 +291,8 @@ export function createSponsor(options: SponsorOptions): {
       // `/list-tool` and `/propose-category` alone answer a browser, and only the origins listed for
       // them (ADRs `0123`, `0124`).
       // And `/propose-category`, the step path C takes right after a listing (ADR `0124`).
-      const listing = url.pathname === '/list-tool' || url.pathname === '/propose-category';
+      const listing =
+        url.pathname === '/list-tool' || url.pathname === '/pin-tool' || url.pathname === '/propose-category';
       const corsOrigins = listing ? (options.listToolOrigins ?? []) : [];
       // The feed is for readers anywhere (ADR `0206`): a GET that reads a public file, so any origin. Still this host only.
       const feed = request.method === 'GET' && url.pathname === X402_FEED_PATH;
@@ -330,7 +334,7 @@ export function createSponsor(options: SponsorOptions): {
       return json(
         {
           error:
-            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
+            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /pin-tool, /propose-category, /line',
         },
         404,
       );
@@ -340,6 +344,7 @@ export function createSponsor(options: SponsorOptions): {
       '/identity': identity,
       '/deposit': deposit,
       '/list-tool': listTool,
+      '/pin-tool': pinTool,
       '/propose-category': proposeCategory,
       '/line': line,
     }[url.pathname];
@@ -347,7 +352,7 @@ export function createSponsor(options: SponsorOptions): {
       return json(
         {
           error:
-            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /propose-category, /line',
+            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /pin-tool, /propose-category, /line',
         },
         404,
       );

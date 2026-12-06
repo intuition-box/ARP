@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {parseEther, type Address, type Hex, type PublicClient} from "viem";
+import {toolAtomUri} from "@arp-protocol/core";
 
 import {INTUITION_MAINNET_CHAIN_ID, intuitionMainnet} from "../../lib/intuition-mainnet";
 import {MAX_STAKE_WEI} from "../trust-stake";
@@ -136,6 +137,9 @@ function walletOn(chainId: number) {
         sendTransaction: vi.fn().mockResolvedValue(`0x${"cc".repeat(32)}` as Hex),
     };
 }
+
+/** The sponsor's `POST /pin-tool`, answering that the registration's own document was published. */
+const publishes = vi.fn(async (url: string) => ({status: "pinned" as const, uri: toolAtomUri(url)}));
 
 function registrationOf(overrides: Partial<ToolRegistration> = {}): ToolRegistration {
     return {
@@ -341,6 +345,7 @@ describe("submitToolRegistration", () => {
                         walletClient: walletOn(chainId) as never,
                         publicClient: pc as never,
                         registration: registrationOf(),
+                        publish: publishes,
                     }),
                 ),
             ).toBe("wrong-chain");
@@ -366,6 +371,7 @@ describe("submitToolRegistration", () => {
                     walletClient: lying as never,
                     publicClient: publicClientWith() as never,
                     registration: registrationOf(),
+                    publish: publishes,
                 }),
             ),
         ).toBe("wrong-chain");
@@ -379,6 +385,7 @@ describe("submitToolRegistration", () => {
                     walletClient: walletOn(INTUITION_MAINNET_CHAIN_ID) as never,
                     publicClient: publicClientWith() as never,
                     registration: registrationOf({exists: true}),
+                    publish: publishes,
                 }),
             ),
         ).toBe("already-exists");
@@ -391,9 +398,40 @@ describe("submitToolRegistration", () => {
                     walletClient: walletOn(INTUITION_MAINNET_CHAIN_ID) as never,
                     publicClient: publicClientWith() as never,
                     registration: registrationOf({assets: MAX_STAKE_WEI + 1n}),
+                    publish: publishes,
                 }),
             ),
         ).toBe("cost-above-ceiling");
+    });
+
+    it("publishes the document before the wallet opens, and sends nothing when it could not", async () => {
+        publishes.mockClear();
+        const wc = walletOn(INTUITION_MAINNET_CHAIN_ID);
+        await submitToolRegistration({
+            walletClient: wc as never,
+            publicClient: publicClientWith() as never,
+            registration: registrationOf(),
+            publish: publishes,
+        });
+        expect(publishes).toHaveBeenCalledWith("https://github.com/crytic/slither");
+
+        for (const answer of [
+            {status: "unreachable" as const, why: "http 503"},
+            {status: "pinned" as const, uri: "ipfs://another"},
+        ]) {
+            const refused = walletOn(INTUITION_MAINNET_CHAIN_ID);
+            expect(
+                await codeOf(
+                    submitToolRegistration({
+                        walletClient: refused as never,
+                        publicClient: publicClientWith() as never,
+                        registration: registrationOf(),
+                        publish: async () => answer,
+                    }),
+                ),
+            ).toBe("not-published");
+            expect(refused.sendTransaction).not.toHaveBeenCalled();
+        }
     });
 
     it("simulates before it signs, and sends the plan's own assets to the mainnet vault", async () => {
@@ -403,6 +441,7 @@ describe("submitToolRegistration", () => {
             walletClient: wc as never,
             publicClient: pc as never,
             registration: registrationOf(),
+            publish: publishes,
         });
 
         const simulate = (pc as unknown as {call: ReturnType<typeof vi.fn>}).call;

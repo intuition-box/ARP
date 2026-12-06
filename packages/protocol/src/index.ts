@@ -1094,6 +1094,7 @@ export {
     type SignedListToolRequest,
     type ToolListingPlan,
 } from "./sponsor/list-tool.js";
+export {PIN_TOOL_TIMEOUT_MS, pinToolDocument, type PinToolAnswer} from "./sponsor/pin-tool.js";
 export {
     isA2aCard,
     isMcpAnswer,

@@ -6,6 +6,7 @@ import {
   resolveDomain,
   parseSessionLog,
   prepareDeclareUsed,
+  pinToolDocument,
   budgetRefusal,
   isUsageReason,
   prepareUsageContext,
@@ -14,6 +15,7 @@ import {
   readDomainTree,
   resolveDeclarationSubject,
   resolveInvocations,
+  type DeclarePlan,
   type PreparedCall,
   type SignedContentReceipt,
   verifyContentReceipt,
@@ -28,6 +30,7 @@ import {
   domainWalk,
   GRAPHQL,
   IN_CONTEXT_OF,
+  SPONSOR_URL,
   reads,
   record,
   toolAtoms,
@@ -91,6 +94,26 @@ function agentRefOf(chainId: number, tokenId: string, registry: unknown) {
     tokenId,
     ...(typeof registry === 'string' && isAddress(registry) ? { registry } : {}),
   };
+}
+
+/**
+ * Publish the document of every tool atom the plan would create, before the plan is answered (task 162,
+ * ADR `0213`). A tool atom whose document nobody pinned reads as `Unknown` on Intuition's indexer, and
+ * the caller signs these calls itself, so this is the last step ARP takes before an atom exists. `null`
+ * when every new atom is readable, otherwise why no plan is answered.
+ */
+export async function unpublishedTools(plan: DeclarePlan): Promise<string | null> {
+  const problems: string[] = [];
+  for (const tool of plan.tools) {
+    if (tool.atomExists || tool.atomSource !== 'derived-thing') continue;
+    const pinned = await pinToolDocument({ sponsorUrl: SPONSOR_URL, url: tool.uri });
+    if (pinned.status !== 'pinned') problems.push(`${tool.uri}: ${pinned.why}`);
+  }
+  if (problems.length === 0) return null;
+  return (
+    `the document of a new tool atom could not be published, so no plan is answered: an atom whose ` +
+    `document is not published reads as Unknown. Retry later. ${problems.join('; ')}`
+  );
 }
 
 export async function declareUsed(id: JsonRpcId, args: Record<string, unknown>) {
@@ -162,6 +185,8 @@ export async function declareUsed(id: JsonRpcId, args: Record<string, unknown>) 
     reads,
     lookup: toolAtoms,
   });
+  const unpublished = await unpublishedTools(plan);
+  if (unpublished !== null) return fail(id, -32603, unpublished);
   if (domainRaw === undefined && outcome === undefined) {
     return text(id, overBudget(plan.totalValue) ?? serialiseDeclarePlan(plan));
   }
@@ -382,6 +407,8 @@ export async function declareSession(id: JsonRpcId, args: Record<string, unknown
           reads,
           lookup: toolAtoms,
         });
+  const unpublished = plan === null ? null : await unpublishedTools(plan);
+  if (unpublished !== null) return fail(id, -32603, unpublished);
 
   return text(id, {
     invocations: resolutions.map((row) => ({

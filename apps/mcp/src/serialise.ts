@@ -88,8 +88,8 @@ export function serialiseDeclarePlan(plan: DeclarePlan) {
       triple_id: tool.tripleId,
       atom_exists: tool.atomExists,
       triple_exists: tool.tripleExists,
-      // The bytes to pin for this atom to read as a name instead of a hash. Creating, declaring
-      // and staking all work without it; only legibility does not.
+      // The bytes the atom id derives from. For an atom this plan creates, ARP published them before
+      // answering (task 162, ADR `0213`), so the new atom reads as its URL and not as `Unknown`.
       ...(tool.pinDocument === undefined ? {} : { pin_document: tool.pinDocument }),
       ...(tool.bareUrlWarning === undefined ? {} : { bare_url_warning: tool.bareUrlWarning }),
     })),

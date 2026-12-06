@@ -255,20 +255,8 @@ function Resolved(props: {
             ) : tx !== null ? (
                 <div className="mt-8 max-w-[64ch]">
                     <p className="font-medium">Registered.</p>
-                    {/* Said because the atom works unpinned and a reader will wonder why the name
-                        is a hash. Pinning later yields the same id, so it is retroactive rather
-                        than a missed window — but that belongs here, not on screen. */}
-                    <p className="mt-2 text-[length:var(--text-body-sm)] text-[color:var(--color-steel)]">
-                        It shows as an id until somebody pins its document. Anyone can, at any time.
-                    </p>
-                    <details className="mt-3">
-                        <summary className="cursor-pointer text-[length:var(--text-body-sm)] text-[color:var(--color-steel)]">
-                            The document to pin
-                        </summary>
-                        <pre className="mt-2 overflow-x-auto border border-[color:var(--color-rule)] p-3 font-mono text-[length:var(--text-label)]">
-                            {plan.document}
-                        </pre>
-                    </details>
+                    {/* No sentence about pinning: the document was published before the wallet
+                        opened (task 162, ADR `0213`), so the new atom reads as its URL. */}
                     <Field
                         label="Transaction"
                         value={truncateMiddle(tx, 14, 10)}

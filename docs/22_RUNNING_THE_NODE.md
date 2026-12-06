@@ -170,7 +170,10 @@ configurable: ARP's content server (`ARP_CONTENT`) and ARP's sponsoring service 
 The sponsoring service defaults to `https://sponsor.arp.intuition.box` since 0.0.4, the content server
 to `https://content.arp.intuition.box` from 0.0.6 (task 131); both are loopback from a checkout. `arp line` and `arp share send` reach the sponsoring service too, and so does
 `arp share send --auto`, which the hook starts detached when a session ends with sharing on or a
-"yes, this once" from that session; the hook itself does not connect. The hook
+"yes, this once" from that session; the hook itself does not connect. In any mode, `arp_declare_used` and
+`arp_declare_session` reach the sponsoring service once for each tool whose atom the plan would create:
+`POST /pin-tool` with that tool's URL and nothing else, so its document is published before you sign, and
+no plan is answered when it is not (task 162). The URL is the one that goes on chain when you sign. The hook
 reaches `api.github.com` and `raw.githubusercontent.com` before a skills install, and at no other
 time ([The hook](#the-hook--appshook)). `arp_pulse` reaches up to ten agents' signed addresses on a search with words: `GET /`, with none of your words, though each node sees your IP and the time.
 
@@ -389,7 +392,8 @@ ARP_SKILLS_DIR         also read by the hook, to find a skill's SKILL.md and dec
                        already at one of those paths, and appends the receipt to ARP_RECEIPTS
 ARP_CONTENT            desktop/sponsored only: the content server. Default https://content.arp.intuition.box from 0.0.6
                        (task 131; http://127.0.0.1:3002 in 0.0.5 and earlier and from a checkout)
-ARP_SPONSOR            desktop/sponsored, arp line, arp share send: the sponsoring service. Default https://sponsor.arp.intuition.box since 0.0.4
+ARP_SPONSOR            desktop/sponsored, arp line, arp share send, and a declaration that creates a tool's atom
+                       (POST /pin-tool, task 162): the sponsoring service. Default https://sponsor.arp.intuition.box since 0.0.4
                        (http://127.0.0.1:3200 in 0.0.3 and from a checkout)
 ARP_ACTIVITY_DIR       session-log.ts --serve only: the directory it tails. Default .arp
 ARP_ACTIVITY_PORT      session-log.ts --serve only: its port. Default 3003, on 127.0.0.1

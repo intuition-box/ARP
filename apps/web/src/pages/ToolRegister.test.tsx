@@ -94,7 +94,8 @@ describe("ToolRegister", () => {
         expect(actions.submit).toHaveBeenCalledTimes(1);
         const txLink = screen.getByRole("link", {name: /0x2222/});
         expect(txLink).toHaveAttribute("href", `${TESTNET.explorerUrl}/tx/${TX}`);
-        expect(screen.getByText('{"name":"slither"}')).toBeInTheDocument();
+        // Published before the wallet opened (task 162): no document to pin is offered after.
+        expect(screen.queryByText('{"name":"slither"}')).toBeNull();
         expect(screen.getByRole("link", {name: "See its declarations →"})).toHaveAttribute(
             "href",
             `/atom/${ATOM_ID}`,

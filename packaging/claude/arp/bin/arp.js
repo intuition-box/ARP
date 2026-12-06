@@ -32820,6 +32820,50 @@ var init_list_tool = __esm(() => {
   };
 });
 
+// ../../packages/protocol/dist/sponsor/pin-tool.js
+async function pinToolDocument(params) {
+  let expected;
+  let normalised;
+  try {
+    normalised = normaliseToolUrl(params.url);
+    expected = toolAtomUri(normalised);
+  } catch (error) {
+    return { status: "refused", rule: "url", why: error instanceof Error ? error.message : String(error) };
+  }
+  const fetcher = params.fetcher ?? fetch;
+  let response;
+  try {
+    response = await fetcher(`${params.sponsorUrl.replace(/\/+$/, "")}/pin-tool`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url: normalised }),
+      signal: AbortSignal.timeout(params.timeoutMs ?? PIN_TOOL_TIMEOUT_MS)
+    });
+  } catch (error) {
+    return { status: "unreachable", why: error instanceof Error ? error.message : String(error) };
+  }
+  let body = {};
+  try {
+    const parsed = await response.json();
+    if (typeof parsed === "object" && parsed !== null)
+      body = parsed;
+  } catch {
+    body = {};
+  }
+  if (response.status === 200) {
+    return body.uri === expected ? { status: "pinned", uri: expected } : { status: "unreachable", why: `the service pinned ${String(body.uri)}, not ${expected}` };
+  }
+  const why = typeof body.error === "string" ? body.error : `http ${response.status}`;
+  if (response.status === 400 || response.status === 422) {
+    return { status: "refused", rule: typeof body.rule === "string" ? body.rule : "url", why };
+  }
+  return { status: "unreachable", why };
+}
+var PIN_TOOL_TIMEOUT_MS = 20000;
+var init_pin_tool = __esm(() => {
+  init_tool_thing();
+});
+
 // ../../packages/protocol/dist/sponsor/tool-forms.js
 function repositoryForms(paths) {
   const forms = new Set;
@@ -33585,6 +33629,7 @@ __export(exports_dist, {
   planReachability: () => planReachability2,
   planDepositApproval: () => planDepositApproval,
   planCategory: () => planCategory,
+  pinToolDocument: () => pinToolDocument,
   paymentLevelLabel: () => paymentLevelLabel,
   paymentAtomLabel: () => paymentAtomLabel,
   partitionByCheckability: () => partitionByCheckability,
@@ -33832,6 +33877,7 @@ __export(exports_dist, {
   RECENT_ISSUES: () => RECENT_ISSUES,
   PROGRAM_NAME: () => PROGRAM_NAME,
   PROBE_MAX_BODY_BYTES: () => PROBE_MAX_BODY_BYTES,
+  PIN_TOOL_TIMEOUT_MS: () => PIN_TOOL_TIMEOUT_MS,
   PAYMENT_REFUSED: () => PAYMENT_REFUSED,
   PAID_WITH_LABEL: () => PAID_WITH_LABEL,
   PAID_SERVICES: () => PAID_SERVICES,
@@ -34004,6 +34050,7 @@ var init_dist2 = __esm(() => {
   init_request2();
   init_mint_gas();
   init_list_tool();
+  init_pin_tool();
   init_tool_forms();
   init_line();
   init_category2();
@@ -43291,6 +43338,19 @@ function agentRefOf(chainId2, tokenId, registry) {
     ...typeof registry === "string" && isAddress3(registry) ? { registry } : {}
   };
 }
+async function unpublishedTools(plan) {
+  const problems = [];
+  for (const tool of plan.tools) {
+    if (tool.atomExists || tool.atomSource !== "derived-thing")
+      continue;
+    const pinned = await pinToolDocument({ sponsorUrl: SPONSOR_URL, url: tool.uri });
+    if (pinned.status !== "pinned")
+      problems.push(`${tool.uri}: ${pinned.why}`);
+  }
+  if (problems.length === 0)
+    return null;
+  return `the document of a new tool atom could not be published, so no plan is answered: an atom whose ` + `document is not published reads as Unknown. Retry later. ${problems.join("; ")}`;
+}
 async function declareUsed2(id, args) {
   const agentChainId = args["agent_chain_id"];
   const agentTokenId = args["agent_token_id"];
@@ -43357,6 +43417,9 @@ async function declareUsed2(id, args) {
     reads,
     lookup: toolAtoms
   });
+  const unpublished = await unpublishedTools(plan);
+  if (unpublished !== null)
+    return fail(id, -32603, unpublished);
   if (domainRaw === undefined && outcome === undefined) {
     return text(id, overBudget(plan.totalValue) ?? serialiseDeclarePlan(plan));
   }
@@ -43515,6 +43578,9 @@ async function declareSession(id, args) {
     reads,
     lookup: toolAtoms
   });
+  const unpublished = plan === null ? null : await unpublishedTools(plan);
+  if (unpublished !== null)
+    return fail(id, -32603, unpublished);
   return text(id, {
     invocations: resolutions.map((row) => ({
       status: row.status,

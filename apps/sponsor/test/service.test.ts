@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
+import { toolAtomUri as pinToolUri } from '@arp-protocol/core';
 import {
   hireDigest,
   signContentReceipt,
@@ -3502,5 +3503,60 @@ describe('GET /stats (task 149, ADR 0204)', () => {
     await countOutcome(counts, '/line', new Response('plain', { status: 502 }));
     expect(counts.rows(1)[0]?.counts).toEqual({ 'line 422': 1, 'line 502': 1 });
     expect(() => counts.add('line 200 zebra quokka')).toThrow('not a counted name');
+  });
+});
+
+describe('POST /pin-tool', () => {
+  const SKILL = 'https://github.com/riekelt/technical-writer?skill=technical-writing';
+  const pinner = (seen: string[] = []) => async (thing: { url: string }) => {
+    seen.push(thing.url);
+    return pinToolUri(thing.url);
+  };
+
+  test('pins the Thing it derives from the URL, and sends nothing on chain', async () => {
+    const w = world();
+    const seen: string[] = [];
+    const res = await call(sponsor(w, { pinThing: pinner(seen) }), '/pin-tool', { url: SKILL });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ url: SKILL, uri: 'ipfs://bafkreidcbv3lchy3wqj4pfjwpmi24ewmenevmg4ykanpclxc3qxwyqbqam' });
+    expect(seen).toEqual([SKILL]);
+    expect(w.sent).toEqual([]);
+  });
+
+  test('refuses a URL that is not a tool URL, or carries a value, before pinning', async () => {
+    const seen: string[] = [];
+    const service = sponsor(world(), { pinThing: pinner(seen) });
+    expect((await call(service, '/pin-tool', { url: 'not a url' })).status).toBe(400);
+    expect((await call(service, '/pin-tool', {})).status).toBe(400);
+    const keyed = await call(service, '/pin-tool', { url: 'https://api.example.com/v1/data?apikey=abc123' });
+    expect(keyed.status).toBe(422);
+    expect(keyed.body.rule).toBe('endpoint-private');
+    expect(seen).toEqual([]);
+  });
+
+  test('answers 503 without a pinning key, 502 when the pin is not the atom\'s document', async () => {
+    expect((await call(sponsor(world(), { pinThing: null }), '/pin-tool', { url: SKILL })).status).toBe(503);
+    const wrong = await call(sponsor(world(), { pinThing: async () => 'ipfs://bafywrong' }), '/pin-tool', { url: SKILL });
+    expect(wrong.status).toBe(502);
+    expect(wrong.body.rule).toBe('pin');
+    const thrown = await call(
+      sponsor(world(), {
+        pinThing: async () => {
+          throw new Error('down');
+        },
+      }),
+      '/pin-tool',
+      { url: SKILL },
+    );
+    expect(thrown.status).toBe(502);
+  });
+
+  test('stops at the day\'s cap', async () => {
+    const service = sponsor(world(), { pinThing: pinner(), pinToolDailyCap: 2 });
+    expect((await call(service, '/pin-tool', { url: SKILL })).status).toBe(200);
+    expect((await call(service, '/pin-tool', { url: SKILL })).status).toBe(200);
+    const third = await call(service, '/pin-tool', { url: SKILL });
+    expect(third.status).toBe(429);
+    expect(third.body.rule).toBe('limit');
   });
 });

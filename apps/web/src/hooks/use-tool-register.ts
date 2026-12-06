@@ -1,5 +1,6 @@
 import {useCallback} from "react";
 import type {Hex} from "viem";
+import {pinToolDocument} from "@arp-protocol/core";
 
 import {useChainChoice} from "../lib/chain-choice";
 import {
@@ -8,6 +9,7 @@ import {
     type ToolRegistration,
 } from "../services/tool-register";
 import {connectedWalletClient} from "./wallet-client";
+import {SPONSOR_URL} from "../services/sponsor-url";
 
 /**
  * The two actions the register screen performs, kept out of the page.
@@ -41,6 +43,10 @@ export function useToolRegister() {
                 walletClient,
                 publicClient: registration.chain.client,
                 registration,
+                publish: async (url) =>
+                    SPONSOR_URL === undefined
+                        ? {status: "unreachable", why: "no sponsoring service is configured"}
+                        : pinToolDocument({sponsorUrl: SPONSOR_URL, url}),
             });
         },
         [],
