@@ -106,6 +106,7 @@ ARP's probe reads only the endpoints in its own catalogue, and is not hosted yet
   "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   "paid_at": "2026-11-09T19:32:02.000Z",
   "writer": "0x…",
+  "backed_by": "position",
   "line_id": "0x…",
   "written_at": "2026-11-09T20:00:00.000Z",
   "signed_request": {
@@ -124,9 +125,9 @@ ARP's probe reads only the endpoints in its own catalogue, and is not hosted yet
 }
 ```
 
-`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `by_payee` and `by_payee_network` ([below](#by-payee)), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `refused` in each summary, and `refused_records`, are the [refused attempts](#refused-attempts): in none of the other counts. `signed_request` and `signed_by_payer` are below.
+`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `by_payee` and `by_payee_network` ([below](#by-payee)), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `refused` in each summary, and `refused_records`, are the [refused attempts](#refused-attempts): in none of the other counts. `signed_request` and `signed_by_payer` are below. `backed_by` says what stands behind the line: `position`, the writer holds shares on every level; `signature`, a [buyer's line](#a-buyers-line), whose buyer held no agent: ARP's sponsoring service holds the positions, and `signed_by_payer` is always `true`.
 
-The schema is `arp.x402-outcomes/7`. Version 7 (2026-12-05) added `refused_records` and `refused` in `by_endpoint` and `by_payee`; no other field changed and no record moved, so a reader of version 6 reads the rest unchanged. Version 6 (2026-12-05) added `by_payee` and `by_payee_network`; no other field changed, so a reader of version 5 reads the rest unchanged. `verified_by` was added on 2026-12-05 to version 5 without a new version: it is one more top-level field. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
+The schema is `arp.x402-outcomes/7`. `backed_by` was added on 2026-12-06 to version 7 without a new version: one more field, and `writer` is the payer's wallet in a buyer's line as well. Version 7 (2026-12-05) added `refused_records` and `refused` in `by_endpoint` and `by_payee`; no other field changed and no record moved, so a reader of version 6 reads the rest unchanged. Version 6 (2026-12-05) added `by_payee` and `by_payee_network`; no other field changed, so a reader of version 5 reads the rest unchanged. `verified_by` was added on 2026-12-05 to version 5 without a new version: it is one more top-level field. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
 
 `payers` in `by_endpoint` counts distinct paying addresses per `endpoint_canonical`. A writer who pays one endpoint from two addresses counts twice, and nothing in the feed can tell that apart from two writers.
 
@@ -324,3 +325,18 @@ curl -s https://testnet.intuition.sh/v1/graphql -H 'content-type: application/js
 ```
 
 `object.data` is the payment and the exact URL as written (`label` is cut at 256 characters), `subject_id` is the outcome it is attached to, and `positions` lists the wallets that stand behind it.
+
+## A buyer's line
+
+A wallet that paid an x402 endpoint can write its line with nothing of ARP's installed and no agent of its own
+(task 163, ADR `0214`). It signs one message, the same `LineRequest` an agent signs, with `agentRegistry` and
+`agentId` both empty, and sends it to `POST https://sponsor.arp.intuition.box/line`. The sponsoring service checks
+the payment on its own chain, the payer being the signer, and the terms against the endpoint's `402`, as for any x402
+line. Then it mints the wallet an agent on ARP's registry on Intuition testnet 13579, hands it over, and writes the
+line about that agent. The answer names the agent (`agent.agentId`), which the wallet holds from then on.
+
+The service holds the line's positions, so no wallet but ARP's stands behind it on chain. The feed keeps it only when
+the request kept for its payment is a buyer's, recovers to the payer, names this payment and these words, and the
+line is about the agent that payer holds. Its record says `backed_by: "signature"`. A wallet gets one agent, ever: a
+second line comes back to the same one. A wallet that already holds an agent signs with it instead.
+

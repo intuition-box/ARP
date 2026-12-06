@@ -127,7 +127,7 @@ const TRACE = {chain: "eip155:13579", graphql: "https://testnet.intuition.sh/v1/
 const policy = x402Policy(X402_DEFAULT_NETWORKS);
 
 /** What the service appends for `signed`, written as payment level `lineId`: the same steps as `/line`. */
-async function appended(signed: SignedLineRequest, lineId: Hex): Promise<X402FeedRecord> {
+async function appended(signed: SignedLineRequest, lineId: Hex, backedBy?: "signature"): Promise<X402FeedRecord> {
     const checked = await checkX402Payment({
         ref: {network: "eip155:8453", txHash: TX},
         payers: [AGENT.address],
@@ -145,14 +145,16 @@ async function appended(signed: SignedLineRequest, lineId: Hex): Promise<X402Fee
         lineId,
         writtenAt: WRITTEN_AT,
         payee: {check: "live", checkedAt: CHECKED_AT},
+        ...(backedBy === undefined ? {} : {backedBy}),
     });
     if ("skip" in record) throw new Error(record.skip);
     return record;
 }
 
 /** The same lines, rebuilt from the chain with only the sponsor's payment levels. */
-async function rebuilt(rows: Row[], kept: SignedLineRequest) {
+async function rebuilt(rows: Row[], kept: SignedLineRequest, extra: Partial<Parameters<typeof buildX402Feed>[0]> = {}) {
     return buildX402Feed({
+        ...extra,
         transport: graph(rows),
         trace: TRACE,
         predicates: PRED,
@@ -225,6 +227,40 @@ describe("the sponsoring service's feed and a rebuild from the chain (task 154, 
         expect(record).toEqual({skip: "the endpoint is a loopback or private address"});
         const named = await x402RecordOfSponsoredLine({signed: {...signed, request: {...signed.request, payment: ""}}, toolUrl: ENDPOINT, transfer, paidAt: 1, writer: AGENT.address, lineId: id(1) as Hex, writtenAt: 2, payee: {check: "unchecked", checkedAt: null}});
         expect(named).toEqual({skip: "the line names no payment"});
+    });
+});
+
+describe("a buyer's line, backed by its signature (task 163, ADR 0214)", () => {
+    /** As `/line` writes a buyer's: every position the service's own, the line about the agent it gave the buyer. */
+    const buyerChain = (request: LineRequest) => chainLine(0, request).map((r) => ({...r, positions: [{account_id: getAddress(SPONSOR)}]}));
+    const heldBy = (owner: string) => ({agentKeys: async () => ({owner: getAddress(owner), agentWallet: null})});
+    const buyer = (over: Partial<LineRequest> = {}) => signLineRequest(request({agentRegistry: "", agentId: "", ...over}), 13579, AGENT);
+
+    it("gives the same record on both sides, backed_by signature, its writer the payer", async () => {
+        const signed = await buyer();
+        const record = await appended(signed, id(1) as Hex, "signature");
+        const service = assembleX402Feed({records: [record], generatedAt: "2026-12-05T00:00:00.000Z", trace: TRACE, policy, signedRequestsFrom: "https://sponsor.arp.intuition.box/line-request", verifiedBy: [SPONSOR]});
+        const chain = await rebuilt(buyerChain(signed.request), signed, heldBy(AGENT.address));
+        expect(chain.records).toEqual(service.records);
+        expect(chain.by_endpoint).toEqual(service.by_endpoint);
+        expect(record).toMatchObject({payer: AGENT.address, writer: AGENT.address, backed_by: "signature", signed_by_payer: true});
+    });
+
+    it("leaves it out when the kept request names an agent, the line's agent is someone else's, or nothing can say whose it is", async () => {
+        const named = await signLineRequest(request(), 13579, AGENT);
+        const skipped = "no wallet stands behind every level";
+        expect((await rebuilt(buyerChain(named.request), named, heldBy(AGENT.address))).skipped.reasons).toEqual({[skipped]: 1});
+        const signed = await buyer();
+        expect((await rebuilt(buyerChain(signed.request), signed, heldBy(STRANGER))).skipped.reasons).toEqual({[skipped]: 1});
+        expect((await rebuilt(buyerChain(signed.request), signed)).skipped.reasons).toEqual({[skipped]: 1});
+        expect((await rebuilt(buyerChain(signed.request), signed, {agentKeys: async () => null})).skipped.reasons).toEqual({[skipped]: 1});
+    });
+
+    it("the service keeps no signature-backed record whose payer did not sign its words", async () => {
+        const signed = await buyer();
+        const transfer = {asset: getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"), payer: getAddress(STRANGER), payTo: PAY_TO, amount: 20000n};
+        const record = await x402RecordOfSponsoredLine({signed, toolUrl: ENDPOINT, transfer, paidAt: 1, writer: getAddress(STRANGER), lineId: id(1) as Hex, writtenAt: 2, payee: {check: "live", checkedAt: 1}, backedBy: "signature"});
+        expect(record).toEqual({skip: "a buyer's line whose payer did not sign it"});
     });
 });
 

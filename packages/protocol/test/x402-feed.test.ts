@@ -111,6 +111,7 @@ describe("buildX402Feed", () => {
                 asset: getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
                 paid_at: "2026-11-09T19:32:02.000Z",
                 writer: PAYER,
+                backed_by: "position",
                 line_id: id(1),
                 written_at: "2026-11-09T20:00:00.000Z",
                 signed_request: null,

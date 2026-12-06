@@ -3,6 +3,7 @@ import {privateKeyToAccount} from "viem/accounts";
 import {describe, expect, it} from "vitest";
 
 import {
+    isBuyerLineRequest,
     isRefusedLineRequest,
     lineRequestTypedData,
     lineTermsOf,
@@ -224,5 +225,32 @@ describe("a refused payment's request, still version 6 (task 158, ADR 0210)", ()
         ];
         for (const [over, reason] of cases) expect(await verdict(over)).toMatchObject({status: "malformed", reason});
         expect(await verdict({...NO_TERMS, outcome: "worked"})).toMatchObject({status: "malformed", reason: "a reason only follows a failure"});
+    });
+});
+
+describe("a buyer's request, with no agent, still version 6 (task 163, ADR 0214)", () => {
+    const BUYER = {agentRegistry: "", agentId: ""};
+
+    it("names no agent, only beside a payment, and the signer is the agent field", async () => {
+        const signed = await signLineRequest(request({...BUYER, outcome: "worked", reason: ""}), 13579, AGENT);
+        expect(await verifyLineRequest(signed, NOW)).toEqual({status: "valid", address: AGENT.address});
+        expect(isBuyerLineRequest(signed.request)).toBe(true);
+        expect(isBuyerLineRequest(request())).toBe(false);
+    });
+
+    it("refuses half an agent reference, and a buyer's line with no payment", async () => {
+        for (const over of [{agentRegistry: ""}, {agentId: ""}]) {
+            expect(await verifyLineRequest(await signLineRequest(request(over), 13579, AGENT), NOW)).toEqual({
+                status: "malformed",
+                reason: "agent reference: both fields, or neither",
+            });
+        }
+        const unpaid = request({...BUYER, ...SKILL_LINE, outcome: "worked", reason: ""});
+        expect(await verifyLineRequest(await signLineRequest(unpaid, 13579, AGENT), NOW)).toEqual({
+            status: "malformed",
+            reason: "a line without an agent is a buyer's, and names the payment it stands on",
+        });
+        const refused = request({...BUYER, reason: "payment-refused", payment: "", ...NO_TERMS});
+        expect((await verifyLineRequest(await signLineRequest(refused, 13579, AGENT), NOW)).status).toBe("malformed");
     });
 });

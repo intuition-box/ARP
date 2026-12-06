@@ -59,6 +59,7 @@ import {
   addressList,
   createSponsor,
   registryList,
+  type BuyerRegistrar,
   type SponsorWallet,
 } from '../src/service.ts';
 
@@ -2606,6 +2607,144 @@ describe('POST /line', () => {
       expect((await post(paid(w, base(AGENT.address)), { request: await withPayment() })).status).toBe(200);
       const label = stringToHex(`eip155:8453/tx/${TX} ${CALLED}`);
       expect(w.sent.some((c) => c.kind === 'create-atom' && c.data.includes(label.slice(2)))).toBe(true);
+    });
+
+    describe("a buyer's line, with no agent (task 163, ADR 0214)", () => {
+      const BUYER = STRANGER;
+      const TX2 = `0x${'e2'.repeat(32)}` as Hex;
+      /** Base, holding one USDC transfer per hash, each from `payer`. */
+      const paying = (payer: Address, hashes: readonly Hex[] = [TX, TX2]): X402TransferReads => ({
+        getTransactionReceipt: async ({ hash }) => {
+          if (!hashes.includes(hash)) throw new Error('not found');
+          return {
+            status: 'success',
+            blockNumber: 1n,
+            logs: [{ address: USDC, topics: [TRANSFER_TOPIC, word(payer), word(CALLEE.address)], data: `0x${(20_000).toString(16).padStart(64, '0')}` }],
+          };
+        },
+        getBlock: async () => ({ timestamp: BigInt(Math.floor(NOW / 1000) - 60) }),
+      });
+      /** ARP's registry as the chain keeps it: `register()` mints 9 to the service, `transferFrom` hands it over. */
+      const registry = (held: Record<string, Address>, log: string[], fail: { transfer?: boolean; register?: 'reverted' | 'unconfirmed' } = {}): BuyerRegistrar => ({
+        registry: REGISTRY,
+        register: async () => {
+          log.push('register');
+          if (fail.register !== undefined) return { status: fail.register, hash: `0x${'90'.repeat(32)}` as Hex };
+          held['9'] = SPONSOR;
+          return { status: 'success', hash: `0x${'91'.repeat(32)}` as Hex, agentId: 9n };
+        },
+        transfer: async (agentId, to) => {
+          log.push(`transfer ${agentId} ${to}`);
+          if (fail.transfer === true) {
+            fail.transfer = false;
+            return { status: 'reverted', hash: `0x${'92'.repeat(32)}` as Hex };
+          }
+          held[agentId.toString()] = to;
+          return { status: 'success', hash: `0x${'93'.repeat(32)}` as Hex };
+        },
+      });
+      const buyerService = (
+        w: World,
+        extra: { reads?: X402TransferReads; held?: Record<string, Address>; log?: string[]; store?: X402FeedStore; requests?: LineRequestStore; fail?: Parameters<typeof registry>[2]; buyers?: null } = {},
+      ) => {
+        const held = extra.held ?? { '7': AGENT.address };
+        return lineService(w, {
+          owners: owners(held),
+          pinThing: async (thing) => thingUri(thing),
+          buyers: extra.buyers === null ? null : registry(held, extra.log ?? [], extra.fail ?? {}),
+          lines: {
+            inContextOf: IN_CONTEXT,
+            subject: async () => 'other',
+            toolUrl: async () => TOOL_URL,
+            payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => extra.reads ?? paying(BUYER.address) },
+            requests: extra.requests ?? new LineRequestStore(null),
+            feed: {
+              store: extra.store ?? new X402FeedStore(null),
+              policy: x402Policy(X402_DEFAULT_NETWORKS),
+              trace: { chain: 'eip155:13579', graphql: 'https://testnet.intuition.sh/v1/graphql' },
+              signedRequestsFrom: 'https://sponsor.example/line-request',
+              verifiedBy: [SPONSOR],
+            },
+          },
+        });
+      };
+      const buyerLine = (over: Record<string, unknown> = {}) =>
+        request({ agentRegistry: '', agentId: '', domain: '', reason: '', outcome: 'worked', payment: `eip155:8453/tx/${TX}`, endpoint: CALLED, ...TERMS, ...over }, BUYER);
+      const receivers = (w: World) =>
+        w.sent.filter((c) => c.kind === 'deposit').map((c) => getAddress(decodeFunctionData({ abi: depositAbi, data: c.data }).args[0]));
+
+      test('mints the buyer an agent, hands it over, writes the line about it in the service\'s name, and keeps it as signature-backed', async () => {
+        const w = seeded();
+        const log: string[] = [];
+        const held: Record<string, Address> = { '7': AGENT.address };
+        const store = new X402FeedStore(null);
+        const signed = await buyerLine();
+        const answer = await post(buyerService(w, { log, held, store }), { request: signed });
+        expect(answer.status).toBe(200);
+        expect(answer.body).toMatchObject({ agent: { agentRegistry: REGISTRY, agentId: '9' } });
+        expect(log).toEqual(['register', `transfer 9 ${BUYER.address}`]);
+        expect(held['9']).toBe(BUYER.address);
+        // The identity's two atoms and three triples, then the line, all to the MultiVault.
+        expect(w.sent.every((c) => c.to === MULTIVAULT)).toBe(true);
+        expect(receivers(w).length).toBeGreaterThan(0);
+        expect(receivers(w).every((receiver) => receiver === SPONSOR)).toBe(true);
+        const [record] = store.records();
+        expect(record).toMatchObject({ payer: BUYER.address, writer: BUYER.address, backed_by: 'signature', signed_by_payer: true, outcome: 'worked' });
+      });
+
+      test('gives a second line from the same buyer the same agent, minting nothing', async () => {
+        const w = seeded();
+        const log: string[] = [];
+        const held: Record<string, Address> = { '7': AGENT.address };
+        const service = buyerService(w, { log, held });
+        expect((await post(service, { request: await buyerLine() })).status).toBe(200);
+        const again = await post(service, { request: await buyerLine({ payment: `eip155:8453/tx/${TX2}` }) });
+        expect(again).toMatchObject({ status: 200, body: { agent: { agentId: '9' } } });
+        expect(log).toEqual(['register', `transfer 9 ${BUYER.address}`]);
+      });
+
+      test('hands the agent over again when the transfer did not land, without a second mint', async () => {
+        const w = seeded();
+        const log: string[] = [];
+        const service = buyerService(w, { log, fail: { transfer: true } });
+        expect(await post(service, { request: await buyerLine() })).toMatchObject({ status: 502, body: { rule: 'buyer' } });
+        expect((await post(service, { request: await buyerLine() })).status).toBe(200);
+        expect(log).toEqual(['register', `transfer 9 ${BUYER.address}`, `transfer 9 ${BUYER.address}`]);
+      });
+
+      test('refuses before minting: a payment from someone else, a buyer that holds an agent, a service with no registrar', async () => {
+        const log: string[] = [];
+        const otherPayer = await post(buyerService(seeded(), { log, reads: paying(AGENT.address) }), { request: await buyerLine() });
+        expect(otherPayer).toMatchObject({ status: 422, body: { rule: 'payment' } });
+        const holder = await post(buyerService(seeded(), { log, reads: paying(AGENT.address) }), {
+          request: await request({ agentRegistry: '', agentId: '', domain: '', reason: '', outcome: 'worked', payment: `eip155:8453/tx/${TX}`, endpoint: CALLED, ...TERMS }),
+        });
+        expect(holder).toMatchObject({ status: 409, body: { rule: 'buyer-holds-agent' } });
+        const off = await post(buyerService(seeded(), { log, buyers: null }), { request: await buyerLine() });
+        expect(off).toMatchObject({ status: 503, body: { rule: 'config' } });
+        expect(log).toEqual([]);
+      });
+
+      test('a mint that reverts frees the address, and one not confirmed holds it', async () => {
+        const reverted = await post(buyerService(seeded(), { fail: { register: 'reverted' } }), { request: await buyerLine() });
+        expect(reverted).toMatchObject({ status: 502, body: { rule: 'buyer' } });
+        const w = seeded();
+        const log: string[] = [];
+        const service = buyerService(w, { log, fail: { register: 'unconfirmed' } });
+        expect((await post(service, { request: await buyerLine() })).status).toBe(504);
+        expect(await post(service, { request: await buyerLine() })).toMatchObject({ status: 409, body: { rule: 'buyer', retry: true } });
+        expect(log).toEqual(['register']);
+      });
+
+      test('a wallet that gave its agent away is told to sign with the one it holds', async () => {
+        const held: Record<string, Address> = { '7': AGENT.address };
+        const w = seeded();
+        const service = buyerService(w, { held });
+        expect((await post(service, { request: await buyerLine() })).status).toBe(200);
+        held['9'] = CALLEE.address;
+        const again = await post(service, { request: await buyerLine({ payment: `eip155:8453/tx/${TX2}` }) });
+        expect(again).toMatchObject({ status: 409, body: { rule: 'buyer' } });
+      });
     });
 
     describe('a refused payment (task 158, ADR 0210)', () => {

@@ -367,6 +367,7 @@ ARP does not say whom to trust. It marks what it knows about the writers, so a r
 | `arp_test` | each skill line | The writer is one of ARP's wallets, or the agent is one of its test identities: `Agent 13579:<id>` with id 1 to 46 but 12, the user's own agent and shown since 2026-12-05 (ADR `0207`) (`apps/web/src/data/arp-test-identities.json`, 11 addresses, served as a page at `/test-identities`) |
 | Payers left out | `skipped.reasons` in the skill lines feed | An edge ARP's deployer or sponsoring service created says nothing by being created (ADR `0144`), so it is not a line: 38 such rows on 2026-12-04 |
 | `payer`, `writer`, `signed_by_payer` | each x402 record | Who paid, who wrote, and whether the payer signed the line's words |
+| `backed_by` | each x402 record | `position`, the writer's shares on every level; `signature`, a buyer's signed request alone, the positions being ARP's sponsoring service's (task 163, ADR `0214`) |
 | `"test": true` | the x402 test feed, as a whole | Every record in it is a rehearsal on a test network |
 
 **Positions.** When ARP's sponsoring service writes a line, it creates each level and opens the first

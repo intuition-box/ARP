@@ -14,6 +14,7 @@ import {normaliseToolUrl} from "./declare/tool-thing.js";
 import {BUYER_SIDE_REASONS, isUsageOutcome, isUsageReason, PAYMENT_REFUSED, type UsageOutcome} from "./declare/usage-context.js";
 import {redactEndpointUrl} from "./endpoint-redaction.js";
 import {
+    isBuyerLineRequest,
     isRefusedLineRequest,
     lineTermsOf,
     readArchivedLineRequest,
@@ -95,8 +96,19 @@ import type {PayeeSource, X402Terms} from "./x402-terms.js";
  * `worked`, `failed`, `no_delivery` or `buyer_side`. On chain it is found by its reason level, `(outcome, because,
  * payment-refused)`, created by ARP's sponsoring service; one such level per agent, endpoint and domain, so a second
  * refusal by the same agent adds no record. Schema 7: a new list and a new count.
+ *
+ * **A buyer's line, backed by its signature** (task 163, ADR `0214`): a wallet that paid and holds no agent signs one
+ * request; ARP's sponsoring service mints it an agent, writes the line and holds every level's position itself. No
+ * wallet but ARP's stands behind such a line on chain, so it is kept only when the request the service kept for its
+ * payment is a buyer's ({@link isBuyerLineRequest}), signed by the payer, about this payment and these words, and the
+ * line is about the agent that payer holds. `backed_by` says which: `position` (the writer holds shares on every level)
+ * or `signature` (the payer's signed request, in `signed_request`, is all that stands behind it). An added field, and
+ * `writer` is the payer in both cases, so the schema stays 7: the hook CLI 0.0.11 installed reads 5 to 7 only.
  */
 export const X402_FEED_SCHEMA = "arp.x402-outcomes/7";
+
+/** What stands behind an x402 line (task 163, ADR `0214`): the writer's position, or a buyer's signature alone. */
+export type X402Backing = "position" | "signature";
 
 /** The network `by_payee` counts in the main feed (ADR `0208`): Base, the one the main feed reads by default. */
 export const X402_PAYEE_NETWORK = "eip155:8453";
@@ -128,8 +140,17 @@ export type X402FeedRecord = {
     asset: Address;
     /** The settlement block's time, ISO 8601. */
     paid_at: string;
-    /** The wallet that stands behind every level of the line. */
+    /**
+     * The wallet that stands behind every level of the line: by its position, or, when `backed_by` is `signature`, by the
+     * request it signed (task 163, ADR `0214`), and then it is the payer.
+     */
     writer: Address;
+    /**
+     * What stands behind the line (task 163, ADR `0214`): `position`, the writer's shares on every level; `signature`,
+     * a buyer's signed request alone, the positions being ARP's sponsoring service's. A `signature` record always has
+     * `signed_by_payer` true.
+     */
+    backed_by: X402Backing;
     /** The payment level's triple id on the trace chain: `(outcome, paid with, payment)`. */
     line_id: Hex;
     /** When the payment level was written, as the index says. */
@@ -498,7 +519,18 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         }
     }
 
-    type Candidate = {payment: Level; record: X402LineFacts; chainReasons: string[]; writers: Set<string>; owner: Address | null; agentWallet: Address | null};
+    type Candidate = {
+        payment: Level;
+        record: X402LineFacts;
+        chainReasons: string[];
+        writers: Set<string>;
+        owner: Address | null;
+        agentWallet: Address | null;
+        /** No wallet but ARP's stands behind it: kept only as a buyer's signed line (task 163, ADR `0214`). */
+        signatureOnly: boolean;
+        /** The holder of the agent the line is about, read only for a signature-only line. */
+        subjectOwner: Address | null;
+    };
     const candidates: Candidate[] = [];
     const verifiers = config.verifiers === undefined ? null : new Set(config.verifiers.map(key));
     for (const payment of payments) {
@@ -548,28 +580,39 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         const chain = [payment, outcome, ...(uses === above ? [] : above === undefined ? [] : [above]), uses];
         if (chain.some((level) => level.capped)) truncated = true;
         const writers = new Set([...payment.standing].filter((wallet) => !ours.has(wallet) && chain.every((level) => level.standing.has(wallet))));
-        if (writers.size === 0) {
+        // ADR `0214`: a line ARP alone stands behind may be a buyer's, kept on its signed request in the second pass.
+        const signatureOnly = writers.size === 0;
+        if (signatureOnly && (config.signedRequests === undefined || config.agentKeys === undefined || verifiers === null)) {
             skip("no wallet stands behind every level");
             continue;
         }
+        const backers = signatureOnly ? ours : writers;
         const reasons = (reasonsOn.get(key(outcome.termId)) ?? [])
-            .filter((reason) => reason.object.label !== null && isUsageReason(reason.object.label) && [...writers].some((wallet) => reason.standing.has(wallet)))
+            .filter((reason) => reason.object.label !== null && isUsageReason(reason.object.label) && [...backers].some((wallet) => reason.standing.has(wallet)))
             .map((reason) => reason.object.label as string); // checked by the filter
         let owner: Address | null = null;
         let agentWallet: Address | null = null;
+        let subjectOwner: Address | null = null;
         if (config.agentKeys !== undefined && uses.subject.atomId !== null) {
             const keys = await config.agentKeys({atomId: uses.subject.atomId, label: uses.subject.label});
+            if (keys !== null && signatureOnly) subjectOwner = getAddress(keys.owner);
             // An agent's wallet is the writer's only when the writer holds the agent.
             if (keys !== null && writers.has(key(keys.owner))) {
                 owner = getAddress(keys.owner);
                 agentWallet = keys.agentWallet === null ? null : getAddress(keys.agentWallet);
             }
         }
+        if (signatureOnly && subjectOwner === null) {
+            skip("no wallet stands behind every level");
+            continue;
+        }
         candidates.push({
             payment,
             writers,
             owner,
             agentWallet,
+            signatureOnly,
+            subjectOwner,
             chainReasons: reasons,
             record: {
                 ...urls,
@@ -589,14 +632,20 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
     const unreadable: string[] = [];
     for (const candidate of candidates) {
         const {record} = candidate;
-        const payers = [...candidate.writers].map((wallet) => getAddress(wallet));
-        if (candidate.agentWallet !== null) payers.push(candidate.agentWallet);
         // An outage throws and no snapshot is written: a record must not lose its signature to it.
         const stored =
             config.signedRequests === undefined
                 ? null
                 : await config.signedRequests.read(paymentAtomLabel({network: record.network, txHash: record.settlement_tx}));
         const kept = await signedRequestOf(stored);
+        // ADR `0214`: ARP alone stands behind it, so the buyer's own request must, signed by the holder of the line's agent.
+        const buyer = candidate.signatureOnly && kept !== null && isBuyerLineRequest(kept.request) ? getAddress(kept.request.agent) : null;
+        if (candidate.signatureOnly && (buyer === null || candidate.subjectOwner === null || buyer !== candidate.subjectOwner)) {
+            skip("no wallet stands behind every level");
+            continue;
+        }
+        const payers = buyer !== null ? [buyer] : [...candidate.writers].map((wallet) => getAddress(wallet));
+        if (candidate.agentWallet !== null) payers.push(candidate.agentWallet);
         const terms = kept === null ? null : lineTermsOf(kept.request);
         const checked = await checkX402Payment({
             ref: {network: record.network, txHash: record.settlement_tx},
@@ -625,20 +674,24 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
             continue;
         }
         const payer = checked.transfer.payer;
-        const writer = candidate.writers.has(key(payer)) ? payer : (candidate.owner ?? payer);
-        verified.push(
-            await x402FeedRecordOf({
-                ...record,
-                reason: x402RecordReason(kept === null ? null : kept.request.reason, candidate.chainReasons, record.reason),
-                transfer: checked.transfer,
-                paidAt: checked.paidAt,
-                writer,
-                signed: kept?.signed ?? null,
-                terms,
-                // Terms the transfer matched, or nothing the service's check could have been about.
-                payee: terms === null ? {payee_check: "unchecked", payee_checked_at: null} : payeeCheckOf(stored),
-            }),
-        );
+        const writer = buyer ?? (candidate.writers.has(key(payer)) ? payer : (candidate.owner ?? payer));
+        const built = await x402FeedRecordOf({
+            ...record,
+            reason: x402RecordReason(kept === null ? null : kept.request.reason, candidate.chainReasons, record.reason),
+            transfer: checked.transfer,
+            paidAt: checked.paidAt,
+            writer,
+            signed: kept?.signed ?? null,
+            terms,
+            // Terms the transfer matched, or nothing the service's check could have been about.
+            payee: terms === null ? {payee_check: "unchecked", payee_checked_at: null} : payeeCheckOf(stored),
+            ...(buyer === null ? {} : {backedBy: "signature" as const}),
+        });
+        if (built.backed_by === "signature" && !built.signed_by_payer) {
+            skip("a buyer's line whose payer did not sign it");
+            continue;
+        }
+        verified.push(built);
     }
     if (unreadable.length > 0) throw new Error(`a paying chain could not be read, so no snapshot is written: ${unreadable[0]}`);
 
@@ -948,9 +1001,11 @@ export async function x402FeedRecordOf(
         signed: X402SignedRequest | null;
         terms: X402Terms | null;
         payee: {payee_check: PayeeSource; payee_checked_at: string | null};
+        /** `position` when absent. */
+        backedBy?: X402Backing;
     },
 ): Promise<X402FeedRecord> {
-    const {transfer, paidAt, writer, signed, terms, payee, ...facts} = parts;
+    const {transfer, paidAt, writer, signed, terms, payee, backedBy, ...facts} = parts;
     const paid = {
         ...facts,
         payer: transfer.payer,
@@ -959,6 +1014,7 @@ export async function x402FeedRecordOf(
         asset: transfer.asset,
         paid_at: new Date(paidAt * 1000).toISOString(),
         writer,
+        backed_by: backedBy ?? "position",
     };
     return {
         ...paid,
@@ -1098,6 +1154,8 @@ export async function x402RecordOfSponsoredLine(params: {
     writtenAt: number;
     payee: {check: PayeeSource; checkedAt: number | null};
     allowPrivate?: boolean;
+    /** `signature` for a buyer's line, whose positions are the service's (task 163, ADR `0214`). */
+    backedBy?: X402Backing;
 }): Promise<X402FeedRecord | {skip: string}> {
     const {request} = params.signed;
     const ref = parsePaymentAtomLabel(request.payment);
@@ -1107,7 +1165,7 @@ export async function x402RecordOfSponsoredLine(params: {
     const kept = await signedRequestOf(params.signed);
     const terms = kept === null ? null : lineTermsOf(kept.request);
     const {check, checkedAt} = params.payee;
-    return x402FeedRecordOf({
+    const record = await x402FeedRecordOf({
         ...urls,
         outcome: request.outcome,
         reason: request.reason === "" ? null : request.reason,
@@ -1123,5 +1181,8 @@ export async function x402RecordOfSponsoredLine(params: {
         terms,
         // The same reading `payeeCheckOf` gives of the request the service keeps beside it.
         payee: payeeCheckOf(terms === null ? null : {payee_check: check, payee_checked_at: checkedAt}),
+        ...(params.backedBy === undefined ? {} : {backedBy: params.backedBy}),
     });
+    if (record.backed_by === "signature" && !record.signed_by_payer) return {skip: "a buyer's line whose payer did not sign it"};
+    return record;
 }

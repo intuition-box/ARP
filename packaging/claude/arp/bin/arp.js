@@ -26211,6 +26211,9 @@ async function readArchivedLineRequest(stored, now) {
 async function signLineRequest(request, chainId, signer) {
   return { request, chainId, signature: await signer.signTypedData(lineRequestTypedData(request, chainId)) };
 }
+function isBuyerLineRequest(request) {
+  return request.agentRegistry === "" && request.agentId === "";
+}
 function isRefusedLineRequest(request) {
   return request.reason === PAYMENT_REFUSED;
 }
@@ -26246,6 +26249,8 @@ async function verifyWith(signed, now, typedData) {
     return { status: "malformed", reason: "agent" };
   if (typeof agentRegistry !== "string" || typeof agentId !== "string")
     return { status: "malformed", reason: "agent reference" };
+  if (agentRegistry === "" !== (agentId === ""))
+    return { status: "malformed", reason: "agent reference: both fields, or neither" };
   if (!isBytes32(tool))
     return { status: "malformed", reason: "tool" };
   if (typeof domain !== "string" || domain.length > LINE_MAX_DOMAIN_LENGTH)
@@ -26278,6 +26283,9 @@ async function verifyWith(signed, now, typedData) {
     return { status: "malformed", reason: needProblem };
   if (need !== "" && (payment !== "" || refused)) {
     return { status: "malformed", reason: "a need names a skill's word, and an x402 endpoint has no SKILL.md" };
+  }
+  if (agentRegistry === "" && payment === "") {
+    return { status: "malformed", reason: "a line without an agent is a buyer's, and names the payment it stands on" };
   }
   if (reason !== "" && PAID_REASONS.has(reason) && payment === "") {
     return { status: "malformed", reason: `${reason} is about a paid call: it names its payment` };
@@ -26552,25 +26560,36 @@ async function buildX402Feed(config) {
     if (chain.some((level2) => level2.capped))
       truncated = true;
     const writers = new Set([...payment.standing].filter((wallet) => !ours.has(wallet) && chain.every((level2) => level2.standing.has(wallet))));
-    if (writers.size === 0) {
+    const signatureOnly = writers.size === 0;
+    if (signatureOnly && (config.signedRequests === undefined || config.agentKeys === undefined || verifiers === null)) {
       skip("no wallet stands behind every level");
       continue;
     }
-    const reasons = (reasonsOn.get(key(outcome.termId)) ?? []).filter((reason) => reason.object.label !== null && isUsageReason2(reason.object.label) && [...writers].some((wallet) => reason.standing.has(wallet))).map((reason) => reason.object.label);
+    const backers = signatureOnly ? ours : writers;
+    const reasons = (reasonsOn.get(key(outcome.termId)) ?? []).filter((reason) => reason.object.label !== null && isUsageReason2(reason.object.label) && [...backers].some((wallet) => reason.standing.has(wallet))).map((reason) => reason.object.label);
     let owner = null;
     let agentWallet = null;
+    let subjectOwner = null;
     if (config.agentKeys !== undefined && uses.subject.atomId !== null) {
       const keys = await config.agentKeys({ atomId: uses.subject.atomId, label: uses.subject.label });
+      if (keys !== null && signatureOnly)
+        subjectOwner = getAddress(keys.owner);
       if (keys !== null && writers.has(key(keys.owner))) {
         owner = getAddress(keys.owner);
         agentWallet = keys.agentWallet === null ? null : getAddress(keys.agentWallet);
       }
+    }
+    if (signatureOnly && subjectOwner === null) {
+      skip("no wallet stands behind every level");
+      continue;
     }
     candidates.push({
       payment,
       writers,
       owner,
       agentWallet,
+      signatureOnly,
+      subjectOwner,
       chainReasons: reasons,
       record: {
         ...urls,
@@ -26589,11 +26608,16 @@ async function buildX402Feed(config) {
   const unreadable = [];
   for (const candidate of candidates) {
     const { record } = candidate;
-    const payers = [...candidate.writers].map((wallet) => getAddress(wallet));
-    if (candidate.agentWallet !== null)
-      payers.push(candidate.agentWallet);
     const stored = config.signedRequests === undefined ? null : await config.signedRequests.read(paymentAtomLabel({ network: record.network, txHash: record.settlement_tx }));
     const kept = await signedRequestOf(stored);
+    const buyer = candidate.signatureOnly && kept !== null && isBuyerLineRequest(kept.request) ? getAddress(kept.request.agent) : null;
+    if (candidate.signatureOnly && (buyer === null || candidate.subjectOwner === null || buyer !== candidate.subjectOwner)) {
+      skip("no wallet stands behind every level");
+      continue;
+    }
+    const payers = buyer !== null ? [buyer] : [...candidate.writers].map((wallet) => getAddress(wallet));
+    if (candidate.agentWallet !== null)
+      payers.push(candidate.agentWallet);
     const terms = kept === null ? null : lineTermsOf(kept.request);
     const checked = await checkX402Payment({
       ref: { network: record.network, txHash: record.settlement_tx },
@@ -26616,8 +26640,8 @@ async function buildX402Feed(config) {
       continue;
     }
     const payer = checked.transfer.payer;
-    const writer = candidate.writers.has(key(payer)) ? payer : candidate.owner ?? payer;
-    verified.push(await x402FeedRecordOf({
+    const writer = buyer ?? (candidate.writers.has(key(payer)) ? payer : candidate.owner ?? payer);
+    const built = await x402FeedRecordOf({
       ...record,
       reason: x402RecordReason(kept === null ? null : kept.request.reason, candidate.chainReasons, record.reason),
       transfer: checked.transfer,
@@ -26625,8 +26649,14 @@ async function buildX402Feed(config) {
       writer,
       signed: kept?.signed ?? null,
       terms,
-      payee: terms === null ? { payee_check: "unchecked", payee_checked_at: null } : payeeCheckOf(stored)
-    }));
+      payee: terms === null ? { payee_check: "unchecked", payee_checked_at: null } : payeeCheckOf(stored),
+      ...buyer === null ? {} : { backedBy: "signature" }
+    });
+    if (built.backed_by === "signature" && !built.signed_by_payer) {
+      skip("a buyer's line whose payer did not sign it");
+      continue;
+    }
+    verified.push(built);
   }
   if (unreadable.length > 0)
     throw new Error(`a paying chain could not be read, so no snapshot is written: ${unreadable[0]}`);
@@ -26837,7 +26867,7 @@ function x402RecordReason(signed, chain, fallback2) {
   return chain.includes(signed) ? signed : fallback2;
 }
 async function x402FeedRecordOf(parts) {
-  const { transfer, paidAt, writer, signed, terms, payee, ...facts } = parts;
+  const { transfer, paidAt, writer, signed, terms, payee, backedBy, ...facts } = parts;
   const paid = {
     ...facts,
     payer: transfer.payer,
@@ -26845,7 +26875,8 @@ async function x402FeedRecordOf(parts) {
     amount: transfer.amount.toString(),
     asset: transfer.asset,
     paid_at: new Date(paidAt * 1000).toISOString(),
-    writer
+    writer,
+    backed_by: backedBy ?? "position"
   };
   return {
     ...paid,
@@ -26936,7 +26967,7 @@ async function x402RecordOfSponsoredLine(params) {
   const kept = await signedRequestOf(params.signed);
   const terms = kept === null ? null : lineTermsOf(kept.request);
   const { check, checkedAt } = params.payee;
-  return x402FeedRecordOf({
+  const record = await x402FeedRecordOf({
     ...urls,
     outcome: request.outcome,
     reason: request.reason === "" ? null : request.reason,
@@ -26950,8 +26981,12 @@ async function x402RecordOfSponsoredLine(params) {
     writer: params.writer,
     signed: kept?.signed ?? null,
     terms,
-    payee: payeeCheckOf(terms === null ? null : { payee_check: check, payee_checked_at: checkedAt })
+    payee: payeeCheckOf(terms === null ? null : { payee_check: check, payee_checked_at: checkedAt }),
+    ...params.backedBy === undefined ? {} : { backedBy: params.backedBy }
   });
+  if (record.backed_by === "signature" && !record.signed_by_payer)
+    return { skip: "a buyer's line whose payer did not sign it" };
+  return record;
 }
 var X402_FEED_SCHEMA = "arp.x402-outcomes/7", X402_PAYEE_NETWORK = "eip155:8453", X402_FEED_NOTE, NESTED_CAP = 100, key = (id) => id.toLowerCase(), rowsOf2 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
 var init_x402_feed2 = __esm(() => {
@@ -33319,12 +33354,25 @@ function checkMintGasLimits(records, params) {
   if (records.some((r) => r.kind === "mint-gas" && same3(r.subject, address))) {
     return { ok: false, reason: "this address already received its mint gas" };
   }
-  const day = utcDay(now);
-  const today = records.filter((r) => r.kind === "mint-gas" && utcDay(r.at) === day).length;
-  if (limits.newAgentsPerDay !== null && today >= limits.newAgentsPerDay) {
+  if (limits.newAgentsPerDay !== null && newAgentsOn(records, now) >= limits.newAgentsPerDay) {
     return { ok: false, reason: `${limits.newAgentsPerDay} new agents a day, reached` };
   }
   return budget(records, limits.mintGas, now, limits) ?? { ok: true };
+}
+function checkBuyerAgentLimits(records, params) {
+  const { address, now, limits } = params;
+  if (records.some((r) => r.kind === "buyer-agent" && same3(r.subject, address))) {
+    return { ok: false, reason: "this address already received an agent" };
+  }
+  if (limits.newAgentsPerDay !== null && newAgentsOn(records, now) >= limits.newAgentsPerDay) {
+    return { ok: false, reason: `${limits.newAgentsPerDay} new agents a day, reached` };
+  }
+  return { ok: true };
+}
+function newAgentsOn(records, now) {
+  const day = utcDay(now);
+  const subjects = records.filter((r) => (r.kind === "mint-gas" || r.kind === "buyer-agent") && utcDay(r.at) === day).map((r) => r.subject.toLowerCase());
+  return new Set(subjects).size;
 }
 function checkLineLimits(records, params) {
   const { agent, value, now, limits } = params;
@@ -33698,6 +33746,7 @@ __export(exports_dist, {
   isConfirmedForProvider: () => isConfirmedForProvider,
   isCategoryIn: () => isCategoryIn,
   isCallable: () => isCallable,
+  isBuyerLineRequest: () => isBuyerLineRequest,
   isA2aCard: () => isA2aCard,
   intuitionToolAtomLookup: () => intuitionToolAtomLookup,
   intuitionTestnet: () => intuitionTestnet,
@@ -33798,6 +33847,7 @@ __export(exports_dist, {
   checkCreateLimits: () => checkCreateLimits,
   checkCategoryLimits: () => checkCategoryLimits,
   checkCategoryLabel: () => checkCategoryLabel,
+  checkBuyerAgentLimits: () => checkBuyerAgentLimits,
   chainIdOfNetwork: () => chainIdOfNetwork,
   categoryRequestTypedData: () => categoryRequestTypedData,
   canonicalizeRfc8785: () => canonicalizeRfc8785,

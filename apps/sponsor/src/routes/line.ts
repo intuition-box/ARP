@@ -22,6 +22,7 @@ import {
   verifyLineRequest,
   type PayeeCheck,
   assembleX402Feed,
+  isBuyerLineRequest,
   isRefusedLineRequest,
   refusedPlacement,
   refusedTermsOf,
@@ -34,6 +35,7 @@ import {
 } from '@arp-protocol/core';
 import { getAddress, type Address, type Hex } from 'viem';
 import { SPONSOR_CHAIN_ID } from '../key-file.ts';
+import { buyerAgent, type BuyerAgent } from './buyer-agent.ts';
 import { chainUnreadable, json, REGISTRY, type Body, type SponsorContext } from './context.ts';
 
 /**
@@ -109,27 +111,34 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
   }
   const { request } = signed;
   const agent = verdict.address;
+  // Task 163, ADR `0214`: a buyer names no agent. It gets one once its payment has checked, below.
+  const isBuyer = isBuyerLineRequest(request);
 
-  const registered = await ownerOfAgent(request.agentRegistry, request.agentId);
-  if ('unreadable' in registered) return registered.unreadable;
-  if ('error' in registered) return json({ error: registered.error }, registered.status);
-  if (registered.owner !== agent) {
-    return json({ error: `agent ${request.agentId} is held by ${registered.owner}, not ${agent}` }, 403);
-  }
-  const own = refuseOwnAgent(registered.owner, request.agentId);
-  if (own !== null) return own;
+  let subject: Hex | null = null;
+  if (!isBuyer) {
+    const registered = await ownerOfAgent(request.agentRegistry, request.agentId);
+    if ('unreadable' in registered) return registered.unreadable;
+    if ('error' in registered) return json({ error: registered.error }, registered.status);
+    if (registered.owner !== agent) {
+      return json({ error: `agent ${request.agentId} is held by ${registered.owner}, not ${agent}` }, 403);
+    }
+    const own = refuseOwnAgent(registered.owner, request.agentId);
+    if (own !== null) return own;
 
-  const subjectRead = await options.identities.identityAtom({
-    agentRegistry: request.agentRegistry,
-    agentId: request.agentId,
-  });
-  if (subjectRead.status === 'none') {
-    return json({ error: `agent ${request.agentId} has no identity atom on the graph` }, 403);
+    const subjectRead = await options.identities.identityAtom({
+      agentRegistry: request.agentRegistry,
+      agentId: request.agentId,
+    });
+    if (subjectRead.status === 'none') {
+      return json({ error: `agent ${request.agentId} has no identity atom on the graph` }, 403);
+    }
+    if (subjectRead.status === 'ambiguous') {
+      return json({ error: `agent ${request.agentId}: ${subjectRead.reason}` }, 409);
+    }
+    subject = subjectRead.atom;
+  } else if (options.buyers == null) {
+    return json({ error: 'a line from a buyer with no agent is not configured on this service', rule: 'config' }, 503);
   }
-  if (subjectRead.status === 'ambiguous') {
-    return json({ error: `agent ${request.agentId}: ${subjectRead.reason}` }, 409);
-  }
-  const subject = subjectRead.atom;
   const categories = options.categories;
 
   const payment = request.payment === '' ? null : parsePaymentAtomLabel(request.payment);
@@ -161,11 +170,14 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       );
     }
     const payers: Address[] = [agent];
-    try {
-      const wallet = await owners.agentWalletOf(getAddress(REGISTRY.exec(request.agentRegistry)?.[2] ?? ''), BigInt(request.agentId));
-      if (wallet !== null) payers.push(getAddress(wallet));
-    } catch (error) {
-      return chainUnreadable(String(error instanceof Error ? error.message : error));
+    // A buyer is its own payer: it has no agent yet, so no agentWallet (ADR `0214`).
+    if (!isBuyer) {
+      try {
+        const wallet = await owners.agentWalletOf(getAddress(REGISTRY.exec(request.agentRegistry)?.[2] ?? ''), BigInt(request.agentId));
+        if (wallet !== null) payers.push(getAddress(wallet));
+      } catch (error) {
+        return chainUnreadable(String(error instanceof Error ? error.message : error));
+      }
     }
     const checked = await checkX402Payment({
       ref: payment,
@@ -213,6 +225,22 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     }
     paid = { transfer: checked.transfer, paidAt, toolUrl };
   }
+
+  // ADR `0214`: the payment and its terms checked, so the buyer gets its agent, and the line is about it.
+  let given: BuyerAgent | null = null;
+  if (isBuyer) {
+    if (ledger.has('line', `line-payment:${request.payment}`)) {
+      return json({ error: 'this payment already backs a line', rule: 'payment' }, 409);
+    }
+    const answer = await buyerAgent(ctx, agent);
+    if (answer instanceof Response) return answer;
+    given = answer;
+    subject = answer.identityAtom;
+  }
+  if (subject === null) throw new Error('a line has a subject: the agent it names, or the one a buyer was given');
+  const lineSubject: Hex = subject;
+  // Who holds the line's positions: the agent's holder, or, for a buyer, this service, as its signature stands behind it.
+  const holder: Address = isBuyer ? getAddress(wallet.address) : agent;
 
   // ADR `0210`: a refused payment's endpoint names the tool, and its terms, when signed, are the endpoint's.
   let refusedToolUrl: string | null = null;
@@ -281,7 +309,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       // With a version, the use is of `V = (skill, version, sha256:<digest>)`, not of the skill (ADR `0192`).
       versioned = request.version === '' ? null : await planVersionedUse({ tool: request.tool, digest: request.version, reads });
       object = versioned?.versionTripleId ?? request.tool;
-      usesId = await reads.tripleId(subject, options.usesPredicate, object);
+      usesId = await reads.tripleId(lineSubject, options.usesPredicate, object);
       edgeExists = await reads.termExists(usesId);
       const [tripleCost, minDeposit] = await Promise.all([reads.tripleCost(), reads.minDeposit()]);
       cost = tripleCost + minDeposit;
@@ -317,7 +345,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     const curve = await reads.defaultCurveId();
     const missing: Hex[] = [];
     for (const term of levels) {
-      if ((await reads.sharesOf(agent, term, curve)) === 0n) missing.push(term);
+      if ((await reads.sharesOf(holder, term, curve)) === 0n) missing.push(term);
     }
     const versionCalls = versioned?.calls ?? [];
     if (edgeExists && versionCalls.length === 0 && plan.calls.length === 0 && missing.length === 0) {
@@ -329,14 +357,15 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     const fits = checkLineLimits(ledger.relevant(now()), { agent, value, now: now(), limits });
     if (!fits.ok) return json({ error: fits.reason, rule: 'limit' }, 429);
 
-    // Whether the agent approved this service, learnt on a term that exists, before anything is spent.
+    // Whether the agent approved this service, learnt on a term that exists, before anything is spent. A buyer's
+    // positions are this service's own, which need no approval (ADR `0214`).
     const probe = await planSponsoredDeposit({
-      receiver: agent,
+      receiver: holder,
       termId: request.tool,
       amount: limits.depositAmount,
       reads,
     });
-    const simulated = await wallet.simulate(probe.call);
+    const simulated = isBuyer ? { ok: true as const } : await wallet.simulate(probe.call);
     if (!simulated.ok) {
       return json(
         {
@@ -357,7 +386,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
               chainId,
               to: multiVault,
               value: cost,
-              data: encodeCreateTriple(subject, options.usesPredicate, object, cost),
+              data: encodeCreateTriple(lineSubject, options.usesPredicate, object, cost),
               why: `the \`uses\` triple ${usesId}, created for a sponsored line`,
             },
           ]),
@@ -388,7 +417,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     }
     for (const term of missing) {
       const deposit = await planSponsoredDeposit({
-        receiver: agent,
+        receiver: holder,
         termId: term,
         amount: limits.depositAmount,
         reads,
@@ -403,7 +432,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     // level itself. A level somebody created first is not this service's, and a rebuild from the chain leaves it out too.
     if (paid !== null && plan.paymentTripleId !== null && plan.paymentCallIndex !== null) {
       const sent = transactions[versionCalls.length + (edgeExists ? 0 : 1) + plan.paymentCallIndex];
-      if (sent !== undefined) await appendToFeed(ctx, signed, paid, agent, plan.paymentTripleId, sent, payee);
+      if (sent !== undefined) await appendToFeed(ctx, signed, paid, agent, plan.paymentTripleId, sent, payee, isBuyer);
     } else if (paid !== null && ctx.options.lines?.feed != null) {
       (ctx.options.log ?? console.error)(`x402 feed: the line of ${signed.request.payment} is written, its payment level was not created here, so no record`);
     }
@@ -411,8 +440,13 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       const sent = transactions[versionCalls.length + (edgeExists ? 0 : 1) + plan.reasonCallIndex];
       if (sent !== undefined) await appendRefusedToFeed(ctx, signed, refusedToolUrl, agent, refusedLevel, sent, payee);
     }
-    return json({ termId: usesId, levels, created: calls.length > 0, transactions, ...versionAnswer(versioned) });
+    return json({ termId: usesId, levels, created: calls.length > 0, transactions, ...versionAnswer(versioned), ...buyerAnswer(given) });
   });
+}
+
+/** A buyer's line names the agent it was given (ADR `0214`), so the buyer can sign with it later. */
+function buyerAnswer(given: BuyerAgent | null): object {
+  return given === null ? {} : { agent: { agentRegistry: given.agentRegistry, agentId: given.agentId } };
 }
 
 /**
@@ -428,6 +462,7 @@ async function appendToFeed(
   lineId: Hex,
   sent: Hex,
   payee: PayeeCheck,
+  isBuyer: boolean,
 ): Promise<void> {
   const feed = ctx.options.lines?.feed ?? null;
   const ref = parsePaymentAtomLabel(signed.request.payment);
@@ -445,6 +480,8 @@ async function appendToFeed(
       lineId,
       writtenAt,
       payee: payee.status === 'refused' ? { check: 'unchecked', checkedAt: null } : { check: payee.status, checkedAt: payee.checkedAt },
+      // ADR `0214`: a buyer's positions are this service's; its signed request is what stands behind the line.
+      ...(isBuyer ? { backedBy: 'signature' as const } : {}),
     });
     if ('skip' in record) {
       (ctx.options.log ?? console.error)(`x402 feed: the record of ${lineId} was not kept: ${record.skip}`);

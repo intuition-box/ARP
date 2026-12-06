@@ -55,6 +55,11 @@ import type {X402Terms} from "../x402-terms.js";
  * as `no-delivery` does; `timed-out` may or may not. A service built before task 150 refuses a request that uses
  * either word (`malformed`, `reason`) and accepts every other one.
  *
+ * **Still version 6 since task 163** (ADR `0214`): a buyer who paid an x402 endpoint and holds no agent signs with
+ * `agentRegistry` and `agentId` both `""` ({@link isBuyerLineRequest}). Only a request with a payment may; the signer
+ * must be the payer, and the service mints it an agent on its own registry before it writes the line. A service built
+ * before task 163 refuses it (an agent reference it cannot read).
+ *
  * **Still version 6 since task 158** (ADR `0210`): `payment-refused`, a refused x402 payment, is one more word, and
  * the only reason that names an `endpoint` **without** a payment. Its terms are optional, all four or none; when given,
  * `payTo` is a CAIP-10 account, `eip155:<chain>:0x…`, because nothing else in the request names the network the `402`
@@ -237,6 +242,15 @@ export async function signLineRequest(
     return {request, chainId, signature: await signer.signTypedData(lineRequestTypedData(request, chainId))};
 }
 
+/**
+ * Whether a request is a buyer's (task 163, ADR `0214`): it names no agent, `agentRegistry` and `agentId` both `""`,
+ * and a payment, which `verifyLineRequest` requires of it. The signer is the payer, and the sponsoring service gives it
+ * an agent of its own before it writes the line. The typed data is unchanged, so the request stays version 6.
+ */
+export function isBuyerLineRequest(request: Pick<LineRequest, "agentRegistry" | "agentId">): boolean {
+    return request.agentRegistry === "" && request.agentId === "";
+}
+
 /** Whether a request is about a refused x402 payment (task 158, ADR `0210`): no payment, an endpoint, maybe terms. */
 export function isRefusedLineRequest(request: Pick<LineRequest, "reason">): boolean {
     return request.reason === PAYMENT_REFUSED;
@@ -286,6 +300,8 @@ async function verifyWith(
         request;
     if (typeof agent !== "string" || !isAddress(agent)) return {status: "malformed", reason: "agent"};
     if (typeof agentRegistry !== "string" || typeof agentId !== "string") return {status: "malformed", reason: "agent reference"};
+    // Task 163, ADR `0214`: a buyer with no agent names none, both fields empty, and only on a paid line.
+    if ((agentRegistry === "") !== (agentId === "")) return {status: "malformed", reason: "agent reference: both fields, or neither"};
     if (!isBytes32(tool)) return {status: "malformed", reason: "tool"};
     if (typeof domain !== "string" || domain.length > LINE_MAX_DOMAIN_LENGTH) return {status: "malformed", reason: "domain"};
     if (!isUsageOutcome(outcome)) return {status: "malformed", reason: "outcome"};
@@ -308,6 +324,9 @@ async function verifyWith(
     if (needProblem !== null) return {status: "malformed", reason: needProblem};
     if (need !== "" && (payment !== "" || refused)) {
         return {status: "malformed", reason: "a need names a skill's word, and an x402 endpoint has no SKILL.md"};
+    }
+    if (agentRegistry === "" && payment === "") {
+        return {status: "malformed", reason: "a line without an agent is a buyer's, and names the payment it stands on"};
     }
     if (reason !== "" && PAID_REASONS.has(reason) && payment === "") {
         return {status: "malformed", reason: `${reason} is about a paid call: it names its payment`};

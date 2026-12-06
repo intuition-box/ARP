@@ -1,7 +1,7 @@
 # Task 163 — An x402 line without installing ARP
 
-**Status:** design note, awaiting the user's decision. No code is written before it.
-**ADR:** `0214` once a design is chosen.
+**Status:** built on `task/163-x402-line-without-install` (from `origin/dev`), awaiting review and verification.
+**ADR:** `0214`.
 **Rules:** `code.md`, `security.md`, `portability.md`, `workflow.md`, `claims.md`.
 **Required skills:** `arp-contributing`, `intuition`.
 
@@ -127,3 +127,32 @@ which is out of scope here.
 1. A or B?
 2. If B, B1 or B2 for the identity?
 3. In design B, may the feed keep a record backed by a signature alone, marked apart from one backed by a position?
+
+**Answered 2026-12-06: « b1 ».** Design B with B1; question 3 comes with B, so yes. ADR `0214`.
+
+## Build
+
+1. `packages/protocol/src/sponsor/line.ts`: a buyer's request, `agentRegistry` and `agentId` both `""`, valid only
+   beside a payment (`isBuyerLineRequest`). Still version 6.
+2. `packages/protocol/src/sponsor/limits.ts`: the ledger kind `buyer-agent` and `checkBuyerAgentLimits`, one agent
+   per address, counted by address with mint gas against `newAgentsPerDay`.
+3. `apps/sponsor/src/buyer-registrar.ts`: `register()` and `transferFrom` on ARP's registry at the deployment
+   record's address, the agent's id read from its `Registered` log. Wired in `main.ts`, off with `SPONSOR_BUYERS=off`.
+4. `apps/sponsor/src/routes/buyer-agent.ts` and `/line`: after the payment and its terms check, the buyer gets its
+   agent (found again in the ledger, or minted, handed over and given its identity atoms), the line is about it, the
+   positions are the service's, and the answer names the agent.
+5. `packages/protocol/src/x402-feed.ts`: `backed_by` on every record; the chain rebuild keeps a line no outside
+   wallet stands behind only as a buyer's signed line. Schema stays 7 (ADR `0214` point 6).
+6. Docs: `skills/arp/SKILL.md` (a buyer with nothing installed), `apps/web/public/docs/x402-feed.md` (`backed_by`, A
+   buyer's line), `docs/34` (the field), `apps/sponsor/README.md`, `CLAUDE.md`'s map, `security.md`, ADR `0094` and
+   `0159` headers.
+
+## Gates
+
+- `packages/protocol`: `bun run test`, 1812 pass, coverage over the thresholds; `bun run lint` clean.
+- `apps/sponsor`: `bun run test`, 291 pass (six buyer tests in `service.test.ts`, three in `buyer-registrar.test.ts`);
+  `bun run lint` clean.
+- `apps/web`: `tsc -b` clean, `bun run test` 1522 pass. `apps/hook` 229, `apps/mcp` 706, `apps/cli` 113 pass;
+  `check:node` PASS; `packages --check` matches; `check:scripts` exit 0.
+- Not run against the chain: the registrar's two calls are tested over a fake chain and the recorded log shape. The
+  hosted sponsor must list ARP's registry in `SPONSOR_REGISTRIES` and hold `INTUITION_PIN_API_KEY` for it to turn on.

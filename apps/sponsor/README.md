@@ -48,13 +48,16 @@ prints it. To host it, with its own key, see `apps/web/DEPLOY.md`, "The sponsor"
 | `SPONSOR_CONTENT_SIGNERS`   | which content servers' receipts unlock a deposit |
 | `SPONSOR_DAILY_BUDGET_WEI`  | the global daily budget                       |
 | `SPONSOR_DEPOSITS_PER_AGENT_PER_DAY` | a per-agent cap on deposits, off unless set |
-| `SPONSOR_NEW_AGENTS_PER_DAY` | a daily cap on new agents, off unless set     |
+| `SPONSOR_NEW_AGENTS_PER_DAY` | a daily cap on new agents, off unless set; counts the agents given to buyers too |
+| `SPONSOR_BUYERS=off`        | no agent for a buyer: an x402 line with none answers 503 |
 | `SPONSOR_ALLOWED_ORIGINS`   | extra origins allowed to call it from a browser |
 | `SPONSOR_ENDPOINT_CHECKS_PER_HOUR` | how many non-GitHub URLs `/list-tool` asks in an hour, default 60 |
 | `GITHUB_TOKEN`              | GitHub's higher rate limit for listing checks |
 | `ARP_ALLOW_PRIVATE_PROBE=1` | `/list-tool` may ask a private address. Local demos only (the task 91 seller listens on loopback); never where the service is hosted |
 
-It sends transactions to Intuition's MultiVault and nothing else. It also reads: the chain and its
+It sends transactions to Intuition's MultiVault, and to one other contract: ARP's own ERC-8004 registry on
+testnet 13579, `register()` and `transferFrom` only, to give an agent to a buyer who wrote an x402 line with none
+(task 163, ADR `0214`; `SPONSOR_BUYERS=off` turns it off). It also reads: the chain and its
 index, GitHub, the pinning service, an x402 payment on its own network, and for `/list-tool` the URL
 being listed (below).
 

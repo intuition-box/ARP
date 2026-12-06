@@ -7,7 +7,8 @@
  *
  *  Optional, for a Desktop agent that starts with nothing (ADR `0110`): `SPONSOR_MINT_GAS_WEI` and
  *  `SPONSOR_NEW_AGENTS_PER_DAY` (default 20) turn on `POST /mint-gas`; `INTUITION_PIN_API_KEY`
- *  turns on `POST /identity`; `SPONSOR_CONTENT_SIGNERS` lists the content servers whose receipts
+ *  turns on `POST /identity`, and with it an x402 line from a buyer with no agent (ADR `0214`; `SPONSOR_BUYERS=off`
+ *  turns that off); `SPONSOR_CONTENT_SIGNERS` lists the content servers whose receipts
  *  unlock a deposit (ADR `0109`).
  *
  *  **It holds ARP's treasury key and signs with ARP's own funds, automatically.** That is the row
@@ -80,6 +81,7 @@ import { resolveOnGitHubCached, skillDigestOnGitHub, skillMarkdownOnGitHub } fro
 import { DEFAULT_ENDPOINT_CHECKS_PER_HOUR, pinnedAsk, toolAdmitter } from './admit-tool.ts';
 import { repoSpellingsOnGraph } from './indexer.ts';
 import { intuitionPinner } from './pin.ts';
+import { buyerRegistrar } from './buyer-registrar.ts';
 import {
   addressList,
   createSponsor,
@@ -326,6 +328,34 @@ const CATEGORY_TREE = categoryTree(deployments.chain.graphqlUrl);
 
 const counts = sponsorCounts(STATS);
 
+/**
+ * A buyer with no agent gets one on ARP's own registry (task 163, ADR `0214`): on when that registry is sponsored and
+ * identities can be pinned, off with `SPONSOR_BUYERS=off`. The registry's address is the deployment record's, never
+ * configuration, so the service's one call outside the MultiVault has one target.
+ */
+const BUYER_REGISTRY = getAddress(deployments.arp.identityRegistry);
+const buyers =
+  process.env.SPONSOR_BUYERS === 'off' ||
+  PIN_KEY === '' ||
+  !registries.some((ref) => ref.toLowerCase() === `eip155:${intuitionTestnet.id}:${BUYER_REGISTRY}`.toLowerCase())
+    ? null
+    : buyerRegistrar({
+        chainId: intuitionTestnet.id,
+        registry: BUYER_REGISTRY,
+        from: account.address,
+        chain: {
+          send: (to, data) => walletClient.sendTransaction({ to, data }),
+          async receipt(hash) {
+            try {
+              const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: RECEIPT_TIMEOUT_MS });
+              return { status: receipt.status, logs: receipt.logs };
+            } catch {
+              return null;
+            }
+          },
+        },
+      });
+
 const service = createSponsor({
   chainId: intuitionTestnet.id,
   counts,
@@ -450,6 +480,7 @@ const service = createSponsor({
   limits,
   ledger,
   acceptedContentSigners,
+  buyers,
   pinThing:
     PIN_KEY === ''
       ? null

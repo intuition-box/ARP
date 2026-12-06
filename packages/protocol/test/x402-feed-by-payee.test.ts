@@ -28,6 +28,7 @@ function record(over: Partial<X402FeedRecord> = {}): X402FeedRecord {
         asset: getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
         paid_at: "2026-12-01T00:00:00.000Z",
         writer: getAddress(`0x${"01".repeat(20)}`),
+        backed_by: "position",
         line_id: `0x${(1000 + n).toString(16).padStart(64, "0")}` as Hex,
         written_at: `2026-12-01T00:00:${String(n % 60).padStart(2, "0")}.000Z`,
         signed_request: null,
