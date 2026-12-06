@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { PAYCHECK_NOTICE, PAYCHECK_NOTICE_FILE, paycheckNoticeText } from '../../../../packages/protocol/src/paycheck.ts';
 import { SHARE_OFFER, shareOfferLines } from '../../../../packages/protocol/src/share-offer.ts';
 import { sharingFileText } from '../../../../packages/protocol/src/sharing-state.ts';
 
@@ -278,8 +279,29 @@ export async function init(env: InstallEnv, flags: Flags, cliPath: string): Prom
     plan.push({ runtime: 'hook', steps: [hookFileStep(env, commands, false), sendFileStep(commands, false)] });
   }
   const code = await change(env, flags, plan, 'Install');
-  if ((code === EXIT.ok || code === EXIT.partly) && !flags.dryRun) await offerSharing(env, flags);
+  if ((code === EXIT.ok || code === EXIT.partly) && !flags.dryRun) {
+    if (installsHook(runtimes, flags.capture)) noticePaycheck(env);
+    await offerSharing(env, flags);
+  }
   return code;
+}
+
+/**
+ * PayCheck's notice, at an install that puts the hook in place (task 164, ADR `0216`), with the mark the hook's
+ * `SessionStart` reads, so the person is not told a second time. Given once: a reinstall says nothing more.
+ */
+function noticePaycheck(env: InstallEnv): void {
+  const home = env.arpHome ?? join(env.home, '.arp');
+  const file = join(home, PAYCHECK_NOTICE_FILE);
+  if (existsSync(file)) return;
+  env.out('');
+  env.out(PAYCHECK_NOTICE);
+  try {
+    mkdirSync(home, { recursive: true });
+    writeFileSync(file, paycheckNoticeText('init', env.now()));
+  } catch {
+    // Not marked: the hook's first session says it once more, no worse.
+  }
 }
 
 /**

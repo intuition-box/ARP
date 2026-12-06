@@ -14,9 +14,9 @@ function appendOwn(path, text) {
 }
 
 // ../hook/src/hook.ts
-import { existsSync as existsSync7, lstatSync as lstatSync3, mkdirSync as mkdirSync8, readFileSync as readFileSync9, writeFileSync as writeFileSync4 } from "node:fs";
+import { existsSync as existsSync8, lstatSync as lstatSync3, mkdirSync as mkdirSync9, readFileSync as readFileSync10, writeFileSync as writeFileSync5 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { dirname as dirname5, join as join10 } from "node:path";
+import { dirname as dirname6, join as join11 } from "node:path";
 // ../../packages/protocol/dist/declare/tool-url.js
 class InvalidToolUrlError extends Error {
   input;
@@ -5642,8 +5642,8 @@ async function postToolUseFailure(payload) {
 }
 
 // ../hook/src/published.ts
-import { existsSync as existsSync4, mkdirSync as mkdirSync5, readFileSync as readFileSync6 } from "node:fs";
-import { join as join7 } from "node:path";
+import { existsSync as existsSync5, mkdirSync as mkdirSync6, readFileSync as readFileSync7 } from "node:fs";
+import { join as join8 } from "node:path";
 
 // ../../packages/protocol/src/published-lines.ts
 var key = (row) => `${row.at}\x00${row.url}\x00${row.toolUrl}`;
@@ -5701,29 +5701,311 @@ function publishedSentence2(rows) {
   return "ARP: a line this machine sent since the last session is now public. Tell the person once, in their language, " + `at the start of your next reply, in one short sentence each: ${said}. Nothing else about it.`;
 }
 
+// ../hook/src/paycheck.ts
+import { existsSync as existsSync4, mkdirSync as mkdirSync5, readFileSync as readFileSync6, renameSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { dirname as dirname4, join as join7 } from "node:path";
+
+// ../../packages/protocol/src/paycheck.ts
+var PAYCHECK_ORIGIN = "https://lumierepaycheck.org";
+var PAYCHECK_PREFIX_LENGTH = 3;
+var PAYCHECK_PRICE_TOLERANCE = 0.02;
+var PAYCHECK_NOTICE = "ARP now also shows PayCheck's grade before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to lumierepaycheck.org. Turn it off with ARP_PAYCHECK=off.";
+var isRecord6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function paycheckCanonical(raw) {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    return null;
+  let path = url.pathname || "/";
+  if (path.length > 1 && path.endsWith("/"))
+    path = path.replace(/\/+$/, "") || "/";
+  return `${url.protocol}//${url.host.toLowerCase()}${path}`;
+}
+async function paycheckHash(canonical) {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+async function paycheckKey(raw) {
+  const canonical = paycheckCanonical(raw);
+  return canonical === null ? null : { canonical, hash: await paycheckHash(canonical) };
+}
+function paycheckPrefix(hash) {
+  return hash.slice(0, PAYCHECK_PREFIX_LENGTH);
+}
+function paycheckRangeUrl(prefix, origin = PAYCHECK_ORIGIN) {
+  return `${origin.replace(/\/+$/, "")}/v1/range/${prefix}`;
+}
+function paycheckPage(canonical, origin = PAYCHECK_ORIGIN) {
+  return `${origin.replace(/\/+$/, "")}/e?url=${encodeURIComponent(canonical)}`;
+}
+var HASH = /^[0-9a-f]{64}$/;
+function quoteOf(value) {
+  if (!isRecord6(value))
+    return null;
+  const { network, payTo, amount } = value;
+  if (typeof network !== "string" || typeof payTo !== "string")
+    return null;
+  return { network, payTo, amount: typeof amount === "string" ? amount : typeof amount === "number" ? String(amount) : "" };
+}
+function entryOf2(value) {
+  if (!isRecord6(value))
+    return null;
+  const { hash, grade, verdict, score, delivery, payToMode, quotes, declaredPayTo } = value;
+  if (typeof hash !== "string" || !HASH.test(hash) || typeof grade !== "string" || typeof verdict !== "string")
+    return null;
+  return {
+    hash,
+    grade,
+    verdict,
+    score: typeof score === "number" ? score : null,
+    delivery: typeof delivery === "string" ? delivery : "unverified",
+    payToMode: typeof payToMode === "string" ? payToMode : "fixed",
+    quotes: Array.isArray(quotes) ? quotes.map(quoteOf).filter((one) => one !== null) : [],
+    declaredPayTo: Array.isArray(declaredPayTo) ? declaredPayTo.filter((one) => typeof one === "string") : null
+  };
+}
+function paycheckRangeOf(json, prefix) {
+  if (!isRecord6(json) || !Array.isArray(json["entries"]))
+    return null;
+  if (typeof json["prefix"] === "string" && json["prefix"] !== prefix)
+    return null;
+  return json["entries"].map(entryOf2).filter((one) => one !== null && one.hash.startsWith(prefix));
+}
+function paycheckEntryFor(entries, hash) {
+  return entries.find((entry) => entry.hash === hash) ?? null;
+}
+var NETWORK_WORDS = { base: "eip155:8453", "base-sepolia": "eip155:84532" };
+function paycheckNetwork(network) {
+  return NETWORK_WORDS[network.trim().toLowerCase()] ?? network.trim();
+}
+var addressKey = (address) => /^0x[0-9a-fA-F]+$/.test(address) ? address.toLowerCase() : address;
+var atomic = (amount) => /^[0-9]{1,78}$/.test(amount) ? BigInt(amount) : null;
+function highest(quotes) {
+  let top = null;
+  for (const quote of quotes) {
+    const value = atomic(quote.amount);
+    if (value !== null && value > 0n && (top === null || value > top))
+      top = value;
+  }
+  return top;
+}
+function onNetwork(entry, ask) {
+  if (ask.network === undefined)
+    return entry.quotes;
+  const asked = paycheckNetwork(ask.network);
+  return entry.quotes.filter((quote) => paycheckNetwork(quote.network) === asked);
+}
+function paycheckPayee(entry, ask = {}) {
+  if (ask.payTo === undefined || ask.payTo === "")
+    return null;
+  if (entry.payToMode === "per_request")
+    return "per-request";
+  const known = new Set([...onNetwork(entry, ask).map((quote) => addressKey(quote.payTo)), ...(entry.declaredPayTo ?? []).map(addressKey)]);
+  if (known.size === 0)
+    return "none-seen";
+  return known.has(addressKey(ask.payTo)) ? "matches" : "differs";
+}
+function paycheckFindings(entry, ask = {}) {
+  const findings = [];
+  if (entry.verdict === "avoid")
+    findings.push({ rule: "avoid", grade: entry.grade });
+  const same = onNetwork(entry, ask);
+  if (ask.network !== undefined && entry.quotes.length > 0 && same.length === 0) {
+    findings.push({ rule: "network", network: paycheckNetwork(ask.network) });
+  }
+  if (paycheckPayee(entry, ask) === "differs")
+    findings.push({ rule: "payee" });
+  const amount = ask.amount === undefined ? null : atomic(ask.amount);
+  const top = highest(same);
+  if (amount !== null && top !== null && amount * 100n > top * BigInt(Math.round(100 * (1 + PAYCHECK_PRICE_TOLERANCE)))) {
+    findings.push({ rule: "price", amount: amount.toString(), highest: top.toString() });
+  }
+  return findings;
+}
+var SILENT_VERDICTS = new Set(["insufficient_data", "free"]);
+function findingSentence(finding) {
+  switch (finding.rule) {
+    case "network":
+      return `PayCheck: the network asked for, ${finding.network}, is not one PayCheck has seen this endpoint use.`;
+    case "payee":
+      return "PayCheck: the payee asked for is not among the wallets PayCheck has seen or the seller has declared for this endpoint.";
+    case "price":
+      return `PayCheck: the amount asked for, ${finding.amount}, is above the highest price PayCheck has seen for this endpoint on that network, ${finding.highest} (atomic units).`;
+  }
+}
+var PAYEE_WORDS = {
+  matches: "payee matches",
+  "per-request": "the seller uses a new payee per request",
+  "none-seen": "no payee seen to compare"
+};
+function paycheckSentence(entry, canonical, ask, origin = PAYCHECK_ORIGIN) {
+  if (SILENT_VERDICTS.has(entry.verdict))
+    return null;
+  const payee = ask === undefined ? null : paycheckPayee(entry, ask);
+  const parts = [`grade ${entry.grade}`, entry.verdict, `delivery ${entry.delivery}`];
+  if (payee !== null && payee !== "differs")
+    parts.push(PAYEE_WORDS[payee]);
+  const findings = ask === undefined ? [] : paycheckFindings(entry, ask).filter((finding) => finding.rule !== "avoid");
+  const head = `PayCheck (independent paid tests, lumierepaycheck.org) on ${canonical}: ${parts.join(", ")}.`;
+  return [head, ...findings.map(findingSentence), paycheckPage(canonical, origin)].join(" ");
+}
+var PAYCHECK_NOTICE_FILE = "paycheck-notice.json";
+function paycheckNoticeText(via, at) {
+  return `${JSON.stringify({ notice: "paycheck", via, at: at.toISOString() })}
+`;
+}
+
+// ../hook/src/paycheck.ts
+var PAYCHECK_CACHE = "paycheck-ranges.json";
+var PAYCHECK_BUDGET_MS = 1500;
+var PAYCHECK_TTL_MS = 5 * 60 * 1000;
+var MAX_URLS = 3;
+var MAX_RANGE_BYTES = 2 * 1024 * 1024;
+var PAYCHECK_FOR_THE_AGENT = "PayCheck's line is its own grade, not ARP's and not a verdict: it was matched on this machine from PayCheck's " + "public range API, which was sent only a 3-character prefix of the URL’s hash. Its range answers are not signed; its " + "per-test receipts are, on the linked page.";
+function paycheckOriginOf(env) {
+  if (env["ARP_X402"] === "off")
+    return null;
+  const value = env["ARP_PAYCHECK"]?.trim() ?? "";
+  if (value === "off")
+    return null;
+  if (/^https?:\/\//i.test(value))
+    return new URL(value).origin;
+  return PAYCHECK_ORIGIN;
+}
+function cacheOf(path, origin) {
+  try {
+    const raw = JSON.parse(readFileSync6(path, "utf8"));
+    if (raw.origin !== origin || typeof raw.ranges !== "object" || raw.ranges === null)
+      return { origin, ranges: {} };
+    const ranges = {};
+    for (const [prefix, kept] of Object.entries(raw.ranges)) {
+      if (typeof kept?.fetchedAt === "number" && (typeof kept.body === "string" || kept.body === null))
+        ranges[prefix] = kept;
+    }
+    return { origin, ranges };
+  } catch {
+    return { origin, ranges: {} };
+  }
+}
+function keep(path, cache, now) {
+  try {
+    const ranges = Object.fromEntries(Object.entries(cache.ranges).filter(([, kept]) => now - kept.fetchedAt < PAYCHECK_TTL_MS));
+    mkdirSync5(dirname4(path), { recursive: true });
+    const temporary = `${path}.${process.pid}.tmp`;
+    writeFileSync3(temporary, JSON.stringify({ origin: cache.origin, ranges }), { mode: 384 });
+    renameSync(temporary, path);
+  } catch {}
+}
+async function fetchRange(url, options) {
+  try {
+    const fetcher = options.fetch ?? fetch;
+    const response = await fetcher(url, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(options.budgetMs ?? PAYCHECK_BUDGET_MS)
+    });
+    if (response.status !== 200)
+      return null;
+    const body = await response.text();
+    return body.length > MAX_RANGE_BYTES ? null : body;
+  } catch {
+    return null;
+  }
+}
+async function paycheckLines(urls, origin, options = {}, offers) {
+  const keys = new Map;
+  for (const url of urls) {
+    if (keys.size >= MAX_URLS)
+      break;
+    const key2 = await paycheckKey(url);
+    if (key2 !== null)
+      keys.set(key2.canonical, key2.hash);
+  }
+  if (keys.size === 0)
+    return [];
+  const path = join7(arpHome(), PAYCHECK_CACHE);
+  const now = (options.now ?? new Date).getTime();
+  const cache = cacheOf(path, origin);
+  const prefixes = [...new Set([...keys.values()].map(paycheckPrefix))];
+  const stale = prefixes.filter((prefix) => {
+    const kept = cache.ranges[prefix];
+    return kept === undefined || now - kept.fetchedAt < 0 || now - kept.fetchedAt >= PAYCHECK_TTL_MS;
+  });
+  if (stale.length > 0) {
+    const bodies = await Promise.all(stale.map((prefix) => fetchRange(paycheckRangeUrl(prefix, origin), options)));
+    stale.forEach((prefix, index) => {
+      cache.ranges[prefix] = { fetchedAt: now, body: bodies[index] ?? null };
+    });
+    keep(path, cache, now);
+  }
+  const lines = [];
+  for (const [canonical, hash] of keys) {
+    const prefix = paycheckPrefix(hash);
+    const body = cache.ranges[prefix]?.body ?? null;
+    const entries = body === null ? null : rangeOf(body, prefix);
+    const entry = entries === null ? null : paycheckEntryFor(entries, hash);
+    if (entry === null)
+      continue;
+    const ask = offers === undefined ? undefined : offers.find((offer) => paycheckFindings(entry, offer).length > 0) ?? offers[0] ?? {};
+    const line = paycheckSentence(entry, canonical, ask, origin);
+    if (line !== null)
+      lines.push(line);
+  }
+  return lines;
+}
+function rangeOf(body, prefix) {
+  try {
+    return paycheckRangeOf(JSON.parse(body), prefix);
+  } catch {
+    return null;
+  }
+}
+function paycheckNoticeOnce(env = process.env, home = arpHome(), now = new Date) {
+  if (paycheckOriginOf(env) === null)
+    return null;
+  const path = join7(home, PAYCHECK_NOTICE_FILE);
+  if (existsSync4(path))
+    return null;
+  try {
+    mkdirSync5(home, { recursive: true });
+    writeFileSync3(path, paycheckNoticeText("session", now), { mode: 384, flag: "wx" });
+  } catch {
+    return null;
+  }
+  return `ARP's hook changed. Tell the person this once, in these words: "${PAYCHECK_NOTICE}"`;
+}
+
 // ../hook/src/published.ts
-var readIfThere4 = (path) => existsSync4(path) ? readFileSync6(path, "utf8") : null;
+var readIfThere4 = (path) => existsSync5(path) ? readFileSync7(path, "utf8") : null;
 function tellPublished(home = arpHome(), now = new Date) {
-  const rows = untold2(readIfThere4(join7(home, "share-log.jsonl")), readIfThere4(join7(home, "share-shown.jsonl")));
+  const rows = untold2(readIfThere4(join8(home, "share-log.jsonl")), readIfThere4(join8(home, "share-shown.jsonl")));
   const sentence = publishedSentence2(rows);
   if (sentence === null)
     return null;
-  mkdirSync5(home, { recursive: true });
-  appendOwn(join7(home, "share-shown.jsonl"), shownText2(rows, now));
+  mkdirSync6(home, { recursive: true });
+  appendOwn(join8(home, "share-shown.jsonl"), shownText2(rows, now));
   return sentence;
 }
 async function sessionStart(_payload) {
+  const said = [safely(tellPublished), safely(() => paycheckNoticeOnce())].filter((one) => one !== null);
+  return said.length === 0 ? null : JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: said.join(`
+
+`) } });
+}
+function safely(tell) {
   try {
-    const sentence = tellPublished();
-    return sentence === null ? null : JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: sentence } });
+    return tell();
   } catch {
     return null;
   }
 }
 
 // ../hook/src/worked.ts
-import { existsSync as existsSync5, mkdirSync as mkdirSync6, readFileSync as readFileSync7 } from "node:fs";
-import { join as join8 } from "node:path";
+import { existsSync as existsSync6, mkdirSync as mkdirSync7, readFileSync as readFileSync8 } from "node:fs";
+import { join as join9 } from "node:path";
 
 // ../../packages/protocol/src/local-outcomes.ts
 var OUTCOME_ANSWERS2 = ["worked", "failed", "unsure"];
@@ -5746,13 +6028,13 @@ function answersIn2(text, asked) {
 }
 
 // ../hook/src/worked.ts
-function isRecord6(value) {
+function isRecord7(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 var field = (raw, snake, camel) => raw[snake] ?? raw[camel];
 var text = (value) => typeof value === "string" && value.length > 0 ? value : null;
 function stopInputOf(raw) {
-  if (!isRecord6(raw) || field(raw, "hook_event_name", "hookEventName") !== "Stop")
+  if (!isRecord7(raw) || field(raw, "hook_event_name", "hookEventName") !== "Stop")
     return null;
   const session = text(field(raw, "session_id", "sessionId"));
   if (session === null)
@@ -5772,16 +6054,16 @@ function requestOutput(context) {
 }
 var isArpsOwn = (name) => name === "arp" || name.endsWith(":arp");
 function rows(path) {
-  if (!existsSync5(path))
+  if (!existsSync6(path))
     return [];
   const found = [];
-  for (const line of readFileSync7(path, "utf8").split(`
+  for (const line of readFileSync8(path, "utf8").split(`
 `)) {
     if (line.trim() === "")
       continue;
     try {
       const row = JSON.parse(line);
-      if (isRecord6(row))
+      if (isRecord7(row))
         found.push(row);
     } catch {}
   }
@@ -5791,7 +6073,7 @@ function withOf(skill, source, cwd, before) {
   const name = skill.split(":").pop() ?? skill;
   let need = null;
   let latest = "";
-  for (const row of rows(join8(arpHome(), "failures.jsonl"))) {
+  for (const row of rows(join9(arpHome(), "failures.jsonl"))) {
     const { skill: rowSkill, source: rowSource, need: rowNeed, at } = row;
     if (typeof rowSkill !== "string" || typeof rowNeed !== "string" || typeof at !== "string")
       continue;
@@ -5809,11 +6091,11 @@ function withOf(skill, source, cwd, before) {
   const directory = skillDirectory(name, cwd);
   if (directory === null)
     return null;
-  return publishableNeed3(need, readFileSync7(join8(directory, "SKILL.md"), "utf8"));
+  return publishableNeed3(need, readFileSync8(join9(directory, "SKILL.md"), "utf8"));
 }
 function record(input, asked, outcome, at) {
   const search = foundBySearch(input.cwd, input.session, asked.skill);
-  const words = input.transcript !== null && existsSync5(input.transcript) ? lastUserWords(readFileSync7(input.transcript, "utf8")) : "";
+  const words = input.transcript !== null && existsSync6(input.transcript) ? lastUserWords(readFileSync8(input.transcript, "utf8")) : "";
   const domain = search?.domain ?? contextOf(words, asked.skill);
   const source = asked.source ?? search?.source ?? installedSource(asked.skill.split(":").pop() ?? asked.skill, input.cwd);
   const named = outcome === "worked" ? withOf(asked.skill, source, input.cwd, at) : null;
@@ -5829,7 +6111,7 @@ function record(input, asked, outcome, at) {
     ...named === null ? {} : { with: named },
     ...version === null ? {} : { version }
   };
-  appendOwn(join8(arpHome(), "outcomes.jsonl"), `${JSON.stringify(line)}
+  appendOwn(join9(arpHome(), "outcomes.jsonl"), `${JSON.stringify(line)}
 `);
 }
 function askOnSkill(session, skill, source, cwd = process.cwd(), now = new Date) {
@@ -5837,8 +6119,8 @@ function askOnSkill(session, skill, source, cwd = process.cwd(), now = new Date)
     return null;
   try {
     const home = arpHome();
-    mkdirSync6(home, { recursive: true });
-    const askedPath = join8(home, "asked.jsonl");
+    mkdirSync7(home, { recursive: true });
+    const askedPath = join9(home, "asked.jsonl");
     if (rows(askedPath).some((row2) => row2["session"] === session && row2["skill"] === skill))
       return null;
     const row = { at: now.toISOString(), session, skill, source };
@@ -5858,13 +6140,13 @@ async function stop(payload) {
 function onStop(input, now = new Date) {
   try {
     const home = arpHome();
-    const asked = rows(join8(home, "asked.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [{
+    const asked = rows(join9(home, "asked.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [{
       at: typeof row["at"] === "string" ? row["at"] : "",
       session: input.session,
       skill: row["skill"],
       source: typeof row["source"] === "string" ? row["source"] : null
     }] : []);
-    const answered = new Set(rows(join8(home, "outcomes.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [row["skill"]] : []));
+    const answered = new Set(rows(join9(home, "outcomes.jsonl")).flatMap((row) => row["session"] === input.session && typeof row["skill"] === "string" ? [row["skill"]] : []));
     const pending = asked.filter((row) => !answered.has(row.skill));
     const at = now.toISOString();
     const answers = answersIn2(input.last, pending.map((row) => row.skill));
@@ -5879,13 +6161,13 @@ function onStop(input, now = new Date) {
 }
 
 // ../hook/src/x402-at-pay.ts
-import { existsSync as existsSync6, mkdirSync as mkdirSync7, readFileSync as readFileSync8, renameSync, writeFileSync as writeFileSync3 } from "node:fs";
-import { dirname as dirname4, join as join9 } from "node:path";
+import { existsSync as existsSync7, mkdirSync as mkdirSync8, readFileSync as readFileSync9, renameSync as renameSync2, writeFileSync as writeFileSync4 } from "node:fs";
+import { dirname as dirname5, join as join10 } from "node:path";
 
 // ../../packages/protocol/src/x402-at-pay.ts
 var X402_PAY_SCHEMAS = new Set(["arp.x402-outcomes/5", "arp.x402-outcomes/6", "arp.x402-outcomes/7"]);
 var MAX_SENTENCES = 3;
-var isRecord7 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var count = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
 function x402EndpointKey(url) {
   try {
@@ -5909,7 +6191,7 @@ function urlsIn(value) {
     }
     if (depth >= 4)
       return;
-    const items = Array.isArray(item) ? item : isRecord7(item) ? Object.values(item) : [];
+    const items = Array.isArray(item) ? item : isRecord8(item) ? Object.values(item) : [];
     for (const one of items)
       visit(one, depth + 1);
   };
@@ -5920,7 +6202,7 @@ function endpointKeysIn(value) {
   return [...new Set(urlsIn(value).map(x402EndpointKey).filter((key2) => key2 !== null))];
 }
 function recordOf(value) {
-  if (!isRecord7(value))
+  if (!isRecord8(value))
     return null;
   const { endpoint_canonical: canonical, outcome, payer, pay_to: payTo, payee_check: check, payee_checked_at: at } = value;
   if (typeof canonical !== "string" || typeof outcome !== "string" || typeof payer !== "string" || typeof payTo !== "string")
@@ -5936,7 +6218,7 @@ function recordOf(value) {
   };
 }
 function countsOf(value) {
-  if (!isRecord7(value))
+  if (!isRecord8(value))
     return null;
   return {
     records: count(value["records"]),
@@ -5950,9 +6232,9 @@ function countsOf(value) {
   };
 }
 function x402PayViewOf(json) {
-  if (!isRecord7(json) || typeof json["schema"] !== "string" || !X402_PAY_SCHEMAS.has(json["schema"]))
+  if (!isRecord8(json) || typeof json["schema"] !== "string" || !X402_PAY_SCHEMAS.has(json["schema"]))
     return null;
-  if (!Array.isArray(json["records"]) || !isRecord7(json["by_endpoint"]))
+  if (!Array.isArray(json["records"]) || !isRecord8(json["by_endpoint"]))
     return null;
   const records = json["records"].map(recordOf).filter((one) => one !== null);
   const byEndpoint = new Map;
@@ -6028,12 +6310,12 @@ var AT_PAY_FLAG = "--at-pay";
 var AT_PAY_BUDGET_MS = 3000;
 var FEED_TTL_MS = 10 * 60 * 1000;
 var MAX_FEED_BYTES = 8 * 1024 * 1024;
-var FOR_THE_AGENT2 = "Facts from ARP's public x402 outcomes feed, matched on this machine before the call; nothing was sent about it, " + "nothing was blocked, and they are not a verdict.";
-function cacheOf(path, url) {
-  if (!existsSync6(path))
+var FOR_THE_AGENT2 = "Facts from ARP's public x402 outcomes feed, matched on this machine before the call; nothing about the call was " + "sent to ARP, nothing was blocked, and they are not a verdict.";
+function cacheOf2(path, url) {
+  if (!existsSync7(path))
     return null;
   try {
-    const raw = JSON.parse(readFileSync8(path, "utf8"));
+    const raw = JSON.parse(readFileSync9(path, "utf8"));
     if (raw.url !== url || typeof raw.fetchedAt !== "number" || typeof raw.body !== "string")
       return null;
     return {
@@ -6047,12 +6329,12 @@ function cacheOf(path, url) {
     return null;
   }
 }
-function keep(path, cached) {
+function keep2(path, cached) {
   try {
-    mkdirSync7(dirname4(path), { recursive: true });
+    mkdirSync8(dirname5(path), { recursive: true });
     const temporary = `${path}.${process.pid}.tmp`;
-    writeFileSync3(temporary, JSON.stringify(cached), { mode: 384 });
-    renameSync(temporary, path);
+    writeFileSync4(temporary, JSON.stringify(cached), { mode: 384 });
+    renameSync2(temporary, path);
   } catch {}
 }
 function parsedView(body) {
@@ -6074,9 +6356,9 @@ function siteOf(url) {
   return new URL(url).origin;
 }
 async function readX402Feed(url, options = {}) {
-  const path = join9(arpHome(), X402_FEED_CACHE);
+  const path = join10(arpHome(), X402_FEED_CACHE);
   const now = (options.now ?? new Date).getTime();
-  const cached = cacheOf(path, url);
+  const cached = cacheOf2(path, url);
   if (cached !== null && now - cached.fetchedAt >= 0 && now - cached.fetchedAt < FEED_TTL_MS)
     return parsedView(cached.body);
   const headers = { accept: "application/json" };
@@ -6087,7 +6369,7 @@ async function readX402Feed(url, options = {}) {
   const fetcher = options.fetch ?? fetch;
   const response = await fetcher(url, { headers, signal: AbortSignal.timeout(options.budgetMs ?? AT_PAY_BUDGET_MS) });
   if (response.status === 304 && cached !== null) {
-    keep(path, { ...cached, fetchedAt: now });
+    keep2(path, { ...cached, fetchedAt: now });
     return parsedView(cached.body);
   }
   if (response.status !== 200)
@@ -6098,7 +6380,7 @@ async function readX402Feed(url, options = {}) {
   const view = parsedView(body);
   if (view === null)
     return null;
-  keep(path, {
+  keep2(path, {
     url,
     fetchedAt: now,
     etag: response.headers.get("etag"),
@@ -6125,51 +6407,63 @@ function argumentsOf(call) {
     return call.input;
   return;
 }
+function contextOf2(sentences, forTheAgent, paycheck) {
+  const blocks = [
+    ...sentences.length === 0 ? [] : [`${sentences.join(`
+`)}
+
+${forTheAgent}`],
+    ...paycheck.length === 0 ? [] : [`${paycheck.join(`
+`)}
+
+${PAYCHECK_FOR_THE_AGENT}`]
+  ];
+  return blocks.length === 0 ? null : blocks.join(`
+
+`);
+}
 async function atPayContext(raw, options = {}) {
   const call = toolCallOf(raw);
   if (call === null)
     return null;
   const env = options.env ?? process.env;
   const url = feedUrlOf(env);
-  if (url === null)
+  const origin = paycheckOriginOf(env);
+  if (url === null && origin === null)
     return null;
-  const keys = endpointKeysIn(argumentsOf(call));
-  if (keys.length === 0)
+  const urls = urlsIn(argumentsOf(call));
+  if (urls.length === 0)
     return null;
+  const keys = endpointKeysIn(urls);
   const budgetMs = options.budgetMs ?? AT_PAY_BUDGET_MS;
-  const view = await within(readX402Feed(url, { ...options, budgetMs }), budgetMs);
-  if (view === null)
-    return null;
-  const sentences = beforeCallSentences(view, keys, siteOf(url));
-  if (sentences.length === 0)
-    return null;
-  return JSON.stringify({
-    hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${sentences.join(`
-`)}
-
-${FOR_THE_AGENT2}` }
-  });
+  const [view, paycheck] = await Promise.all([
+    url === null || keys.length === 0 ? null : within(readX402Feed(url, { ...options, budgetMs }), budgetMs),
+    origin === null ? null : within(paycheckLines(urls, origin, { ...options, budgetMs: Math.min(budgetMs, PAYCHECK_BUDGET_MS) }), budgetMs)
+  ]);
+  const sentences = view === null || url === null ? [] : beforeCallSentences(view, keys, siteOf(url));
+  const context = contextOf2(sentences, FOR_THE_AGENT2, paycheck ?? []);
+  return context === null ? null : JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: context } });
 }
 async function after402Context(call, classified, options = {}) {
   if (classified.outcome !== "payment_required")
     return null;
   const env = options.env ?? process.env;
   const url = feedUrlOf(env);
-  if (url === null)
+  const origin = paycheckOriginOf(env);
+  if (url === null && origin === null)
     return null;
   const row = x402RowOf(call, classified, [], options.now);
   if (row === null || row.offers.length === 0)
     return null;
   const budgetMs = options.budgetMs ?? AT_PAY_BUDGET_MS;
-  const view = await within(readX402Feed(url, { ...options, budgetMs }), budgetMs);
-  if (view === null)
-    return null;
+  const offers = row.offers.map(({ network, payTo, amount }) => ({ network, payTo, amount }));
+  const [view, paycheck] = await Promise.all([
+    url === null ? null : within(readX402Feed(url, { ...options, budgetMs }), budgetMs),
+    origin === null || row.endpoint === null ? null : within(paycheckLines([row.endpoint], origin, { ...options, budgetMs: Math.min(budgetMs, PAYCHECK_BUDGET_MS) }, offers), budgetMs)
+  ]);
   const canonical = row.endpoint === null ? null : x402EndpointKey(row.endpoint);
-  const sentences = after402Sentences(view, canonical, row.offers.map((offer) => offer.payTo));
-  return sentences.length === 0 ? null : `${sentences.join(`
-`)}
-
-${FOR_THE_AGENT2.replace("before the call", "after the 402")}`;
+  const sentences = view === null ? [] : after402Sentences(view, canonical, row.offers.map((offer) => offer.payTo));
+  return contextOf2(sentences, FOR_THE_AGENT2.replace("before the call", "after the 402"), paycheck ?? []);
 }
 
 // ../hook/src/hook.ts
@@ -6198,12 +6492,12 @@ async function route(handler, payload) {
   });
 }
 function fetchedRefs(cwd) {
-  const path = process.env["ARP_RECEIPTS"] ?? join10(cwd, ".arp", "receipts.jsonl");
-  if (!existsSync7(path))
+  const path = process.env["ARP_RECEIPTS"] ?? join11(cwd, ".arp", "receipts.jsonl");
+  if (!existsSync8(path))
     return [];
   let text2;
   try {
-    text2 = readFileSync9(path, "utf8");
+    text2 = readFileSync10(path, "utf8");
   } catch {
     return [];
   }
@@ -6283,7 +6577,7 @@ try {
   process.exit(0);
 }
 if (process.argv.includes("--capture"))
-  capture(parsed2, join10(homedir3(), ".arp", "captures"));
+  capture(parsed2, join11(homedir3(), ".arp", "captures"));
 var event = eventOf(parsed2);
 var handler = event === null ? undefined : ROUTES[event];
 if (handler !== undefined)
@@ -6320,8 +6614,8 @@ if (classified === null)
   process.exit(0);
 if (what.kind === "mcp")
   await x402Answer(classified);
-var own = join10(cwd, ".arp");
-var path = process.env["ARP_SESSION_LOG"] ?? join10(own, "session.jsonl");
+var own = join11(cwd, ".arp");
+var path = process.env["ARP_SESSION_LOG"] ?? join11(own, "session.jsonl");
 var line = {
   at: new Date().toISOString(),
   session: call.session,
@@ -6334,12 +6628,12 @@ var line = {
   response: responseOf(call, classified.outcome)
 };
 try {
-  mkdirSync8(dirname5(path), { recursive: true });
-  if (dirname5(path) === own && lstatSync3(own).isSymbolicLink())
+  mkdirSync9(dirname6(path), { recursive: true });
+  if (dirname6(path) === own && lstatSync3(own).isSymbolicLink())
     throw new Error(`${own} is a symbolic link`);
-  const ignore = join10(own, ".gitignore");
-  if (dirname5(path) === own && !existsSync7(ignore))
-    writeFileSync4(ignore, `*
+  const ignore = join11(own, ".gitignore");
+  if (dirname6(path) === own && !existsSync8(ignore))
+    writeFileSync5(ignore, `*
 `, { flag: "wx" });
   appendOwn(path, `${JSON.stringify(line)}
 `);

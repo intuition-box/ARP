@@ -52934,6 +52934,16 @@ var init_backfill = __esm(() => {
   BODY = /^Base directory for this skill: ([^\n]+)/;
 });
 
+// ../../packages/protocol/src/paycheck.ts
+function paycheckNoticeText(via, at) {
+  return `${JSON.stringify({ notice: "paycheck", via, at: at.toISOString() })}
+`;
+}
+var PAYCHECK_NOTICE = "ARP now also shows PayCheck's grade before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to lumierepaycheck.org. Turn it off with ARP_PAYCHECK=off.", SILENT_VERDICTS, PAYCHECK_NOTICE_FILE = "paycheck-notice.json";
+var init_paycheck = __esm(() => {
+  SILENT_VERDICTS = new Set(["insufficient_data", "free"]);
+});
+
 // ../../packages/protocol/src/share-offer.ts
 function shareOfferLines2() {
   return [SHARE_OFFER2.sends, SHARE_OFFER2.signer, SHARE_OFFER2.never, SHARE_OFFER2.service, SHARE_OFFER2.later];
@@ -53741,9 +53751,24 @@ async function init(env, flags, cliPath) {
     plan.push({ runtime: "hook", steps: [hookFileStep(env, commands, false), sendFileStep(commands, false)] });
   }
   const code = await change(env, flags, plan, "Install");
-  if ((code === EXIT.ok || code === EXIT.partly) && !flags.dryRun)
+  if ((code === EXIT.ok || code === EXIT.partly) && !flags.dryRun) {
+    if (installsHook(runtimes, flags.capture))
+      noticePaycheck(env);
     await offerSharing(env, flags);
+  }
   return code;
+}
+function noticePaycheck(env) {
+  const home = env.arpHome ?? join15(env.home, ".arp");
+  const file = join15(home, PAYCHECK_NOTICE_FILE);
+  if (existsSync12(file))
+    return;
+  env.out("");
+  env.out(PAYCHECK_NOTICE);
+  try {
+    mkdirSync10(home, { recursive: true });
+    writeFileSync9(file, paycheckNoticeText("init", env.now()));
+  } catch {}
 }
 async function offerSharing(env, flags) {
   const home = env.arpHome ?? join15(env.home, ".arp");
@@ -53829,6 +53854,7 @@ function doctor(env, flags, cliPath) {
 }
 var EXIT, INITIALIZE;
 var init_commands = __esm(() => {
+  init_paycheck();
   init_share_offer2();
   init_sharing_state2();
   init_targets();

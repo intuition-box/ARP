@@ -657,3 +657,29 @@ describe('the sharing offer at install (task 88)', () => {
     expect(existsSync(sharing())).toBe(false);
   });
 });
+
+describe("PayCheck's notice at install (task 164)", () => {
+  const mark = () => join(home, '.arp', 'paycheck-notice.json');
+  const NOTICE =
+    "ARP now also shows PayCheck's grade before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to lumierepaycheck.org. Turn it off with ARP_PAYCHECK=off.";
+
+  test('an install that puts the hook in place says it once and marks it, so the hook does not say it again', async () => {
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    expect(await init(env(), flags(['--yes']), CLI)).toBe(EXIT.ok);
+    expect(lines).toContain(NOTICE);
+    expect(json(mark())).toEqual({ notice: 'paycheck', via: 'init', at: '2026-10-30T12:00:00.000Z' });
+    lines.length = 0;
+    await init(env(), flags(['--yes']), CLI);
+    expect(lines).not.toContain(NOTICE);
+  });
+
+  test('--dry-run says nothing and marks nothing; a mark that cannot be written still says it', async () => {
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    await init(env(), flags(['--dry-run']), CLI);
+    expect(lines).not.toContain(NOTICE);
+    expect(existsSync(mark())).toBe(false);
+    writeFileSync(join(home, 'blocker'), '');
+    await init(env({ arpHome: join(home, 'blocker', 'arp') }), flags(['--yes']), CLI);
+    expect(lines).toContain(NOTICE);
+  });
+});
