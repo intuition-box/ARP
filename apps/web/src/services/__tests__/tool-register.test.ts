@@ -148,7 +148,6 @@ function registrationOf(overrides: Partial<ToolRegistration> = {}): ToolRegistra
         normalisedUrl: "https://github.com/crytic/slither",
         atomUri: "ipfs://bafkreidf2beugrdbzvidlwibi46fhyanrh7v3noaucjahsllu2xjqtas44",
         atomId: `0x${"ab".repeat(32)}`,
-        document: "{}",
         exists: false,
         existingCandidates: [],
         assets: ASSETS,
@@ -418,6 +417,7 @@ describe("submitToolRegistration", () => {
         for (const answer of [
             {status: "unreachable" as const, why: "http 503"},
             {status: "pinned" as const, uri: "ipfs://another"},
+            {status: "refused" as const, rule: "endpoint-private", why: "its query carries key"},
         ]) {
             const refused = walletOn(INTUITION_MAINNET_CHAIN_ID);
             expect(
@@ -432,6 +432,18 @@ describe("submitToolRegistration", () => {
             ).toBe("not-published");
             expect(refused.sendTransaction).not.toHaveBeenCalled();
         }
+    });
+
+    it("does not say try again when the service refused the URL for good", async () => {
+        const error = await submitToolRegistration({
+            walletClient: walletOn(INTUITION_MAINNET_CHAIN_ID) as never,
+            publicClient: publicClientWith() as never,
+            registration: registrationOf(),
+            publish: async () => ({status: "refused", rule: "endpoint-private", why: "its query carries key"}),
+        }).catch((caught: unknown) => caught);
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toContain("will not publish this tool's description: its query carries key"); // an Error, checked above
+        expect((error as Error).message).not.toContain("Try again"); // an Error, checked above
     });
 
     it("simulates before it signs, and sends the plan's own assets to the mainnet vault", async () => {

@@ -6,7 +6,6 @@ import {
     normaliseToolUrl,
     publishableToolUrl,
     toolAtomUri,
-    toolThingDocument,
     type ToolAtomCandidate,
     type ToolAtomLookup,
     type PinToolAnswer,
@@ -65,14 +64,6 @@ export type ToolRegistration = {
     /** `ipfs://<cid>` — the atom's `data`. */
     atomUri: string;
     atomId: Hex;
-    /**
-     * The exact bytes to pin so a reader sees a name instead of a hash.
-     *
-     * Surfaced on the screen rather than only described there: the page tells the operator anyone
-     * can pin it at any time, and handing them the bytes is the difference between that being true
-     * and being a fact about somebody else.
-     */
-    document: string;
     /** True when this exact atom is already on chain, so there is nothing to create. */
     exists: boolean;
     /**
@@ -243,7 +234,6 @@ export async function planToolRegistration(params: {
         normalisedUrl,
         atomUri,
         atomId,
-        document: toolThingDocument(normalisedUrl),
         exists,
         existingCandidates: [...byTermId.values()],
         assets,
@@ -290,8 +280,11 @@ export async function submitToolRegistration(params: {
     if (published.status !== "pinned" || published.uri !== registration.atomUri) {
         throw new ToolRegisterGuardError(
             "not-published",
-            "This tool's description could not be published, and without it the new entry would " +
-                `read as Unknown. Nothing was sent. Try again later. (${published.status === "pinned" ? "another document was published" : published.why})`,
+            published.status === "refused"
+                ? `The sponsoring service will not publish this tool's description: ${published.why}. ` +
+                      "Without it the new entry would read as Unknown. Nothing was sent."
+                : "This tool's description could not be published, and without it the new entry would " +
+                      `read as Unknown. Nothing was sent. Try again later. (${published.status === "pinned" ? "another document was published" : published.why})`,
         );
     }
 

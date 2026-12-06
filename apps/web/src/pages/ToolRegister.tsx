@@ -145,9 +145,8 @@ export function ToolRegister() {
                 {/* A status **line**, not a region around the subtree — and this is the second
                     time: `AtomPanel` inherited the same lesson, where a wrapper became the
                     live region for everything under it and announced the amount field's help text
-                    per keystroke. Here it would have read the whole pinnable JSON aloud the moment
-                    the `<details>` opened. A live region announces every descendant mutation that
-                    does not establish its own. */}
+                    per keystroke. A live region announces every descendant mutation that does not
+                    establish its own. */}
                 <p aria-live="polite" className="sr-only">
                     {status === "reading"
                         ? "Reading the chain"
