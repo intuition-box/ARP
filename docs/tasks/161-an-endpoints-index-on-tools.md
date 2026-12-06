@@ -1,6 +1,7 @@
 # Task 161 — An Endpoints index on /tools
 
-**Status:** in progress on `feat/161-endpoints-tab` (from `origin/dev`).
+**Status:** complete 2026-12-06 on `feat/161-endpoints-tab` (from `origin/dev`; `84860f41`, `dfb60332`). `ui-reviewer`
+PASS, `task-verifier` PASS, post-mortem `.claude/learning/149-an-endpoints-index-on-tools.md`.
 **ADR:** `0212`.
 **Post-mortem:** `149`.
 **Rules:** `code.md`, `ui.md`, `workflow.md`, `claims.md`.

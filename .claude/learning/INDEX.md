@@ -1,8 +1,8 @@
 # Post-mortem index
 
-**Generated** 2026-12-05 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-06 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-152 entries, one per completed task. Written by `task-verifier` on a pass.
+153 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -158,3 +158,4 @@
 | [146](146-refused-attempts-in-the-x402-feed.md) | `docs/tasks/158-refused-attempts-in-the-x402-feed.md` | PASS | Refused attempts in the x402 feed |
 | [147](147-refused-payment-not-scored.md) | `docs/tasks/159-refused-payment-not-scored.md` | PASS (second pass) | A refused payment is not scored against the tool |
 | [148](148-the-x402-feed-for-services.md) | `docs/tasks/160-the-x402-feed-for-services.md` | PASS (second pass) | The x402 feed for the services that read it |
+| [149](149-an-endpoints-index-on-tools.md) | `docs/tasks/161-an-endpoints-index-on-tools.md` | PASS | An Endpoints index on /tools |
