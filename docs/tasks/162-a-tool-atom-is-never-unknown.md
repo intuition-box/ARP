@@ -1,6 +1,8 @@
 # Task 162 — A tool atom is never Unknown
 
-**Status:** in progress on `fix/162-never-unknown` (from `origin/dev`).
+**Status:** complete 2026-12-06 on `fix/162-never-unknown` (from `origin/dev`; `45ab1aa0`, `a264d7c7`, `42dddc74`, `81a13222`).
+`ui-reviewer` PASS, `intuition-integrator` PASS (third round), `task-verifier` PASS, post-mortem
+`.claude/learning/150-a-tool-atom-is-never-unknown.md`.
 **ADR:** `0213`.
 **Post-mortem:** `150`.
 **Rules:** `code.md`, `ui.md`, `security.md`, `workflow.md`, `claims.md`.

@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-06 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-202 decisions. Newest last. `choices/README.md` says when to write one.
+203 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -252,3 +252,4 @@ Read these before relying on them.
 | [0210](0210-refused-attempts-in-the-x402-feed.md) | 2026-12-05 | Accepted | Refused x402 attempts: a line with no payment, listed apart in the feed |
 | [0211](0211-a-refused-payment-is-not-scored.md) | 2026-12-05 | Accepted | A refused payment is not scored against the tool |
 | [0212](0212-an-endpoints-index-on-tools.md) | 2026-12-06 | Accepted | An Endpoints index on /tools, and no index for an atom that is no address |
+| [0213](0213-a-tool-atom-is-published-before-it-is-created.md) | 2026-12-06 | Accepted | A tool atom's document is published before the atom is created, by anyone, through the sponsor |
