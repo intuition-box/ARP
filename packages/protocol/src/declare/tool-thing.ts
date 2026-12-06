@@ -56,9 +56,9 @@ export function toolThing(url: string): AgentThing {
 /**
  * `ipfs://<cid>` of a tool's Thing — the atom's `data`, computable before anything is pinned.
  *
- * Pinning the document makes it **readable** (Intuition's indexer resolves `value.thing` from the
- * CID); it is not needed to know the id, to plan, or to create the atom. Same split as
- * {@link thingUri}'s note for agents.
+ * The id and the plan need nothing pinned. Pin the document before the atom is created, because
+ * Intuition's indexer resolves `value.thing` from the CID and labels an atom it cannot read `Unknown`
+ * (task 162, ADR `0213`). Same split as {@link thingUri}'s note for agents.
  */
 export function toolAtomUri(url: string): string {
     return thingUri(toolThing(url));

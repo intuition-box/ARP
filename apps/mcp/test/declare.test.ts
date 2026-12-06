@@ -4,7 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {keccak256, stringToBytes, type Hex} from "viem";
 import {privateKeyToAccount} from "viem/accounts";
 
-import {DomainTree, signContentReceipt, type CataloguedSkill} from "@arp-protocol/core";
+import {DomainTree, signContentReceipt, toolAtomUri, type CataloguedSkill} from "@arp-protocol/core";
 
 import {answerOf, errorOf, fakeLookup, fakeReads, type FakeState} from "./helpers/fake-reads.js";
 
@@ -79,7 +79,7 @@ beforeEach(() => {
     box.state.allExist = false;
     box.state.shares = 0n;
     core.resolveDeclarationSubject.mockReset().mockResolvedValue(SUBJECT);
-    core.pinToolDocument.mockReset().mockImplementation(async ({url}: {url: string}) => ({status: "pinned", uri: url}));
+    core.pinToolDocument.mockReset().mockImplementation(async ({url}: {url: string}) => ({status: "pinned", uri: toolAtomUri(url)}));
     core.readDomainTree.mockReset().mockResolvedValue(tree);
     core.readEdgeWriters.mockReset().mockResolvedValue(new Map());
     needCheck.mockReset().mockResolvedValue(null);
@@ -151,8 +151,9 @@ describe("arp_declare_used, a plain declaration", () => {
         const error = await errorOf(await declareUsed(1, {...BASE, tools: [SKILL_URL]}));
         expect(error.message).toContain("reads as Unknown");
         expect(error.message).toContain(`${SKILL_URL}: http 503`);
-        const session = await errorOf(await declareSession(1, {...BASE, tools: [SKILL_URL]}).catch((e: unknown) => e as never));
-        expect(session).toBeDefined();
+        core.pinToolDocument.mockClear();
+        expect(await declareUsed(1, {...BASE, tools: [SKILL_URL], budget_wei: "1"})).toBeDefined();
+        expect(core.pinToolDocument).not.toHaveBeenCalled();
     });
 
     it("leaves the registry out of the agent reference when none was named", async () => {
@@ -314,6 +315,13 @@ describe("arp_declare_session", () => {
         expect(out["planned_for"]).toBe(1);
         expect(out["not_planned_for"]).toBe(4);
         expect((out["plan"] as {tools: unknown[]}).tools).toHaveLength(1);
+    });
+
+    it("answers no plan when the document of an atom it would create could not be published", async () => {
+        core.pinToolDocument.mockResolvedValue({status: "unreachable", why: "http 503"});
+        const error = await errorOf(await declareSession(1, {...BASE, log: LOG}));
+        expect(error.message).toContain("reads as Unknown");
+        expect(error.message).toContain(`${GRILL.url}: http 503`);
     });
 
     it("reads the log on disk when none is passed, and plans nothing when nothing resolves", async () => {

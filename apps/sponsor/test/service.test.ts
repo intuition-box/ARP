@@ -3551,12 +3551,26 @@ describe('POST /pin-tool', () => {
     expect(thrown.status).toBe(502);
   });
 
-  test('stops at the day\'s cap', async () => {
-    const service = sponsor(world(), { pinThing: pinner(), pinToolDailyCap: 2 });
+  test('counts successful pins of distinct URLs against the day\'s cap, and repeats one for free', async () => {
+    const seen: string[] = [];
+    let failNext = true;
+    const flaky = async (thing: { url: string }) => {
+      if (failNext) {
+        failNext = false;
+        throw new Error('down');
+      }
+      seen.push(thing.url);
+      return pinToolUri(thing.url);
+    };
+    const service = sponsor(world(), { pinThing: flaky, pinToolDailyCap: 2 });
+    expect((await call(service, '/pin-tool', { url: SKILL })).status).toBe(502);
     expect((await call(service, '/pin-tool', { url: SKILL })).status).toBe(200);
     expect((await call(service, '/pin-tool', { url: SKILL })).status).toBe(200);
-    const third = await call(service, '/pin-tool', { url: SKILL });
+    expect(seen).toEqual([SKILL]);
+    expect((await call(service, '/pin-tool', { url: `${SKILL}-2` })).status).toBe(200);
+    const third = await call(service, '/pin-tool', { url: `${SKILL}-3` });
     expect(third.status).toBe(429);
     expect(third.body.rule).toBe('limit');
+    expect((await call(service, '/pin-tool', { url: SKILL })).status).toBe(200);
   });
 });

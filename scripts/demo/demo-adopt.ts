@@ -45,6 +45,9 @@ import { getToolUsage } from '../../packages/protocol/src/tool-usage.js';
 import { asAgentIdentityAtom } from '../../packages/protocol/src/verify/subject.js';
 import { planIdentityAtom } from '../helpers/plan-identity-atom.js';
 import { sendPlan, type SerialisedCall } from '../helpers/send-plan.js';
+import { pinToolDocument } from '../../packages/protocol/src/sponsor/pin-tool.js';
+
+const SPONSOR = process.env.ARP_SPONSOR ?? 'https://sponsor.arp.intuition.box';
 
 const TARGETS = { mainnet: 1155, testnet: 13579 } as const;
 
@@ -211,6 +214,15 @@ for (const tool of declarePlan.tools) {
   console.log(`  uses edge ${tool.tripleId}  ${tool.tripleExists ? 'exists' : 'TO CREATE'}`);
   if (tool.atomUri !== tool.uri) console.log(`  atom data ${tool.atomUri}`);
   if (tool.bareUrlWarning !== undefined) console.log(`  WARN ${tool.bareUrlWarning}`);
+  // Before anything is sent: an atom created without its document reads as `Unknown` (task 162).
+  if (tool.atomSource === 'derived-thing' && !tool.atomExists) {
+    const pinned = await pinToolDocument({ sponsorUrl: SPONSOR, url: tool.uri });
+    if (pinned.status !== 'pinned' || pinned.uri !== tool.atomUri) {
+      console.error(`  the document could not be published (${pinned.status === 'pinned' ? pinned.uri : pinned.why}); nothing is sent`);
+      process.exit(3);
+    }
+    console.log(`  pinned    ${pinned.uri}`);
+  }
 }
 console.log('');
 if (!(await run('the declaration', declarePlan.calls))) process.exit(3);

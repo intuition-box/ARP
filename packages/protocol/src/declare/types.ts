@@ -140,9 +140,10 @@ export type PlannedTool = {
     /**
      * The exact JSON to pin for this atom's metadata to resolve. Set iff `derived-thing`.
      *
-     * The atom can be created, staked and read as an id without it; pinning is what makes a reader
-     * see a name instead of a hash. Separate from the plan on purpose — pinning needs a credential
-     * (ADR `0016`) and the plan needs none, so the two cannot share a step.
+     * Publish it before the atom is created: an atom whose document nobody pinned reads as `Unknown`
+     * on Intuition's indexer. The plan needs no credential and pinning does (ADR `0016`), so they are
+     * separate steps; `pinToolDocument` asks the sponsoring service to do it for anyone (task 162, ADR
+     * `0213`).
      */
     pinDocument?: string;
     /**

@@ -1,11 +1,11 @@
-import { isToolUrl, normaliseToolUrl, publishableToolUrl, thingUri, toolAtomUri, toolThing } from '@arp-protocol/core';
+import { isToolUrl, normaliseToolUrl, publishableToolUrl, toolAtomUri, toolThing } from '@arp-protocol/core';
 import { json, type Body, type SponsorContext } from './context.ts';
 import { MAX_TOOL_URL_LENGTH } from './list-tool.ts';
 
 /** How many documents the route pins in one UTC day, across all callers, when `main.ts` sets none. */
 export const DEFAULT_PIN_TOOL_DAILY_CAP = 500;
 
-const pinnedToday = new WeakMap<SponsorContext, { day: string; count: number }>();
+const pinnedToday = new WeakMap<SponsorContext, { day: string; urls: Set<string> }>();
 
 /**
  * Publish a tool's Thing, and nothing else (task 162, ADR `0213`).
@@ -18,7 +18,8 @@ const pinnedToday = new WeakMap<SponsorContext, { day: string; count: number }>(
  *
  * The caller sends a URL and nothing else: the document is derived here, so nothing but a tool's
  * Thing can be pinned through this route. No signature and no transaction: it spends no TRUST and
- * no gas, so it carries one shared daily cap and no per-caller limit. A URL that carries a value
+ * no gas, so it carries one shared daily cap and no per-caller limit. Only a successful pin counts against
+ * it, and a URL already pinned that day is answered without pinning again. A URL that carries a value
  * is refused like a listing (ADR `0190`): pinning it would publish the value.
  */
 export async function pinTool(ctx: SponsorContext, body: Body): Promise<Response> {
@@ -40,17 +41,18 @@ export async function pinTool(ctx: SponsorContext, body: Body): Promise<Response
     );
   }
   const day = new Date(ctx.now()).toISOString().slice(0, 10);
-  const counted = pinnedToday.get(ctx);
-  const count = counted?.day === day ? counted.count : 0;
-  const cap = ctx.options.pinToolDailyCap ?? DEFAULT_PIN_TOOL_DAILY_CAP;
-  if (count >= cap) return json({ error: `the day's ${cap} pins are spent`, rule: 'limit' }, 429);
-  pinnedToday.set(ctx, { day, count: count + 1 });
-
-  const thing = toolThing(url);
+  const held = pinnedToday.get(ctx);
+  const today = held?.day === day ? held : { day, urls: new Set<string>() };
+  pinnedToday.set(ctx, today);
   const expected = toolAtomUri(url);
-  const uri = await pinThing(thing).catch(() => null);
-  if (uri !== thingUri(thing) || uri !== expected) {
+  if (today.urls.has(url)) return json({ url, uri: expected });
+  const cap = ctx.options.pinToolDailyCap ?? DEFAULT_PIN_TOOL_DAILY_CAP;
+  if (today.urls.size >= cap) return json({ error: `the day's ${cap} pins are spent`, rule: 'limit' }, 429);
+
+  const uri = await pinThing(toolThing(url)).catch(() => null);
+  if (uri !== expected) {
     return json({ error: `pinning ${url} returned ${String(uri)}`, rule: 'pin' }, 502);
   }
+  today.urls.add(url);
   return json({ url, uri });
 }

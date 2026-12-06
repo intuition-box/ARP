@@ -7,10 +7,10 @@
  * idempotent: the same URL always yields the same document, the same CID and the same atom id —
  * which is the whole point of deriving the Thing from the URL (`declare/tool-thing.ts`).
  *
- * The atom can be created, declared and staked without this. What pinning buys is that a reader
- * sees `github.com/crytic/slither` instead of a hash: Intuition's indexer resolves `value.thing`
- * from the CID. Same split as the identity atom's (ADR `0016`) — the plan needs no credential, the
- * readability does.
+ * Nothing on chain needs this to create, declare or stake, but without it Intuition's indexer cannot
+ * resolve `value.thing` from the CID and labels the atom `Unknown`; run after the fact, it repairs the
+ * label (ADR `0213`). Same split as the identity atom's (ADR `0016`) — the plan needs no credential, the
+ * readability does. The sponsoring service's `POST /pin-tool` does the same for anyone without a key.
  *
  * Exits non-zero if the API's serialisation disagrees with the local recipe, because a mismatch
  * means the bytes that got pinned are not the bytes the atom id derives from.

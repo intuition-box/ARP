@@ -55,9 +55,9 @@
  *
  *  ## Labels
  *
- *  An atom's id is computable without pinning; pinning the document is what makes the indexer
- *  render a name instead of a hash. That is `scripts/seed/pin-tool.ts`, it needs a pin API key, and it
- *  can run before or after this — the CID does not depend on it.
+ *  An atom's id is computable without pinning, but an atom whose document is not pinned reads as
+ *  `Unknown` on the indexer. That is `scripts/seed/pin-tool.ts`, it needs a pin API key, and it runs
+ *  over the same URLs as this, before or after (pinning later repairs the label, ADR `0213`).
  */
 import {writeFileSync} from "node:fs";
 

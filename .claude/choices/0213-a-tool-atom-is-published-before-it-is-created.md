@@ -23,16 +23,20 @@ four minutes.
 1. **The sponsoring service pins a tool's document for anyone**, at `POST /pin-tool { url }`.
    - The document is derived from the URL on the service. Only a tool's Thing can be pinned, and the caller
      sends nothing but a URL.
-   - It takes no signature and makes no transaction. One shared daily cap applies.
+   - It takes no signature and makes no transaction. One shared daily cap applies to distinct URLs
+     pinned successfully; a URL already pinned that day is answered without pinning again.
    - A URL that carries a value is refused, as for a listing (ADR `0190`).
-2. **Every path of ARP's that hands out or sends a tool atom's creation publishes the document first, and refuses
-   otherwise.** These paths are:
-   - the MCP plans (`arp_declare_used`, `arp_declare_session`)
+2. **Every agent-facing path of ARP's that hands out or sends a tool atom's creation publishes the document
+   first, and refuses otherwise.** These paths are:
+   - the MCP plans (`arp_declare_used`, `arp_declare_session`), after their budget refusal, so a refused
+     plan spends no pin
    - the web registration
-   - `scripts/agent/agent-declare-used.ts`
+   - `scripts/agent/agent-declare-used.ts` and `scripts/demo/demo-adopt.ts`
    - `/list-tool`, which already did
 
-   An agent going through ARP cannot receive a create call for an unreadable atom.
+   An agent going through ARP cannot receive a create call for an unreadable atom. The operator's seed
+   scripts (`seed-skills.ts`, `seed-own-skill.ts`, `seed-tool-catalogue.ts`, `plan-tool-identity.ts`) are not
+   covered: they hold the pin key and pin with `scripts/seed/pin-tool.ts` over the same URLs, before or after.
 3. **An atom already created without its document is repaired by the same route**: anyone who knows the URL
    calls it.
 
@@ -48,7 +52,7 @@ four minutes.
 ## Consequences
 
 **Positive:**
-- No path in this repository creates a tool atom that reads as `Unknown`.
+- No agent-facing path in this repository creates a tool atom that reads as `Unknown`.
 - An outside agent that writes atoms itself has a free, keyless way to make them readable, before or after.
 
 **Negative:**
@@ -56,10 +60,14 @@ four minutes.
   answered, rather than an unreadable atom being planned.
 - The MCP server in plan mode now makes one outbound call to the sponsoring service per new tool, carrying that
   tool's URL (`docs/22`).
+- The cap has no per-caller limit: anyone sending that many distinct tool URLs in a day exhausts it, and until UTC
+  midnight every agent-facing path refuses a plan that creates a new tool atom. It fails closed, never open.
 
 **Neutral (worth knowing):**
 - Nothing on chain enforces this. An agent that derives the id and signs without ARP can still create an
   unreadable atom; the route repairs it afterwards.
+- The repair was measured on testnet 13579 only. IPFS is the same on any chain, and on mainnet 1155 the web
+  registration pins through the same testnet-hosted service; that the indexer there reads a late pin is untested.
 - Identity atoms follow the same pattern and are pinned by `POST /identity`. This ADR does not change them.
 
 ## References

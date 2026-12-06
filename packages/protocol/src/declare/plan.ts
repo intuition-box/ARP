@@ -240,9 +240,9 @@ async function resolveToolAtom(
  * @param params.subject   The agent's ERC-8004 identity atom, branded by `asAgentIdentityAtom`.
  *                         ADR `0032`: an edge written on an operating account's CAIP-10 atom is
  *                         permanent and invisible to every reader following the partner guide.
- * @param params.tools     Canonical tool URIs. The atom id derives from the URI (ADR `0008`), so
- *                         no pinning and no API key — the unlock that makes this usable by a third
- *                         party.
+ * @param params.tools     Canonical tool URIs. The atom id derives from the URI (ADR `0008`), so the
+ *                         plan needs no API key — the unlock that makes this usable by a third party.
+ *                         A tool atom it creates still needs its `pinDocument` published first (ADR `0213`).
  * @param params.predicate Defaults to the frozen canonical `uses`. Overridable for tests, not as
  *                         an invitation: minting a predicate produced a node this repo's own
  *                         connector could not read (ADR `0030`).

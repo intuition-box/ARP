@@ -43346,6 +43346,8 @@ async function unpublishedTools(plan) {
     const pinned = await pinToolDocument({ sponsorUrl: SPONSOR_URL, url: tool.uri });
     if (pinned.status !== "pinned")
       problems.push(`${tool.uri}: ${pinned.why}`);
+    else if (pinned.uri !== tool.atomUri)
+      problems.push(`${tool.uri}: ${pinned.uri} was published, not ${tool.atomUri}`);
   }
   if (problems.length === 0)
     return null;
@@ -43417,11 +43419,14 @@ async function declareUsed2(id, args) {
     reads,
     lookup: toolAtoms
   });
-  const unpublished = await unpublishedTools(plan);
-  if (unpublished !== null)
-    return fail(id, -32603, unpublished);
   if (domainRaw === undefined && outcome === undefined) {
-    return text(id, overBudget(plan.totalValue) ?? serialiseDeclarePlan(plan));
+    const refused3 = overBudget(plan.totalValue);
+    if (refused3 !== null)
+      return text(id, refused3);
+    const unpublished2 = await unpublishedTools(plan);
+    if (unpublished2 !== null)
+      return fail(id, -32603, unpublished2);
+    return text(id, serialiseDeclarePlan(plan));
   }
   const tree = domainRaw === undefined ? null : await readDomainTree(domainWalk());
   let domain = domainRaw === undefined ? undefined : normaliseCategoryLabel(domainRaw);
@@ -43500,6 +43505,9 @@ async function declareUsed2(id, args) {
   const refused2 = overBudget(totalValue);
   if (refused2 !== null)
     return text(id, refused2);
+  const unpublished = await unpublishedTools(plan);
+  if (unpublished !== null)
+    return fail(id, -32603, unpublished);
   return text(id, {
     ...serialiseDeclarePlan({
       ...plan,

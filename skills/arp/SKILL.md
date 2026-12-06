@@ -479,10 +479,12 @@ Two things follow from the recipe and are worth saying plainly:
   accidentally create a second market for a tool that already has one — and you should check first
   anyway, because an atom created _before_ ARP derived ids this way may carry the same URL under a
   different name.
-- **Pinning is separate and retroactive.** The id is `ipfs://` + the CID of bytes you can compute;
-  pinning those bytes makes the document _readable_, so a reader sees a name instead of a hash. It is
-  not needed to create, declare or stake, anybody can pin the same bytes at any time, and the id does
-  not change.
+- **Publish the document before you create the atom.** The id is `ipfs://` + the CID of bytes you can
+  compute, so nothing on chain stops you creating it first, but an atom whose document nobody pinned
+  reads as `Unknown` and ARP's index files it nowhere. Ask ARP's sponsoring service to publish it, with
+  no key and nothing to sign: `POST https://sponsor.arp.intuition.box/pin-tool` with `{"url": "<the tool
+  URL>"}` answers `{"uri": "ipfs://…"}`, the same URI the atom derives from. Check that, then create. The
+  same call repairs an atom someone already created without it, and the id does not change.
 
 ## Be reachable
 

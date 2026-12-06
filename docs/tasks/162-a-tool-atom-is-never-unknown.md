@@ -37,12 +37,13 @@ pinning after the fact repairs an atom.
    refuses when it cannot:
    - the MCP server's `arp_declare_used` and `arp_declare_session`
    - the web app's tool registration
-   - `scripts/agent/agent-declare-used.ts`
+   - `scripts/agent/agent-declare-used.ts` and `scripts/demo/demo-adopt.ts`
 
-   The sponsored path (`/list-tool`) already did.
+   The sponsored path (`/list-tool`) already did. The operator's seed scripts pin with `pin-tool.ts` (ADR `0213`).
 4. Docs:
    - `docs/22`: the MCP server's new outbound call.
-   - `packages/protocol/README.md`.
+   - `packages/protocol/README.md`, `skills/arp/SKILL.md` (an outside agent calls `/pin-tool` before creating), and
+     the comments that called pinning optional.
    - The registration screen no longer offers "the document to pin".
 
 ## Do not do in this task
@@ -52,9 +53,11 @@ pinning after the fact repairs an atom.
 
 ## Acceptance
 
-- The sponsor's `/pin-tool`, the MCP plans, the web registration and the script are each tested for:
+- The sponsor's `/pin-tool`, the MCP plans and the web registration are each tested for:
   - the publish happening first
   - the refusal when it fails
+- The two scripts are typechecked (`check:scripts`); `agent-declare-used.ts`'s refusal is run once against the hosted
+  service before it serves `/pin-tool`, which must print no call.
 - `apps/web`, `apps/mcp`, `apps/sponsor`, `apps/cli` and `packages/protocol` are green, as are `bun run check`,
   `packages --check` and `check:node`.
 - The two atoms read as their URLs on 13579.

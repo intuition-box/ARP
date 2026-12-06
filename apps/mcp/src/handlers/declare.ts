@@ -108,6 +108,7 @@ export async function unpublishedTools(plan: DeclarePlan): Promise<string | null
     if (tool.atomExists || tool.atomSource !== 'derived-thing') continue;
     const pinned = await pinToolDocument({ sponsorUrl: SPONSOR_URL, url: tool.uri });
     if (pinned.status !== 'pinned') problems.push(`${tool.uri}: ${pinned.why}`);
+    else if (pinned.uri !== tool.atomUri) problems.push(`${tool.uri}: ${pinned.uri} was published, not ${tool.atomUri}`);
   }
   if (problems.length === 0) return null;
   return (
@@ -185,10 +186,13 @@ export async function declareUsed(id: JsonRpcId, args: Record<string, unknown>) 
     reads,
     lookup: toolAtoms,
   });
-  const unpublished = await unpublishedTools(plan);
-  if (unpublished !== null) return fail(id, -32603, unpublished);
   if (domainRaw === undefined && outcome === undefined) {
-    return text(id, overBudget(plan.totalValue) ?? serialiseDeclarePlan(plan));
+    const refused = overBudget(plan.totalValue);
+    if (refused !== null) return text(id, refused);
+    // After every refusal that costs nothing, so a plan that would be refused spends no pin.
+    const unpublished = await unpublishedTools(plan);
+    if (unpublished !== null) return fail(id, -32603, unpublished);
+    return text(id, serialiseDeclarePlan(plan));
   }
 
   // ADR `0135`: a qualifier is a triple about the edge, so it is planned after the edge's own call.
@@ -280,6 +284,8 @@ export async function declareUsed(id: JsonRpcId, args: Record<string, unknown>) 
   const totalValue = calls.reduce((sum, call) => sum + call.value, 0n);
   const refused = overBudget(totalValue);
   if (refused !== null) return text(id, refused);
+  const unpublished = await unpublishedTools(plan);
+  if (unpublished !== null) return fail(id, -32603, unpublished);
   return text(id, {
     ...serialiseDeclarePlan({
       ...plan,

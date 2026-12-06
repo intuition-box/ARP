@@ -153,8 +153,9 @@ for (const tool of plan.tools) {
   // Published before any call is printed: an atom created without its document reads as `Unknown`.
   if (tool.atomSource === 'derived-thing' && !tool.atomExists) {
     const pinned = await pinToolDocument({ sponsorUrl: SPONSOR, url: tool.uri });
-    if (pinned.status !== 'pinned') {
-      console.error(`     the document could not be published (${pinned.why}), so no call is printed. Retry later.`);
+    if (pinned.status !== 'pinned' || pinned.uri !== tool.atomUri) {
+      const why = pinned.status === 'pinned' ? `${pinned.uri} was published, not ${tool.atomUri}` : pinned.why;
+      console.error(`     the document could not be published (${why}), so no call is printed. Retry later.`);
       process.exit(1);
     }
     console.log(`     pinned ${pinned.uri}`);
