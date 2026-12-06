@@ -232,6 +232,9 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     if (ledger.has('line', `line-payment:${request.payment}`)) {
       return json({ error: 'this payment already backs a line', rule: 'payment' }, 409);
     }
+    // Every refusal the line can still meet below, asked before an agent is minted for it.
+    const early = await buyerPrecheck(ctx, request, agent);
+    if (early !== null) return early;
     const answer = await buyerAgent(ctx, agent);
     if (answer instanceof Response) return answer;
     given = answer;
@@ -444,6 +447,31 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
   });
 }
 
+/**
+ * The refusals a buyer's line can still meet after its payment checked, asked before its agent is minted (ADR `0214`):
+ * a tool with no atom or no document in the index yet, a domain that is not a category under tools, and the line caps.
+ * The same checks run again under the lock; these only keep a refused request from minting anything.
+ */
+async function buyerPrecheck(ctx: SponsorContext, request: SignedLineRequest['request'], agent: Address): Promise<Response | null> {
+  const { options, reads, ledger, limits, now } = ctx;
+  const lines = options.lines;
+  try {
+    if (!(await reads.termExists(request.tool))) {
+      return json({ error: 'the tool has no atom: list it first (POST /list-tool)', rule: 'tool' }, 422);
+    }
+    if (lines != null && (await lines.subject(request.tool)) === 'unseen') {
+      return json({ error: 'the index has no document for this tool yet', rule: 'tool', retry: true }, 422);
+    }
+    if (request.domain !== '' && options.categories != null && !(await options.categories.isCategory(request.domain))) {
+      return json({ error: `"${request.domain}" is not a category under tool`, rule: 'unknown_domain' }, 422);
+    }
+  } catch (error) {
+    return chainUnreadable(String(error instanceof Error ? error.message : error));
+  }
+  const fits = checkLineLimits(ledger.relevant(now()), { agent, value: 0n, now: now(), limits });
+  return fits.ok ? null : json({ error: fits.reason, rule: 'limit' }, 429);
+}
+
 /** A buyer's line names the agent it was given (ADR `0214`), so the buyer can sign with it later. */
 function buyerAnswer(given: BuyerAgent | null): object {
   return given === null ? {} : { agent: { agentRegistry: given.agentRegistry, agentId: given.agentId } };
@@ -475,7 +503,8 @@ async function appendToFeed(
       toolUrl: paid.toolUrl,
       transfer: paid.transfer,
       paidAt: paid.paidAt,
-      // The holder signs and stands behind every level; its agentWallet may have paid (`x402-feed.ts`).
+      // The signer: an agent's holder, which stands behind every level and whose agentWallet may have paid
+      // (`x402-feed.ts`), or a buyer, whose signed request stands behind the line (ADR `0214`).
       writer: agent,
       lineId,
       writtenAt,

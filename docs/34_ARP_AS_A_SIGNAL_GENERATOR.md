@@ -376,7 +376,10 @@ position is not support. ARP's pages leave it out since task 144: they count the
 held by anyone but the payers, `data/deployments/13579.json` `arp.deployer`
 (`0xE596096F4176b682E300d73963e7B04B383C1AA1`) and `arp.sponsor`
 (`0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9`) (`atom-standing.ts` `excludeHolders`, `agent-lines.ts`).
-A reader of the chain does the same. Of query 1's 14 outcomes, 7 are held by a payer and one other
+A reader of the chain does the same. One exception since task 163 (ADR `0214`): a buyer's x402 line has no
+second position, the service's being the only one, so a reader that leaves the payers out reads nobody there; the x402
+feed attributes it to the buyer through the kept signed request (`backed_by: "signature"`), and is the only reader
+that does. Of query 1's 14 outcomes, 7 are held by a payer and one other
 wallet, and only the other one says anything; 3 are held by the deployer alone, all three dated
 2026-11-05, and read as nobody's; 4 are held by ARP's operator alone. Both payer
 addresses are also domain attestors: their position on a tree edge files a domain, their position on a

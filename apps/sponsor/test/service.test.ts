@@ -2645,10 +2645,11 @@ describe('POST /line', () => {
       });
       const buyerService = (
         w: World,
-        extra: { reads?: X402TransferReads; held?: Record<string, Address>; log?: string[]; store?: X402FeedStore; requests?: LineRequestStore; fail?: Parameters<typeof registry>[2]; buyers?: null } = {},
+        extra: { reads?: X402TransferReads; held?: Record<string, Address>; log?: string[]; store?: X402FeedStore; requests?: LineRequestStore; fail?: Parameters<typeof registry>[2]; buyers?: null; limits?: SponsorLimits } = {},
       ) => {
         const held = extra.held ?? { '7': AGENT.address };
         return lineService(w, {
+          ...(extra.limits === undefined ? {} : { limits: extra.limits }),
           owners: owners(held),
           pinThing: async (thing) => thingUri(thing),
           buyers: extra.buyers === null ? null : registry(held, extra.log ?? [], extra.fail ?? {}),
@@ -2722,6 +2723,31 @@ describe('POST /line', () => {
         expect(holder).toMatchObject({ status: 409, body: { rule: 'buyer-holds-agent' } });
         const off = await post(buyerService(seeded(), { log, buyers: null }), { request: await buyerLine() });
         expect(off).toMatchObject({ status: 503, body: { rule: 'config' } });
+        expect(log).toEqual([]);
+      });
+
+      test('mints nothing for a line refused after its payment checked: no tool atom, a tool the index has not read, a domain, the caps', async () => {
+        const log: string[] = [];
+        const noTool = world();
+        expect(await post(buyerService(noTool, { log }), { request: await buyerLine() })).toMatchObject({ status: 422, body: { rule: 'tool' } });
+        const unseen = lineService(seeded(), {
+          owners: owners({ '7': AGENT.address }),
+          pinThing: async (thing) => thingUri(thing),
+          buyers: registry({}, log),
+          lines: {
+            inContextOf: IN_CONTEXT,
+            subject: async () => 'unseen',
+            toolUrl: async () => TOOL_URL,
+            payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => paying(BUYER.address) },
+          },
+        });
+        expect(await post(unseen, { request: await buyerLine() })).toMatchObject({ status: 422, body: { rule: 'tool', retry: true } });
+        expect(await post(buyerService(seeded(), { log }), { request: await buyerLine({ domain: 'cooking' }) })).toMatchObject({
+          status: 422,
+          body: { rule: 'unknown_domain' },
+        });
+        const capped = buyerService(seeded(), { log, limits: { ...LIMITS, linesPerDay: 0 } });
+        expect(await post(capped, { request: await buyerLine() })).toMatchObject({ status: 429, body: { rule: 'limit' } });
         expect(log).toEqual([]);
       });
 

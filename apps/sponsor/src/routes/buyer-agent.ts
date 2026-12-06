@@ -11,7 +11,7 @@ const DECIMAL = /^[0-9]+$/;
 /**
  * The agent a buyer's x402 line is about (task 163, ADR `0214`). A wallet that paid and holds no agent signs its line
  * with none; this service mints one on its own registry, hands it to the wallet, and creates its identity atoms. Called
- * only once the payment and its terms have checked, so a request that would be refused mints nothing.
+ * only once the payment, its terms, the tool, the domain and the line caps have checked (`buyerPrecheck` in `line.ts`).
  *
  * One agent per wallet, ever: a wallet this service already gave one gets that one back, from the ledger. A wallet that
  * already holds an agent of a sponsored registry is refused, and told to sign with it. An agent still held by this

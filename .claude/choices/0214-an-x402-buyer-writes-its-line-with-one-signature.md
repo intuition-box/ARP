@@ -23,7 +23,9 @@ shares on every level, so the approval could not be skipped.
    (`isBuyerLineRequest`). It is valid only beside a payment; half a reference is malformed. The typed data does not
    change, so the version stays 6 and the CLI already installed keeps working.
 2. **`/line` checks the payment first**, the signer being the only accepted payer, and the terms against the
-   endpoint's `402`, exactly as for an agent's x402 line. Nothing is minted for a request that would be refused.
+   endpoint's `402`, exactly as for an agent's x402 line. Then, still before any mint, the refusals the line can meet
+   later: the tool's atom, its document in the index, the domain, the line caps (`buyerPrecheck`). They run again
+   under the lock.
 3. **Then the service gives the buyer an agent**: `register()` on ARP's own registry on testnet 13579, the agent minted
    to the service, `transferFrom` to the buyer, then the identity atoms `/identity` creates. One per address, ever,
    found again in the ledger for the next line; counted with mint gas against `newAgentsPerDay`, by address. A wallet
@@ -59,8 +61,11 @@ shares on every level, so the approval could not be skipped.
 - The buyer ends with an ERC-8004 agent it holds, which the CLI and the MCP server take as they are.
 
 **Negative:**
-- A buyer's line has no position of its own: on chain, ARP stands behind it, and only the kept request says who
-  wrote it. A reader that ignores `backed_by` and `signed_request` counts ARP's word.
+- A buyer's line has no position of its own: on chain, only the sponsoring service stands behind it, and only the
+  kept request says who wrote it. **The x402 feed is the only reader that attributes it to the buyer.** ARP's other
+  readers leave the payers out: the pulse counts the line in `agents` but not in `wallets`, and shows its outcome in
+  `written_by_others` under the sponsor's address; the agent page and `getWalletLineAgents` do not attribute it to the
+  buyer. Changing those readers is a separate decision.
 - The sponsoring service now holds, for the length of one transaction, an agent it minted, and calls a second
   contract. Both are bounded to ARP's own testnet registry and two functions.
 - A seller that pays its own endpoint from fresh wallets now gets each one an agent for free. The payment still costs

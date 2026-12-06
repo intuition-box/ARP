@@ -190,7 +190,7 @@ All of these, checked by the sponsoring service before it writes the line, and a
 - the exact URL, when the line names one, reduces to the tool's URL, before and after values are removed;
 - the line was written after the payment;
 - no other line whose payment also checks names the same payment;
-- a wallet other than ARP's own stands behind every level of the line.
+- a wallet other than ARP's own stands behind every level of the line, or, for a [buyer's line](#a-buyers-line), the payer's signed request does, and the line is about the agent the payer holds (`backed_by: "signature"`). A buyer that later gives that agent away drops out of the next rebuild.
 
 Anything else is left out and counted in `skipped`. If Base does not answer, the rebuild writes no file, so a record never disappears because of an outage.
 

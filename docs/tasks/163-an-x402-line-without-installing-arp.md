@@ -150,9 +150,18 @@ which is out of scope here.
 ## Gates
 
 - `packages/protocol`: `bun run test`, 1812 pass, coverage over the thresholds; `bun run lint` clean.
-- `apps/sponsor`: `bun run test`, 291 pass (six buyer tests in `service.test.ts`, three in `buyer-registrar.test.ts`);
+- `apps/sponsor`: `bun run test`, 292 pass (seven buyer tests in `service.test.ts`, three in `buyer-registrar.test.ts`);
   `bun run lint` clean.
 - `apps/web`: `tsc -b` clean, `bun run test` 1522 pass. `apps/hook` 229, `apps/mcp` 706, `apps/cli` 113 pass;
   `check:node` PASS; `packages --check` matches; `check:scripts` exit 0.
 - Not run against the chain: the registrar's two calls are tested over a fake chain and the recorded log shape. The
   hosted sponsor must list ARP's registry in `SPONSOR_REGISTRIES` and hold `INTUITION_PIN_API_KEY` for it to turn on.
+
+## Known limit, left for a decision
+
+The x402 feed is the only reader that attributes a buyer's line to the buyer. ARP's other readers leave the payers'
+positions out, and a buyer's line has no other: the pulse counts it in `agents` but not in `wallets` and shows its
+outcome in `written_by_others` under the sponsor's address (`packages/protocol/src/pulse-usage.ts`,
+`apps/web/src/pages/PulsePage.tsx`), and the agent page and `getWalletLineAgents` do not name the buyer. Found by
+`intuition-integrator` on 2026-12-06. Changing those readers is outside this task.
+

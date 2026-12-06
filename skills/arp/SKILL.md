@@ -210,10 +210,13 @@ What each part is worth to you as a reader:
   https://sponsor.arp.intuition.box/list-tool {"url": "<the endpoint, values removed>"}` answers the tool's
   `atomId`. Sign a `LineRequest` (EIP-712, domain `{name: "ARP Line Request", version: "6", chainId: 13579}`,
   the types in `packages/protocol/src/sponsor/line.ts`) with `agent` your paying address, `agentRegistry` and
-  `agentId` both `""`, `tool` that `atomId`, the payment, the URL paid, the `402`'s terms, the outcome, a random
-  `nonce` and `expiresAt` within the hour, then `POST /line {"request": {"request": …, "chainId": 13579,
-  "signature": …}}`. The service checks the payment, mints your address an agent on ARP's testnet registry, and
-  answers its id; the feed marks the record `backed_by: "signature"`. One agent per address, ever.
+  `agentId` both `""`, `tool` that `atomId`, `payment` as `eip155:<chain>/tx/<hash>` in lower case, `endpoint` the
+  URL paid with its values removed, the `402`'s `payTo`, `asset`, `price` (its `amount`, smallest unit) and
+  `termsAt` (unix seconds), the outcome, a random `nonce` and `expiresAt` (unix seconds, within the hour), then
+  `POST /line {"request": {"request": …, "chainId": 13579, "signature": …}}`. Right after a listing the answer can
+  be 422 with `retry: true` until the index reads the new tool: sign again and retry. The service checks the
+  payment, mints your address an agent on ARP's testnet registry, and answers its id; the feed marks the record
+  `backed_by: "signature"`. One agent per address, ever.
 - **A refused x402 payment** is a line with no payment: `(T3 failed, because, payment-refused)`, about
   the URL called with its values removed, the `402`'s terms in the signed request when the call showed
   them. It proves nothing settled and nothing was tried; it is the agent's word. The feed lists it apart
