@@ -50,6 +50,15 @@ the docs do not mention `www.`, and the client keeps the host as written, so `ww
 `/e?url=` answers a monitored endpoint's page, and `404` "Not monitored yet" for another. Responses carry
 `cache-control: public, max-age=300` and `ratelimit-limit: 60`.
 
+## The live run (acceptance 4)
+
+`bun run scripts/measure/paycheck-live.ts --json data/measurements/paycheck-live-<ts>.json` runs the hook's
+`atPayContext` against the real API with a fetch that records every request, and fails when anything but a 3-character
+range prefix was sent. Its run of 2026-12-06 (`data/measurements/paycheck-live-2026-12-06T1355.json`): a call naming
+`https://2s.io/api/aviation/taf?station=KJFK` sent one `GET https://lumierepaycheck.org/v1/range/cb5`, header
+`accept: application/json`, no body, and the agent saw `PayCheck (independent paid tests, lumierepaycheck.org) on
+https://2s.io/api/aviation/taf: grade A, proceed, delivery verified.` with PayCheck's page.
+
 ## What to build
 
 ### A. A pure module: PayCheck's key and the match

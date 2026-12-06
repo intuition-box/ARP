@@ -72,4 +72,6 @@ what the person typed, and ADR `0209` promises the URL about to be paid is never
 - Related doc: `apps/web/public/docs/x402-feed.md`, `apps/web/public/docs/local-memory.md`,
   `apps/web/public/docs/what-arp-publishes.md`, `docs/22_RUNNING_THE_NODE.md`, `apps/hook/README.md`
 - Related ADR: `0145`, `0155`, `0186`, `0209`
-- Measurement: `data/measurements/paycheck-live-2026-12-06T1342.json`
+- Measurement: `scripts/measure/paycheck-live.ts`, its run of 2026-12-06 in
+  `data/measurements/paycheck-live-2026-12-06T1355.json`: one `GET https://lumierepaycheck.org/v1/range/cb5`, header
+  `accept: application/json`, no body, for a call naming `https://2s.io/api/aviation/taf?station=KJFK`; 1,051 ms cold.
