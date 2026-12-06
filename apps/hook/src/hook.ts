@@ -22,7 +22,8 @@
  * SessionEnd          share-ask.ts     sharing on, or agreed once this session: starts `arp share send --auto`
  *                                      detached, and prints nothing (task 126, ADR `0191`)
  * SessionStart        published.ts     lines sent since the last session: one sentence each, told once, so the
- *                                      agent tells the person where to read them (task 147, ADR `0203`)
+ *                                      agent tells the person where to read them (task 147, ADR `0203`); and
+ *                                      PayCheck's notice, once (paycheck.ts, task 164, ADR `0216`)
  * ```
  *
  * A route returns its stdout, or `null` for none, and the hook exits 0 either way; or `RECORD`, and

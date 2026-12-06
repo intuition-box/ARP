@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { publishedSentence, shownText, untold } from '../../../packages/protocol/src/published-lines.ts';
 
 import { appendOwn } from './append.ts';
+import { paycheckNoticeOnce } from './paycheck.ts';
 import { arpHome } from './skill-failure.ts';
 
 const readIfThere = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
@@ -28,13 +29,20 @@ export function tellPublished(home: string = arpHome(), now: Date = new Date()):
   return sentence;
 }
 
-/** `ROUTES.SessionStart` in `hook.ts`. A file that cannot be read or written is silence, never a stopped session. */
+/**
+ * `ROUTES.SessionStart` in `hook.ts`: the lines sent, and PayCheck's notice once (task 164). A file that cannot be read
+ * or written is silence, never a stopped session.
+ */
 export async function sessionStart(_payload: unknown): Promise<string | null> {
+  const said = [safely(tellPublished), safely(() => paycheckNoticeOnce())].filter((one): one is string => one !== null);
+  return said.length === 0
+    ? null
+    : JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: said.join('\n\n') } });
+}
+
+function safely(tell: () => string | null): string | null {
   try {
-    const sentence = tellPublished();
-    return sentence === null
-      ? null
-      : JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: sentence } });
+    return tell();
   } catch {
     return null;
   }

@@ -47,7 +47,7 @@ function fakeFeed(asked: Asked[], answer: () => Response | Promise<Response>) {
 const ok = (body: unknown = FEED, headers: Record<string, string> = { etag: '"v1"', 'last-modified': 'Fri, 05 Dec 2026 09:00:00 GMT' }) =>
   new Response(JSON.stringify(body), { status: 200, headers });
 
-const ON = { ARP_X402_FEED: X402_FEED_URL } as NodeJS.ProcessEnv;
+const ON = { ARP_X402_FEED: X402_FEED_URL, ARP_PAYCHECK: 'off' } as NodeJS.ProcessEnv;
 
 const pre = (input: Record<string, unknown>, tool = 'mcp__weather__quote') => ({
   session_id: 's1',
@@ -89,7 +89,7 @@ describe('before the call', () => {
   test('a shell command naming the endpoint, through the hook\'s default feed URL', async () => {
     const asked: Asked[] = [];
     const out = await atPayContext(pre({ command: "curl -s 'http://www.api.example.com/v1/quote?city=rome'" }, 'Bash'), {
-      env: {},
+      env: { ARP_PAYCHECK: 'off' },
       fetch: fakeFeed(asked, () => ok()),
       now: NOW,
     });
@@ -113,7 +113,7 @@ describe('before the call', () => {
     const fetcher = fakeFeed(asked, () => ok());
     const call = pre({ url: ENDPOINT });
     expect(await atPayContext(call, { env: { ...ON, ARP_X402: 'off' }, fetch: fetcher })).toBeNull();
-    expect(await atPayContext(call, { env: { ARP_X402_FEED: 'off' }, fetch: fetcher })).toBeNull();
+    expect(await atPayContext(call, { env: { ARP_X402_FEED: 'off', ARP_PAYCHECK: 'off' }, fetch: fetcher })).toBeNull();
     expect(asked).toHaveLength(0);
     expect(feedUrlOf({ ARP_X402_FEED: 'file:///etc/passwd' })).toBeNull();
     expect(feedUrlOf({ ARP_X402_FEED: ' https://staging.example/feeds/x.json ' })).toBe('https://staging.example/feeds/x.json');
