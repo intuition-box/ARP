@@ -40,4 +40,6 @@ Endpoints, over hiding them.
 
 - `apps/web`: `tsc -b`, `lint`, `test`, `check:tokens` green.
 - On `?index=repos`, no x402 URL, no non-GitHub `owner/repo`, and no `Unknown`.
+  The Repositories list gets shorter on purpose: an atom whose label is no address, the two `Unknown` among them, is
+  listed in no index, and its atom page stays.
 - On `?index=endpoints`, a paid endpoint opens its x402 records, and any other endpoint opens its atom page.

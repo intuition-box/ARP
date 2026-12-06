@@ -195,6 +195,7 @@ export function ToolCatalog() {
                 at `--text-display` put four controls against a single word. */}
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y border-[color:var(--color-rule)] py-3.5">
                 {axes.length === 0 ? (
+                    // Holds the left slot so `justify-between` keeps the note below on the right.
                     <span />
                 ) : (
                     <Segmented label="Order" selected={axis} onChange={setAxis} options={axes} />
