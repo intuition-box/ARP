@@ -6,7 +6,7 @@ withdrawal threshold, a sponsored amount below the cost of the proof, ADR `0099`
 are mainnet questions, decided before mainnet. ADR `0092`'s limits stay: they protect the treasury,
 not the signal.
 
-**Amended:** 2026-12-06 by ADR `0214` (task 163): §3's "calls the MultiVault and nothing else" has one exception, ARP's own registry on testnet 13579, `register()` and `transferFrom` only, to give an agent to an x402 buyer with none. The text below is the decision as it stood.
+**Amended:** 2026-12-06 by ADR `0214` (task 163): §3's "calls the MultiVault and nothing else" has one exception, ARP's own registry on testnet 13579, `register()` and `transferFrom` only, to give an agent to an x402 buyer with none. Withdrawn the same day by ADR `0215`: nothing is minted for a buyer, and §3 holds whole again. The text below is the decision as it stood.
 
 **Date:** 2026-10-30
 **Triggered by:** user decisions on 2026-10-30, across sessions arp-34, arp-41 and arp-63, consolidated

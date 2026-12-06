@@ -55,10 +55,10 @@ import type {X402Terms} from "../x402-terms.js";
  * as `no-delivery` does; `timed-out` may or may not. A service built before task 150 refuses a request that uses
  * either word (`malformed`, `reason`) and accepts every other one.
  *
- * **Still version 6 since task 163** (ADR `0214`): a buyer who paid an x402 endpoint and holds no agent signs with
- * `agentRegistry` and `agentId` both `""` ({@link isBuyerLineRequest}). Only a request with a payment may; the signer
- * must be the payer, and the service mints it an agent on its own registry before it writes the line. A service built
- * before task 163 refuses it (an agent reference it cannot read).
+ * **Still version 6 since task 163** (ADR `0214`, ADR `0215`): a buyer who paid an x402 endpoint and holds no agent
+ * signs with `agentRegistry` and `agentId` both `""` ({@link isBuyerLineRequest}). Only a request with a payment may;
+ * the signer must be the payer, and the line is about the payer's own account atom ({@link buyerSubjectLabel}). A
+ * service built before task 163 refuses it (an agent reference it cannot read).
  *
  * **Still version 6 since task 158** (ADR `0210`): `payment-refused`, a refused x402 payment, is one more word, and
  * the only reason that names an `endpoint` **without** a payment. Its terms are optional, all four or none; when given,
@@ -244,11 +244,37 @@ export async function signLineRequest(
 
 /**
  * Whether a request is a buyer's (task 163, ADR `0214`): it names no agent, `agentRegistry` and `agentId` both `""`,
- * and a payment, which `verifyLineRequest` requires of it. The signer is the payer, and the sponsoring service gives it
- * an agent of its own before it writes the line. The typed data is unchanged, so the request stays version 6.
+ * and a payment, which `verifyLineRequest` requires of it. The signer is the payer, and the line is about the payer's
+ * account atom ({@link buyerSubjectLabel}, ADR `0215`). The typed data is unchanged, so the request stays version 6.
  */
 export function isBuyerLineRequest(request: Pick<LineRequest, "agentRegistry" | "agentId">): boolean {
     return request.agentRegistry === "" && request.agentId === "";
+}
+
+const BUYER_SUBJECT = /^caip10:(eip155:[0-9]{1,20}):(0x[0-9a-fA-F]{40})$/;
+
+/**
+ * The atom a buyer's line is about (ADR `0215`): the paying wallet as a CAIP-10 account on the network it paid on,
+ * `caip10:eip155:<chain>:<checksummed address>`, the predominant spelling of Intuition's account atoms. No agent is minted:
+ * the wallet's signature over the request is what stands behind the line, and an atom adds nothing to it.
+ *
+ * Not an ERC-8004 identity, so a reader that follows Intuition's partner guide from an agent does not reach it (ADR
+ * `0032`). The join stays open: an agent that later sets this wallet as its `agentWallet` names the same address,
+ * and its lines are this atom's.
+ */
+export function buyerSubjectLabel(network: string, payer: string): string {
+    return `caip10:${network}:${getAddress(payer)}`;
+}
+
+/**
+ * The payer and network a buyer's subject names, or `null` for any other atom. Only the checksummed spelling
+ * {@link buyerSubjectLabel} writes is read, so a wallet has one subject per network.
+ */
+export function buyerOfSubjectLabel(label: string | null): {network: string; payer: Address} | null {
+    const match = label === null ? null : BUYER_SUBJECT.exec(label);
+    if (match === null) return null;
+    const payer = match[2] as string; // the regex's second group
+    return getAddress(payer) === payer ? {network: match[1] as string, payer} : null;
 }
 
 /** Whether a request is about a refused x402 payment (task 158, ADR `0210`): no payment, an endpoint, maybe terms. */

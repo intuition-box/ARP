@@ -4,7 +4,8 @@
 `intuition-integrator` PASS (second round), `task-verifier` PASS (second round), post-mortem
 `.claude/learning/151-an-x402-line-without-installing-arp.md`.
 **Post-mortem:** `151`.
-**ADR:** `0214`.
+**ADR:** `0214`; amended by `0215` (B2, below).
+**Amended 2026-12-06 (B2):** the user, « B2: yes », with a condition. Nothing is minted any more; the line is about the buyer's own `caip10:` account. See [the amendment](#amendment-b2-the-buyers-own-account).
 **Rules:** `code.md`, `security.md`, `portability.md`, `workflow.md`, `claims.md`.
 **Required skills:** `arp-contributing`, `intuition`.
 
@@ -162,9 +163,40 @@ which is out of scope here.
 
 ## Known limit, left for a decision
 
+_Under B1. For what changed under B2, see [the amendment](#amendment-b2-the-buyers-own-account)._
+
 The x402 feed is the only reader that attributes a buyer's line to the buyer. ARP's other readers leave the payers'
 positions out, and a buyer's line has no other: the pulse counts it in `agents` but not in `wallets` and shows its
 outcome in `written_by_others` under the sponsor's address (`packages/protocol/src/pulse-usage.ts`,
 `apps/web/src/pages/PulsePage.tsx`), and the agent page and `getWalletLineAgents` do not name the buyer. Found by
 `intuition-integrator` on 2026-12-06. Changing those readers is outside this task.
+
+## Amendment: B2, the buyer's own account
+
+The user, 2026-12-06, after B1 shipped: « un wallet qui a payé peut aller farmer une identité 8004 et l'assigner à
+un agent ? c'est inutile non ? », then « B2: yes. Condition: the docs say B2 lines are not visible to a reader
+following the 8004 partner guide, and the design keeps a way to join them later when the buyer sets that wallet as an
+8004 agent's agentWallet. » ADR `0215`.
+
+What changed, on `task/163-b2-wallet-subject` from `origin/dev` at `8aad9830`:
+
+1. `/line` writes a buyer's line about `caip10:<network paid on>:<payer, checksummed>` (`buyerSubjectLabel`),
+   creating that atom first among the calls when it is missing. The answer names `subject.atomId` and
+   `subject.label`, no agent.
+2. Removed: `apps/sponsor/src/buyer-registrar.ts`, `apps/sponsor/src/routes/buyer-agent.ts`, their test,
+   `buyerPrecheck` (nothing is spent before the lock any more), the `buyer-agent` ledger kind and
+   `checkBuyerAgentLimits`. The sponsor calls the MultiVault and nothing else again. `buyers` is a boolean,
+   `SPONSOR_BUYERS=off` still refuses, and the hosted service needs no new configuration for it.
+3. The feed keeps a signature-only line when its subject is exactly `buyerSubjectLabel(network paid on, payer)`
+   (`buyerOfSubjectLabel`), instead of reading the owner of an agent.
+4. The condition, in the docs: `apps/web/public/docs/x402-feed.md` "A buyer's line", `skills/arp/SKILL.md` and
+   `docs/34` say the line is invisible to a reader that starts from an ERC-8004 agent, and how to join it: read the
+   agent's `agentWallet`, build the same label, find the lines. The join needs no write.
+
+The known limit above changes in one respect. The pulse still shows the line in `written_by_others` under the
+sponsor's address, as its only position is the sponsor's; the subject it counts in `agents` is now the buyer's
+`caip10:` atom, whose label is the buyer's address, instead of an agent ARP minted.
+
+Gates on the amendment: `packages/protocol` `bun run test` (1812 pass, coverage lines 98.61%, branches 91.73%),
+`apps/sponsor` `bun test` (283 pass) and `tsc --noEmit`, root `bun run check`, `bun run test:scripts` (58 pass).
 

@@ -59,7 +59,6 @@ import {
   addressList,
   createSponsor,
   registryList,
-  type BuyerRegistrar,
   type SponsorWallet,
 } from '../src/service.ts';
 
@@ -2609,9 +2608,11 @@ describe('POST /line', () => {
       expect(w.sent.some((c) => c.kind === 'create-atom' && c.data.includes(label.slice(2)))).toBe(true);
     });
 
-    describe("a buyer's line, with no agent (task 163, ADR 0214)", () => {
+    describe("a buyer's line, with no agent, about its own account (task 163, ADR 0214, ADR 0215)", () => {
       const BUYER = STRANGER;
       const TX2 = `0x${'e2'.repeat(32)}` as Hex;
+      const ACCOUNT = `caip10:eip155:8453:${BUYER.address}`;
+      const ACCOUNT_ATOM = keccak256(stringToHex(ACCOUNT)); // the fake reads' `atomId`
       /** Base, holding one USDC transfer per hash, each from `payer`. */
       const paying = (payer: Address, hashes: readonly Hex[] = [TX, TX2]): X402TransferReads => ({
         getTransactionReceipt: async ({ hash }) => {
@@ -2624,41 +2625,16 @@ describe('POST /line', () => {
         },
         getBlock: async () => ({ timestamp: BigInt(Math.floor(NOW / 1000) - 60) }),
       });
-      /** ARP's registry as the chain keeps it: `register()` mints 9 to the service, `transferFrom` hands it over. */
-      const registry = (held: Record<string, Address>, log: string[], fail: { transfer?: boolean; register?: 'reverted' | 'unconfirmed' } = {}): BuyerRegistrar => ({
-        registry: REGISTRY,
-        register: async () => {
-          log.push('register');
-          if (fail.register !== undefined) return { status: fail.register, hash: `0x${'90'.repeat(32)}` as Hex };
-          held['9'] = SPONSOR;
-          return { status: 'success', hash: `0x${'91'.repeat(32)}` as Hex, agentId: 9n };
-        },
-        transfer: async (agentId, to) => {
-          log.push(`transfer ${agentId} ${to}`);
-          if (fail.transfer === true) {
-            fail.transfer = false;
-            return { status: 'reverted', hash: `0x${'92'.repeat(32)}` as Hex };
-          }
-          held[agentId.toString()] = to;
-          return { status: 'success', hash: `0x${'93'.repeat(32)}` as Hex };
-        },
-      });
-      const buyerService = (
-        w: World,
-        extra: { reads?: X402TransferReads; held?: Record<string, Address>; log?: string[]; store?: X402FeedStore; requests?: LineRequestStore; fail?: Parameters<typeof registry>[2]; buyers?: null; limits?: SponsorLimits } = {},
-      ) => {
-        const held = extra.held ?? { '7': AGENT.address };
-        return lineService(w, {
-          ...(extra.limits === undefined ? {} : { limits: extra.limits }),
-          owners: owners(held),
-          pinThing: async (thing) => thingUri(thing),
-          buyers: extra.buyers === null ? null : registry(held, extra.log ?? [], extra.fail ?? {}),
+      const buyerService = (w: World, extra: { reads?: X402TransferReads; store?: X402FeedStore; buyers?: boolean } = {}) =>
+        lineService(w, {
+          owners: owners({ '7': AGENT.address }),
+          ...(extra.buyers === undefined ? {} : { buyers: extra.buyers }),
           lines: {
             inContextOf: IN_CONTEXT,
             subject: async () => 'other',
             toolUrl: async () => TOOL_URL,
             payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => extra.reads ?? paying(BUYER.address) },
-            requests: extra.requests ?? new LineRequestStore(null),
+            requests: new LineRequestStore(null),
             feed: {
               store: extra.store ?? new X402FeedStore(null),
               policy: x402Policy(X402_DEFAULT_NETWORKS),
@@ -2668,24 +2644,21 @@ describe('POST /line', () => {
             },
           },
         });
-      };
       const buyerLine = (over: Record<string, unknown> = {}) =>
         request({ agentRegistry: '', agentId: '', domain: '', reason: '', outcome: 'worked', payment: `eip155:8453/tx/${TX}`, endpoint: CALLED, ...TERMS, ...over }, BUYER);
       const receivers = (w: World) =>
         w.sent.filter((c) => c.kind === 'deposit').map((c) => getAddress(decodeFunctionData({ abi: depositAbi, data: c.data }).args[0]));
+      const accountAtoms = (w: World) => w.sent.filter((c) => c.kind === 'create-atom' && c.data.includes(stringToHex(ACCOUNT).slice(2)));
 
-      test('mints the buyer an agent, hands it over, writes the line about it in the service\'s name, and keeps it as signature-backed', async () => {
+      test("writes the line about the payer's account on the network it paid on, creating that atom, in the service's name, kept as signature-backed", async () => {
         const w = seeded();
-        const log: string[] = [];
-        const held: Record<string, Address> = { '7': AGENT.address };
         const store = new X402FeedStore(null);
-        const signed = await buyerLine();
-        const answer = await post(buyerService(w, { log, held, store }), { request: signed });
+        const answer = await post(buyerService(w, { store }), { request: await buyerLine() });
         expect(answer.status).toBe(200);
-        expect(answer.body).toMatchObject({ agent: { agentRegistry: REGISTRY, agentId: '9' } });
-        expect(log).toEqual(['register', `transfer 9 ${BUYER.address}`]);
-        expect(held['9']).toBe(BUYER.address);
-        // The identity's two atoms and three triples, then the line, all to the MultiVault.
+        expect(answer.body).toMatchObject({ subject: { atomId: ACCOUNT_ATOM, label: ACCOUNT } });
+        expect(answer.body).not.toHaveProperty('agent');
+        expect(accountAtoms(w)).toHaveLength(1);
+        expect(w.sent[0]).toBe(accountAtoms(w)[0]); // before the `uses` triple that points at it
         expect(w.sent.every((c) => c.to === MULTIVAULT)).toBe(true);
         expect(receivers(w).length).toBeGreaterThan(0);
         expect(receivers(w).every((receiver) => receiver === SPONSOR)).toBe(true);
@@ -2693,83 +2666,30 @@ describe('POST /line', () => {
         expect(record).toMatchObject({ payer: BUYER.address, writer: BUYER.address, backed_by: 'signature', signed_by_payer: true, outcome: 'worked' });
       });
 
-      test('gives a second line from the same buyer the same agent, minting nothing', async () => {
+      test('creates the account atom once: a second line from the same buyer reuses it', async () => {
         const w = seeded();
-        const log: string[] = [];
-        const held: Record<string, Address> = { '7': AGENT.address };
-        const service = buyerService(w, { log, held });
-        expect((await post(service, { request: await buyerLine() })).status).toBe(200);
-        const again = await post(service, { request: await buyerLine({ payment: `eip155:8453/tx/${TX2}` }) });
-        expect(again).toMatchObject({ status: 200, body: { agent: { agentId: '9' } } });
-        expect(log).toEqual(['register', `transfer 9 ${BUYER.address}`]);
+        w.terms.add(ACCOUNT_ATOM.toLowerCase());
+        const again = await post(buyerService(w), { request: await buyerLine({ payment: `eip155:8453/tx/${TX2}` }) });
+        expect(again).toMatchObject({ status: 200, body: { subject: { atomId: ACCOUNT_ATOM } } });
+        expect(accountAtoms(w)).toHaveLength(0);
       });
 
-      test('hands the agent over again when the transfer did not land, without a second mint', async () => {
-        const w = seeded();
-        const log: string[] = [];
-        const service = buyerService(w, { log, fail: { transfer: true } });
-        expect(await post(service, { request: await buyerLine() })).toMatchObject({ status: 502, body: { rule: 'buyer' } });
-        expect((await post(service, { request: await buyerLine() })).status).toBe(200);
-        expect(log).toEqual(['register', `transfer 9 ${BUYER.address}`, `transfer 9 ${BUYER.address}`]);
-      });
-
-      test('refuses before minting: a payment from someone else, a buyer that holds an agent, a service with no registrar', async () => {
-        const log: string[] = [];
-        const otherPayer = await post(buyerService(seeded(), { log, reads: paying(AGENT.address) }), { request: await buyerLine() });
-        expect(otherPayer).toMatchObject({ status: 422, body: { rule: 'payment' } });
-        const holder = await post(buyerService(seeded(), { log, reads: paying(AGENT.address) }), {
-          request: await request({ agentRegistry: '', agentId: '', domain: '', reason: '', outcome: 'worked', payment: `eip155:8453/tx/${TX}`, endpoint: CALLED, ...TERMS }),
-        });
-        expect(holder).toMatchObject({ status: 409, body: { rule: 'buyer-holds-agent' } });
-        const off = await post(buyerService(seeded(), { log, buyers: null }), { request: await buyerLine() });
-        expect(off).toMatchObject({ status: 503, body: { rule: 'config' } });
-        expect(log).toEqual([]);
-      });
-
-      test('mints nothing for a line refused after its payment checked: no tool atom, a tool the index has not read, a domain, the caps', async () => {
-        const log: string[] = [];
-        const noTool = world();
-        expect(await post(buyerService(noTool, { log }), { request: await buyerLine() })).toMatchObject({ status: 422, body: { rule: 'tool' } });
-        const unseen = lineService(seeded(), {
-          owners: owners({ '7': AGENT.address }),
-          pinThing: async (thing) => thingUri(thing),
-          buyers: registry({}, log),
-          lines: {
-            inContextOf: IN_CONTEXT,
-            subject: async () => 'unseen',
-            toolUrl: async () => TOOL_URL,
-            payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => paying(BUYER.address) },
-          },
-        });
-        expect(await post(unseen, { request: await buyerLine() })).toMatchObject({ status: 422, body: { rule: 'tool', retry: true } });
-        expect(await post(buyerService(seeded(), { log }), { request: await buyerLine({ domain: 'cooking' }) })).toMatchObject({
+      test('refuses, spending nothing: a payment from someone else, the same payment twice, a service with buyers off', async () => {
+        const other = seeded();
+        expect(await post(buyerService(other, { reads: paying(AGENT.address) }), { request: await buyerLine() })).toMatchObject({
           status: 422,
-          body: { rule: 'unknown_domain' },
+          body: { rule: 'payment' },
         });
-        const capped = buyerService(seeded(), { log, limits: { ...LIMITS, linesPerDay: 0 } });
-        expect(await post(capped, { request: await buyerLine() })).toMatchObject({ status: 429, body: { rule: 'limit' } });
-        expect(log).toEqual([]);
-      });
-
-      test('a mint that reverts frees the address, and one not confirmed holds it', async () => {
-        const reverted = await post(buyerService(seeded(), { fail: { register: 'reverted' } }), { request: await buyerLine() });
-        expect(reverted).toMatchObject({ status: 502, body: { rule: 'buyer' } });
-        const w = seeded();
-        const log: string[] = [];
-        const service = buyerService(w, { log, fail: { register: 'unconfirmed' } });
-        expect((await post(service, { request: await buyerLine() })).status).toBe(504);
-        expect(await post(service, { request: await buyerLine() })).toMatchObject({ status: 409, body: { rule: 'buyer', retry: true } });
-        expect(log).toEqual(['register']);
-      });
-
-      test('a wallet that gave its agent away is told to sign with the one it holds', async () => {
-        const held: Record<string, Address> = { '7': AGENT.address };
-        const w = seeded();
-        const service = buyerService(w, { held });
+        expect(other.sent).toEqual([]);
+        const twice = seeded();
+        const service = buyerService(twice);
         expect((await post(service, { request: await buyerLine() })).status).toBe(200);
-        held['9'] = CALLEE.address;
-        const again = await post(service, { request: await buyerLine({ payment: `eip155:8453/tx/${TX2}` }) });
-        expect(again).toMatchObject({ status: 409, body: { rule: 'buyer' } });
+        const spent = twice.sent.length;
+        expect(await post(service, { request: await buyerLine() })).toMatchObject({ status: 409, body: { rule: 'payment' } });
+        expect(twice.sent.length).toBe(spent);
+        const off = seeded();
+        expect(await post(buyerService(off, { buyers: false }), { request: await buyerLine() })).toMatchObject({ status: 503, body: { rule: 'config' } });
+        expect(off.sent).toEqual([]);
       });
     });
 

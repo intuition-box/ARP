@@ -1,6 +1,6 @@
 # 0214 — An x402 buyer writes its line with one signature, and ARP gives it an agent
 
-**Status:** Accepted
+**Status:** Accepted. Points 2 to 4 (the agent minted for a buyer) superseded by ADR `0215`, 2026-12-06: the line is about the buyer's own `caip10:` account, and nothing is minted.
 **Date:** 2026-12-06
 **Amends:** ADR `0094` §3 (the sponsoring service calls the MultiVault and nothing else), ADR `0159` point 6 (a wallet
 other than ARP's stands behind every level), `.claude/rules/security.md` (the signing table and the line request)

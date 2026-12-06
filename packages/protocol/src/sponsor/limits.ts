@@ -112,9 +112,6 @@ export type SponsorRecord = {
      * position of one sponsored line (ADR `0144`), whose subject is the agent. `publish` was a
      * delegation's publication; the route is on `future/hire-loop` since task 139, and the kind stays
      * so a ledger written before still reads and still counts against the daily budget.
-     * `buyer-agent` is an agent the service minted on its own registry and handed to a buyer who wrote an x402 line
-     * with none (task 163, ADR `0214`), whose subject is the buyer and whose key ends in the agent's id; its value is
-     * `0`, as the gas the service's own transactions burn is not counted.
      */
     kind:
         | "deposit"
@@ -125,8 +122,7 @@ export type SponsorRecord = {
         | "create"
         | "list-tool"
         | "line"
-        | "category"
-        | "buyer-agent";
+        | "category";
     subject: Address;
     /** The `value` the service sent for it, in wei. A publication's term fees are in it; the gas of the transaction is not. */
     value: bigint;
@@ -276,41 +272,12 @@ export function checkMintGasLimits(
     if (records.some((r) => r.kind === "mint-gas" && same(r.subject, address))) {
         return {ok: false, reason: "this address already received its mint gas"};
     }
-    if (limits.newAgentsPerDay !== null && newAgentsOn(records, now) >= limits.newAgentsPerDay) {
+    const day = utcDay(now);
+    const today = records.filter((r) => r.kind === "mint-gas" && utcDay(r.at) === day).length;
+    if (limits.newAgentsPerDay !== null && today >= limits.newAgentsPerDay) {
         return {ok: false, reason: `${limits.newAgentsPerDay} new agents a day, reached`};
     }
     return budget(records, limits.mintGas, now, limits) ?? {ok: true};
-}
-
-/**
- * Whether the service may mint one more agent for a buyer (task 163, ADR `0214`): once per address, ever, and inside
- * {@link SponsorLimits.newAgentsPerDay}, which counts these with the mint gas sent to new agents. A wallet the service
- * already gave an agent gets that one back from the ledger, never a second.
- */
-export function checkBuyerAgentLimits(
-    records: readonly SponsorRecord[],
-    params: {address: Address; now: number; limits: SponsorLimits},
-): LimitDecision {
-    const {address, now, limits} = params;
-    if (records.some((r) => r.kind === "buyer-agent" && same(r.subject, address))) {
-        return {ok: false, reason: "this address already received an agent"};
-    }
-    if (limits.newAgentsPerDay !== null && newAgentsOn(records, now) >= limits.newAgentsPerDay) {
-        return {ok: false, reason: `${limits.newAgentsPerDay} new agents a day, reached`};
-    }
-    return {ok: true};
-}
-
-/**
- * The addresses that became agents on `now`'s UTC day through this service: each one sent mint gas, or given an agent
- * as a buyer. Counted by address, as a buyer's agent leaves several rows (its mint, its id, its transfer).
- */
-function newAgentsOn(records: readonly SponsorRecord[], now: number): number {
-    const day = utcDay(now);
-    const subjects = records
-        .filter((r) => (r.kind === "mint-gas" || r.kind === "buyer-agent") && utcDay(r.at) === day)
-        .map((r) => r.subject.toLowerCase());
-    return new Set(subjects).size;
 }
 
 /** Whether one more sponsored line for `agent`, costing `value`, fits (ADR `0144`). */

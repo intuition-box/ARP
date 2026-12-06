@@ -26214,6 +26214,16 @@ async function signLineRequest(request, chainId, signer) {
 function isBuyerLineRequest(request) {
   return request.agentRegistry === "" && request.agentId === "";
 }
+function buyerSubjectLabel(network, payer) {
+  return `caip10:${network}:${getAddress(payer)}`;
+}
+function buyerOfSubjectLabel(label) {
+  const match = label === null ? null : BUYER_SUBJECT.exec(label);
+  if (match === null)
+    return null;
+  const payer = match[2];
+  return getAddress(payer) === payer ? { network: match[1], payer } : null;
+}
 function isRefusedLineRequest(request) {
   return request.reason === PAYMENT_REFUSED;
 }
@@ -26350,7 +26360,7 @@ async function verifyWith(signed, now, typedData) {
   const declared = getAddress(agent);
   return getAddress(recovered) === declared ? { status: "valid", address: declared } : { status: "mismatch", declared, recovered };
 }
-var LINE_REQUEST_TYPES, LINE_REQUEST_VERSION = "6", LINE_MAX_TTL_SECONDS = 3600, LINE_MAX_DOMAIN_LENGTH = 64, LINE_REQUEST_TYPES_V5, CAIP10, ADDRESS3, PRICE, isBytes32 = (value) => typeof value === "string" && isHex(value) && value.length === 66;
+var LINE_REQUEST_TYPES, LINE_REQUEST_VERSION = "6", LINE_MAX_TTL_SECONDS = 3600, LINE_MAX_DOMAIN_LENGTH = 64, LINE_REQUEST_TYPES_V5, BUYER_SUBJECT, CAIP10, ADDRESS3, PRICE, isBytes32 = (value) => typeof value === "string" && isHex(value) && value.length === 66;
 var init_line = __esm(() => {
   init__esm();
   init_usage_context();
@@ -26383,6 +26393,7 @@ var init_line = __esm(() => {
   LINE_REQUEST_TYPES_V5 = {
     LineRequest: LINE_REQUEST_TYPES.LineRequest.filter((field) => field.name !== "version" && field.name !== "evidence")
   };
+  BUYER_SUBJECT = /^caip10:(eip155:[0-9]{1,20}):(0x[0-9a-fA-F]{40})$/;
   CAIP10 = /^(eip155:[0-9]{1,20}):(0x[0-9a-fA-F]{40})$/;
   ADDRESS3 = /^0x[0-9a-fA-F]{40}$/;
   PRICE = /^[1-9][0-9]{0,77}$/;
@@ -26561,7 +26572,7 @@ async function buildX402Feed(config) {
       truncated = true;
     const writers = new Set([...payment.standing].filter((wallet) => !ours.has(wallet) && chain.every((level2) => level2.standing.has(wallet))));
     const signatureOnly = writers.size === 0;
-    if (signatureOnly && (config.signedRequests === undefined || config.agentKeys === undefined || verifiers === null)) {
+    if (signatureOnly && (config.signedRequests === undefined || verifiers === null)) {
       skip("no wallet stands behind every level");
       continue;
     }
@@ -26569,11 +26580,10 @@ async function buildX402Feed(config) {
     const reasons = (reasonsOn.get(key(outcome.termId)) ?? []).filter((reason) => reason.object.label !== null && isUsageReason2(reason.object.label) && [...backers].some((wallet) => reason.standing.has(wallet))).map((reason) => reason.object.label);
     let owner = null;
     let agentWallet = null;
-    let subjectOwner = null;
-    if (config.agentKeys !== undefined && uses.subject.atomId !== null) {
+    const account = signatureOnly ? buyerOfSubjectLabel(uses.subject.label) : null;
+    const subjectOwner = account !== null && account.network === ref.network ? account.payer : null;
+    if (config.agentKeys !== undefined && uses.subject.atomId !== null && !signatureOnly) {
       const keys = await config.agentKeys({ atomId: uses.subject.atomId, label: uses.subject.label });
-      if (keys !== null && signatureOnly)
-        subjectOwner = getAddress(keys.owner);
       if (keys !== null && writers.has(key(keys.owner))) {
         owner = getAddress(keys.owner);
         agentWallet = keys.agentWallet === null ? null : getAddress(keys.agentWallet);
@@ -33354,25 +33364,12 @@ function checkMintGasLimits(records, params) {
   if (records.some((r) => r.kind === "mint-gas" && same3(r.subject, address))) {
     return { ok: false, reason: "this address already received its mint gas" };
   }
-  if (limits.newAgentsPerDay !== null && newAgentsOn(records, now) >= limits.newAgentsPerDay) {
+  const day = utcDay(now);
+  const today = records.filter((r) => r.kind === "mint-gas" && utcDay(r.at) === day).length;
+  if (limits.newAgentsPerDay !== null && today >= limits.newAgentsPerDay) {
     return { ok: false, reason: `${limits.newAgentsPerDay} new agents a day, reached` };
   }
   return budget(records, limits.mintGas, now, limits) ?? { ok: true };
-}
-function checkBuyerAgentLimits(records, params) {
-  const { address, now, limits } = params;
-  if (records.some((r) => r.kind === "buyer-agent" && same3(r.subject, address))) {
-    return { ok: false, reason: "this address already received an agent" };
-  }
-  if (limits.newAgentsPerDay !== null && newAgentsOn(records, now) >= limits.newAgentsPerDay) {
-    return { ok: false, reason: `${limits.newAgentsPerDay} new agents a day, reached` };
-  }
-  return { ok: true };
-}
-function newAgentsOn(records, now) {
-  const day = utcDay(now);
-  const subjects = records.filter((r) => (r.kind === "mint-gas" || r.kind === "buyer-agent") && utcDay(r.at) === day).map((r) => r.subject.toLowerCase());
-  return new Set(subjects).size;
 }
 function checkLineLimits(records, params) {
   const { agent, value, now, limits } = params;
@@ -33847,7 +33844,6 @@ __export(exports_dist, {
   checkCreateLimits: () => checkCreateLimits,
   checkCategoryLimits: () => checkCategoryLimits,
   checkCategoryLabel: () => checkCategoryLabel,
-  checkBuyerAgentLimits: () => checkBuyerAgentLimits,
   chainIdOfNetwork: () => chainIdOfNetwork,
   categoryRequestTypedData: () => categoryRequestTypedData,
   canonicalizeRfc8785: () => canonicalizeRfc8785,
@@ -33855,6 +33851,8 @@ __export(exports_dist, {
   canonicalCaipThing: () => canonicalCaipThing,
   canonicalBytesRfc8785: () => canonicalBytesRfc8785,
   canonicalAgentThing: () => canonicalAgentThing,
+  buyerSubjectLabel: () => buyerSubjectLabel,
+  buyerOfSubjectLabel: () => buyerOfSubjectLabel,
   bundleMatchesReceipt: () => bundleMatchesReceipt,
   bundleManifest: () => bundleManifest,
   buildX402Feed: () => buildX402Feed,

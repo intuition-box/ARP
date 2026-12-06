@@ -4,6 +4,8 @@ import {describe, expect, it} from "vitest";
 
 import {
     isBuyerLineRequest,
+    buyerSubjectLabel,
+    buyerOfSubjectLabel,
     isRefusedLineRequest,
     lineRequestTypedData,
     lineTermsOf,
@@ -236,6 +238,16 @@ describe("a buyer's request, with no agent, still version 6 (task 163, ADR 0214)
         expect(await verifyLineRequest(signed, NOW)).toEqual({status: "valid", address: AGENT.address});
         expect(isBuyerLineRequest(signed.request)).toBe(true);
         expect(isBuyerLineRequest(request())).toBe(false);
+    });
+
+    it("is about the payer's account on the network it paid on, in one spelling (ADR 0215)", () => {
+        const lower = AGENT.address.toLowerCase();
+        const label = buyerSubjectLabel("eip155:8453", lower);
+        expect(label).toBe(`caip10:eip155:8453:${AGENT.address}`);
+        expect(buyerOfSubjectLabel(label)).toEqual({network: "eip155:8453", payer: AGENT.address});
+        for (const other of [`caip10:eip155:8453:${lower}`, `caip10:solana:x:${AGENT.address}`, "Agent 13579:9", null]) {
+            expect(buyerOfSubjectLabel(other)).toBeNull();
+        }
     });
 
     it("refuses half an agent reference, and a buyer's line with no payment", async () => {

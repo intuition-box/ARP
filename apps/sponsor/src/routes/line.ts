@@ -23,6 +23,8 @@ import {
   type PayeeCheck,
   assembleX402Feed,
   isBuyerLineRequest,
+  buyerSubjectLabel,
+  encodeCreateAtom,
   isRefusedLineRequest,
   refusedPlacement,
   refusedTermsOf,
@@ -33,9 +35,8 @@ import {
   type SignedLineRequest,
   type X402Terms,
 } from '@arp-protocol/core';
-import { getAddress, type Address, type Hex } from 'viem';
+import { getAddress, stringToHex, type Address, type Hex } from 'viem';
 import { SPONSOR_CHAIN_ID } from '../key-file.ts';
-import { buyerAgent, type BuyerAgent } from './buyer-agent.ts';
 import { chainUnreadable, json, REGISTRY, type Body, type SponsorContext } from './context.ts';
 
 /**
@@ -111,7 +112,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
   }
   const { request } = signed;
   const agent = verdict.address;
-  // Task 163, ADR `0214`: a buyer names no agent. It gets one once its payment has checked, below.
+  // Task 163, ADR `0214`, `0215`: a buyer names no agent. Its line is about its own account, once its payment checked.
   const isBuyer = isBuyerLineRequest(request);
 
   let subject: Hex | null = null;
@@ -136,7 +137,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       return json({ error: `agent ${request.agentId}: ${subjectRead.reason}` }, 409);
     }
     subject = subjectRead.atom;
-  } else if (options.buyers == null) {
+  } else if (options.buyers === false) {
     return json({ error: 'a line from a buyer with no agent is not configured on this service', rule: 'config' }, 503);
   }
   const categories = options.categories;
@@ -170,7 +171,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       );
     }
     const payers: Address[] = [agent];
-    // A buyer is its own payer: it has no agent yet, so no agentWallet (ADR `0214`).
+    // A buyer is its own payer: it names no agent, so no agentWallet (ADR `0214`, `0215`).
     if (!isBuyer) {
       try {
         const wallet = await owners.agentWalletOf(getAddress(REGISTRY.exec(request.agentRegistry)?.[2] ?? ''), BigInt(request.agentId));
@@ -226,21 +227,22 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     paid = { transfer: checked.transfer, paidAt, toolUrl };
   }
 
-  // ADR `0214`: the payment and its terms checked, so the buyer gets its agent, and the line is about it.
-  let given: BuyerAgent | null = null;
-  if (isBuyer) {
-    if (ledger.has('line', `line-payment:${request.payment}`)) {
-      return json({ error: 'this payment already backs a line', rule: 'payment' }, 409);
+  // ADR `0215`: the payment checked, so the line is about the payer's account on the network it paid on. Nothing is
+  // minted: the payer's signature is what stands behind the line, and its atom is created with the line, if missing.
+  let account: { label: string; atomId: Hex } | null = null;
+  if (isBuyer && payment !== null) {
+    if (agent === getAddress(wallet.address)) {
+      return json({ error: 'the sponsoring service writes no line of its own', rule: 'buyer' }, 403);
     }
-    // Every refusal the line can still meet below, asked before an agent is minted for it.
-    const early = await buyerPrecheck(ctx, request, agent);
-    if (early !== null) return early;
-    const answer = await buyerAgent(ctx, agent);
-    if (answer instanceof Response) return answer;
-    given = answer;
-    subject = answer.identityAtom;
+    const label = buyerSubjectLabel(payment.network, agent);
+    try {
+      account = { label, atomId: await reads.atomId(stringToHex(label)) };
+    } catch (error) {
+      return chainUnreadable(String(error instanceof Error ? error.message : error));
+    }
+    subject = account.atomId;
   }
-  if (subject === null) throw new Error('a line has a subject: the agent it names, or the one a buyer was given');
+  if (subject === null) throw new Error("a line has a subject: the agent it names, or a buyer's account");
   const lineSubject: Hex = subject;
   // Who holds the line's positions: the agent's holder, or, for a buyer, this service, as its signature stands behind it.
   const holder: Address = isBuyer ? getAddress(wallet.address) : agent;
@@ -290,6 +292,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     }
 
     let usesId: Hex;
+    let subjectCalls: { kind: 'create-atom'; chainId: number; to: Address; value: bigint; data: Hex; why: string }[] = [];
     let versioned: Awaited<ReturnType<typeof planVersionedUse>> | null = null;
     let object: Hex = request.tool;
     let plan;
@@ -316,6 +319,11 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       edgeExists = await reads.termExists(usesId);
       const [tripleCost, minDeposit] = await Promise.all([reads.tripleCost(), reads.minDeposit()]);
       cost = tripleCost + minDeposit;
+      if (account !== null && !(await reads.termExists(account.atomId))) {
+        const value = (await reads.atomCost()) + minDeposit;
+        const data = encodeCreateAtom(stringToHex(account.label), value);
+        subjectCalls = [{ kind: 'create-atom', chainId, to: multiVault, value, data, why: `the buyer's account ${account.label}` }];
+      }
       plan = await prepareUsageContext({
         usesTripleId: usesId,
         edgePlanned: !edgeExists,
@@ -351,17 +359,19 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       if ((await reads.sharesOf(holder, term, curve)) === 0n) missing.push(term);
     }
     const versionCalls = versioned?.calls ?? [];
-    if (edgeExists && versionCalls.length === 0 && plan.calls.length === 0 && missing.length === 0) {
+    if (edgeExists && subjectCalls.length === 0 && versionCalls.length === 0 && plan.calls.length === 0 && missing.length === 0) {
       return json({ termId: usesId, levels, created: false, transactions: [], ...versionAnswer(versioned) });
     }
 
     const value =
-      (versioned?.totalValue ?? 0n) + (edgeExists ? 0n : cost) + plan.totalValue + BigInt(missing.length) * limits.depositAmount;
+      subjectCalls.reduce((sum, call) => sum + call.value, 0n) +
+      (versioned?.totalValue ?? 0n) +
+      (edgeExists ? 0n : cost) + plan.totalValue + BigInt(missing.length) * limits.depositAmount;
     const fits = checkLineLimits(ledger.relevant(now()), { agent, value, now: now(), limits });
     if (!fits.ok) return json({ error: fits.reason, rule: 'limit' }, 429);
 
     // Whether the agent approved this service, learnt on a term that exists, before anything is spent. A buyer's
-    // positions are this service's own, which need no approval (ADR `0214`).
+    // positions are this service's own, which need no approval (ADR `0214`, `0215`).
     const probe = await planSponsoredDeposit({
       receiver: holder,
       termId: request.tool,
@@ -380,6 +390,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     }
 
     const calls = [
+      ...subjectCalls,
       ...versionCalls,
       ...(edgeExists
         ? []
@@ -434,47 +445,22 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     // ADR `0206`: a line this service paid for and verified goes into the feed it serves, when it created the payment
     // level itself. A level somebody created first is not this service's, and a rebuild from the chain leaves it out too.
     if (paid !== null && plan.paymentTripleId !== null && plan.paymentCallIndex !== null) {
-      const sent = transactions[versionCalls.length + (edgeExists ? 0 : 1) + plan.paymentCallIndex];
+      const sent = transactions[subjectCalls.length + versionCalls.length + (edgeExists ? 0 : 1) + plan.paymentCallIndex];
       if (sent !== undefined) await appendToFeed(ctx, signed, paid, agent, plan.paymentTripleId, sent, payee, isBuyer);
     } else if (paid !== null && ctx.options.lines?.feed != null) {
       (ctx.options.log ?? console.error)(`x402 feed: the line of ${signed.request.payment} is written, its payment level was not created here, so no record`);
     }
     if (refusedLevel !== null && refusedToolUrl !== null && plan.reasonCallIndex !== null) {
-      const sent = transactions[versionCalls.length + (edgeExists ? 0 : 1) + plan.reasonCallIndex];
+      const sent = transactions[subjectCalls.length + versionCalls.length + (edgeExists ? 0 : 1) + plan.reasonCallIndex];
       if (sent !== undefined) await appendRefusedToFeed(ctx, signed, refusedToolUrl, agent, refusedLevel, sent, payee);
     }
-    return json({ termId: usesId, levels, created: calls.length > 0, transactions, ...versionAnswer(versioned), ...buyerAnswer(given) });
+    return json({ termId: usesId, levels, created: calls.length > 0, transactions, ...versionAnswer(versioned), ...buyerAnswer(account) });
   });
 }
 
-/**
- * The refusals a buyer's line can still meet after its payment checked, asked before its agent is minted (ADR `0214`):
- * a tool with no atom or no document in the index yet, a domain that is not a category under tools, and the line caps.
- * The same checks run again under the lock; these only keep a refused request from minting anything.
- */
-async function buyerPrecheck(ctx: SponsorContext, request: SignedLineRequest['request'], agent: Address): Promise<Response | null> {
-  const { options, reads, ledger, limits, now } = ctx;
-  const lines = options.lines;
-  try {
-    if (!(await reads.termExists(request.tool))) {
-      return json({ error: 'the tool has no atom: list it first (POST /list-tool)', rule: 'tool' }, 422);
-    }
-    if (lines != null && (await lines.subject(request.tool)) === 'unseen') {
-      return json({ error: 'the index has no document for this tool yet', rule: 'tool', retry: true }, 422);
-    }
-    if (request.domain !== '' && options.categories != null && !(await options.categories.isCategory(request.domain))) {
-      return json({ error: `"${request.domain}" is not a category under tool`, rule: 'unknown_domain' }, 422);
-    }
-  } catch (error) {
-    return chainUnreadable(String(error instanceof Error ? error.message : error));
-  }
-  const fits = checkLineLimits(ledger.relevant(now()), { agent, value: 0n, now: now(), limits });
-  return fits.ok ? null : json({ error: fits.reason, rule: 'limit' }, 429);
-}
-
-/** A buyer's line names the agent it was given (ADR `0214`), so the buyer can sign with it later. */
-function buyerAnswer(given: BuyerAgent | null): object {
-  return given === null ? {} : { agent: { agentRegistry: given.agentRegistry, agentId: given.agentId } };
+/** A buyer's line names the account atom it is about (ADR `0215`). */
+function buyerAnswer(account: { label: string; atomId: Hex } | null): object {
+  return account === null ? {} : { subject: { atomId: account.atomId, label: account.label } };
 }
 
 /**
@@ -504,7 +490,7 @@ async function appendToFeed(
       transfer: paid.transfer,
       paidAt: paid.paidAt,
       // The signer: an agent's holder, which stands behind every level and whose agentWallet may have paid
-      // (`x402-feed.ts`), or a buyer, whose signed request stands behind the line (ADR `0214`).
+      // (`x402-feed.ts`), or a buyer, whose signed request stands behind the line (ADR `0214`, `0215`).
       writer: agent,
       lineId,
       writtenAt,

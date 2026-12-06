@@ -230,30 +230,40 @@ describe("the sponsoring service's feed and a rebuild from the chain (task 154, 
     });
 });
 
-describe("a buyer's line, backed by its signature (task 163, ADR 0214)", () => {
-    /** As `/line` writes a buyer's: every position the service's own, the line about the agent it gave the buyer. */
-    const buyerChain = (request: LineRequest) => chainLine(0, request).map((r) => ({...r, positions: [{account_id: getAddress(SPONSOR)}]}));
-    const heldBy = (owner: string) => ({agentKeys: async () => ({owner: getAddress(owner), agentWallet: null})});
+describe("a buyer's line, backed by its signature, about its account (task 163, ADR 0214, ADR 0215)", () => {
+    const ACCOUNT = `caip10:eip155:8453:${getAddress(AGENT.address)}`;
+    /** As `/line` writes a buyer's: every position the service's own, the line about the payer's account atom. */
+    const buyerChain = (request: LineRequest, subject: string = ACCOUNT) =>
+        chainLine(0, request).map((r) => ({
+            ...r,
+            positions: [{account_id: getAddress(SPONSOR)}],
+            ...(r.subject === null ? {} : {subject: {...r.subject, label: subject}}),
+        }));
     const buyer = (over: Partial<LineRequest> = {}) => signLineRequest(request({agentRegistry: "", agentId: "", ...over}), 13579, AGENT);
 
     it("gives the same record on both sides, backed_by signature, its writer the payer", async () => {
         const signed = await buyer();
         const record = await appended(signed, id(1) as Hex, "signature");
         const service = assembleX402Feed({records: [record], generatedAt: "2026-12-05T00:00:00.000Z", trace: TRACE, policy, signedRequestsFrom: "https://sponsor.arp.intuition.box/line-request", verifiedBy: [SPONSOR]});
-        const chain = await rebuilt(buyerChain(signed.request), signed, heldBy(AGENT.address));
+        const chain = await rebuilt(buyerChain(signed.request), signed);
         expect(chain.records).toEqual(service.records);
         expect(chain.by_endpoint).toEqual(service.by_endpoint);
         expect(record).toMatchObject({payer: AGENT.address, writer: AGENT.address, backed_by: "signature", signed_by_payer: true});
     });
 
-    it("leaves it out when the kept request names an agent, the line's agent is someone else's, or nothing can say whose it is", async () => {
-        const named = await signLineRequest(request(), 13579, AGENT);
+    it("leaves it out when the kept request names an agent, or the line is about anything but the payer's account on the network it paid on", async () => {
         const skipped = "no wallet stands behind every level";
-        expect((await rebuilt(buyerChain(named.request), named, heldBy(AGENT.address))).skipped.reasons).toEqual({[skipped]: 1});
+        const named = await signLineRequest(request(), 13579, AGENT);
+        expect((await rebuilt(buyerChain(named.request), named)).skipped.reasons).toEqual({[skipped]: 1});
         const signed = await buyer();
-        expect((await rebuilt(buyerChain(signed.request), signed, heldBy(STRANGER))).skipped.reasons).toEqual({[skipped]: 1});
-        expect((await rebuilt(buyerChain(signed.request), signed)).skipped.reasons).toEqual({[skipped]: 1});
-        expect((await rebuilt(buyerChain(signed.request), signed, {agentKeys: async () => null})).skipped.reasons).toEqual({[skipped]: 1});
+        for (const subject of [
+            `caip10:eip155:8453:${getAddress(STRANGER)}`,
+            `caip10:eip155:1:${getAddress(AGENT.address)}`,
+            `caip10:eip155:8453:${AGENT.address.toLowerCase()}`,
+            "Agent 13579:9",
+        ]) {
+            expect((await rebuilt(buyerChain(signed.request, subject), signed)).skipped.reasons, subject).toEqual({[skipped]: 1});
+        }
     });
 
     it("the service keeps no signature-backed record whose payer did not sign its words", async () => {

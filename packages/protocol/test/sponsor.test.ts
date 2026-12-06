@@ -32,7 +32,6 @@ import {
     checkCreateLimits,
     checkGasLimits,
     checkIdentityLimits,
-    checkBuyerAgentLimits,
     checkMintGasLimits,
     spentOnDay,
     sponsoredPositions,
@@ -680,24 +679,6 @@ describe("limits", () => {
                 limits: {...limits, mintGas: null},
             }).ok,
         ).toBe(false);
-    });
-
-    it("gives a buyer one agent, ever, and counts buyers by address with mint gas against newAgentsPerDay (ADR 0214)", () => {
-        const row = (subject: `0x${string}`, key: string, kind: SponsorRecord["kind"] = "buyer-agent"): SponsorRecord => ({kind, subject, value: 0n, at, key});
-        const other = (n: string) => `0x${n.repeat(40)}` as const;
-        expect(checkBuyerAgentLimits([], {address: AGENT.address, now: at, limits}).ok).toBe(true);
-        expect(checkBuyerAgentLimits([row(AGENT.address, "m")], {address: AGENT.address, now: at, limits})).toEqual({
-            ok: false,
-            reason: "this address already received an agent",
-        });
-        // One buyer's three rows are one new agent; with one mint gas beside it, the day holds two.
-        const one = [row(other("1"), "m"), row(other("1"), "a"), row(other("1"), "t")];
-        expect(checkBuyerAgentLimits(one, {address: AGENT.address, now: at, limits}).ok).toBe(true);
-        const two = [...one, row(other("2"), "g", "mint-gas")];
-        expect(checkBuyerAgentLimits(two, {address: AGENT.address, now: at, limits}).ok).toBe(false);
-        expect(checkMintGasLimits(two, {address: AGENT.address, now: at, limits}).ok).toBe(false);
-        expect(checkBuyerAgentLimits(two, {address: AGENT.address, now: at + DAY, limits}).ok).toBe(true);
-        expect(checkBuyerAgentLimits(two, {address: AGENT.address, now: at, limits: {...limits, newAgentsPerDay: null}}).ok).toBe(true);
     });
 
     it("counts identities by agent, so finishing a half-created one is not a new agent", () => {

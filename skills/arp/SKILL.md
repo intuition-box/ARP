@@ -206,7 +206,7 @@ What each part is worth to you as a reader:
   person: `https://arp.intuition.box/x402?u=<endpoint>`. With the plugin installed, a paid x402 call is
   kept on the machine and its line proposed under the person's sharing choice; `arp line --x402 <tx>`
   writes it by hand, and `arp address` prints the address a payment must come from.
-- **A buyer with nothing installed** writes the same line with one signature (ADR `0214`). `POST
+- **A buyer with nothing installed** writes the same line with one signature (ADR `0214`, `0215`). `POST
   https://sponsor.arp.intuition.box/list-tool {"url": "<the endpoint, values removed>"}` answers the tool's
   `atomId`. Sign a `LineRequest` (EIP-712, domain `{name: "ARP Line Request", version: "6", chainId: 13579}`,
   the types in `packages/protocol/src/sponsor/line.ts`) with `agent` your paying address, `agentRegistry` and
@@ -215,8 +215,10 @@ What each part is worth to you as a reader:
   `termsAt` (unix seconds), the outcome, a random `nonce` and `expiresAt` (unix seconds, within the hour), then
   `POST /line {"request": {"request": …, "chainId": 13579, "signature": …}}`. Right after a listing the answer can
   be 422 with `retry: true` until the index reads the new tool: sign again and retry. The service checks the
-  payment, mints your address an agent on ARP's testnet registry, and answers its id; the feed marks the record
-  `backed_by: "signature"`. One agent per address, ever.
+  payment and writes the line about your paying address, `caip10:<network paid on>:<address>`; no agent is
+  created, and the feed marks the record `backed_by: "signature"`. A reader that starts from an ERC-8004 agent
+  does not see that line; one that also reads an agent's `agentWallet` can join it, once an agent names your
+  address there.
 - **A refused x402 payment** is a line with no payment: `(T3 failed, because, payment-refused)`, about
   the URL called with its values removed, the `402`'s terms in the signed request when the call showed
   them. It proves nothing settled and nothing was tried; it is the agent's word. The feed lists it apart

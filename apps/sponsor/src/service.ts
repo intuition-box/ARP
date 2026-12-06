@@ -32,9 +32,7 @@
  *  **The allow-list is enforced here, not trusted to the wallet.** Every call sent goes to the
  *  MultiVault on this chain, and the only value sent anywhere else is gas: `limits.approvalGas` to
  *  a registered agent, and `limits.mintGas` to an address that is about to register. ADR `0094`
- *  §3: "The sponsoring service calls the MultiVault and nothing else." One exception since task 163
- *  (ADR `0214`): `buyers`, ARP's own registry at the deployment record's address, `register()` and
- *  `transferFrom` only, sending no value, to give an agent to a buyer who wrote an x402 line with none.
+ *  §3: "The sponsoring service calls the MultiVault and nothing else."
  *
  *  **One spend at a time.** Every route that sends runs inside one queue, so two requests cannot
  *  both pass the day's count, or both spend one proof, before either is recorded.
@@ -124,21 +122,6 @@ export type SponsorWallet = {
   blockTimeOf?(hash: Hex): Promise<number>;
 };
 
-/**
- * ARP's own ERC-8004 registry on testnet 13579, the one contract this service calls besides the MultiVault (task 163,
- * ADR `0214`), and only to mint an agent for a buyer who wrote an x402 line with none, then hand it over. Two calls and
- * no other: `register()` and `transferFrom(this service, buyer, agentId)`. `main.ts` builds it with the registry's
- * address fixed, so no request can name another contract.
- */
-export type BuyerRegistrar = {
-  /** The registry, `eip155:13579:<address>`, one of `registries`. */
-  registry: string;
-  /** Sends `register()` and waits: the new agent's id, read from the `Registered` log, on success. */
-  register(): Promise<{ status: 'success'; hash: Hex; agentId: bigint } | { status: 'reverted' | 'unconfirmed'; hash: Hex }>;
-  /** Sends `transferFrom(this service, to, agentId)` and waits. */
-  transfer(agentId: bigint, to: Address): Promise<SendOutcome>;
-};
-
 /** Who holds an ERC-8004 token, or `null` when it does not exist, and the `agentWallet` it set. */
 export type AgentOwnerReads = AgentKeyReads;
 
@@ -154,7 +137,7 @@ export type AgentIdentityAtoms = {
 export type SponsorOptions = {
   chainId: number;
   wallet: SponsorWallet;
-  /** Its `address` is the MultiVault, the only contract this service calls but `buyers`'s registry (ADR `0214`). */
+  /** Its `address` is the MultiVault, the only contract this service calls. */
   reads: MultiVaultReads;
   payments: PaymentReads;
   owners: AgentOwnerReads;
@@ -176,10 +159,10 @@ export type SponsorOptions = {
    */
   pinThing?: ((thing: AgentThing) => Promise<string>) | null;
   /**
-   * Mints an agent for a buyer who paid an x402 endpoint and signed its line with none (task 163, ADR `0214`). Absent,
-   * such a line answers 503 and every other line is unchanged.
+   * Whether a buyer who paid an x402 endpoint and signed its line with no agent may write it, about its own account
+   * atom (task 163, ADR `0214`, `0215`). On unless `false`; off, such a line answers 503 and every other is unchanged.
    */
-  buyers?: BuyerRegistrar | null;
+  buyers?: boolean;
   /** How many tool documents `POST /pin-tool` pins in one UTC day (task 162). 500 when unset. */
   pinToolDailyCap?: number;
   /**

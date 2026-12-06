@@ -15,6 +15,7 @@ import {BUYER_SIDE_REASONS, isUsageOutcome, isUsageReason, PAYMENT_REFUSED, type
 import {redactEndpointUrl} from "./endpoint-redaction.js";
 import {
     isBuyerLineRequest,
+    buyerOfSubjectLabel,
     isRefusedLineRequest,
     lineTermsOf,
     readArchivedLineRequest,
@@ -97,11 +98,12 @@ import type {PayeeSource, X402Terms} from "./x402-terms.js";
  * payment-refused)`, created by ARP's sponsoring service; one such level per agent, endpoint and domain, so a second
  * refusal by the same agent adds no record. Schema 7: a new list and a new count.
  *
- * **A buyer's line, backed by its signature** (task 163, ADR `0214`): a wallet that paid and holds no agent signs one
- * request; ARP's sponsoring service mints it an agent, writes the line and holds every level's position itself. No
- * wallet but ARP's stands behind such a line on chain, so it is kept only when the request the service kept for its
- * payment is a buyer's ({@link isBuyerLineRequest}), signed by the payer, about this payment and these words, and the
- * line is about the agent that payer holds. `backed_by` says which: `position` (the writer holds shares on every level)
+ * **A buyer's line, backed by its signature** (task 163, ADR `0214`, `0215`): a wallet that paid and holds no agent
+ * signs one request; ARP's sponsoring service writes the line about the wallet's own account atom,
+ * `caip10:<network paid on>:<payer>`, and holds every level's position itself. No wallet but ARP's stands behind such
+ * a line on chain, so it is kept only when the request the service kept for its payment is a buyer's
+ * ({@link isBuyerLineRequest}), signed by the payer, about this payment and these words, and the line is about that
+ * payer's account on the network it paid on ({@link buyerOfSubjectLabel}). `backed_by` says which: `position` (the writer holds shares on every level)
  * or `signature` (the payer's signed request, in `signed_request`, is all that stands behind it). An added field, and
  * `writer` is the payer in both cases, so the schema stays 7: the hook CLI 0.0.11 installed reads 5 to 7 only.
  */
@@ -528,7 +530,7 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         agentWallet: Address | null;
         /** No wallet but ARP's stands behind it: kept only as a buyer's signed line (task 163, ADR `0214`). */
         signatureOnly: boolean;
-        /** The holder of the agent the line is about, read only for a signature-only line. */
+        /** The payer a signature-only line is about, from its subject's CAIP-10 label (ADR `0215`). */
         subjectOwner: Address | null;
     };
     const candidates: Candidate[] = [];
@@ -582,7 +584,7 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         const writers = new Set([...payment.standing].filter((wallet) => !ours.has(wallet) && chain.every((level) => level.standing.has(wallet))));
         // ADR `0214`: a line ARP alone stands behind may be a buyer's, kept on its signed request in the second pass.
         const signatureOnly = writers.size === 0;
-        if (signatureOnly && (config.signedRequests === undefined || config.agentKeys === undefined || verifiers === null)) {
+        if (signatureOnly && (config.signedRequests === undefined || verifiers === null)) {
             skip("no wallet stands behind every level");
             continue;
         }
@@ -592,10 +594,11 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
             .map((reason) => reason.object.label as string); // checked by the filter
         let owner: Address | null = null;
         let agentWallet: Address | null = null;
-        let subjectOwner: Address | null = null;
-        if (config.agentKeys !== undefined && uses.subject.atomId !== null) {
+        // ADR `0215`: a buyer's line is about the payer's account on the network it paid on, and on nothing else.
+        const account = signatureOnly ? buyerOfSubjectLabel(uses.subject.label) : null;
+        const subjectOwner = account !== null && account.network === ref.network ? account.payer : null;
+        if (config.agentKeys !== undefined && uses.subject.atomId !== null && !signatureOnly) {
             const keys = await config.agentKeys({atomId: uses.subject.atomId, label: uses.subject.label});
-            if (keys !== null && signatureOnly) subjectOwner = getAddress(keys.owner);
             // An agent's wallet is the writer's only when the writer holds the agent.
             if (keys !== null && writers.has(key(keys.owner))) {
                 owner = getAddress(keys.owner);
@@ -638,7 +641,7 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
                 ? null
                 : await config.signedRequests.read(paymentAtomLabel({network: record.network, txHash: record.settlement_tx}));
         const kept = await signedRequestOf(stored);
-        // ADR `0214`: ARP alone stands behind it, so the buyer's own request must, signed by the holder of the line's agent.
+        // ADR `0214`, `0215`: ARP alone stands behind it, so the buyer's own request must, signed by the account the line is about.
         const buyer = candidate.signatureOnly && kept !== null && isBuyerLineRequest(kept.request) ? getAddress(kept.request.agent) : null;
         if (candidate.signatureOnly && (buyer === null || candidate.subjectOwner === null || buyer !== candidate.subjectOwner)) {
             skip("no wallet stands behind every level");

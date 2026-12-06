@@ -190,7 +190,7 @@ All of these, checked by the sponsoring service before it writes the line, and a
 - the exact URL, when the line names one, reduces to the tool's URL, before and after values are removed;
 - the line was written after the payment;
 - no other line whose payment also checks names the same payment;
-- a wallet other than ARP's own stands behind every level of the line, or, for a [buyer's line](#a-buyers-line), the payer's signed request does, and the line is about the agent the payer holds (`backed_by: "signature"`). A buyer that later gives that agent away drops out of the next rebuild.
+- a wallet other than ARP's own stands behind every level of the line, or, for a [buyer's line](#a-buyers-line), the payer's signed request does, and the line is about the payer's own account on the network it paid on (`backed_by: "signature"`).
 
 Anything else is left out and counted in `skipped`. If Base does not answer, the rebuild writes no file, so a record never disappears because of an outage.
 
@@ -329,14 +329,23 @@ curl -s https://testnet.intuition.sh/v1/graphql -H 'content-type: application/js
 ## A buyer's line
 
 A wallet that paid an x402 endpoint can write its line with nothing of ARP's installed and no agent of its own
-(task 163, ADR `0214`). It signs one message, the same `LineRequest` an agent signs, with `agentRegistry` and
+(task 163, ADR `0214`, `0215`). It signs one message, the same `LineRequest` an agent signs, with `agentRegistry` and
 `agentId` both empty, and sends it to `POST https://sponsor.arp.intuition.box/line`. The sponsoring service checks
 the payment on its own chain, the payer being the signer, and the terms against the endpoint's `402`, as for any x402
-line. Then it mints the wallet an agent on ARP's registry on Intuition testnet 13579, hands it over, and writes the
-line about that agent. The answer names the agent (`agent.agentId`), which the wallet holds from then on.
+line. Then it writes the line on Intuition testnet 13579 about the wallet's own account atom,
+`caip10:<network paid on>:<address, checksummed>`, creating that atom if it is missing. No agent is created. The
+answer names the atom (`subject.atomId`, `subject.label`).
 
 The service holds the line's positions, so no wallet but ARP's stands behind it on chain. The feed keeps it only when
 the request kept for its payment is a buyer's, recovers to the payer, names this payment and these words, and the
-line is about the agent that payer holds. Its record says `backed_by: "signature"`. A wallet gets one agent, ever: a
-second line comes back to the same one. A wallet that already holds an agent signs with it instead.
+line is about that payer's account on the network it paid on, in that one spelling. Its record says
+`backed_by: "signature"`. A wallet that holds an agent can sign with it instead, as any agent does.
+
+Such a line is not about an ERC-8004 identity, so a reader that follows Intuition's partner guide from an agent, to
+its atom through `same as`, to the lines about it, does not reach it. This feed is the reader that credits the buyer.
+The way to join it stays open, and needs no write. An ERC-8004 `agentWallet` is a bare address, so a reader that
+reads an agent's `agentWallet` builds `caip10:<network>:<that address, checksummed>` for each payment network it
+reads (Base is `eip155:8453`; a feed record's `network` names it) and finds the buyer's lines there. A reader that
+does not read `agentWallet` does not see them. A `caip10:` atom somebody else made for the same wallet in lower case
+is a different atom, and neither this feed nor that join reads it.
 

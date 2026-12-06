@@ -1,6 +1,6 @@
 # 0032 — A `uses` edge is a claim about the identity, not a record of the account
 
-**Status:** Accepted
+**Status:** Accepted. One exception since ADR `0215` (2026-12-06): a buyer's x402 line, written by the sponsoring service with no agent, is about the payer's `caip10:` account atom, on purpose and documented as invisible to a reader that starts from an ERC-8004 agent.
 **Date:** 2026-10-16
 **Triggered by:** `docs/tasks/19` step 1b. Measuring before building on the join revealed the join does
 not exist, and the user chose between the two options the measurement left open.

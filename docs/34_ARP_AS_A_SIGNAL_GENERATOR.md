@@ -367,7 +367,7 @@ ARP does not say whom to trust. It marks what it knows about the writers, so a r
 | `arp_test` | each skill line | The writer is one of ARP's wallets, or the agent is one of its test identities: `Agent 13579:<id>` with id 1 to 46 but 12, the user's own agent and shown since 2026-12-05 (ADR `0207`) (`apps/web/src/data/arp-test-identities.json`, 11 addresses, served as a page at `/test-identities`) |
 | Payers left out | `skipped.reasons` in the skill lines feed | An edge ARP's deployer or sponsoring service created says nothing by being created (ADR `0144`), so it is not a line: 38 such rows on 2026-12-04 |
 | `payer`, `writer`, `signed_by_payer` | each x402 record | Who paid, who wrote, and whether the payer signed the line's words |
-| `backed_by` | each x402 record | `position`, the writer's shares on every level; `signature`, a buyer's signed request alone, the positions being ARP's sponsoring service's (task 163, ADR `0214`) |
+| `backed_by` | each x402 record | `position`, the writer's shares on every level; `signature`, a buyer's signed request alone, the positions being ARP's sponsoring service's and the line about the buyer's `caip10:` account (task 163, ADR `0214`, `0215`) |
 | `"test": true` | the x402 test feed, as a whole | Every record in it is a rehearsal on a test network |
 
 **Positions.** When ARP's sponsoring service writes a line, it creates each level and opens the first
@@ -376,10 +376,11 @@ position is not support. ARP's pages leave it out since task 144: they count the
 held by anyone but the payers, `data/deployments/13579.json` `arp.deployer`
 (`0xE596096F4176b682E300d73963e7B04B383C1AA1`) and `arp.sponsor`
 (`0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9`) (`atom-standing.ts` `excludeHolders`, `agent-lines.ts`).
-A reader of the chain does the same. One exception since task 163 (ADR `0214`): a buyer's x402 line has no
+A reader of the chain does the same. One exception since task 163 (ADR `0214`, `0215`): a buyer's x402 line, about the payer's `caip10:` account atom and not an ERC-8004 agent, has no
 second position, the service's being the only one, so a reader that leaves the payers out reads nobody there; the x402
 feed attributes it to the buyer through the kept signed request (`backed_by: "signature"`), and is the only reader
-that does. Of query 1's 14 outcomes, 7 are held by a payer and one other
+that does. A reader that reads an agent's `agentWallet` can join such lines to that agent: it builds
+`caip10:<payment network>:<agentWallet, checksummed>` and reads the lines about that atom (ADR `0215`). Of query 1's 14 outcomes, 7 are held by a payer and one other
 wallet, and only the other one says anything; 3 are held by the deployer alone, all three dated
 2026-11-05, and read as nobody's; 4 are held by ARP's operator alone. Both payer
 addresses are also domain attestors: their position on a tree edge files a domain, their position on a

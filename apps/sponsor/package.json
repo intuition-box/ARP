@@ -2,7 +2,7 @@
   "name": "@arp/sponsor",
   "version": "0.0.1",
   "private": true,
-  "description": "ARP's sponsoring service, testnet 13579 only: a deposit paid by ARP and owned by the agent when the use is proven, the one-time gas for the agent's approve, an agent's identity, a tool listing, a category and a line. Holds ARP's treasury key; calls the MultiVault, and ARP's own registry only to give an x402 buyer an agent (ADR 0092, 0094, 0214).",
+  "description": "ARP's sponsoring service, testnet 13579 only: a deposit paid by ARP and owned by the agent when the use is proven, the one-time gas for the agent's approve, an agent's identity, a tool listing, a category and a line. Holds ARP's treasury key; calls the MultiVault and nothing else (ADR 0092, 0094).",
   "type": "module",
   "scripts": {
     "start": "bun run src/main.ts",
