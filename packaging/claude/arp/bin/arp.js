@@ -42566,10 +42566,16 @@ var init_share_ask = __esm(() => {
 });
 
 // ../mcp/src/tools.ts
-var READS, WRITES, AGENT_CHAIN_ID, AGENT_TOKEN_ID, REGISTRY, RECEIVER, TOOLS, DESKTOP_TOOLS, DESKTOP_TOOL_NAMES, PLUGIN_TOOL_NAMES, READ_TOOL_NAMES;
+var READS, PLANS_AND_PUBLISHES, WRITES, AGENT_CHAIN_ID, AGENT_TOKEN_ID, REGISTRY, RECEIVER, TOOLS, DESKTOP_TOOLS, DESKTOP_TOOL_NAMES, PLUGIN_TOOL_NAMES, READ_TOOL_NAMES;
 var init_tools = __esm(() => {
   READS = {
     readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true
+  };
+  PLANS_AND_PUBLISHES = {
+    readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
     openWorldHint: true
@@ -42745,7 +42751,7 @@ var init_tools = __esm(() => {
       name: "arp_declare_used",
       title: "Plan a declaration of tools used",
       description: "Plan the public declaration that your agent used a set of tools. Returns unsigned calls: ARP holds no " + "key and sends nothing, and you sign them with yours, in the order given. Use it after a task, for tools " + "you actually used; to declare from what the runtime hook logged rather than from memory, use " + "`arp_declare_session`, and to back a declaration already public, `arp_stake_on_used`. Each declaration " + "is attached to your ERC-8004 identity (check it with `arp_identity` first) and worded with the shared " + "`uses` term. Each costs a fee in TRUST that does NOT come back: check `total_value_wei` before signing, " + "or pass `budget_wei`. A new category answers `sign_category_first`; then use `arp_propose_category`. No API key.",
-      annotations: READS,
+      annotations: PLANS_AND_PUBLISHES,
       inputSchema: {
         type: "object",
         properties: {
@@ -42755,7 +42761,7 @@ var init_tools = __esm(() => {
           tools: {
             type: "array",
             items: { type: "string" },
-            description: 'Canonical tool URIs, e.g. ["https://mcp.example.org/mcp"]: a schema URI, an MCP endpoint or an ' + "`ipfs://` document. The tool's id derives from the URI, so nothing is pinned and no credential is needed."
+            description: 'Canonical tool URIs, e.g. ["https://mcp.example.org/mcp"]: a schema URI, an MCP endpoint or an ' + "`ipfs://` document. The tool's id derives from the URI and no credential is needed: ARP publishes a new " + "tool's document before answering, so its atom does not read as Unknown."
           },
           domain: {
             type: "string",
@@ -42823,7 +42829,7 @@ var init_tools = __esm(() => {
       name: "arp_declare_session",
       title: "Plan declarations from the session log",
       description: "Plan the declaration of what this session actually invoked, read from the runtime hook's log rather " + "than from memory. Returns unsigned calls: ARP holds no key and sends nothing. Use it at the end of a " + "session where the ARP hook ran; to declare tools you name yourself, use `arp_declare_used` instead. It " + "plans only invocations it can name exactly: a skill name several repositories carry is reported with " + "every candidate and gets no call. Where you fetched the tool through a server, it says whether a " + "receipt corroborates the access and who signed it. A receipt attests access, never use. Each call " + "costs a fee in TRUST, shown before you sign.",
-      annotations: READS,
+      annotations: PLANS_AND_PUBLISHES,
       inputSchema: {
         type: "object",
         properties: {

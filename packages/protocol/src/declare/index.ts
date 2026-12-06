@@ -9,10 +9,17 @@
  *     const subject = await resolveDeclarationSubject({agent: {chainId: 8453, tokenId: "1380"}});
  *     const reads = multiVaultReads({address: MULTI_VAULT, chainId: 1155, rpcUrl});
  *     const plan = await prepareDeclareUsed({subject, tools: [schemaUri], reads});
+ *     for (const tool of plan.tools) {
+ *         if (tool.atomSource === "derived-thing" && !tool.atomExists) {
+ *             const pinned = await pinToolDocument({sponsorUrl, url: tool.uri});
+ *             if (pinned.status !== "pinned" || pinned.uri !== tool.atomUri) throw new Error("not published");
+ *         }
+ *     }
  *     // plan.totalValue is what signing it will cost. Sign plan.calls in order, with your own key.
  *
- * No API key anywhere in that: a tool's atom derives from its URI (ADR `0008`) and the agent's
- * identity atom already exists for the mirrored cohort, so nothing is pinned.
+ * No API key anywhere in that: a tool's atom derives from its URI (ADR `0008`), and its document is
+ * published by ARP's sponsoring service before the atom is created, or the atom reads as `Unknown`
+ * (ADR `0213`). The agent's identity atom already exists for the mirrored cohort.
  */
 
 export {

@@ -63,9 +63,11 @@ describe("every served tool definition", () => {
         expect(endpoints.description).toContain("instead");
     });
 
-    it("marks a planner read-only, since it only returns unsigned calls, and a sponsored write as not", () => {
+    it("marks a declaration planner not read-only, since it publishes a new tool's document, and never destructive", () => {
         const byName = new Map(served({desktop: false, readOnly: false}).map((tool) => [tool.name, tool]));
-        expect(byName.get("arp_declare_used")?.annotations?.["readOnlyHint"]).toBe(true);
+        expect(byName.get("arp_declare_used")?.annotations?.["readOnlyHint"]).toBe(false);
+        expect(byName.get("arp_declare_used")?.annotations?.["destructiveHint"]).toBe(false);
+        expect(byName.get("arp_declare_used")?.annotations?.["idempotentHint"]).toBe(true);
         expect(byName.get("arp_declare_used")?.description).toContain("unsigned");
         expect(byName.get("arp_propose_category")?.annotations?.["readOnlyHint"]).toBe(false);
         const desktop = new Map(served({desktop: true, readOnly: true}).map((tool) => [tool.name, tool]));

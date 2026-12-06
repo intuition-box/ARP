@@ -63,6 +63,10 @@ four minutes.
 - The cap has no per-caller limit: anyone sending that many distinct tool URLs in a day exhausts it, and until UTC
   midnight every agent-facing path refuses a plan that creates a new tool atom. It fails closed, never open.
 
+- `arp_declare_used` and `arp_declare_session` lose `readOnlyHint: true`: they publish a document before answering.
+  They are marked `destructiveHint: false` and `idempotentHint: true`, so a client that auto-approves only reads asks
+  before the first one.
+
 **Neutral (worth knowing):**
 - Nothing on chain enforces this. An agent that derives the id and signs without ARP can still create an
   unreadable atom; the route repairs it afterwards.

@@ -16,12 +16,22 @@
  *  first, when to use it and which sibling to use instead, what it returns, its limits, and every
  *  parameter with where its value comes from. `annotations` carry what the MCP spec lets a client read
  *  without parsing prose (protocol 2025-06-18). A planner is `readOnlyHint: true` because the tool
- *  itself changes nothing: the calls it returns are signed elsewhere, by the caller.
+ *  itself changes nothing: the calls it returns are signed elsewhere, by the caller. The two declaration
+ *  planners are not: before answering they publish a new tool's document through ARP's sponsoring service
+ *  (task 162, ADR `0213`), an addition that changes nothing on chain and repeats harmlessly.
  */
 
 /** A read, or a planner that only returns unsigned calls: nothing changes, and it reads a public chain. */
 const READS = {
   readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+} as const;
+
+/** A planner that publishes a new tool's document first (task 162): adds, repeats harmlessly, never removes. */
+const PLANS_AND_PUBLISHES = {
+  readOnlyHint: false,
   destructiveHint: false,
   idempotentHint: true,
   openWorldHint: true,
@@ -289,7 +299,7 @@ export const TOOLS = [
       'is attached to your ERC-8004 identity (check it with `arp_identity` first) and worded with the shared ' +
       '`uses` term. Each costs a fee in TRUST that does NOT come back: check `total_value_wei` before signing, ' +
       'or pass `budget_wei`. A new category answers `sign_category_first`; then use `arp_propose_category`. No API key.',
-    annotations: READS,
+    annotations: PLANS_AND_PUBLISHES,
     inputSchema: {
       type: 'object',
       properties: {
@@ -301,7 +311,8 @@ export const TOOLS = [
           items: { type: 'string' },
           description:
             'Canonical tool URIs, e.g. ["https://mcp.example.org/mcp"]: a schema URI, an MCP endpoint or an ' +
-            '`ipfs://` document. The tool\'s id derives from the URI, so nothing is pinned and no credential is needed.',
+            '`ipfs://` document. The tool\'s id derives from the URI and no credential is needed: ARP publishes a new ' +
+            'tool\'s document before answering, so its atom does not read as Unknown.',
         },
         domain: {
           type: 'string',
@@ -404,7 +415,7 @@ export const TOOLS = [
       'every candidate and gets no call. Where you fetched the tool through a server, it says whether a ' +
       'receipt corroborates the access and who signed it. A receipt attests access, never use. Each call ' +
       'costs a fee in TRUST, shown before you sign.',
-    annotations: READS,
+    annotations: PLANS_AND_PUBLISHES,
     inputSchema: {
       type: 'object',
       properties: {
