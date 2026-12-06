@@ -5,7 +5,7 @@
 `.claude/learning/151-an-x402-line-without-installing-arp.md`.
 **Post-mortem:** `151`.
 **ADR:** `0214`; amended by `0215` (B2, below).
-**Amended 2026-12-06 (B2):** the user, « B2: yes », with a condition. Nothing is minted any more; the line is about the buyer's own `caip10:` account. See [the amendment](#amendment-b2-the-buyers-own-account).
+**Amended 2026-12-06 (B2):** complete on `task/163-b2-wallet-subject` (`39ce7bf0`, `1df53b2b`), `intuition-integrator` FAIL then fixed, `task-verifier` PASS (second round), post-mortem `152`. the user, « B2: yes », with a condition. Nothing is minted any more; the line is about the buyer's own `caip10:` account. See [the amendment](#amendment-b2-the-buyers-own-account).
 **Rules:** `code.md`, `security.md`, `portability.md`, `workflow.md`, `claims.md`.
 **Required skills:** `arp-contributing`, `intuition`.
 
