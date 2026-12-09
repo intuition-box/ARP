@@ -1,6 +1,6 @@
 # Task 166 — `arp_pulse` searches when Claude Desktop runs the server
 
-**Status:** in progress 2026-12-09 on `task/166-pulse-under-desktop`. Brief from Maxime, written 2026-12-08
+**Status:** code complete 2026-12-09 on `task/166-pulse-under-desktop` (`a21ee17a`), `task-verifier` PASS, post-mortem `.claude/learning/155-pulse-searches-in-claude-desktop.md`. **Open until Maxime's Windows run is recorded** (last item below). Brief from Maxime, written 2026-12-08
 (part A of a private brief; part B, outreach scans, is not in this repository).
 **ADR:** `0217` (amends `0201`).
 **Rules:** `code.md`, `security.md` (a package run beside an agent key), `claims.md`, `workflow.md`. Gates: `apps/mcp`
@@ -58,8 +58,8 @@ through `node "${CLAUDE_PLUGIN_ROOT}/bin/hook.js"`, and the Desktop extension ca
 
 ## Done when
 
-- [ ] Gates green.
-- [ ] `task-verifier` PASS.
+- [x] Gates green.
+- [x] `task-verifier` PASS.
 - [ ] **Maxime's run**: the `.mcpb` from this release installed in Claude Desktop on Windows, `arp_pulse` called with one
       query, the answer's `search` and first lines saved under `data/measurements/`. Two outcomes are possible and both
       are recorded: results (Desktop passes a `PATH` with Node on it), or `NO_NODE_RUNNER` (it does not, or none is

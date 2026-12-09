@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-09 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-206 decisions. Newest last. `choices/README.md` says when to write one.
+207 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -46,6 +46,7 @@ Read these before relying on them.
 - **0182** (Accepted (the user approved the design, 2026-11-10)) — Before you install answers the questions a person asks, in the content column
 - **0185** (Accepted (the decision). ~~Not built: the code waits for the user's return.~~ **Built by task 127, and amended by ADR `0192`** (2026-11-11): the version hangs from the skill, `(skill, version, sha256:<digest>)`, and the line uses that triple; it is not a level of the line, as item 1 below says.) — A skill's version is the digest of its directory, and a line will carry it
 - **0192** (Accepted. Amends ADR `0185` on where the version hangs; the digest stays `0185`'s.) — A line names what its subject is, which version was used, and what backs it
+- **0201** (Accepted. Amended by ADR `0217`, 2026-12-09: where the host refuses to start the bundled copy with its own runtime (Claude Desktop, `ERR_MCP_NODE_HOST_NOT_NODE`), it starts with a `node` found on `PATH`, or the search says to install Node.js 22.) — The search package is bundled in the release, and runs beside an agent key
 - **0214** (Accepted. Superseded in part by ADR `0215`, 2026-12-06: points 2 to 4 (the agent minted for a buyer) and point 7 (the call outside the MultiVault) are withdrawn, and point 5's subject condition is replaced: the line is about the buyer's own `caip10:` account, and nothing is minted.) — An x402 buyer writes its line with one signature, and ARP gives it an agent
 
 ## All
@@ -242,7 +243,7 @@ Read these before relying on them.
 | [0198](0198-coverage-ninety-gate.md) | 2026-11-11 | Accepted | A 90 % coverage gate in every workspace |
 | [0199](0199-prune-dev-and-keep-the-hire-loop-on-a-branch.md) | 2026-11-11 | Accepted | Prune what production does not need from `dev`; keep the hire loop on `future/hire-loop` |
 | [0200](0200-api-and-probe-run-on-coolify.md) | 2026-11-11 | Accepted | The API and the probe run as containers on Coolify, with SQLite, and their x402 parts off |
-| [0201](0201-the-search-package-is-bundled-and-runs-beside-the-key.md) | 2026-11-12 | Accepted | The search package is bundled in the release, and runs beside an agent key |
+| [0201](0201-the-search-package-is-bundled-and-runs-beside-the-key.md) | 2026-11-12 | Accepted. Amended by ADR `0217`, 2026-12-09: where the host refuses to start the bundled copy with its own runtime (Claude Desktop, `ERR_MCP_NODE_HOST_NOT_NODE`), it starts with a `node` found on `PATH`, or the search says to install Node.js 22. | The search package is bundled in the release, and runs beside an agent key |
 | [0202](0202-the-backlog-leaves-the-public-repository.md) | 2026-11-12 | Accepted | The backlog leaves the public repository |
 | [0203](0203-ask-to-share-at-the-first-install.md) | 2026-12-04 | Accepted | Ask whether to share at the first install or skill load, and tell the person where a line is public |
 | [0204](0204-what-the-hosted-services-count.md) | 2026-12-04 | Accepted | What the hosted services count, and what they never count |
@@ -258,3 +259,4 @@ Read these before relying on them.
 | [0214](0214-an-x402-buyer-writes-its-line-with-one-signature.md) | 2026-12-06 | Accepted. Superseded in part by ADR `0215`, 2026-12-06: points 2 to 4 (the agent minted for a buyer) and point 7 (the call outside the MultiVault) are withdrawn, and point 5's subject condition is replaced: the line is about the buyer's own `caip10:` account, and nothing is minted. | An x402 buyer writes its line with one signature, and ARP gives it an agent |
 | [0215](0215-a-buyers-line-is-about-its-own-account.md) | 2026-12-06 | Accepted | A buyer's line is about its own account, and nothing is minted for it |
 | [0216](0216-paycheck-grade-at-pay-time.md) | 2026-12-06 | Accepted | PayCheck's grade at pay time, a named third-party source beside ARP's counts |
+| [0217](0217-the-bundled-search-starts-with-node-on-path-where-the-host-refuses.md) | 2026-12-09 | Accepted | The bundled search starts with a `node` on `PATH` where the host refuses its own runtime |
