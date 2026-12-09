@@ -5,6 +5,11 @@
 
 ## 0.0.12 — not yet published
 
+- **`arp_pulse` searches in Claude Desktop again** (task 166, ADR `0217`). Desktop runs the extension's server in
+  a runtime of its own, which refused to start the bundled search (`ERR_MCP_NODE_HOST_NOT_NODE`), so every query
+  answered `unavailable`. The search now starts with a `node` found on `PATH` when the server's own runtime is
+  refused, and without one it says to install Node.js 22 instead of passing on the host's code.
+
 - **PayCheck's grade, before an x402 payment** (task 164, ADR `0216`). Beside ARP's sentence at pay time, the hook
   gives the agent Lumière PayCheck's grade of the endpoint, on its own line: grade, verdict, whether a paid test
   confirmed delivery, and PayCheck's page for it, where its signed per-test receipts are; after a `402`, whether the

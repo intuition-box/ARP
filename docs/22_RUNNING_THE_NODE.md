@@ -207,6 +207,9 @@ The hook, a separate program, reaches two of these too: GitHub before a skills i
 a release (the plugin, the Desktop extension, the npm package, after 0.0.6) runs the copy of `skills@1.7.6` it
 carries, `skills-cli.js` beside its entry, bundled with its dependencies when the release was built, so nothing
 is downloaded and npm is not reached (task 141, ADR `0201`); its licences are in `skills-cli.LICENSE.txt`.
+The server starts it with its own Node; where it cannot, as in Claude Desktop's built-in runtime, with the first
+`node` (`node.exe` on Windows) found in an absolute directory of `PATH` that is not a `node_modules/.bin`, and with none
+the search does not run and says to install Node.js 22 (task 166, ADR `0217`).
 Of the hosts that file names, its `find` reaches one, `skills.sh`, with telemetry off. From a checkout, it runs
 `npx --yes skills@1.7.6 find <query>` with a short fetch limit. Either way it runs from its private directory rather than your project, and without a project's `node_modules/.bin` on `PATH`: the pinned package executes on your machine, as your
 OS user, so it can read what that user can read. It gets four environment variables (`PATH`, `HOME` set to

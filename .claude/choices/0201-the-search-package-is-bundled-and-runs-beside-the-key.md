@@ -1,6 +1,6 @@
 # 0201 — The search package is bundled in the release, and runs beside an agent key
 
-**Status:** Accepted
+**Status:** Accepted. Amended by ADR `0217`, 2026-12-09: where the host refuses to start the bundled copy with its own runtime (Claude Desktop, `ERR_MCP_NODE_HOST_NOT_NODE`), it starts with a `node` found on `PATH`, or the search says to install Node.js 22.
 **Date:** 2026-11-12
 **Triggered by:** the user's Claude Desktop test, 2026-11-12, and his choice of option 1 of 3, task 141
 (`docs/tasks/141-the-search-package-is-bundled.md`)

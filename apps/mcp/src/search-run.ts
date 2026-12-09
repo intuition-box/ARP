@@ -59,6 +59,20 @@ type Failure = {
   stderr: string;
 };
 
+/**
+ * A search that did not run or did not answer, with its cause as the message. `spawnCode` is set only when the
+ * process could not be started at all (the `error` event), as when Claude Desktop's built-in runtime refuses to start
+ * a script with its own executable (`ERR_MCP_NODE_HOST_NOT_NODE`, task 166), so a caller can try another runner.
+ */
+export class SearchFailure extends Error {
+  constructor(
+    message: string,
+    readonly spawnCode?: string,
+  ) {
+    super(message);
+  }
+}
+
 /** Paths and URLs out, because this goes to the agent and from there anywhere. */
 export function withoutPaths(text: string): string {
   return redactUrls(text)
@@ -104,6 +118,7 @@ export function runSearch(
   return new Promise((resolve, reject) => {
     let why: Failure['why'] = null;
     let code: unknown = null;
+    let spawnCode: string | undefined;
     let stdout = '';
     let stderr = '';
     const child = spawn(invocation.file, invocation.args, {
@@ -129,7 +144,7 @@ export function runSearch(
       killGroup(child); // what `npx` started may outlive it, a clean exit included
       if (why === null && code === 0) resolve(stdout);
       else
-        reject(new Error(describeSearchFailure({ why, timeoutMs: limit.timeoutMs, code, stderr })));
+        reject(new SearchFailure(describeSearchFailure({ why, timeoutMs: limit.timeoutMs, code, stderr }), spawnCode));
     };
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk;
@@ -144,6 +159,7 @@ export function runSearch(
     });
     child.once('error', (error: NodeJS.ErrnoException) => {
       code = error.code;
+      spawnCode = typeof error.code === 'string' ? error.code : 'spawn';
       settle();
     });
     child.once('close', (exit) => {

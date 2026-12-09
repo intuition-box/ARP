@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, posix, win32 } from 'node:path';
 
 import {
   domainInText,
@@ -39,7 +39,7 @@ import { domainWords } from '../domain-words.js';
 import { loggable } from '../hosted.js';
 import { OUTSIDE_NOTE, skillOutside } from '../outside.js';
 import { readWindow } from '../pulse-window.js';
-import { openCall, runSearch, withoutPaths } from '../search-run.js';
+import { openCall, runSearch, SearchFailure, withoutPaths } from '../search-run.js';
 import { DESKTOP, DOMAIN_ROOT, GRAPHQL, IN_CONTEXT_OF, LINE_PAYERS, READ_ONLY } from '../config.js';
 import { searchDomainTree } from '../domain-tree.js';
 import { LINE_WORDS, lineWordIds } from '../line-words.js';
@@ -205,6 +205,67 @@ export function searchInvocation(
   };
 }
 
+/** Said when no runner could start the bundled search (task 166): what the person can do about it. */
+export const NO_NODE_RUNNER =
+  'this app runs ARP in a runtime that cannot start the search package, and no Node.js was found on PATH: install Node.js 22 or later and restart the app';
+
+/**
+ * A Node executable on `PATH`, found by looking, never through a shell: `node`, or `node.exe` on Windows. Only
+ * absolute directories, and never a `node_modules/.bin`, where a project could plant one.
+ */
+export function nodeOnPath(path: string | undefined, platform: NodeJS.Platform = process.platform): string | null {
+  if (path === undefined) return null;
+  const paths = platform === 'win32' ? win32 : posix;
+  const name = platform === 'win32' ? 'node.exe' : 'node';
+  for (const dir of path.split(paths.delimiter)) {
+    if (dir === '' || !paths.isAbsolute(dir) || /node_modules[\\/]\.bin[\\/]?$/.test(dir)) continue;
+    const file = paths.join(dir, name);
+    if (existsSync(file)) return file;
+  }
+  return null;
+}
+
+/**
+ * What may start the bundled search, in order (task 166). This server's own executable first, when it is Node: under
+ * Claude Code or a terminal it is. Claude Desktop runs an extension's server in a runtime of its own, an Electron
+ * process, and refuses to start a script with that executable (`ERR_MCP_NODE_HOST_NOT_NODE`, seen 2026-12-08), so
+ * there, or once that refusal was seen, only a `node` found on `PATH`. Empty when there is neither.
+ */
+export type SearchRunners = { execPath: string; ownRuns: boolean; node: string | null };
+
+export function searchRunners(params: SearchRunners): string[] {
+  const runners = params.ownRuns ? [params.execPath] : [];
+  if (params.node !== null && params.node !== params.execPath) runners.push(params.node);
+  return runners;
+}
+
+/**
+ * The bundled search, tried with each runner until one starts (task 166). Only a process that could not be started
+ * moves on to the next runner; one that started and failed, timed out or was cancelled is the answer. With no `node`
+ * on `PATH` to try, the cause is {@link NO_NODE_RUNNER}; a `node` that could not start either gives its own.
+ */
+export async function runBundledSearch(
+  invocation: { file: string; args: string[]; cwd: string; env: Record<string, string> },
+  given: SearchRunners,
+  run: (invocation: { file: string; args: string[]; cwd: string; env: Record<string, string> }) => Promise<string>,
+  refused: (runner: string) => void,
+): Promise<string> {
+  let last: unknown = null;
+  for (const file of searchRunners(given)) {
+    try {
+      return await run({ ...invocation, file });
+    } catch (error) {
+      if (!(error instanceof SearchFailure) || error.spawnCode === undefined) throw error;
+      refused(file);
+      last = error;
+    }
+  }
+  throw given.node !== null && given.node !== given.execPath && last !== null ? last : new SearchFailure(NO_NODE_RUNNER);
+}
+
+/** Set once this server's own executable was refused as a runner, so later searches go straight to `node`. */
+let ownRefused = false;
+
 /**
  * Off when the operator says so. In the modes that keep an agent key on this machine (ADR `0110`), only the
  * bundled copy runs: `npx` would resolve the package's dependencies when it starts, next to the key (ADR `0201`).
@@ -247,7 +308,21 @@ async function search(query: string, timeoutMs: number, stop: AbortSignal, first
   return searchGate.run(
     JSON.stringify([invocation.env['PATH'] ?? '', home, query.trim()]),
     (shared) =>
-      runSearch(invocation, { timeoutMs, stop: shared }).then(
+      (VENDORED === null
+        ? runSearch(invocation, { timeoutMs, stop: shared })
+        : runBundledSearch(
+            invocation,
+            {
+              execPath: process.execPath,
+              ownRuns: !ownRefused && process.versions['electron'] === undefined,
+              node: nodeOnPath(invocation.env['PATH']),
+            },
+            (each) => runSearch(each, { timeoutMs, stop: shared }),
+            (runner) => {
+              if (runner === process.execPath) ownRefused = true;
+            },
+          )
+      ).then(
         (output) => ({ output }),
         (error: unknown) => ({ error: withoutPaths(error instanceof Error ? (error.message.split('\n')[0] ?? 'failed') : String(error)) }),
       ),

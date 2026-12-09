@@ -48566,6 +48566,7 @@ function runSearch(invocation, limit) {
   return new Promise((resolve3, reject) => {
     let why = null;
     let code = null;
+    let spawnCode;
     let stdout = "";
     let stderr = "";
     const child = spawn(invocation.file, invocation.args, {
@@ -48593,7 +48594,7 @@ function runSearch(invocation, limit) {
       if (why === null && code === 0)
         resolve3(stdout);
       else
-        reject(new Error(describeSearchFailure({ why, timeoutMs: limit.timeoutMs, code, stderr })));
+        reject(new SearchFailure(describeSearchFailure({ why, timeoutMs: limit.timeoutMs, code, stderr }), spawnCode));
     };
     child.stdout.setEncoding("utf8").on("data", (chunk) => {
       stdout += chunk;
@@ -48607,6 +48608,7 @@ function runSearch(invocation, limit) {
     });
     child.once("error", (error) => {
       code = error.code;
+      spawnCode = typeof error.code === "string" ? error.code : "spawn";
       settle();
     });
     child.once("close", (exit) => {
@@ -48615,11 +48617,18 @@ function runSearch(invocation, limit) {
     });
   });
 }
-var open, openCalls, hooked = false, MAX_OUTPUT = 4000000, MAX_STDERR = 16000;
+var open, openCalls, hooked = false, MAX_OUTPUT = 4000000, MAX_STDERR = 16000, SearchFailure;
 var init_search_run = __esm(() => {
   init_node2();
   open = new Set;
   openCalls = new Set;
+  SearchFailure = class SearchFailure extends Error {
+    spawnCode;
+    constructor(message, spawnCode) {
+      super(message);
+      this.spawnCode = spawnCode;
+    }
+  };
 });
 
 // ../../data/catalogue/pulse-readings.json
@@ -48825,7 +48834,7 @@ var BUSY = "the server is running as many searches as it can; try again in a mom
 // ../mcp/src/handlers/pulse.ts
 import { chmodSync as chmodSync3, existsSync as existsSync8, mkdirSync as mkdirSync8, readFileSync as readFileSync10, realpathSync, rmSync as rmSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { delimiter, dirname as dirname5, join as join10 } from "node:path";
+import { delimiter, dirname as dirname5, join as join10, posix, win32 } from "node:path";
 function within(work, ms, stop) {
   return new Promise((resolve3, reject) => {
     const quit = () => reject(new Error("no answer in time"));
@@ -48905,6 +48914,40 @@ function searchInvocation(query, path, home, firstDownload = false, vendored = n
     env
   };
 }
+function nodeOnPath(path, platform = process.platform) {
+  if (path === undefined)
+    return null;
+  const paths = platform === "win32" ? win32 : posix;
+  const name = platform === "win32" ? "node.exe" : "node";
+  for (const dir of path.split(paths.delimiter)) {
+    if (dir === "" || !paths.isAbsolute(dir) || /node_modules[\\/]\.bin[\\/]?$/.test(dir))
+      continue;
+    const file = paths.join(dir, name);
+    if (existsSync8(file))
+      return file;
+  }
+  return null;
+}
+function searchRunners(params) {
+  const runners = params.ownRuns ? [params.execPath] : [];
+  if (params.node !== null && params.node !== params.execPath)
+    runners.push(params.node);
+  return runners;
+}
+async function runBundledSearch(invocation, given, run, refused2) {
+  let last = null;
+  for (const file of searchRunners(given)) {
+    try {
+      return await run({ ...invocation, file });
+    } catch (error) {
+      if (!(error instanceof SearchFailure) || error.spawnCode === undefined)
+        throw error;
+      refused2(file);
+      last = error;
+    }
+  }
+  throw given.node !== null && given.node !== given.execPath && last !== null ? last : new SearchFailure(NO_NODE_RUNNER);
+}
 function canSearch(env) {
   return env.setting !== "off" && (!env.holdsAgentKey || env.vendored === true);
 }
@@ -48928,7 +48971,14 @@ async function search(query, timeoutMs, stop, firstDownload = false) {
 `)[0] ?? "failed" : String(error)) };
   }
   const invocation = searchInvocation(query, process.env["PATH"], home, firstDownload, VENDORED);
-  return searchGate.run(JSON.stringify([invocation.env["PATH"] ?? "", home, query.trim()]), (shared2) => runSearch(invocation, { timeoutMs, stop: shared2 }).then((output) => ({ output }), (error) => ({ error: withoutPaths(error instanceof Error ? error.message.split(`
+  return searchGate.run(JSON.stringify([invocation.env["PATH"] ?? "", home, query.trim()]), (shared2) => (VENDORED === null ? runSearch(invocation, { timeoutMs, stop: shared2 }) : runBundledSearch(invocation, {
+    execPath: process.execPath,
+    ownRuns: !ownRefused && process.versions["electron"] === undefined,
+    node: nodeOnPath(invocation.env["PATH"])
+  }, (each) => runSearch(each, { timeoutMs, stop: shared2 }), (runner) => {
+    if (runner === process.execPath)
+      ownRefused = true;
+  })).then((output) => ({ output }), (error) => ({ error: withoutPaths(error instanceof Error ? error.message.split(`
 `)[0] ?? "failed" : String(error)) })), stop, timeoutMs);
 }
 function readConstraints(raw2) {
@@ -49353,7 +49403,7 @@ async function answer(id, args, budget2, cancelled) {
     ...await agentsWithin(domain)
   });
 }
-var DEFAULT_LIMIT3 = 5, MAX_LIMIT = 20, MAX_PHRASES = 4, SKILLS_CLI = "skills@1.7.6", PULSE_BUDGET, PROBE_MS = 3000, VENDORED, searchGate, CONTAINS_PER_LIST = 4, bounded2 = (words) => words.slice(0, 30).map((word) => word.slice(0, 80));
+var DEFAULT_LIMIT3 = 5, MAX_LIMIT = 20, MAX_PHRASES = 4, SKILLS_CLI = "skills@1.7.6", PULSE_BUDGET, PROBE_MS = 3000, VENDORED, NO_NODE_RUNNER = "this app runs ARP in a runtime that cannot start the search package, and no Node.js was found on PATH: install Node.js 22 or later and restart the app", ownRefused = false, searchGate, CONTAINS_PER_LIST = 4, bounded2 = (words) => words.slice(0, 30).map((word) => word.slice(0, 80));
 var init_pulse2 = __esm(() => {
   init_dist2();
   init_node2();
