@@ -222,7 +222,7 @@ describe("paycheckSentence", () => {
         expect(paycheckPage("https://a.example/x", "https://pc.example/")).toBe("https://pc.example/e?url=https%3A%2F%2Fa.example%2Fx");
         expect(JSON.parse(paycheckNoticeText("init", new Date("2026-12-06T00:00:00.000Z")))).toEqual({notice: "paycheck", via: "init", at: "2026-12-06T00:00:00.000Z"});
         expect(PAYCHECK_NOTICE).toBe(
-            "ARP now also shows PayCheck's grade before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to lumierepaycheck.org. Turn it off with ARP_PAYCHECK=off.",
+            "ARP now also shows grades from Lumière PayCheck (lumierepaycheck.org) before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to it. Turn it off with ARP_PAYCHECK=off.",
         );
     });
 });

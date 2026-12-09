@@ -661,7 +661,7 @@ describe('the sharing offer at install (task 88)', () => {
 describe("PayCheck's notice at install (task 164)", () => {
   const mark = () => join(home, '.arp', 'paycheck-notice.json');
   const NOTICE =
-    "ARP now also shows PayCheck's grade before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to lumierepaycheck.org. Turn it off with ARP_PAYCHECK=off.";
+    "ARP now also shows grades from Lumière PayCheck (lumierepaycheck.org) before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to it. Turn it off with ARP_PAYCHECK=off.";
 
   test('an install that puts the hook in place says it once and marks it, so the hook does not say it again', async () => {
     mkdirSync(join(home, '.claude'), { recursive: true });

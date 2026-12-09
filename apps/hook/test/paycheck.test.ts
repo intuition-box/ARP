@@ -218,7 +218,7 @@ describe('the notice', () => {
     try {
       const out = JSON.parse((await sessionStart({})) ?? '{}').hookSpecificOutput.additionalContext as string;
       expect(out).toContain(
-        "\"ARP now also shows PayCheck's grade before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to lumierepaycheck.org. Turn it off with ARP_PAYCHECK=off.\"",
+        "\"ARP now also shows grades from Lumière PayCheck (lumierepaycheck.org) before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to it. Turn it off with ARP_PAYCHECK=off.\"",
       );
       expect(JSON.parse(readFileSync(join(box.home, 'paycheck-notice.json'), 'utf8'))).toMatchObject({ notice: 'paycheck', via: 'session' });
       expect(await sessionStart({})).toBeNull();

@@ -52939,7 +52939,7 @@ function paycheckNoticeText(via, at) {
   return `${JSON.stringify({ notice: "paycheck", via, at: at.toISOString() })}
 `;
 }
-var PAYCHECK_NOTICE = "ARP now also shows PayCheck's grade before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to lumierepaycheck.org. Turn it off with ARP_PAYCHECK=off.", SILENT_VERDICTS, PAYCHECK_NOTICE_FILE = "paycheck-notice.json";
+var PAYCHECK_NOTICE = "ARP now also shows grades from Lumière PayCheck (lumierepaycheck.org) before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to it. Turn it off with ARP_PAYCHECK=off.", SILENT_VERDICTS, PAYCHECK_NOTICE_FILE = "paycheck-notice.json";
 var init_paycheck = __esm(() => {
   SILENT_VERDICTS = new Set(["insufficient_data", "free"]);
 });

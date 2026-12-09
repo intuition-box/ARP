@@ -29,9 +29,9 @@ export const PAYCHECK_PREFIX_LENGTH = 3;
 /** How far above the highest price PayCheck has seen still counts as that price, as its client's default. */
 export const PAYCHECK_PRICE_TOLERANCE = 0.02;
 
-/** The notice the person reads once, at install or at the first session after the update (the user's wording). */
+/** The notice the person reads once, at install or at the first session after the update (the user's wording, naming Lumière PayCheck at its request: task 165). */
 export const PAYCHECK_NOTICE =
-    "ARP now also shows PayCheck's grade before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to lumierepaycheck.org. Turn it off with ARP_PAYCHECK=off.";
+    "ARP now also shows grades from Lumière PayCheck (lumierepaycheck.org) before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to it. Turn it off with ARP_PAYCHECK=off.";
 
 export type PaycheckQuote = {network: string; payTo: string; amount: string};
 

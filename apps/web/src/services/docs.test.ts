@@ -30,4 +30,8 @@ describe("headingId", () => {
     it("drops an apostrophe rather than splitting on it", () => {
         expect(headingId("What ARP's server holds")).toBe("what-arps-server-holds");
     });
+
+    it("drops an accent rather than splitting on the letter", () => {
+        expect(headingId("Lumière PayCheck grades")).toBe("lumiere-paycheck-grades");
+    });
 });

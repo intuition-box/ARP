@@ -20,6 +20,8 @@ export async function fetchDoc(slug: string, fetcher: typeof fetch = fetch): Pro
 /** The `id` a heading gets, so a section can be linked to: lower case, words joined by dashes. */
 export function headingId(text: string): string {
     return text
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase()
         .replace(/['’]/g, "")
         .replace(/[^a-z0-9_\s-]/g, " ")

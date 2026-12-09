@@ -5709,7 +5709,7 @@ import { dirname as dirname4, join as join7 } from "node:path";
 var PAYCHECK_ORIGIN = "https://lumierepaycheck.org";
 var PAYCHECK_PREFIX_LENGTH = 3;
 var PAYCHECK_PRICE_TOLERANCE = 0.02;
-var PAYCHECK_NOTICE = "ARP now also shows PayCheck's grade before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to lumierepaycheck.org. Turn it off with ARP_PAYCHECK=off.";
+var PAYCHECK_NOTICE = "ARP now also shows grades from Lumière PayCheck (lumierepaycheck.org) before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to it. Turn it off with ARP_PAYCHECK=off.";
 var isRecord6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function paycheckCanonical(raw) {
   let url;
