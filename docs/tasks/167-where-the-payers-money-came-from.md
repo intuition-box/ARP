@@ -9,6 +9,10 @@ publicly), `portability.md`, `ui.md`, `workflow.md`. Gates: `packages/protocol`,
 lint, test, `check:tokens`), `check:scripts`, `test:scripts`, `apps/cli` (the bundle carries the core index).
 **Required skills:** `arp-contributing`.
 
+**Evidence ladder:** hire column (paid x402 calls), corroborated tier; it does not move ARP up. It shows, from observed
+`Transfer` logs on Base, whether the distinct wallets that tier counts share a funder, and `coverage` shows the whole
+live feed (1 endpoint, 1 payee, measured 2026-12-15) sits below the 3-wallet floor.
+
 ## Why
 
 1. ARP counts an outcome from 3 distinct wallets, never the amount (ADR `0143`). Distinct wallets are not distinct

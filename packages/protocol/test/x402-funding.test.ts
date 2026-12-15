@@ -123,7 +123,7 @@ describe("fundingSummary (task 167, ADR 0218)", () => {
         expect(funding.top_funders).toHaveLength(5);
     });
 
-    it("Alice's top-up: a later inflow from elsewhere does not change an earlier payment", () => {
+    it("the top-up case: a later inflow from elsewhere does not change an earlier payment", () => {
         const payer = at(0x10);
         const elsewhere = at(0x20);
         const transfers = new Map([

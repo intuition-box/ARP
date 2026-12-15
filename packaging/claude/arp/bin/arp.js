@@ -27138,7 +27138,10 @@ function isRail(destinations) {
 function majorityFunder(inflows) {
   const totals = new Map;
   for (const inflow of inflows) {
-    const entry = totals.get(lower(inflow.from)) ?? { address: getAddress(inflow.from), total: 0n };
+    const entry = totals.get(lower(inflow.from)) ?? {
+      address: getAddress(inflow.from),
+      total: 0n
+    };
     entry.total += inflow.value;
     totals.set(lower(inflow.from), entry);
   }
@@ -27206,7 +27209,12 @@ function fundingSummary(params) {
       payeeFunded += 1;
     if (rail)
       railFunded += 1;
-    const funder = funders.get(lower(majority)) ?? { address: majority, payers: 0, payee: isPayee, rail };
+    const funder = funders.get(lower(majority)) ?? {
+      address: majority,
+      payers: 0,
+      payee: isPayee,
+      rail
+    };
     funder.payers += 1;
     funders.set(lower(majority), funder);
   }
@@ -27262,7 +27270,12 @@ async function readFundingInputs(params) {
     const out = [];
     for (let low = fromBlock < 0n ? 0n : fromBlock;low <= toBlock; low += span) {
       const high = low + span - 1n < toBlock ? low + span - 1n : toBlock;
-      for (const transfer of await reads.getTransfers({ asset, ...filter, fromBlock: low, toBlock: high }))
+      for (const transfer of await reads.getTransfers({
+        asset,
+        ...filter,
+        fromBlock: low,
+        toBlock: high
+      }))
         out.push({ ...transfer, at: atOf(transfer.block) });
     }
     return out;
@@ -27321,7 +27334,13 @@ function x402FundingReads(rpcUrl) {
     getBlockNumber: () => client.getBlockNumber(),
     getTransactionReceipt: (args) => client.getTransactionReceipt(args),
     async getTransfers({ asset, from: from14, to, fromBlock, toBlock }) {
-      const logs = await client.getLogs({ address: asset, event, args: { ...from14 === undefined ? {} : { from: from14 }, ...to === undefined ? {} : { to } }, fromBlock, toBlock });
+      const logs = await client.getLogs({
+        address: asset,
+        event,
+        args: { ...from14 === undefined ? {} : { from: from14 }, ...to === undefined ? {} : { to } },
+        fromBlock,
+        toBlock
+      });
       return logs.map((log) => ({
         from: getAddress(log.args.from),
         to: getAddress(log.args.to),
@@ -27362,7 +27381,11 @@ async function readX402Funding(params) {
       span: params.span ?? FUNDING_LOGS_SPAN
     });
   } catch (error) {
-    return { byEndpoint: {}, byPayee: {}, unread: `${params.network} could not be read: ${String(error instanceof Error ? error.message : error).slice(0, 200)}` };
+    return {
+      byEndpoint: {},
+      byPayee: {},
+      unread: `${params.network} could not be read: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`
+    };
   }
   const group = (keyOf) => {
     const groups = new Map;
@@ -27373,7 +27396,11 @@ async function readX402Funding(params) {
       fundingOfGroup(inputs, new Set(records.map((record) => lower(record.settlement_tx))), [...new Set(records.map((record) => getAddress(record.pay_to)))])
     ]));
   };
-  return { byEndpoint: group((record) => record.endpoint_canonical), byPayee: group((record) => getAddress(record.pay_to)), unread: null };
+  return {
+    byEndpoint: group((record) => record.endpoint_canonical),
+    byPayee: group((record) => getAddress(record.pay_to)),
+    unread: null
+  };
 }
 var FUNDING_LOOKBACK_DAYS = 30, FUNDING_LOOKBACK_SECONDS, FUNDING_SYNC_SECONDS, RAIL_WINDOW_SECONDS, RAIL_MIN_DESTINATIONS = 50, TOP_FUNDERS = 5, FUNDING_BLOCK_SECONDS, lower = (address) => address.toLowerCase(), position = (a, b) => a.block === b.block ? a.logIndex - b.logIndex : a.block < b.block ? -1 : 1, atOrBefore = (a, b) => position(a, b) <= 0, TRANSFER_TOPIC2 = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", FUNDING_LOGS_RPC, FUNDING_LOGS_SPAN = 50000n;
 var init_x402_funding = __esm(() => {
@@ -27381,7 +27408,10 @@ var init_x402_funding = __esm(() => {
   FUNDING_LOOKBACK_SECONDS = FUNDING_LOOKBACK_DAYS * 24 * 60 * 60;
   FUNDING_SYNC_SECONDS = 60 * 60;
   RAIL_WINDOW_SECONDS = 60 * 60;
-  FUNDING_BLOCK_SECONDS = { "eip155:8453": 2, "eip155:84532": 2 };
+  FUNDING_BLOCK_SECONDS = {
+    "eip155:8453": 2,
+    "eip155:84532": 2
+  };
   FUNDING_LOGS_RPC = {
     "eip155:8453": "https://base-rpc.publicnode.com",
     "eip155:84532": "https://base-sepolia-rpc.publicnode.com"
