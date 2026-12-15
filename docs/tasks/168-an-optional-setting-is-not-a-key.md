@@ -1,6 +1,6 @@
 # Task 168 — a setting the code can do without is not shown as a key
 
-**Status:** code complete 2026-12-15 on `task/168-optional-key`; `task-verifier` not yet run. Written 2026-12-15 at
+**Status:** complete 2026-12-15 on `task/168-optional-key` (`210e48f0`, rebased on `dev` `af4d568c`); `ui-reviewer` and `task-verifier` PASS, post-mortem `.claude/learning/157-an-optional-setting-is-not-a-key.md`. Written 2026-12-15 at
 Maxime's request.
 **Evidence ladder:** skill column, declared tier: the check reads what a skill's own files declare, and this makes one
 of its readings say less than before where the files show less. It does not move ARP up the ladder; it keeps a
