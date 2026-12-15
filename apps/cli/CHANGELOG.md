@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
-## 0.0.12 — not yet published
+## 0.0.12 — published 2026-12-15
 
 - **A key the skill's code can do without is shown as optional** (task 168). Before an install, "Asks for" counted
   every setting named like a secret (`_TOKEN`, `_KEY`, …) as a key the skill asks for. When every place the
