@@ -50,6 +50,7 @@ prints it. To host it, with its own key, see `apps/web/DEPLOY.md`, "The sponsor"
 | `SPONSOR_DEPOSITS_PER_AGENT_PER_DAY` | a per-agent cap on deposits, off unless set |
 | `SPONSOR_NEW_AGENTS_PER_DAY` | a daily cap on new agents, off unless set |
 | `ARP_X402_FUNDING=off`      | stops reading where the x402 feed's payers got their money; on by default, at start, after each x402 line and every 6 h (ADR `0218`) |
+| `ARP_X402_LOGS_SPAN_<chain id>` | blocks per `eth_getLogs` call for that read, default 50,000, the most PublicNode accepts (ADR `0218`) |
 | `SPONSOR_BUYERS=off`        | refuses an x402 line from a buyer with no agent (503); on by default, about the buyer's account (ADR `0215`) |
 | `SPONSOR_ALLOWED_ORIGINS`   | extra origins allowed to call it from a browser |
 | `SPONSOR_ENDPOINT_CHECKS_PER_HOUR` | how many non-GitHub URLs `/list-tool` asks in an hour, default 60 |

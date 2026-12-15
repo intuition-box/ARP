@@ -153,9 +153,29 @@ for (const file of MODULES) {
 
 /** Hosts that are ARP's own. If any of these appear, the MCP server phones home and `docs/22` lies. */
 const OURS = ['arp', 'wieedze'];
-const phoneHome = [...hosts.keys()].filter((host) =>
-  OURS.some((ours) => host.toLowerCase().includes(ours)),
-);
+/**
+ * Our hosts named only in what the server ANSWERS, never in a request it makes. Each row is checked
+ * below: a fetch call site naming the host, or a literal outside the file and lines named here, puts
+ * it back among `oursAmongThem`. Named here rather than filtered by a rule, so a reader sees each one.
+ */
+const ANSWERED_NOT_FETCHED: readonly { host: string; file: string; lines: readonly number[]; why: string }[] = [
+  {
+    host: 'arp.intuition.box',
+    file: 'apps/mcp/src/server.ts',
+    lines: [276, 277, 278],
+    why: "the site, docs and install links in the JSON the server answers a plain GET / with (task 148); no request goes there",
+  },
+];
+const answeredOnly = (host: string): boolean => {
+  const row = ANSWERED_NOT_FETCHED.find((entry) => entry.host === host);
+  if (row === undefined) return false;
+  const sites = hosts.get(host) ?? [];
+  const fetched = fetches.some((site) => site.text.includes(host));
+  return !fetched && sites.every((site) => site.file === row.file && row.lines.includes(site.line));
+};
+const ourHosts = [...hosts.keys()].filter((host) => OURS.some((ours) => host.toLowerCase().includes(ours)));
+const phoneHome = ourHosts.filter((host) => !answeredOnly(host));
+const answered = ourHosts.filter(answeredOnly);
 
 const out = {
   measuredAt: new Date().toISOString(),
@@ -189,12 +209,14 @@ const out = {
     fetchCallSites: fetches.length,
     outboundFetchCallSites: fetches.filter((site) => site.kind === 'outbound').length,
     oursAmongThem: phoneHome.length,
+    oursInAnswersOnly: answered.length,
   },
   literalHosts: [...hosts.entries()]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([host, sites]) => ({ host, sites })),
   fetchCallSites: fetches,
   oursAmongThem: phoneHome,
+  oursInAnswersOnly: ANSWERED_NOT_FETCHED.filter((row) => answered.includes(row.host)),
 };
 
 console.log(`${out.counts.modules} modules the running MCP server reaches`);
@@ -202,7 +224,10 @@ console.log(`${out.counts.distinctLiteralHosts} distinct host literals`);
 console.log(
   `${out.counts.fetchCallSites} fetch call sites, ${out.counts.outboundFetchCallSites} of them outbound`,
 );
-console.log(`${out.counts.oursAmongThem} of the hosts are ours`);
+console.log(
+  `${out.counts.oursAmongThem} of the hosts are ours as a destination; ${out.counts.oursInAnswersOnly} of ours named only in what the server answers`,
+);
+for (const row of out.oursInAnswersOnly) console.log(`  ${row.host}: ${row.file}:${row.lines.join(',')}, ${row.why}`);
 console.log('');
 for (const row of out.literalHosts) {
   console.log(`  ${row.host}`);
