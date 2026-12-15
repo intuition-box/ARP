@@ -77,7 +77,7 @@ flowchart TD
 
 **Wallets, not lines.** Each wallet keeps its heaviest line per outcome, so writing more lines adds nothing. `worked` and `failed` are sums over distinct wallets.
 
-**The threshold.** Below 3 different wallets saying the same thing, a line is shown and adds nothing to the score. One false line does not move the order, and neither does one true line. A skill the search did not return enters the list only from 3 wallets too.
+**The threshold.** Below 3 different wallets saying the same thing, a line is shown and adds nothing to the score. One false line does not move the order, and neither does one true line. A skill the search did not return enters the list only from 3 wallets too. The threshold says there are too few wallets to move the order, not who to trust: one holder can own 3 wallets, and a figure above it is no more true.
 
 **The formula.**
 

@@ -12,6 +12,9 @@ import {getAddress, isAddress} from "viem";
  * And the refused attempts (task 158, ADR `0210`): the feed's `refused_records`, an agent's word that its x402 payment
  * was refused before it settled, backed by no payment, counted in `refused`.
  *
+ * And where the payers' money came from (task 167, ADR `0218`): each summary's `funding`, read by the feed from the
+ * paying chain one hop back, shown as figures and never as a verdict.
+ *
  * Read field by field: a record that is not the shape is dropped, never guessed.
  */
 export const X402_FEED_PATH = "/feeds/x402-outcomes.json";
@@ -64,6 +67,30 @@ export type X402EndpointRecord = {
     payeeCheckedAt: string | null;
 };
 
+/** One funder of the payers, as the feed names it (ADR `0218`). */
+export type X402FunderEntry = {address: string; payers: number; payee: boolean; rail: boolean};
+
+/** Where the payers' money came from (ADR `0218`): the feed's figures, renamed, nothing recomputed. */
+export type X402FundingFigures = {
+    network: string;
+    asset: string;
+    lookbackDays: number;
+    payers: number;
+    payersWithoutInflow: number;
+    funders: number;
+    payeeFundedPayers: number;
+    railFundedPayers: number;
+    /** 0 to 1, or `null` when nothing was paid. */
+    payeeFundedVolumeShare: number | null;
+    refunds: number;
+    fundedWithin60Min: number;
+    repeatedFundingAmounts: number;
+    topFunders: X402FunderEntry[];
+};
+
+/** The figures, or why the feed has none; `null` for a feed written before task 167. */
+export type X402FundingState = {figures: X402FundingFigures} | {unread: string} | null;
+
 export type X402EndpointView = {
     canonical: string;
     generatedAt: string;
@@ -77,6 +104,8 @@ export type X402EndpointView = {
     refused: X402RefusedEntry[];
     /** The latest payee check, its source and date, among the records that have one. */
     payeeCheck: {source: "probe" | "live"; at: string} | null;
+    /** Where the payers' money came from (ADR `0218`). */
+    funding: X402FundingState;
 };
 
 export type X402PayeeView = Omit<X402EndpointView, "canonical"> & {
@@ -235,6 +264,39 @@ function countsOf(summary: unknown): X402EndpointCounts | null {
         : null;
 }
 
+function funderOf(value: unknown): X402FunderEntry | null {
+    if (!isRecord(value) || text(value.address) === null) return null;
+    return {address: value.address as string, payers: count(value.payers), payee: value.payee === true, rail: value.rail === true}; // checked a string just above
+}
+
+/** A summary's `funding`, read field by field (ADR `0218`). */
+export function fundingOf(summary: unknown): X402FundingState {
+    if (!isRecord(summary) || !("funding" in summary)) return null;
+    const funding = summary.funding;
+    if (!isRecord(funding)) return {unread: text(summary.funding_unread) ?? "not read"};
+    const network = text(funding.network);
+    const asset = text(funding.asset);
+    if (network === null || asset === null) return {unread: "not read"};
+    const share = funding.payee_funded_volume_share;
+    return {
+        figures: {
+            network,
+            asset,
+            lookbackDays: count(funding.lookback_days),
+            payers: count(funding.payers),
+            payersWithoutInflow: count(funding.payers_without_inflow),
+            funders: count(funding.funders),
+            payeeFundedPayers: count(funding.payee_funded_payers),
+            railFundedPayers: count(funding.rail_funded_payers),
+            payeeFundedVolumeShare: typeof share === "number" && share >= 0 && share <= 1 ? share : null,
+            refunds: count(funding.refunds),
+            fundedWithin60Min: count(funding.funded_within_60_min),
+            repeatedFundingAmounts: count(funding.repeated_funding_amounts),
+            topFunders: Array.isArray(funding.top_funders) ? funding.top_funders.map(funderOf).flatMap((one) => (one === null ? [] : [one])) : [],
+        },
+    };
+}
+
 /** The records `keep` selects, latest payment first, and the latest payee check among them. */
 function recordsOf(feed: Feed, keep: (record: X402EndpointRecord) => boolean): Pick<X402EndpointView, "records" | "payeeCheck"> {
     const records = feed.records
@@ -264,6 +326,7 @@ export function x402EndpointView(body: unknown, canonical: string): X402Endpoint
         generatedAt: feed.generated_at,
         verifiedBy: verifiedOf(feed),
         counts: countsOf(feed.by_endpoint[canonical]),
+        funding: fundingOf(feed.by_endpoint[canonical]),
         ...recordsOf(feed, (record) => record.canonical === canonical),
         refused: refusedIn(feed, (entry) => entry.canonical === canonical),
     };
@@ -285,6 +348,7 @@ export function x402PayeeView(body: unknown, payee: string): X402PayeeView {
         generatedAt: feed.generated_at,
         verifiedBy: verifiedOf(feed),
         counts: countsOf(summary),
+        funding: fundingOf(summary),
         endpoints: listed.map((canonical) => ({canonical, counts: countsOf(feed.by_endpoint[canonical])})),
         ...recordsOf(feed, (record) => record.network === network && x402PayeeOf(record.payTo) === payee),
         // As `by_payee` counts them (ADR `0210`): a payee only a reading of the endpoint's 402 named.

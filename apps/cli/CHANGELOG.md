@@ -5,6 +5,12 @@
 
 ## 0.0.12 — not yet published
 
+- **The x402 outcomes feed says where the payers' money came from** (task 167, ADR `0218`). Each endpoint and payee
+  in the feed carries `funding`: how many payers the payee itself funded, the share of the paid volume that came
+  from its money, distinct funders beside distinct payers, refunds, and payers funded within the hour, read from
+  Base one hop back. And `coverage`: how many endpoints and payees have too few wallets to move the order. Display
+  only; the feed's schema stays 7, so nothing `arp` reads or shows at pay time changes.
+
 - **`arp_pulse` searches in Claude Desktop again** (task 166, ADR `0217`). Desktop runs the extension's server in
   a runtime of its own, which refused to start the bundled search (`ERR_MCP_NODE_HOST_NOT_NODE`), so every query
   answered `unavailable`. The search now starts with a `node` found on `PATH` when the server's own runtime is

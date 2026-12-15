@@ -1,6 +1,6 @@
 # Post-mortem index
 
-**Generated** 2026-12-09 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-15 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
 159 entries, one per completed task. Written by `task-verifier` on a pass.
 

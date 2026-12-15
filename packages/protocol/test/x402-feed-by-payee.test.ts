@@ -54,8 +54,8 @@ describe("by_payee (task 156, ADR 0208)", () => {
         ];
         const byPayee = x402PayeeSummaries(records, X402_PAYEE_NETWORK);
         expect(Object.keys(byPayee)).toEqual([PAYEE, OTHER_PAYEE]);
-        expect(byPayee[PAYEE]).toEqual({records: 4, worked: 2, failed: 1, no_delivery: 1, buyer_side: 1, payers: 2, unchecked: 1, refused: 0, endpoints: [A, B]});
-        expect(byPayee[OTHER_PAYEE]).toEqual({records: 1, worked: 1, failed: 0, no_delivery: 0, buyer_side: 0, payers: 1, unchecked: 0, refused: 0, endpoints: [A]});
+        expect(byPayee[PAYEE]).toEqual({records: 4, worked: 2, failed: 1, no_delivery: 1, buyer_side: 1, payers: 2, unchecked: 1, refused: 0, funding: null, funding_unread: "not read by this build", endpoints: [A, B]});
+        expect(byPayee[OTHER_PAYEE]).toEqual({records: 1, worked: 1, failed: 0, no_delivery: 0, buyer_side: 0, payers: 1, unchecked: 0, refused: 0, funding: null, funding_unread: "not read by this build", endpoints: [A]});
         // The two aggregates add up to the same totals.
         const total = (summaries: Record<string, {records: number; unchecked: number}>) =>
             Object.values(summaries).reduce((sum, s) => sum + s.records + s.unchecked, 0);

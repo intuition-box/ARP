@@ -26399,6 +26399,92 @@ var init_line = __esm(() => {
   PRICE = /^[1-9][0-9]{0,77}$/;
 });
 
+// ../../packages/protocol/dist/pulse-score.js
+function priorFromRank(rank, total) {
+  if (rank === null)
+    return PRIOR_BOTTOM;
+  if (total <= 1)
+    return PRIOR_TOP;
+  return Math.max(PRIOR_BOTTOM, PRIOR_TOP - (PRIOR_TOP - PRIOR_BOTTOM) * rank / (total - 1));
+}
+function lineWeight(line, context, weights = SIGNAL_WEIGHTS) {
+  const exact = context.domain === null || line.domain === context.domain;
+  const near2 = !exact && line.domain !== null && context.near.has(line.domain);
+  if (!exact && !near2)
+    return 0;
+  if (line.outcome === "failed" && line.reasons.length > 0) {
+    const applies = line.reasons.some((reason) => {
+      if (BUYER_SIDE_REASONS.has(reason) || reason === PAYMENT_REFUSED)
+        return false;
+      if (reason === "not-the-right-tool")
+        return exact;
+      const need = NEEDS[reason];
+      return need === undefined || !context.canProvide.has(need);
+    });
+    if (!applies)
+      return 0;
+  }
+  return (exact ? 1 : weights.near) * (line.proven === true ? weights.proven : 1);
+}
+function signalOf(usage, context) {
+  const best = { worked: new Map, failed: new Map };
+  const excused = new Set;
+  for (const row of usage?.declarations ?? []) {
+    const wallet = row.writer.toLowerCase();
+    for (const line of row.lines) {
+      const weight = lineWeight(line, context);
+      if (line.outcome === "failed" && weight === 0 && lineWeight({ ...line, reasons: [] }, context) > 0)
+        excused.add(wallet);
+      if (weight > (best[line.outcome].get(wallet) ?? 0))
+        best[line.outcome].set(wallet, weight);
+    }
+  }
+  const failuresThatDoNotApply = [...excused].filter((wallet) => !best.failed.has(wallet)).length;
+  const sum = (map) => map.size < WALLETS_TO_MOVE ? 0 : [...map.values()].reduce((total, weight) => total + weight, 0);
+  const heard = (map) => map.size < WALLETS_TO_MOVE ? map.size : 0;
+  return {
+    worked: sum(best.worked),
+    failed: sum(best.failed),
+    failuresThatDoNotApply,
+    heard: { worked: heard(best.worked), failed: heard(best.failed) }
+  };
+}
+function entersList(usage, context) {
+  const { worked, failed } = signalOf(usage, context);
+  return worked > 0 || failed > 0;
+}
+function unconfirmedNote(heard) {
+  const said = (count, word) => count === 0 ? null : `${count} wallet${count === 1 ? "" : "s"} said ${word}`;
+  const parts = [said(heard.failed, "failed"), said(heard.worked, "worked")].filter((part) => part !== null);
+  if (parts.length === 0)
+    return null;
+  return `${parts.join(" and ")}: not confirmed, below ${WALLETS_TO_MOVE} wallets. Check it in the skill's file.`;
+}
+function scoreFrom(prior, worked, failed) {
+  return (prior + worked) / (1 + worked + failed);
+}
+function scoreSkill(input) {
+  const prior = priorFromRank(input.rank, input.total);
+  return {
+    score: scoreFrom(prior, input.worked, input.failed),
+    prior,
+    worked: input.worked,
+    failed: input.failed,
+    version: SCORE_VERSION
+  };
+}
+var SCORE_VERSION = "pulse-score-5", PRIOR_TOP = 0.8, PRIOR_BOTTOM = 0.2, WALLETS_TO_MOVE = 3, NEEDS, SIGNAL_WEIGHTS;
+var init_pulse_score = __esm(() => {
+  init_usage_context();
+  init_usage_words();
+  NEEDS = {
+    "missing-key": "key",
+    "missing-program": "program",
+    "missing-file": "file"
+  };
+  SIGNAL_WEIGHTS = { near: 0.5, proven: 1 };
+});
+
 // ../../packages/protocol/dist/x402-feed.js
 function buyerSide(record) {
   if (record.outcome !== "failed" || record.reason === null || record.reason === "")
@@ -26694,7 +26780,8 @@ async function buildX402Feed(config) {
     truncated,
     signedRequestsFrom: config.signedRequests?.source ?? null,
     verifiedBy: config.verifiers ?? null,
-    ...config.payeeNetwork === undefined ? {} : { payeeNetwork: config.payeeNetwork }
+    ...config.payeeNetwork === undefined ? {} : { payeeNetwork: config.payeeNetwork },
+    ...config.funding === undefined ? {} : { funding: await config.funding(records) }
   });
 }
 async function refusedFromChain(config, refusedReason, shared) {
@@ -26904,11 +26991,39 @@ function x402PayeeSummaries(records, network, refused = []) {
   const groups = summariesBy(records.filter((record) => record.network === network), (record) => getAddress(record.pay_to), refused.filter((record) => record.network === network && record.pay_to !== null && record.payee_check !== "unchecked"), (record) => getAddress(record.pay_to));
   return Object.fromEntries([...groups].map(([payee, { summary, endpoints }]) => [payee, { ...summary, endpoints: [...endpoints].sort() }]));
 }
+function movesTheOrder(records) {
+  const wallets = { worked: new Set, failed: new Set };
+  for (const record of records) {
+    if (record.payee_check === "unchecked" || buyerSide(record))
+      continue;
+    wallets[record.outcome].add(key(record.payer));
+  }
+  return wallets.worked.size >= WALLETS_TO_MOVE || wallets.failed.size >= WALLETS_TO_MOVE;
+}
+function x402Coverage(records, network, endpoints, payees) {
+  const tooFew = (keys, keyOf) => keys.filter((at) => !movesTheOrder(records.filter((record) => keyOf(record) === at))).length;
+  return {
+    wallets_to_move: WALLETS_TO_MOVE,
+    endpoints: endpoints.length,
+    endpoints_too_few_wallets: tooFew(endpoints, (record) => record.endpoint_canonical),
+    payees: payees.length,
+    payees_too_few_wallets: tooFew(payees, (record) => record.network === network ? getAddress(record.pay_to) : null)
+  };
+}
+function withFunding(summary, funding, read, network) {
+  if (read === null)
+    return summary;
+  if (read.unread !== null)
+    return { ...summary, funding: null, funding_unread: read.unread };
+  if (funding !== undefined)
+    return { ...summary, funding, funding_unread: null };
+  return { ...summary, funding: null, funding_unread: read.missing ?? `no payment on ${network} whose payee a reading named` };
+}
 function summariesBy(records, keyOf, refused, refusedKeyOf) {
   const groups = new Map;
   const groupAt = (at) => {
     const group = groups.get(at) ?? {
-      summary: { records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 0 },
+      summary: { records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 0, funding: null, funding_unread: FUNDING_NOT_READ },
       endpoints: new Set,
       payers: new Set
     };
@@ -26946,6 +27061,9 @@ function assembleX402Feed(params) {
   const refused = [...params.refused ?? []].sort(byWritten);
   const network = params.payeeNetwork ?? X402_PAYEE_NETWORK;
   const skipped = params.skipped ?? {};
+  const byEndpoint = x402EndpointSummaries(records, refused);
+  const byPayee = x402PayeeSummaries(records, network, refused);
+  const read = params.funding ?? null;
   return {
     schema: X402_FEED_SCHEMA,
     generated_at: params.generatedAt,
@@ -26954,9 +27072,10 @@ function assembleX402Feed(params) {
     note: X402_FEED_NOTE,
     records,
     refused_records: refused,
-    by_endpoint: x402EndpointSummaries(records, refused),
+    by_endpoint: Object.fromEntries(Object.entries(byEndpoint).map(([at, summary]) => [at, withFunding(summary, read?.byEndpoint[at], read, network)])),
     by_payee_network: network,
-    by_payee: x402PayeeSummaries(records, network, refused),
+    by_payee: Object.fromEntries(Object.entries(byPayee).map(([at, summary]) => [at, withFunding(summary, read?.byPayee[at], read, network)])),
+    coverage: x402Coverage(records, network, Object.keys(byEndpoint), Object.keys(byPayee)),
     skipped: {
       count: Object.values(skipped).reduce((sum, n) => sum + n, 0),
       reasons: Object.fromEntries(Object.entries(skipped).sort(([a], [b]) => a.localeCompare(b)))
@@ -26998,7 +27117,7 @@ async function x402RecordOfSponsoredLine(params) {
     return { skip: "a buyer's line whose payer did not sign it" };
   return record;
 }
-var X402_FEED_SCHEMA = "arp.x402-outcomes/7", X402_PAYEE_NETWORK = "eip155:8453", X402_FEED_NOTE, NESTED_CAP = 100, key = (id) => id.toLowerCase(), rowsOf2 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
+var X402_FEED_SCHEMA = "arp.x402-outcomes/7", X402_PAYEE_NETWORK = "eip155:8453", X402_FEED_NOTE, NESTED_CAP = 100, key = (id) => id.toLowerCase(), rowsOf2 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [], FUNDING_NOT_READ = "not read by this build";
 var init_x402_feed2 = __esm(() => {
   init_dist();
   init__esm();
@@ -27006,9 +27125,267 @@ var init_x402_feed2 = __esm(() => {
   init_usage_context();
   init_endpoint_redaction();
   init_line();
+  init_pulse_score();
   init_probe();
   init_x402_payment();
-  X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.";
+  X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218).";
+});
+
+// ../../packages/protocol/dist/x402-funding.js
+function isRail(destinations) {
+  return destinations >= RAIL_MIN_DESTINATIONS;
+}
+function majorityFunder(inflows) {
+  const totals = new Map;
+  for (const inflow of inflows) {
+    const entry = totals.get(lower(inflow.from)) ?? { address: getAddress(inflow.from), total: 0n };
+    entry.total += inflow.value;
+    totals.set(lower(inflow.from), entry);
+  }
+  let best = null;
+  for (const entry of totals.values()) {
+    if (best === null || entry.total > best.total || entry.total === best.total && lower(entry.address) < lower(best.address))
+      best = entry;
+  }
+  return best?.address ?? null;
+}
+function fundingSummary(params) {
+  const payees = new Set(params.payees.map(lower));
+  const settlements = new Set(params.payments.map((payment) => lower(payment.tx)));
+  const byPayer = new Map;
+  for (const payment of params.payments) {
+    const list = byPayer.get(lower(payment.payer)) ?? [];
+    list.push(payment);
+    byPayer.set(lower(payment.payer), list);
+  }
+  const funders = new Map;
+  const fundingValues = new Map;
+  const fundingOf = [];
+  let volume = 0n;
+  let payeeVolume = 0n;
+  let volumeWithoutInflow = 0n;
+  let withoutInflow = 0;
+  let payeeFunded = 0;
+  let railFunded = 0;
+  let refunds = 0;
+  let synchronous = 0;
+  for (const [payer, unsorted] of byPayer) {
+    const payments = [...unsorted].sort(position);
+    const first = payments[0];
+    const start = first.at - FUNDING_LOOKBACK_SECONDS;
+    const { inflows: allIn = [], outflows = [] } = params.transfers.get(payer) ?? {};
+    const inflows = allIn.filter((inflow) => inflow.at >= start && lower(inflow.from) !== payer).sort(position);
+    for (const payment of payments) {
+      volume += payment.amount;
+      const upTo = inflows.filter((inflow) => atOrBefore(inflow, payment));
+      const total = upTo.reduce((sum, inflow) => sum + inflow.value, 0n);
+      if (total === 0n) {
+        volumeWithoutInflow += payment.amount;
+        continue;
+      }
+      const fromPayee = upTo.filter((inflow) => payees.has(lower(inflow.from))).reduce((sum, inflow) => sum + inflow.value, 0n);
+      payeeVolume += payment.amount * fromPayee / total;
+    }
+    const beforeFirst = inflows.filter((inflow) => atOrBefore(inflow, first));
+    const funding = beforeFirst.at(-1);
+    const majority = majorityFunder(beforeFirst);
+    if (funding === undefined || majority === null) {
+      withoutInflow += 1;
+      continue;
+    }
+    fundingOf.push(funding.value);
+    fundingValues.set(funding.value.toString(), (fundingValues.get(funding.value.toString()) ?? 0) + 1);
+    if (first.at - funding.at <= FUNDING_SYNC_SECONDS)
+      synchronous += 1;
+    const back = outflows.some((outflow) => position(outflow, first) > 0 && lower(outflow.to) === lower(funding.from) && !settlements.has(lower(outflow.tx)));
+    if (back)
+      refunds += 1;
+    const isPayee = payees.has(lower(majority));
+    const rail = !isPayee && params.rails.has(lower(majority));
+    if (isPayee)
+      payeeFunded += 1;
+    if (rail)
+      railFunded += 1;
+    const funder = funders.get(lower(majority)) ?? { address: majority, payers: 0, payee: isPayee, rail };
+    funder.payers += 1;
+    funders.set(lower(majority), funder);
+  }
+  const share = volume === 0n ? null : Math.round(Number(payeeVolume * 10000n / volume)) / 1e4;
+  const top = [...funders.values()].sort((a, b) => b.payers - a.payers || lower(a.address).localeCompare(lower(b.address))).slice(0, TOP_FUNDERS);
+  return {
+    network: params.network,
+    asset: getAddress(params.asset),
+    lookback_days: FUNDING_LOOKBACK_DAYS,
+    hops: 1,
+    payers: byPayer.size,
+    payers_without_inflow: withoutInflow,
+    funders: [...funders.values()].filter((funder) => !funder.rail).length,
+    payee_funded_payers: payeeFunded,
+    rail_funded_payers: railFunded,
+    volume: volume.toString(),
+    payee_funded_volume: payeeVolume.toString(),
+    payee_funded_volume_share: share,
+    volume_without_inflow: volumeWithoutInflow.toString(),
+    refunds,
+    funded_within_60_min: synchronous,
+    repeated_funding_amounts: fundingOf.filter((value) => (fundingValues.get(value.toString()) ?? 0) > 1).length,
+    top_funders: top
+  };
+}
+async function paymentOf(record, reads) {
+  const receipt = await reads.getTransactionReceipt({ hash: record.settlement_tx });
+  const word = (address) => `0x${address.slice(2).toLowerCase().padStart(64, "0")}`;
+  const log = receipt.logs.find((one) => lower(one.address) === lower(record.asset) && lower(one.topics[0] ?? "") === TRANSFER_TOPIC2 && lower(one.topics[1] ?? "") === word(record.payer) && lower(one.topics[2] ?? "") === word(record.pay_to) && BigInt(one.data) === BigInt(record.amount));
+  if (log === undefined)
+    throw new Error(`no transfer from ${record.payer} to ${record.pay_to} in ${record.settlement_tx}`);
+  return {
+    payer: getAddress(record.payer),
+    payTo: getAddress(record.pay_to),
+    amount: BigInt(record.amount),
+    block: receipt.blockNumber,
+    logIndex: log.logIndex ?? 0,
+    tx: record.settlement_tx,
+    at: Math.floor(Date.parse(record.paid_at) / 1000)
+  };
+}
+async function readFundingInputs(params) {
+  const { network, asset, reads, head, span } = params;
+  const seconds = FUNDING_BLOCK_SECONDS[network];
+  if (seconds === undefined)
+    throw new Error(`no block time is known for ${network}`);
+  const payments = [];
+  for (const record of params.records)
+    payments.push(await paymentOf(record, reads));
+  const anchor = payments[0];
+  const atOf = (block) => anchor === undefined ? 0 : anchor.at + Number(block - anchor.block) * seconds;
+  const ranged = async (filter, fromBlock, toBlock) => {
+    const out = [];
+    for (let low = fromBlock < 0n ? 0n : fromBlock;low <= toBlock; low += span) {
+      const high = low + span - 1n < toBlock ? low + span - 1n : toBlock;
+      for (const transfer of await reads.getTransfers({ asset, ...filter, fromBlock: low, toBlock: high }))
+        out.push({ ...transfer, at: atOf(transfer.block) });
+    }
+    return out;
+  };
+  const lookbackBlocks = BigInt(Math.ceil(FUNDING_LOOKBACK_SECONDS / seconds));
+  const firstBlock = new Map;
+  for (const payment of payments) {
+    const known = firstBlock.get(lower(payment.payer));
+    if (known === undefined || payment.block < known)
+      firstBlock.set(lower(payment.payer), payment.block);
+  }
+  const transfers = new Map;
+  for (const [payer, block] of firstBlock) {
+    const address = getAddress(payer);
+    const inflows = await ranged({ to: address }, block - lookbackBlocks, head);
+    const outflows = await ranged({ from: address }, block, head);
+    transfers.set(payer, { inflows, outflows });
+  }
+  const payees = new Set(params.payees.map(lower));
+  const fundedAt = new Map;
+  for (const [payer, { inflows }] of transfers) {
+    const first = payments.filter((payment) => lower(payment.payer) === payer).sort(position)[0];
+    const before = inflows.filter((inflow) => atOrBefore(inflow, first) && inflow.at >= first.at - FUNDING_LOOKBACK_SECONDS && lower(inflow.from) !== payer);
+    const majority = majorityFunder(before);
+    if (majority === null || payees.has(lower(majority)))
+      continue;
+    const theirs = before.filter((inflow) => lower(inflow.from) === lower(majority));
+    const block = theirs.at(-1).block;
+    const known = fundedAt.get(lower(majority));
+    if (known === undefined || block < known)
+      fundedAt.set(lower(majority), block);
+  }
+  const railBlocks = BigInt(Math.ceil(RAIL_WINDOW_SECONDS / seconds));
+  const rails = new Set;
+  for (const [funder, block] of fundedAt) {
+    const out = await ranged({ from: getAddress(funder) }, block - railBlocks, block);
+    if (isRail(new Set(out.map((transfer) => lower(transfer.to))).size))
+      rails.add(funder);
+  }
+  return { network, asset: getAddress(asset), payments, transfers, rails };
+}
+function fundingOfGroup(inputs, txs, payees) {
+  return fundingSummary({
+    network: inputs.network,
+    asset: inputs.asset,
+    payments: inputs.payments.filter((payment) => txs.has(lower(payment.tx))),
+    payees,
+    transfers: inputs.transfers,
+    rails: inputs.rails
+  });
+}
+function x402FundingReads(rpcUrl) {
+  const client = createPublicClient({ transport: http2(rpcUrl, { timeout: 30000, retryCount: 3 }) });
+  const event = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
+  return {
+    getBlockNumber: () => client.getBlockNumber(),
+    getTransactionReceipt: (args) => client.getTransactionReceipt(args),
+    async getTransfers({ asset, from: from14, to, fromBlock, toBlock }) {
+      const logs = await client.getLogs({ address: asset, event, args: { ...from14 === undefined ? {} : { from: from14 }, ...to === undefined ? {} : { to } }, fromBlock, toBlock });
+      return logs.map((log) => ({
+        from: getAddress(log.args.from),
+        to: getAddress(log.args.to),
+        value: log.args.value,
+        block: log.blockNumber,
+        logIndex: log.logIndex,
+        tx: log.transactionHash
+      }));
+    }
+  };
+}
+function x402FundingFrom(network, assets, env, readsOf = x402FundingReads) {
+  if ((env["ARP_X402_FUNDING"] ?? "").trim().toLowerCase() === "off")
+    return null;
+  const id = network.split(":")[1] ?? "";
+  const rpcUrl = env[`ARP_X402_LOGS_RPC_${id}`]?.trim() || FUNDING_LOGS_RPC[network];
+  const asset = assets?.[0];
+  if (rpcUrl === undefined || asset === undefined)
+    return null;
+  const spanText = env[`ARP_X402_LOGS_SPAN_${id}`]?.trim() ?? "";
+  const span = /^[1-9][0-9]{0,9}$/.test(spanText) ? BigInt(spanText) : FUNDING_LOGS_SPAN;
+  const reads = readsOf(rpcUrl);
+  return (records) => readX402Funding({ records, network, asset, reads, span });
+}
+async function readX402Funding(params) {
+  const counted = params.records.filter((record) => record.payee_check !== "unchecked" && record.network === params.network && lower(record.asset) === lower(params.asset));
+  if (counted.length === 0)
+    return { byEndpoint: {}, byPayee: {}, unread: null };
+  let inputs;
+  try {
+    inputs = await readFundingInputs({
+      network: params.network,
+      asset: params.asset,
+      records: counted,
+      payees: [...new Set(counted.map((record) => getAddress(record.pay_to)))],
+      reads: params.reads,
+      head: await params.reads.getBlockNumber(),
+      span: params.span ?? FUNDING_LOGS_SPAN
+    });
+  } catch (error) {
+    return { byEndpoint: {}, byPayee: {}, unread: `${params.network} could not be read: ${String(error instanceof Error ? error.message : error).slice(0, 200)}` };
+  }
+  const group = (keyOf) => {
+    const groups = new Map;
+    for (const record of counted)
+      groups.set(keyOf(record), [...groups.get(keyOf(record)) ?? [], record]);
+    return Object.fromEntries([...groups].sort(([a], [b]) => a.localeCompare(b)).map(([key2, records]) => [
+      key2,
+      fundingOfGroup(inputs, new Set(records.map((record) => lower(record.settlement_tx))), [...new Set(records.map((record) => getAddress(record.pay_to)))])
+    ]));
+  };
+  return { byEndpoint: group((record) => record.endpoint_canonical), byPayee: group((record) => getAddress(record.pay_to)), unread: null };
+}
+var FUNDING_LOOKBACK_DAYS = 30, FUNDING_LOOKBACK_SECONDS, FUNDING_SYNC_SECONDS, RAIL_WINDOW_SECONDS, RAIL_MIN_DESTINATIONS = 50, TOP_FUNDERS = 5, FUNDING_BLOCK_SECONDS, lower = (address) => address.toLowerCase(), position = (a, b) => a.block === b.block ? a.logIndex - b.logIndex : a.block < b.block ? -1 : 1, atOrBefore = (a, b) => position(a, b) <= 0, TRANSFER_TOPIC2 = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", FUNDING_LOGS_RPC, FUNDING_LOGS_SPAN = 50000n;
+var init_x402_funding = __esm(() => {
+  init__esm();
+  FUNDING_LOOKBACK_SECONDS = FUNDING_LOOKBACK_DAYS * 24 * 60 * 60;
+  FUNDING_SYNC_SECONDS = 60 * 60;
+  RAIL_WINDOW_SECONDS = 60 * 60;
+  FUNDING_BLOCK_SECONDS = { "eip155:8453": 2, "eip155:84532": 2 };
+  FUNDING_LOGS_RPC = {
+    "eip155:8453": "https://base-rpc.publicnode.com",
+    "eip155:84532": "https://base-sepolia-rpc.publicnode.com"
+  };
 });
 
 // ../../packages/protocol/dist/content-path.js
@@ -28003,8 +28380,8 @@ async function readHierarchy(config, options = {}) {
       return { triples: out, truncated: false };
   }
 }
-function tripleOf(position) {
-  const term = position["term"];
+function tripleOf(position2) {
+  const term = position2["term"];
   if (!isRecord(term))
     return null;
   const triple = term["triple"];
@@ -30178,92 +30555,6 @@ function decideShare(params) {
 var GITHUB_REPO;
 var init_share_failures = __esm(() => {
   GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
-});
-
-// ../../packages/protocol/dist/pulse-score.js
-function priorFromRank(rank, total) {
-  if (rank === null)
-    return PRIOR_BOTTOM;
-  if (total <= 1)
-    return PRIOR_TOP;
-  return Math.max(PRIOR_BOTTOM, PRIOR_TOP - (PRIOR_TOP - PRIOR_BOTTOM) * rank / (total - 1));
-}
-function lineWeight(line, context, weights = SIGNAL_WEIGHTS) {
-  const exact = context.domain === null || line.domain === context.domain;
-  const near2 = !exact && line.domain !== null && context.near.has(line.domain);
-  if (!exact && !near2)
-    return 0;
-  if (line.outcome === "failed" && line.reasons.length > 0) {
-    const applies = line.reasons.some((reason) => {
-      if (BUYER_SIDE_REASONS.has(reason) || reason === PAYMENT_REFUSED)
-        return false;
-      if (reason === "not-the-right-tool")
-        return exact;
-      const need = NEEDS[reason];
-      return need === undefined || !context.canProvide.has(need);
-    });
-    if (!applies)
-      return 0;
-  }
-  return (exact ? 1 : weights.near) * (line.proven === true ? weights.proven : 1);
-}
-function signalOf(usage, context) {
-  const best = { worked: new Map, failed: new Map };
-  const excused = new Set;
-  for (const row of usage?.declarations ?? []) {
-    const wallet = row.writer.toLowerCase();
-    for (const line of row.lines) {
-      const weight = lineWeight(line, context);
-      if (line.outcome === "failed" && weight === 0 && lineWeight({ ...line, reasons: [] }, context) > 0)
-        excused.add(wallet);
-      if (weight > (best[line.outcome].get(wallet) ?? 0))
-        best[line.outcome].set(wallet, weight);
-    }
-  }
-  const failuresThatDoNotApply = [...excused].filter((wallet) => !best.failed.has(wallet)).length;
-  const sum = (map) => map.size < WALLETS_TO_MOVE ? 0 : [...map.values()].reduce((total, weight) => total + weight, 0);
-  const heard = (map) => map.size < WALLETS_TO_MOVE ? map.size : 0;
-  return {
-    worked: sum(best.worked),
-    failed: sum(best.failed),
-    failuresThatDoNotApply,
-    heard: { worked: heard(best.worked), failed: heard(best.failed) }
-  };
-}
-function entersList(usage, context) {
-  const { worked, failed } = signalOf(usage, context);
-  return worked > 0 || failed > 0;
-}
-function unconfirmedNote(heard) {
-  const said = (count, word) => count === 0 ? null : `${count} wallet${count === 1 ? "" : "s"} said ${word}`;
-  const parts = [said(heard.failed, "failed"), said(heard.worked, "worked")].filter((part) => part !== null);
-  if (parts.length === 0)
-    return null;
-  return `${parts.join(" and ")}: not confirmed, below ${WALLETS_TO_MOVE} wallets. Check it in the skill's file.`;
-}
-function scoreFrom(prior, worked, failed) {
-  return (prior + worked) / (1 + worked + failed);
-}
-function scoreSkill(input) {
-  const prior = priorFromRank(input.rank, input.total);
-  return {
-    score: scoreFrom(prior, input.worked, input.failed),
-    prior,
-    worked: input.worked,
-    failed: input.failed,
-    version: SCORE_VERSION
-  };
-}
-var SCORE_VERSION = "pulse-score-5", PRIOR_TOP = 0.8, PRIOR_BOTTOM = 0.2, WALLETS_TO_MOVE = 3, NEEDS, SIGNAL_WEIGHTS;
-var init_pulse_score = __esm(() => {
-  init_usage_context();
-  init_usage_words();
-  NEEDS = {
-    "missing-key": "key",
-    "missing-program": "program",
-    "missing-file": "file"
-  };
-  SIGNAL_WEIGHTS = { near: 0.5, proven: 1 };
 });
 
 // ../../packages/protocol/dist/agent-lines.js
@@ -33527,8 +33818,11 @@ __export(exports_dist, {
   x402NetworksFrom: () => x402NetworksFrom,
   x402NetworkOf: () => x402NetworkOf,
   x402GrantKey: () => x402GrantKey,
+  x402FundingReads: () => x402FundingReads,
+  x402FundingFrom: () => x402FundingFrom,
   x402FeedRecordOf: () => x402FeedRecordOf,
   x402EndpointSummaries: () => x402EndpointSummaries,
+  x402Coverage: () => x402Coverage,
   x402CallKey: () => x402CallKey,
   x402AnswersIn: () => x402AnswersIn,
   workedInDomain: () => workedInDomain,
@@ -33631,6 +33925,7 @@ __export(exports_dist, {
   receiptHashOfEvidenceLabel: () => receiptHashOfEvidenceLabel,
   receiptEvidenceLabel: () => receiptEvidenceLabel,
   readingDisagrees: () => readingDisagrees,
+  readX402Funding: () => readX402Funding,
   readThingUrl: () => readThingUrl,
   readSkillInstall: () => readSkillInstall,
   readSkillFacts: () => readSkillFacts,
@@ -33641,6 +33936,7 @@ __export(exports_dist, {
   readLineReceipts: () => readLineReceipts,
   readIpfsJson: () => readIpfsJson,
   readHierarchy: () => readHierarchy,
+  readFundingInputs: () => readFundingInputs,
   readEdgeWriters: () => readEdgeWriters,
   readDomainTree: () => readDomainTree,
   readDeclaredEndpoints: () => readDeclaredEndpoints,
@@ -33735,6 +34031,7 @@ __export(exports_dist, {
   isRefusedLineRequest: () => isRefusedLineRequest,
   isRedactedEndpointUrl: () => isRedactedEndpointUrl,
   isReceiptHash: () => isReceiptHash,
+  isRail: () => isRail,
   isOutcomeAnswer: () => isOutcomeAnswer,
   isMcpSseAnswer: () => isMcpSseAnswer,
   isMcpAnswer: () => isMcpAnswer,
@@ -33785,6 +34082,8 @@ __export(exports_dist, {
   getAccountHoldings: () => getAccountHoldings,
   getAccountActivity: () => getAccountActivity,
   fuseSearches: () => fuseSearches,
+  fundingSummary: () => fundingSummary,
+  fundingOfGroup: () => fundingOfGroup,
   frontmatterName: () => frontmatterName,
   findToolAtoms: () => findToolAtoms,
   findDeclaredTools: () => findDeclaredTools,
@@ -33897,6 +34196,7 @@ __export(exports_dist, {
   TRUST_INDEX_DATASET: () => TRUST_INDEX_DATASET,
   TRUST_INDEX_CREDIT: () => TRUST_INDEX_CREDIT,
   TRANSFER_TOPIC: () => TRANSFER_TOPIC,
+  TOP_FUNDERS: () => TOP_FUNDERS,
   TELL_AT_MOST: () => TELL_AT_MOST,
   SponsoredZeroSharesError: () => SponsoredZeroSharesError,
   SponsoredTermMissingError: () => SponsoredTermMissingError,
@@ -33923,6 +34223,8 @@ __export(exports_dist, {
   REGISTRATION_V1_TYPE: () => REGISTRATION_V1_TYPE,
   REDACTED_SEGMENT: () => REDACTED_SEGMENT,
   RECENT_ISSUES: () => RECENT_ISSUES,
+  RAIL_WINDOW_SECONDS: () => RAIL_WINDOW_SECONDS,
+  RAIL_MIN_DESTINATIONS: () => RAIL_MIN_DESTINATIONS,
   PROGRAM_NAME: () => PROGRAM_NAME,
   PROBE_MAX_BODY_BYTES: () => PROBE_MAX_BODY_BYTES,
   PIN_TOOL_TIMEOUT_MS: () => PIN_TOOL_TIMEOUT_MS,
@@ -33975,6 +34277,13 @@ __export(exports_dist, {
   HAS_OUTCOME_LABEL: () => HAS_OUTCOME_LABEL,
   HAS_EVIDENCE_LABEL: () => HAS_EVIDENCE_LABEL,
   GraphqlError: () => GraphqlError,
+  FUNDING_SYNC_SECONDS: () => FUNDING_SYNC_SECONDS,
+  FUNDING_NOT_READ: () => FUNDING_NOT_READ,
+  FUNDING_LOOKBACK_SECONDS: () => FUNDING_LOOKBACK_SECONDS,
+  FUNDING_LOOKBACK_DAYS: () => FUNDING_LOOKBACK_DAYS,
+  FUNDING_LOGS_SPAN: () => FUNDING_LOGS_SPAN,
+  FUNDING_LOGS_RPC: () => FUNDING_LOGS_RPC,
+  FUNDING_BLOCK_SECONDS: () => FUNDING_BLOCK_SECONDS,
   FAILURE_WORDS: () => FAILURE_WORDS,
   EndpointNotRedactableError: () => EndpointNotRedactableError,
   EmptyPlanError: () => EmptyPlanError,
@@ -34055,6 +34364,7 @@ var init_dist2 = __esm(() => {
   init_tool_url_values();
   init_x402_local();
   init_x402_feed2();
+  init_x402_funding();
   init_skill_lines_feed();
   init_arp_usage();
   init_agent_sieve_feed();

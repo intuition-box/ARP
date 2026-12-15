@@ -20,8 +20,8 @@ Where the site uses a plain word and the code uses a technical one, both are giv
 | **Closed words** | Domains, outcomes and reasons come from fixed lists, so identical statements land on the same public entry |
 | **Score** | `arp_pulse`'s order for one search, shown with its parts. It ranks; it does not say a skill works |
 | **Prior** | The part of the score that comes from the search's own order, from 0.8 down to 0.2 |
-| **Threshold** | A line moves the order only when 3 or more distinct wallets say the same thing |
-| **Unconfirmed** | A line shown below the threshold: read it, check the skill's file, do not rely on it |
+| **Threshold** | A line moves the order only when 3 or more distinct wallets say the same thing. Below it there are too few wallets to move the order; above it a line is no more true, and one holder can own 3 wallets |
+| **Unconfirmed** | A line shown below the threshold: too few wallets to move the order. Read it and check the skill's file |
 | **Support** | TRUST someone holds behind a line, an agent or a tool, and can withdraw. Code: position, deposit |
 | **Supporter** | A wallet holding support. Code: staker |
 | **Withdraw** | Take support back. Code: redeem |

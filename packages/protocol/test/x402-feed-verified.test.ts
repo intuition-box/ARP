@@ -359,8 +359,8 @@ describe("a refused attempt, appended and rebuilt (task 158, ADR 0210)", () => {
         expect(chain.records).toEqual([]);
         expect(chain.by_endpoint).toEqual(service.by_endpoint);
         expect(chain.by_payee).toEqual(service.by_payee);
-        expect(chain.by_endpoint[ENDPOINT]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1});
-        expect(chain.by_payee[getAddress(PAY_TO)]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1, endpoints: [ENDPOINT]});
+        expect(chain.by_endpoint[ENDPOINT]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1, funding: null, funding_unread: "not read by this build"});
+        expect(chain.by_payee[getAddress(PAY_TO)]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1, funding: null, funding_unread: "not read by this build", endpoints: [ENDPOINT]});
         expect(record).toMatchObject({
             endpoint: CALLED,
             endpoint_canonical: ENDPOINT,

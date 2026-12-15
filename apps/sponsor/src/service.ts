@@ -87,6 +87,7 @@ import type { SponsorLedger } from './ledger.ts';
 import type { LineReceiptStore } from './line-receipts.ts';
 import type { LineRequestStore } from './line-requests.ts';
 import type { X402FeedStore } from './x402-feed-store.ts';
+import type { X402FundingCache } from './x402-funding-cache.ts';
 import { createContext, json, readBody, REGISTRY } from './routes/context.ts';
 import { deposit } from './routes/deposit.ts';
 import { gas } from './routes/gas.ts';
@@ -269,6 +270,11 @@ export type SponsorOptions = {
       signedRequestsFrom: string | null;
       /** This service's address, and its earlier one (ADR `0149`), whose payment levels the records come from. */
       verifiedBy: readonly Address[];
+      /**
+       * Where the payers' money came from (task 167, ADR `0218`), read off the request path and refreshed after each
+       * append. Absent, every summary's `funding` is `null`, not read.
+       */
+      funding?: X402FundingCache | null;
     } | null;
   } | null;
   /**

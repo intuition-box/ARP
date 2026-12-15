@@ -32,6 +32,12 @@
  *  listed apart in `refused_records` with `payment: null` and counted in `refused`. The request each was signed with is
  *  read at `GET /line-request?line=<the level's id>`. The test feed lists only those that name its own network.
  *
+ *  And where each endpoint's payers got their money (task 167, ADR `0218`): the funding of every counted payment on the
+ *  feed's `by_payee` network, read from its USDC `Transfer` logs one hop back, 30 days before each payer's first payment,
+ *  at `https://base-rpc.publicnode.com` (`https://base-sepolia-rpc.publicnode.com` with `--test`) unless
+ *  `ARP_X402_LOGS_RPC_<chain id>` names another. `ARP_X402_FUNDING=off` reads none. A failed read writes `funding: null`
+ *  with the reason on every summary; the records are kept.
+ *
  *  The file is a dated snapshot (ADR `0154`): rerun it to refresh. It refuses to write when a paying
  *  chain or the named sponsoring service does not answer, so a record never loses a field to an outage.
  */
@@ -47,6 +53,7 @@ import {multiVaultReads} from "../../packages/protocol/src/declare/multivault.ts
 import {INTUITION_USES_TERM_ID, isContractRevert} from "../../packages/protocol/src/index.ts";
 import {x402FeedNetworks} from "../../packages/protocol/src/arp/x402-networks.ts";
 import {buildX402Feed} from "../../packages/protocol/src/x402-feed.ts";
+import {x402FundingFrom} from "../../packages/protocol/src/x402-funding.ts";
 import {PAID_WITH_LABEL, x402Reading} from "../../packages/protocol/src/x402-payment.ts";
 
 const test = process.argv.includes("--test");
@@ -106,6 +113,8 @@ const signedRequests =
           };
 
 const reading = x402Reading(x402FeedNetworks(test ? "test" : "main", process.env), process.env);
+const payeeNetwork = test ? "eip155:84532" : "eip155:8453";
+const funding = x402FundingFrom(payeeNetwork, reading.policy.get(payeeNetwork)?.assets, process.env);
 const feed = await buildX402Feed({
     transport: createGraphqlTransport({url: deployment.chain.graphqlUrl, fetch: defaultFetch(), timeoutMs: 20_000}),
     trace: {chain: `eip155:${chainId}`, graphql: deployment.chain.graphqlUrl},
@@ -119,7 +128,9 @@ const feed = await buildX402Feed({
     // address now and its address before 2026-11-09 (ADR `0149`), from this repo's deployment record.
     verifiers: [deployment.arp.sponsor, deployment.arp.sponsorV1],
     // ADR `0208`: `by_payee` counts one network. Base in the main feed; Base Sepolia, the test feed's only one, there.
-    ...(test ? {payeeNetwork: "eip155:84532"} : {}),
+    ...(test ? {payeeNetwork} : {}),
+    // ADR `0218`: where the payers' money came from, read on the same network, display only.
+    ...(funding === null ? {} : {funding}),
     // ADR `0210`: the refused attempts, apart. One with no terms names no network, so only the main feed lists it.
     refusedReason,
     ...(test ? {listRefusedWithoutTerms: false} : {}),
@@ -129,4 +140,6 @@ const feed = await buildX402Feed({
 mkdirSync(dirname(out), {recursive: true});
 writeFileSync(out, `${JSON.stringify(test ? {test: true, ...feed} : feed, null, 2)}\n`);
 const signedByPayer = feed.records.filter((record) => record.signed_by_payer).length;
+const unread = Object.values(feed.by_endpoint).find((summary) => summary.funding === null && summary.records > 0)?.funding_unread ?? null;
 console.log(`${feed.records.length} records (${signedByPayer} signed by the payer), ${feed.refused_records.length} refused, ${feed.skipped.count} skipped, truncated ${feed.truncated}: ${out}`);
+console.log(`funding ${unread === null ? "read" : `not read: ${unread}`}; coverage ${JSON.stringify(feed.coverage)}`);

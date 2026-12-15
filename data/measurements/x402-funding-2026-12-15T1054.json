@@ -1,0 +1,136 @@
+{
+  "measured_at": "2026-12-15T10:54:11.437Z",
+  "script": "scripts/measure/x402-funding-live.ts",
+  "rpc": "https://base-rpc.publicnode.com",
+  "network": "eip155:8453",
+  "head": "70710040",
+  "feed": {
+    "path": "apps/web/public/feeds/x402-outcomes.json",
+    "generated_at": "2026-12-15T10:39:53.460Z",
+    "records_counted": 1
+  },
+  "rule": {
+    "lookback_seconds": 2592000,
+    "rail_window_seconds": 3600,
+    "rail_min_destinations": 50
+  },
+  "payments": [
+    {
+      "settlement_tx": "0xba0eea99b12afb5b0a4542d75513fc421097e6d6e5ec5ee53764fa23453aff82",
+      "block": "65944373",
+      "payer": "0x56BC52C2A0B863C39dBcBE9aC853f301D79bec42",
+      "pay_to": "0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea",
+      "amount": "1000",
+      "inflows_in_lookback": [
+        {
+          "tx": "0xbf5d61944c452fc5fecf4de468fffb9876c6f8dbf3de221e5887ec1cee85f63a",
+          "block": "65944106",
+          "from": "0xc634457aD68b037E2D5aA1C10c3930d7e4E2d551",
+          "value": "50000"
+        }
+      ],
+      "funding": {
+        "tx": "0xbf5d61944c452fc5fecf4de468fffb9876c6f8dbf3de221e5887ec1cee85f63a",
+        "from": "0xc634457aD68b037E2D5aA1C10c3930d7e4E2d551",
+        "value": "50000",
+        "seconds_before": 534
+      },
+      "funder_fan_out": {
+        "transfers": 1,
+        "destinations": 1
+      },
+      "funder_is_rail": false
+    }
+  ],
+  "funding_by_endpoint": {
+    "https://api.onesource.io/api/chain/block-number": {
+      "network": "eip155:8453",
+      "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "lookback_days": 30,
+      "hops": 1,
+      "payers": 1,
+      "payers_without_inflow": 0,
+      "funders": 1,
+      "payee_funded_payers": 0,
+      "rail_funded_payers": 0,
+      "volume": "1000",
+      "payee_funded_volume": "0",
+      "payee_funded_volume_share": 0,
+      "volume_without_inflow": "0",
+      "refunds": 0,
+      "funded_within_60_min": 1,
+      "repeated_funding_amounts": 0,
+      "top_funders": [
+        {
+          "address": "0xc634457aD68b037E2D5aA1C10c3930d7e4E2d551",
+          "payers": 1,
+          "payee": false,
+          "rail": false
+        }
+      ]
+    }
+  },
+  "rail_test": {
+    "exchanges": [
+      {
+        "address": "0x20FE51A9229EEf2cF8Ad9E89d91CAb9312cF3b7A",
+        "source": "basescan.org/accounts/label/coinbase, tag \"Coinbase 14\", read 2026-12-15",
+        "window_ending_at_head": {
+          "transfers": 0,
+          "destinations": 0
+        },
+        "rail": false,
+        "usdc_transfers_out_last_43200_blocks": 1
+      },
+      {
+        "address": "0x6dcBCe46a8B494c885D0e7b6817d2b519dF64467",
+        "source": "basescan.org/accounts/label/coinbase, tag \"Coinbase 25\", read 2026-12-15",
+        "window_ending_at_head": {
+          "transfers": 0,
+          "destinations": 0
+        },
+        "rail": false,
+        "usdc_transfers_out_last_43200_blocks": 1
+      },
+      {
+        "address": "0x1985EA6E9c68E1C272d8209f3B478AC2Fdb25c87",
+        "source": "basescan.org/accounts/label/coinbase, tag \"Coinbase 35\", read 2026-12-15",
+        "window_ending_at_head": {
+          "transfers": 0,
+          "destinations": 0
+        },
+        "rail": false,
+        "usdc_transfers_out_last_43200_blocks": 0
+      },
+      {
+        "address": "0xB4807865A786E9E9E26E6A9610F2078e7fc507fB",
+        "source": "basescan.org/accounts/label/coinbase, tag \"Coinbase 36\", read 2026-12-15",
+        "window_ending_at_head": {
+          "transfers": 0,
+          "destinations": 0
+        },
+        "rail": false,
+        "usdc_transfers_out_last_43200_blocks": 0
+      },
+      {
+        "address": "0x40EbC1Ac8d4Fedd2E144b75fe9C0420BE82750c6",
+        "source": "basescan.org/accounts/label/coinbase, tag \"Coinbase 42\", read 2026-12-15",
+        "window_ending_at_head": {
+          "transfers": 0,
+          "destinations": 0
+        },
+        "rail": false,
+        "usdc_transfers_out_last_43200_blocks": 0
+      }
+    ],
+    "busiest_sender_last_1200_blocks": {
+      "address": "0xF39fDF817eDC78e4709635eCe93D097F71422797",
+      "destinations_in_1200_blocks": 119,
+      "window_ending_at_head": {
+        "transfers": 157,
+        "destinations": 157
+      },
+      "rail": true
+    }
+  }
+}

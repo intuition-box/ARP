@@ -131,7 +131,7 @@ ARP's probe reads only the endpoints in its own catalogue, and is not hosted yet
 
 `endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `by_payee` and `by_payee_network` ([below](#by-payee)), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `refused` in each summary, and `refused_records`, are the [refused attempts](#refused-attempts): in none of the other counts. `signed_request` and `signed_by_payer` are below. `backed_by` says what stands behind the line: `position`, the writer holds shares on every level; `signature`, a [buyer's line](#a-buyers-line), whose buyer held no agent: ARP's sponsoring service holds the positions, and `signed_by_payer` is always `true`.
 
-The schema is `arp.x402-outcomes/7`. `backed_by` was added on 2026-12-06 to version 7 without a new version: one more field, and `writer` is the payer's wallet in a buyer's line as well. Version 7 (2026-12-05) added `refused_records` and `refused` in `by_endpoint` and `by_payee`; no other field changed and no record moved, so a reader of version 6 reads the rest unchanged. Version 6 (2026-12-05) added `by_payee` and `by_payee_network`; no other field changed, so a reader of version 5 reads the rest unchanged. `verified_by` was added on 2026-12-05 to version 5 without a new version: it is one more top-level field. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
+The schema is `arp.x402-outcomes/7`. `funding` and `funding_unread` in each summary, and the top-level `coverage`, were added on 2026-12-15 to version 7 without a new version: fields only, none changed meaning, and the hook CLI 0.0.11 and 0.0.12 installed read versions 5 to 7 only ([below](#where-the-payers-money-came-from)). `backed_by` was added on 2026-12-06 to version 7 without a new version: one more field, and `writer` is the payer's wallet in a buyer's line as well. Version 7 (2026-12-05) added `refused_records` and `refused` in `by_endpoint` and `by_payee`; no other field changed and no record moved, so a reader of version 6 reads the rest unchanged. Version 6 (2026-12-05) added `by_payee` and `by_payee_network`; no other field changed, so a reader of version 5 reads the rest unchanged. `verified_by` was added on 2026-12-05 to version 5 without a new version: it is one more top-level field. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
 
 `payers` in `by_endpoint` counts distinct paying addresses per `endpoint_canonical`. A writer who pays one endpoint from two addresses counts twice, and nothing in the feed can tell that apart from two writers.
 
@@ -156,6 +156,50 @@ The schema is `arp.x402-outcomes/7`. `backed_by` was added on 2026-12-06 to vers
 - **`endpoints`** lists the `endpoint_canonical` of the counted records, sorted: the endpoints whose own `402`, read by the probe or live, named this address as their payee. An endpoint seen only in an `unchecked` record is not listed: nothing confirmed that it pays to this address.
 
 This site shows one payee at [`/x402?payee=0x…`](/docs/web-app), and an endpoint's page links each record's payee there.
+
+## Where the payers' money came from
+
+Distinct wallets are not distinct people: one holder can fund many. So each summary in `by_endpoint` and `by_payee` carries `funding`, read from the paying chain when the feed is built: who sent the payers the USDC they paid with. Display only: no score, rank or count in this feed reads it, and no figure is a verdict about a seller. A seller funding its own test wallets is a fact, not a fraud.
+
+```json
+"funding": {
+  "network": "eip155:8453", "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "lookback_days": 30, "hops": 1,
+  "payers": 1, "payers_without_inflow": 0, "funders": 1,
+  "payee_funded_payers": 0, "rail_funded_payers": 0,
+  "volume": "1000", "payee_funded_volume": "0", "payee_funded_volume_share": 0, "volume_without_inflow": "0",
+  "refunds": 0, "funded_within_60_min": 1, "repeated_funding_amounts": 0,
+  "top_funders": [{"address": "0xc634457aD68b037E2D5aA1C10c3930d7e4E2d551", "payers": 1, "payee": false, "rail": false}]
+},
+"funding_unread": null
+```
+
+The rules, as two readers of the feed set them in public on dev.to (Felix, and Dejun Chen), kept as given:
+
+1. **The funding** of a payer is its **last USDC transfer in at or before its first payment** counted here: the one that paid for the run. Every transfer in from 30 days before that payment up to it counts for the amounts.
+2. **One hop.** A funder's own funding is not read: the data stops at the payers' funders, and `hops` says so.
+3. **At payment time.** Each payment counts as funded by the payee in proportion to the payee's share of the payer's money in up to that payment, never recomputed from later transfers, so later money cannot clean an earlier payment.
+4. **Two figures.** `payee_funded_payers`: payers whose largest funder before their first payment is a payee; and `payee_funded_volume_share`: the share of `volume` that came from the payee's money by rule 3. `funders` counts the distinct largest funders. `top_funders` names the five funders of most payers.
+5. **A payee** is an address a reading of the endpoint's own `402` named (`payee_check` not `unchecked`): `by_endpoint` takes the payees its counted records paid; `by_payee` the address itself.
+6. **`refunds`** counts payers that sent money back, after their first payment, to the address whose transfer funded them, in a transaction that is no recorded payment. A plain transfer to the payee from a payer someone else funded is not counted: it cannot be told apart from a payment no line was written about.
+7. **A rail** is a funder that sent USDC to 50 or more distinct addresses in the hour before its transfer to the payer: an exchange, a bridge, a pool. Its payers are in `rail_funded_payers`, and it is never counted as one funder they share. A measured heuristic: whether those destinations pay many different payees is not read, because that needs a second hop.
+8. **Synchrony, as facts.** `funded_within_60_min`: payers funded less than an hour before their first payment. `repeated_funding_amounts`: payers funded with exactly the amount another payer was funded with.
+
+`volume`, `payee_funded_volume` and `volume_without_inflow` are in the asset's smallest unit, over the payments this feed counts, not every payment the endpoint received. `payers_without_inflow` counts payers with no transfer in during the look-back: their funding is not known.
+
+**What it does not read.** Native ETH (it leaves no log; x402 payers pay through EIP-3009 and need none), a funder's own funding, and anything on Intuition, where ARP's sponsoring service pays every writer's gas, so every writer shares a funder by design. It uses no paid indexer and no API key. The logs are read at `https://base-rpc.publicnode.com` (`https://base-sepolia-rpc.publicnode.com` for the test feed), 50,000 blocks a call, because `https://mainnet.base.org` answered each `eth_getLogs` sent to it on 2026-12-15 (1,000 to 5,000 blocks) with "request limit reached"; `ARP_X402_LOGS_RPC_<chain id>` names another, and `ARP_X402_FUNDING=off` reads none.
+
+**When it is `null`.** `funding_unread` says why: the paying chain could not be read (a failed read gives no figure, never a partial one, and the records stay), no payment on `by_payee_network` whose payee a reading named, `being read` while ARP's sponsoring service reads a payer it has just added, or `not read by this build`.
+
+**Coverage.** `coverage` counts how much of the feed can move an order at all:
+
+```json
+"coverage": {"wallets_to_move": 3, "endpoints": 1, "endpoints_too_few_wallets": 1, "payees": 1, "payees_too_few_wallets": 1}
+```
+
+An endpoint or payee is counted in `*_too_few_wallets` when no outcome is said by 3 distinct paying wallets, over the payments `by_endpoint` counts, a `worked` and a `failed` not adding up. There are too few wallets to move the order: a missing mark there is the floor, not a signal about the endpoint, and passing it says nothing of trust.
+
+This site shows the figures on each endpoint's and payee's page, each with its definition.
 
 ## One payee, one endpoint, with curl and jq
 
@@ -271,7 +315,7 @@ Run on 2026-12-05, it printed nothing: no refused attempt had been written, and 
 - **That the endpoint failed to deliver.** A record proves a payment and who made it. The outcome is the payer's word.
 - **That `pay_to` is the endpoint's payee, when `payee_check` is `unchecked`.** Otherwise a reading of the endpoint's own `402` named it, at the time `payee_checked_at` gives, and the record proves no more than that reading: a payee can change after it, and an endpoint can name any address it likes. A checker such as Doctor can compare the two again.
 - **That the payer is anonymous.** The paying wallet is public on its own chain. Pay from a wallet dedicated to the agent's payments, never a personal one: [What ARP publishes about you](/docs/what-arp-publishes).
-- **That two payers are two people.** One person can hold several wallets. ARP's own ranking counts an outcome only from 3 distinct wallets; the feed lists every record and leaves the counting to the reader.
+- **That two payers are two people.** One person can hold several wallets. ARP's own ranking counts an outcome only from 3 distinct wallets; the feed lists every record and leaves the counting to the reader. Below 3 there are too few wallets to move the order; that says nothing of trust, and 3 wallets can be one holder's. [Where the payers' money came from](#where-the-payers-money-came-from) shows who funded them.
 
 ## Who signed the line
 

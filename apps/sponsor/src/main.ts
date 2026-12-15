@@ -42,6 +42,8 @@ import {
   multiVaultReads,
   resolveIdentityAtomStrict,
   X402_DEFAULT_NETWORKS,
+  X402_PAYEE_NETWORK,
+  x402FundingFrom,
   x402NetworksFrom,
   x402Policy,
   x402Reading,
@@ -74,6 +76,7 @@ import { sponsorCounts } from './routes/stats.ts';
 import { LineReceiptStore } from './line-receipts.ts';
 import { LineRequestStore } from './line-requests.ts';
 import { recordsOfFeedFile, X402FeedStore } from './x402-feed-store.ts';
+import { X402FundingCache } from './x402-funding-cache.ts';
 import { liveTerms, probeTerms } from './x402-terms-read.ts';
 import { listenFrom, type Listen } from './listen.ts';
 import { categoryLog, categoryTree, compoundsFrom, lineSubjectCheck, lineToolUrl, toolCheck } from './categories.ts';
@@ -161,6 +164,16 @@ try {
   fail(String(error instanceof Error ? error.message : error));
 }
 const RPC = process.env.INTUITION_TESTNET_RPC_URL ?? deployments.chain.rpcUrl;
+// ADR `0218`: where the main feed's payers got their money, read on Base off the request path, display only.
+const FUNDING_READ = x402FundingFrom(X402_PAYEE_NETWORK, X402_DEFAULT_NETWORKS.get(X402_PAYEE_NETWORK)?.assets, process.env);
+const x402Funding =
+  FUNDING_READ === null
+    ? null
+    : new X402FundingCache(FUNDING_READ, () => x402Feed.records().filter((record) => record.network === X402_PAYEE_NETWORK), (line) =>
+        process.stderr.write(`${redactUrls(line)}\n`),
+      );
+/** A payer's later transfers (a refund) and newly read history change the figures: they are read again this often. */
+const FUNDING_REFRESH_MS = 6 * 60 * 60 * 1000;
 
 /** Vite's dev and preview servers, where the web app runs locally (the activity feed's list, ADR `0091`). */
 const DEFAULT_LIST_TOOL_ORIGINS = [
@@ -436,6 +449,7 @@ const service = createSponsor({
       signedRequestsFrom:
         LISTEN.hosts.length > loopbackHosts(PORT).length ? `https://${LISTEN.hosts.at(-1)}/line-request` : null,
       verifiedBy: [...new Set([account.address, getAddress(deployments.arp.sponsorV1)])],
+      funding: x402Funding,
     },
   },
   categories: {
@@ -508,6 +522,11 @@ export async function main(): Promise<void> {
   process.stderr.write(`  requests   ${LINE_REQUESTS}\n`);
   process.stderr.write(`  receipts   ${LINE_RECEIPTS}\n`);
   process.stderr.write(`  x402 feed  ${X402_FEED} (GET /feeds/x402-outcomes.json, ADR 0206)\n`);
+  process.stderr.write(`  funding    ${x402Funding === null ? 'off (ARP_X402_FUNDING=off)' : 'read on Base at start, after each x402 line and every 6 h (ADR 0218)'}\n`);
+  if (x402Funding !== null) {
+    void x402Funding.refresh();
+    setInterval(() => void x402Funding.refresh(), FUNDING_REFRESH_MS).unref();
+  }
   process.stderr.write(`  stats      ${STATS} (GET /stats, ADR 0204)\n`);
   process.stderr.write(`  x402 terms ${PROBE_URL === '' ? 'live read only (no ARP_PROBE_URL)' : `probe ${PROBE_URL}, then a live read`}\n`);
 }

@@ -25,6 +25,7 @@ import {
   TRANSFER_TOPIC,
   X402_DEFAULT_NETWORKS,
   x402Policy,
+  type X402Funding,
   type X402TermsReading,
   type X402TransferReads,
   type MultiVaultReads,
@@ -53,6 +54,7 @@ import { SponsorLedger } from '../src/ledger.ts';
 import { LineReceiptStore } from '../src/line-receipts.ts';
 import { LineRequestStore } from '../src/line-requests.ts';
 import { recordsOfFeedFile, X402FeedStore } from '../src/x402-feed-store.ts';
+import { FUNDING_BEING_READ, X402FundingCache } from '../src/x402-funding-cache.ts';
 import { nullOnRevert } from '../src/routes/context.ts';
 import { countOutcome, sponsorCounts } from '../src/routes/stats.ts';
 import {
@@ -2901,7 +2903,18 @@ describe('POST /line', () => {
         expect(body).toMatchObject({ schema: 'arp.x402-outcomes/7', signed_requests_from: 'https://sponsor.example/line-request', networks: ['eip155:8453'] });
         expect((body['records'] as unknown[]).length).toBe(1);
         expect(body['by_endpoint']).toEqual({
-          'https://seller.example/x402/weather?a=&b=': { records: 1, worked: 0, failed: 1, no_delivery: 1, buyer_side: 0, payers: 1, unchecked: 0, refused: 0 },
+          'https://seller.example/x402/weather?a=&b=': {
+            records: 1,
+            worked: 0,
+            failed: 1,
+            no_delivery: 1,
+            buyer_side: 0,
+            payers: 1,
+            unchecked: 0,
+            refused: 0,
+            funding: null,
+            funding_unread: 'not read by this build',
+          },
         });
         // Task 156, ADR 0208: the same record under the address it paid, on Base.
         expect(body['by_payee_network']).toBe('eip155:8453');
@@ -2915,9 +2928,52 @@ describe('POST /line', () => {
             payers: 1,
             unchecked: 0,
             refused: 0,
+            funding: null,
+            funding_unread: 'not read by this build',
             endpoints: ['https://seller.example/x402/weather?a=&b='],
           },
         });
+        // Task 167, ADR 0218: one endpoint, one wallet, below the floor.
+        expect(body['coverage']).toEqual({ wallets_to_move: 3, endpoints: 1, endpoints_too_few_wallets: 1, payees: 1, payees_too_few_wallets: 1 });
+      });
+
+      test('reads the new payer\'s funding after the append, off the request path, and serves it (task 167, ADR 0218)', async () => {
+        const store = new X402FeedStore(null);
+        const reads: number[] = [];
+        let release: () => void = () => {};
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        const cache = new X402FundingCache(
+          async (records) => {
+            reads.push(records.length);
+            await gate;
+            const funding = { payers: records.length } as unknown as X402Funding; // only the field this test reads
+            return { byEndpoint: { 'https://seller.example/x402/weather?a=&b=': funding }, byPayee: {}, unread: null };
+          },
+          () => store.records(),
+        );
+        const w = seeded();
+        const wallet = chainLike(w);
+        const service = paid(w, base(AGENT.address), {
+          wallet: { ...wallet, blockTimeOf: async () => WRITTEN_AT },
+          lines: {
+            inContextOf: IN_CONTEXT,
+            subject: async () => 'other',
+            toolUrl: async () => TOOL_URL,
+            payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => base(AGENT.address) },
+            requests: new LineRequestStore(null),
+            x402Terms: { probe: async () => null, live: async () => ({ at: WRITTEN_AT - 1, offers: [{ network: 'eip155:8453', asset: USDC, payTo: CALLEE.address, amount: '20000' }] }) },
+            feed: { ...feedOf(store), funding: cache },
+          },
+        });
+        expect((await post(service, { request: await withPayment() })).status).toBe(200);
+        expect(reads).toEqual([1]);
+        // Served while the read runs: under way, never a figure from before the record.
+        const during = (await getFeed(service)).body['by_endpoint'] as Record<string, Record<string, unknown>>;
+        expect(during['https://seller.example/x402/weather?a=&b=']).toMatchObject({ funding: null, funding_unread: FUNDING_BEING_READ });
+        release();
+        await cache.refresh();
+        const after = (await getFeed(service)).body['by_endpoint'] as Record<string, Record<string, unknown>>;
+        expect(after['https://seller.example/x402/weather?a=&b=']).toMatchObject({ funding: { payers: 1 }, funding_unread: null });
       });
 
       test('names the payment level it created, and the line_id is that level', async () => {

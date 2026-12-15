@@ -7,6 +7,7 @@ import {controlClass, linkClass} from "../../lib/control-class";
 import {cardClass} from "../../lib/surface-class";
 import {truncateMiddle} from "../../services/trust-format";
 import {
+    x402AddressHref,
     x402Amount,
     x402EndpointPath,
     x402PayeeOf,
@@ -14,6 +15,8 @@ import {
     X402_FEED_PATH,
     type X402EndpointCounts,
     type X402EndpointRecord,
+    type X402FundingFigures,
+    type X402FundingState,
     type X402RefusedEntry,
 } from "../../services/x402-endpoint";
 
@@ -289,5 +292,137 @@ export function SourceCard({generatedAt, verifiedBy}: {generatedAt: string; veri
                 </Link>
             </p>
         </section>
+    );
+}
+
+/** A share of 0 to 1 as a percentage, one decimal at most. */
+function percent(share: number): string {
+    return `${Number((share * 100).toFixed(1))} %`;
+}
+
+/** One figure, its name, and its definition one click away. */
+function FundingRow({name, value, definition}: {name: string; value: string; definition: string}) {
+    return (
+        <div className="contents">
+            <dt className={`flex items-center gap-1.5 ${steel}`}>
+                {name}
+                <Hint label={`What ${name} counts`} align="right">
+                    {definition}
+                </Hint>
+            </dt>
+            <dd className="text-right">{value}</dd>
+        </div>
+    );
+}
+
+/**
+ * Where the payers' money came from (task 167, ADR `0218`): the feed's figures beside the paying wallets, each with its
+ * definition in a `Hint`, and the funders of most payers. Facts only: no figure here is a verdict about the seller, and
+ * none moves an order. Nothing when the feed predates the field.
+ */
+export function FundingCard({funding}: {funding: X402FundingState}) {
+    if (funding === null) return null;
+    return (
+        <section aria-label="Where the payers' money came from" className={cardClass}>
+            <div className="flex items-center justify-between gap-2">
+                <h2 className={label}>Where the payers&rsquo; money came from</h2>
+                <Hint label="How the funding is read" align="right">
+                    Each payer&rsquo;s USDC transfers in, read on the paying chain from 30 days before its first payment, one
+                    hop back: a funder&rsquo;s own funding is not read, and neither is native ETH.
+                </Hint>
+            </div>
+            {"unread" in funding ? (
+                <p className={`mt-3 font-mono text-[length:var(--text-body-sm)] break-words ${steel}`}>not read · {funding.unread}</p>
+            ) : (
+                <FundingFiguresList figures={funding.figures} />
+            )}
+        </section>
+    );
+}
+
+function FundingFiguresList({figures}: {figures: X402FundingFigures}) {
+    return (
+        <>
+            <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 font-mono text-[length:var(--text-body-sm)] tabular-nums">
+                <FundingRow name="paying wallets" value={String(figures.payers)} definition="Distinct addresses that paid, among the payments counted above." />
+                <FundingRow
+                    name="funders"
+                    value={String(figures.funders)}
+                    definition="Distinct addresses that sent each payer most of its money before its first payment; an exchange or bridge is left out."
+                />
+                <FundingRow
+                    name="funded by the payee"
+                    value={`${figures.payeeFundedPayers} of ${figures.payers}`}
+                    definition="Payers whose largest funder before their first payment is an address the endpoint’s own 402 named as its payee."
+                />
+                <FundingRow
+                    name="volume from the payee"
+                    value={figures.payeeFundedVolumeShare === null ? "none paid" : percent(figures.payeeFundedVolumeShare)}
+                    definition="Each payment counted in proportion to the payee’s share of the payer’s money in up to that payment, never recomputed later."
+                />
+                <FundingRow
+                    name="funded within the hour"
+                    value={String(figures.fundedWithin60Min)}
+                    definition="Payers whose last transfer in before their first payment came less than 60 minutes before it."
+                />
+                <FundingRow
+                    name="same amount"
+                    value={String(figures.repeatedFundingAmounts)}
+                    definition="Payers funded with exactly the amount another payer was funded with."
+                />
+                <FundingRow
+                    name="sent back"
+                    value={String(figures.refunds)}
+                    definition="Payers that sent money back to the address that funded them after their first payment."
+                />
+                {figures.railFundedPayers > 0 ? (
+                    <FundingRow
+                        name="through a rail"
+                        value={String(figures.railFundedPayers)}
+                        definition="Payers funded by an address that sent to 50 or more addresses in the hour before, such as an exchange: not treated as one funder."
+                    />
+                ) : null}
+                {figures.payersWithoutInflow > 0 ? (
+                    <FundingRow
+                        name="no transfer in"
+                        value={String(figures.payersWithoutInflow)}
+                        definition="Payers with no USDC transfer in during the 30 days before their first payment: their funding is not known."
+                    />
+                ) : null}
+            </dl>
+            {figures.topFunders.length === 0 ? null : (
+                <ul aria-label="Funders" className="mt-4 border-t border-[color:var(--color-rule)] pt-3 font-mono text-[length:var(--text-body-sm)]">
+                    {figures.topFunders.map((funder) => (
+                        <FunderRow key={funder.address} network={figures.network} {...funder} />
+                    ))}
+                </ul>
+            )}
+            <p className={`mt-3 font-mono text-[length:var(--text-label)] uppercase tracking-[0.08em] ${steel}`}>
+                {figures.lookbackDays} days back · one hop
+            </p>
+        </>
+    );
+}
+
+function FunderRow({network, address, payers, payee, rail}: {network: string; address: string; payers: number; payee: boolean; rail: boolean}) {
+    const href = x402AddressHref(network, address);
+    const short = truncateMiddle(address, 6, 4);
+    return (
+        <li className="flex items-baseline justify-between gap-4 py-0.5 tabular-nums">
+            <span className="flex items-baseline gap-2">
+                {href === null ? (
+                    <span>{short}</span>
+                ) : (
+                    <a href={href} target="_blank" rel="noreferrer" className={linkClass} aria-label={`The funder ${address} on the block explorer`}>
+                        {`${short} ↗`}
+                    </a>
+                )}
+                {payee ? <span className={steel}>payee</span> : null}
+                {rail ? <span className={steel}>rail</span> : null}
+            </span>
+            <span className={steel}>
+                {payers} {payers === 1 ? "payer" : "payers"}
+            </span>
+        </li>
     );
 }
