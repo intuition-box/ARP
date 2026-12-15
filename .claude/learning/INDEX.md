@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-15 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-159 entries, one per completed task. Written by `task-verifier` on a pass.
+160 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -165,3 +165,4 @@
 | [153](153-paycheck-at-pay.md) | `docs/tasks/164-paycheck-at-pay.md` | PASS (second run | PayCheck's grade at pay time, as a named source beside ARP's counts |
 | [154](154-paycheck-attribution.md) | `docs/tasks/165-paycheck-attribution.md` | PASS (second run | Lumière PayCheck named where people look: a docs section and the install notice |
 | [155](155-pulse-searches-in-claude-desktop.md) | `docs/tasks/166-pulse-searches-in-claude-desktop.md` | PASS, with the user's ` | `arp_pulse` searches when Claude Desktop runs the server |
+| [156](156-where-the-payers-money-came-from.md) | `docs/tasks/167-where-the-payers-money-came-from.md` | PASS on the second run | Where an x402 endpoint's payers got their money, and the feed's coverage |

@@ -1,6 +1,6 @@
 # Task 167 — Where an x402 endpoint's payers got their money, and how much of the feed can move an order
 
-**Status:** in progress 2026-12-15 on `task-167-funding-origin`. Brief from Maxime, from public exchanges on dev.to
+**Status:** complete 2026-12-15 on `task-167-funding-origin` (`ef7c9076`, `b6fc36de`), `task-verifier` PASS, post-mortem `.claude/learning/156-where-the-payers-money-came-from.md`. Follow-ups below stay open. Brief from Maxime, from public exchanges on dev.to
 (2026-12-04 to 09) under ARP's post "Twenty-one payers, and fourteen of them were the seller". Written as 165 in a
 private plan; renumbered 167 because 165 is PayCheck's attribution and 166 the Desktop search.
 **ADR:** `0218`.
