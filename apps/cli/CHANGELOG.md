@@ -5,6 +5,12 @@
 
 ## 0.0.12 — not yet published
 
+- **A key the skill's code can do without is shown as optional** (task 168). Before an install, "Asks for" counted
+  every setting named like a secret (`_TOKEN`, `_KEY`, …) as a key the skill asks for. When every place the
+  skill's scripts read it has a default, or reads it only when it is set, and SKILL.md does not mention it, it is
+  now listed as `optional key: NAME (file:line)` and left out of the summary's key count. Any other shape keeps
+  it counted.
+
 - **The x402 outcomes feed says where the payers' money came from** (task 167, ADR `0218`). Each endpoint and payee
   in the feed carries `funding`: how many payers the payee itself funded, the share of the paid volume that came
   from its money, distinct funders beside distinct payers, refunds, and payers funded within the hour, read from

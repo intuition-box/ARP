@@ -72,13 +72,13 @@ function Rows({view, entry, repo}: {view: BeforeInstallView; entry: SkillContent
                 </QuestionRow>
             )}
             <QuestionRow term="Asks for">
-                {view.keys.length === 0 ? <span className={steel}>no keys</span> : null}
+                {view.keys.every((key) => key.why === "optional") ? <span className={steel}>no keys</span> : null}
                 <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                     {view.keys.map((key) => (
                         <li key={key.name}>
                             {key.name}{" "}
                             <span className={steel}>
-                                {key.why === "set in SKILL.md" ? "to set, " : ""}
+                                {key.why === "set in SKILL.md" ? "to set, " : key.why === "optional" ? "optional, " : ""}
                                 {at(key.file, key.line)}
                             </span>
                         </li>

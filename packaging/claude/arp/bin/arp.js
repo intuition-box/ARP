@@ -29063,6 +29063,13 @@ function keysIn(files, settings) {
     ...files.filter((file) => file.path !== "SKILL.md" && !isTestFile(file.path))
   ];
   const found = new Map;
+  const why = (name) => {
+    if (!isSecretName(name))
+      return "set in SKILL.md";
+    if (toSet.has(name) || skillMd !== undefined && new RegExp(`\\b${name}\\b`).test(skillMd.text))
+      return "secret";
+    return fallsBackFrom(files, name) ? "optional" : "secret";
+  };
   for (const file of ordered) {
     for (const [index2, line] of file.text.split(`
 `).entries()) {
@@ -29070,11 +29077,119 @@ function keysIn(files, settings) {
         const name = match[0];
         if (!wanted.has(name) || found.has(name))
           continue;
-        found.set(name, { name, why: isSecretName(name) ? "secret" : "set in SKILL.md", file: file.path, line: index2 + 1 });
+        found.set(name, { name, why: why(name), file: file.path, line: index2 + 1 });
       }
     }
   }
   return [...found.values()].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
+function readsOf(name) {
+  return new RegExp([
+    String.raw`\bprocess\.env\.${name}\b`,
+    String.raw`\bprocess\.env\[\s*["'\x60]${name}["'\x60]\s*\]`,
+    String.raw`\bBun\.env\.${name}\b`,
+    String.raw`\bimport\.meta\.env\.${name}\b`,
+    String.raw`\bDeno\.env\.get\(\s*["']${name}["']\s*\)`,
+    String.raw`\bos\.environ\[\s*["']${name}["']\s*\]`,
+    String.raw`\b(?:os\.environ\.get|os\.getenv|getenv|environ\.get)\(\s*["']${name}["']\s*[,)]`,
+    String.raw`\bENV\.fetch\(\s*["']${name}["']\s*[,)]`,
+    String.raw`\bENV\[\s*["']${name}["']\s*\]`,
+    String.raw`\$\{${name}(?:\}|:?[-=+?])`,
+    String.raw`\$${name}\b`,
+    String.raw`\$env:${name}\b`
+  ].join("|"), "g");
+}
+function hasDefault(read, after) {
+  if (read.startsWith("${")) {
+    if (read.endsWith("}") || read.endsWith("?"))
+      return false;
+    return read.endsWith("+") || !after.startsWith("}");
+  }
+  if (read.endsWith(","))
+    return !EMPTY_DEFAULT.test(after);
+  if (read.startsWith("ENV.fetch") && /^\s*(?:\{|do\b)/.test(after))
+    return true;
+  if (TERNARY.test(after))
+    return true;
+  const or = OR_DEFAULT.exec(after);
+  return or !== null && !EMPTY_DEFAULT.test(after.slice(or[0].length));
+}
+function nextCode(lines, from14) {
+  return lines.slice(from14).filter((line) => line.trim() !== "").slice(0, 2).join(`
+`);
+}
+function guardedBlock(lines, at, before, after) {
+  const js = /\bif\s*\(\s*$/.test(before) && /^\s*\)/.test(after);
+  const py = /^\s*(?:el)?if\s+$/.test(before) && /^\s*:/.test(after);
+  if (!js && !py)
+    return null;
+  let end = at;
+  let tail = null;
+  if (js) {
+    const rest = after.slice(after.indexOf(")") + 1);
+    if (rest.includes("{")) {
+      let depth = 0;
+      for (let index2 = at;index2 < lines.length && tail === null; index2 += 1) {
+        const text = index2 === at ? rest : lines[index2] ?? "";
+        end = index2;
+        for (const [position2, char] of [...text].entries()) {
+          depth += char === "{" ? 1 : char === "}" ? -1 : 0;
+          if (depth === 0 && char === "}") {
+            tail = text.slice(position2 + 1);
+            break;
+          }
+        }
+      }
+    } else if (rest.trim() === "")
+      end = at + 1;
+  } else {
+    const indent = (lines[at] ?? "").search(/\S/);
+    for (let index2 = at + 1;index2 < lines.length; index2 += 1) {
+      const text = lines[index2] ?? "";
+      if (text.trim() !== "" && text.search(/\S/) <= indent)
+        break;
+      end = index2;
+    }
+  }
+  return STOPS.test(`${tail ?? ""}
+${nextCode(lines, end + 1)}`) ? null : [at, end];
+}
+function fallsBackFrom(files, name) {
+  const reads = readsOf(name);
+  const named = new RegExp(`\\b${name}\\b`);
+  let seen = 0;
+  for (const file of files) {
+    if (MARKDOWN.test(file.path) || isTestFile(file.path))
+      continue;
+    const lines = file.text.split(`
+`);
+    if (!SCRIPT.test(file.path) && lines[0]?.startsWith("#!") !== true)
+      continue;
+    const guarded = [];
+    const sites = [];
+    for (const [at, line] of lines.entries()) {
+      if (named.test(line) && STOPS.test(line))
+        return false;
+      let conditional = false;
+      for (const match of line.matchAll(reads)) {
+        const after = line.slice(match.index + match[0].length);
+        sites.push({ at, read: match[0], after, inBranch: conditional });
+        conditional ||= TERNARY.test(after) || match[0].endsWith(":+");
+        const block = guardedBlock(lines, at, line.slice(0, match.index), after);
+        if (block !== null)
+          guarded.push(block);
+      }
+    }
+    for (const site of sites) {
+      seen += 1;
+      if (site.inBranch || hasDefault(site.read, site.after))
+        continue;
+      if (guarded.some(([from14, to]) => site.at >= from14 && site.at <= to))
+        continue;
+      return false;
+    }
+  }
+  return seen > 0;
 }
 function packageRoot(specifier) {
   if (specifier.startsWith("@"))
@@ -29163,12 +29278,16 @@ function programsNeededIn(files) {
   }
   return [...out.values()];
 }
-var MARKDOWN, SCRIPT, COMMENT_LINE, SET_IN_SKILL_MD, EVERYWHERE, ALIASES, SPAWNS, DRIVES, IMPORTS, NAMED_PROGRAMS, NEEDED, NEEDED_GLOBAL, NOT_NEEDED, NOT_AFTER, COMMENT_OR_STRING;
+var MARKDOWN, SCRIPT, COMMENT_LINE, SET_IN_SKILL_MD, EMPTY_DEFAULT, OR_DEFAULT, TERNARY, STOPS, EVERYWHERE, ALIASES, SPAWNS, DRIVES, IMPORTS, NAMED_PROGRAMS, NEEDED, NEEDED_GLOBAL, NOT_NEEDED, NOT_AFTER, COMMENT_OR_STRING;
 var init_skill_needs = __esm(() => {
   MARKDOWN = /\.(md|mdx|markdown)$/i;
   SCRIPT = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|ps1|php|lua)$/i;
   COMMENT_LINE = /^\s*(?:#|\/\/|\*|--|;|rem\s)/i;
   SET_IN_SKILL_MD = /(?:^|\s|`)(?:export\s+|set\s+|\$env:)?([A-Z][A-Z0-9_]{2,})=/g;
+  EMPTY_DEFAULT = /^\s*(?:""|''|``|null\b|undefined\b|None\b|nil\b|\))/;
+  OR_DEFAULT = /^\s*(?:\|\||\?\?|or\b)\s*/;
+  TERNARY = /^\s*\?(?![?.])/;
+  STOPS = /\b(?:throw|raise|process\.exit|sys\.exit|exit\s*\(|exit\s+[1-9]|abort|die)\b|\b(?:required|is not set|not set|missing|must be set)\b/i;
   EVERYWHERE = new Set("sh bash zsh dash env cat ls echo printf mkdir rm cp mv ln grep sed awk tr cut head tail sort uniq wc find xargs test true false base64 date sleep chmod touch tee kill ps uname which open xdg-open cmd powershell pwsh taskkill taskkill.exe where where.exe".split(" "));
   ALIASES = {
     soffice: "LibreOffice",
@@ -31411,7 +31530,7 @@ function beforeInstall(input) {
       otherHosts.push(host);
   }
   for (const key3 of input.keys) {
-    if (key3.why !== "secret")
+    if (key3.why === "set in SKILL.md")
       continue;
     const known = PAID_SERVICES.find((entry) => entry.keyPrefixes.some((prefix) => key3.name.startsWith(prefix)));
     if (known !== undefined)
@@ -31439,7 +31558,7 @@ function programNames(programs, shown = 4) {
 }
 function beforeInstallSummary(view) {
   const secrets = view.keys.filter((key3) => key3.why === "secret").length;
-  const toSet = view.keys.length - secrets;
+  const toSet = view.keys.filter((key3) => key3.why === "set in SKILL.md").length;
   const asks = secrets + toSet === 0 ? "no keys" : [secrets === 0 ? null : plural(secrets, "key"), toSet === 0 ? null : plural(toSet, "setting")].filter((part) => part !== null).join(", ");
   return [
     ...view.fetchAndRun.length === 0 ? [] : ["fetches and runs code"],
@@ -31476,6 +31595,9 @@ function contentsLines(contents, perList = 6) {
   const cut = (name) => view.cut.includes(name);
   const at = (rows, name) => list(rows.map((row) => `${row.kind} at ${row.file}:${row.line} "${row.text}"`), cut(name));
   const others = view.otherSettings === 0 ? "" : `; ${plural(view.otherSettings, "other setting")} it reads`;
+  const keyText = (key3) => `${key3.name} (${key3.why === "set in SKILL.md" ? "set in SKILL.md, " : ""}${key3.file}:${key3.line})`;
+  const asked = view.keys.filter((key3) => key3.why !== "optional");
+  const optional = view.keys.filter((key3) => key3.why === "optional");
   const hostParts = [
     view.apiHosts.length === 0 ? "no API host" : list(view.apiHosts, false),
     ...view.staticHosts.length === 0 ? [] : [`fonts, CDNs and map tiles: ${view.staticHosts.length}`],
@@ -31484,7 +31606,7 @@ function contentsLines(contents, perList = 6) {
   return [
     `Before you install: ${beforeInstallSummary(view)}`,
     ...view.fetchAndRun.length === 0 ? [] : [`Fetches and runs code: ${at(view.fetchAndRun, "fetchAndRun")}`],
-    `Asks for: ${view.keys.length === 0 ? `no keys${others}` : `${list(view.keys.map((key3) => `${key3.name} (${key3.why === "secret" ? "" : "set in SKILL.md, "}${key3.file}:${key3.line})`), cut("keys"))}${others}`}`,
+    `Asks for: ${asked.length === 0 ? "no keys" : list(asked.map(keyText), cut("keys") && optional.length === 0)}${optional.length === 0 ? "" : `; ${optional.length === 1 ? "optional key" : "optional keys"}: ${list(optional.map(keyText), cut("keys"))}`}${others}`,
     `Paid services: ${view.services.length === 0 ? "none named" : list(view.services.map((entry) => `${entry.name} (${[...entry.hosts, ...entry.keys].join(", ")})`), false)}`,
     `Needs installed: ${view.programs.length === 0 ? "none named" : list(view.programs.map((program) => `${program.name} (${programSourceText(program)})`), cut("programs"))}`,
     `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
@@ -50895,6 +51017,13 @@ function keysIn2(files, settings) {
     ...files.filter((file) => file.path !== "SKILL.md" && !isTestFile2(file.path))
   ];
   const found2 = new Map;
+  const why = (name) => {
+    if (!isSecretName2(name))
+      return "set in SKILL.md";
+    if (toSet.has(name) || skillMd !== undefined && new RegExp(`\\b${name}\\b`).test(skillMd.text))
+      return "secret";
+    return fallsBackFrom2(files, name) ? "optional" : "secret";
+  };
   for (const file of ordered) {
     for (const [index2, line] of file.text.split(`
 `).entries()) {
@@ -50902,11 +51031,119 @@ function keysIn2(files, settings) {
         const name = match[0];
         if (!wanted.has(name) || found2.has(name))
           continue;
-        found2.set(name, { name, why: isSecretName2(name) ? "secret" : "set in SKILL.md", file: file.path, line: index2 + 1 });
+        found2.set(name, { name, why: why(name), file: file.path, line: index2 + 1 });
       }
     }
   }
   return [...found2.values()].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
+function readsOf2(name) {
+  return new RegExp([
+    String.raw`\bprocess\.env\.${name}\b`,
+    String.raw`\bprocess\.env\[\s*["'\x60]${name}["'\x60]\s*\]`,
+    String.raw`\bBun\.env\.${name}\b`,
+    String.raw`\bimport\.meta\.env\.${name}\b`,
+    String.raw`\bDeno\.env\.get\(\s*["']${name}["']\s*\)`,
+    String.raw`\bos\.environ\[\s*["']${name}["']\s*\]`,
+    String.raw`\b(?:os\.environ\.get|os\.getenv|getenv|environ\.get)\(\s*["']${name}["']\s*[,)]`,
+    String.raw`\bENV\.fetch\(\s*["']${name}["']\s*[,)]`,
+    String.raw`\bENV\[\s*["']${name}["']\s*\]`,
+    String.raw`\$\{${name}(?:\}|:?[-=+?])`,
+    String.raw`\$${name}\b`,
+    String.raw`\$env:${name}\b`
+  ].join("|"), "g");
+}
+function hasDefault2(read2, after) {
+  if (read2.startsWith("${")) {
+    if (read2.endsWith("}") || read2.endsWith("?"))
+      return false;
+    return read2.endsWith("+") || !after.startsWith("}");
+  }
+  if (read2.endsWith(","))
+    return !EMPTY_DEFAULT2.test(after);
+  if (read2.startsWith("ENV.fetch") && /^\s*(?:\{|do\b)/.test(after))
+    return true;
+  if (TERNARY2.test(after))
+    return true;
+  const or = OR_DEFAULT2.exec(after);
+  return or !== null && !EMPTY_DEFAULT2.test(after.slice(or[0].length));
+}
+function nextCode2(lines, from14) {
+  return lines.slice(from14).filter((line) => line.trim() !== "").slice(0, 2).join(`
+`);
+}
+function guardedBlock2(lines, at, before, after) {
+  const js = /\bif\s*\(\s*$/.test(before) && /^\s*\)/.test(after);
+  const py = /^\s*(?:el)?if\s+$/.test(before) && /^\s*:/.test(after);
+  if (!js && !py)
+    return null;
+  let end = at;
+  let tail = null;
+  if (js) {
+    const rest = after.slice(after.indexOf(")") + 1);
+    if (rest.includes("{")) {
+      let depth = 0;
+      for (let index2 = at;index2 < lines.length && tail === null; index2 += 1) {
+        const text2 = index2 === at ? rest : lines[index2] ?? "";
+        end = index2;
+        for (const [position2, char] of [...text2].entries()) {
+          depth += char === "{" ? 1 : char === "}" ? -1 : 0;
+          if (depth === 0 && char === "}") {
+            tail = text2.slice(position2 + 1);
+            break;
+          }
+        }
+      }
+    } else if (rest.trim() === "")
+      end = at + 1;
+  } else {
+    const indent = (lines[at] ?? "").search(/\S/);
+    for (let index2 = at + 1;index2 < lines.length; index2 += 1) {
+      const text2 = lines[index2] ?? "";
+      if (text2.trim() !== "" && text2.search(/\S/) <= indent)
+        break;
+      end = index2;
+    }
+  }
+  return STOPS2.test(`${tail ?? ""}
+${nextCode2(lines, end + 1)}`) ? null : [at, end];
+}
+function fallsBackFrom2(files, name) {
+  const reads2 = readsOf2(name);
+  const named = new RegExp(`\\b${name}\\b`);
+  let seen = 0;
+  for (const file of files) {
+    if (MARKDOWN3.test(file.path) || isTestFile2(file.path))
+      continue;
+    const lines = file.text.split(`
+`);
+    if (!SCRIPT4.test(file.path) && lines[0]?.startsWith("#!") !== true)
+      continue;
+    const guarded = [];
+    const sites = [];
+    for (const [at, line] of lines.entries()) {
+      if (named.test(line) && STOPS2.test(line))
+        return false;
+      let conditional = false;
+      for (const match of line.matchAll(reads2)) {
+        const after = line.slice(match.index + match[0].length);
+        sites.push({ at, read: match[0], after, inBranch: conditional });
+        conditional ||= TERNARY2.test(after) || match[0].endsWith(":+");
+        const block = guardedBlock2(lines, at, line.slice(0, match.index), after);
+        if (block !== null)
+          guarded.push(block);
+      }
+    }
+    for (const site of sites) {
+      seen += 1;
+      if (site.inBranch || hasDefault2(site.read, site.after))
+        continue;
+      if (guarded.some(([from14, to]) => site.at >= from14 && site.at <= to))
+        continue;
+      return false;
+    }
+  }
+  return seen > 0;
 }
 function packageRoot2(specifier) {
   if (specifier.startsWith("@"))
@@ -50995,12 +51232,16 @@ function programsNeededIn2(files) {
   }
   return [...out.values()];
 }
-var MARKDOWN3, SCRIPT4, COMMENT_LINE3, SET_IN_SKILL_MD2, EVERYWHERE2, ALIASES2, SPAWNS2, DRIVES2, IMPORTS2, NAMED_PROGRAMS2, NEEDED2, NEEDED_GLOBAL2, NOT_NEEDED2, NOT_AFTER2, COMMENT_OR_STRING2;
+var MARKDOWN3, SCRIPT4, COMMENT_LINE3, SET_IN_SKILL_MD2, EMPTY_DEFAULT2, OR_DEFAULT2, TERNARY2, STOPS2, EVERYWHERE2, ALIASES2, SPAWNS2, DRIVES2, IMPORTS2, NAMED_PROGRAMS2, NEEDED2, NEEDED_GLOBAL2, NOT_NEEDED2, NOT_AFTER2, COMMENT_OR_STRING2;
 var init_skill_needs2 = __esm(() => {
   MARKDOWN3 = /\.(md|mdx|markdown)$/i;
   SCRIPT4 = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|ps1|php|lua)$/i;
   COMMENT_LINE3 = /^\s*(?:#|\/\/|\*|--|;|rem\s)/i;
   SET_IN_SKILL_MD2 = /(?:^|\s|`)(?:export\s+|set\s+|\$env:)?([A-Z][A-Z0-9_]{2,})=/g;
+  EMPTY_DEFAULT2 = /^\s*(?:""|''|``|null\b|undefined\b|None\b|nil\b|\))/;
+  OR_DEFAULT2 = /^\s*(?:\|\||\?\?|or\b)\s*/;
+  TERNARY2 = /^\s*\?(?![?.])/;
+  STOPS2 = /\b(?:throw|raise|process\.exit|sys\.exit|exit\s*\(|exit\s+[1-9]|abort|die)\b|\b(?:required|is not set|not set|missing|must be set)\b/i;
   EVERYWHERE2 = new Set("sh bash zsh dash env cat ls echo printf mkdir rm cp mv ln grep sed awk tr cut head tail sort uniq wc find xargs test true false base64 date sleep chmod touch tee kill ps uname which open xdg-open cmd powershell pwsh taskkill taskkill.exe where where.exe".split(" "));
   ALIASES2 = {
     soffice: "LibreOffice",
@@ -51867,7 +52108,7 @@ function beforeInstall2(input) {
       otherHosts.push(host);
   }
   for (const key3 of input.keys) {
-    if (key3.why !== "secret")
+    if (key3.why === "set in SKILL.md")
       continue;
     const known2 = PAID_SERVICES2.find((entry) => entry.keyPrefixes.some((prefix) => key3.name.startsWith(prefix)));
     if (known2 !== undefined)
@@ -51895,7 +52136,7 @@ function programNames2(programs, shown = 4) {
 }
 function beforeInstallSummary2(view) {
   const secrets = view.keys.filter((key3) => key3.why === "secret").length;
-  const toSet = view.keys.length - secrets;
+  const toSet = view.keys.filter((key3) => key3.why === "set in SKILL.md").length;
   const asks = secrets + toSet === 0 ? "no keys" : [secrets === 0 ? null : plural5(secrets, "key"), toSet === 0 ? null : plural5(toSet, "setting")].filter((part) => part !== null).join(", ");
   return [
     ...view.fetchAndRun.length === 0 ? [] : ["fetches and runs code"],
@@ -51932,6 +52173,9 @@ function contentsLines2(contents, perList = 6) {
   const cut = (name) => view.cut.includes(name);
   const at = (rows, name) => list(rows.map((row) => `${row.kind} at ${row.file}:${row.line} "${row.text}"`), cut(name));
   const others = view.otherSettings === 0 ? "" : `; ${plural5(view.otherSettings, "other setting")} it reads`;
+  const keyText = (key3) => `${key3.name} (${key3.why === "set in SKILL.md" ? "set in SKILL.md, " : ""}${key3.file}:${key3.line})`;
+  const asked = view.keys.filter((key3) => key3.why !== "optional");
+  const optional = view.keys.filter((key3) => key3.why === "optional");
   const hostParts = [
     view.apiHosts.length === 0 ? "no API host" : list(view.apiHosts, false),
     ...view.staticHosts.length === 0 ? [] : [`fonts, CDNs and map tiles: ${view.staticHosts.length}`],
@@ -51940,7 +52184,7 @@ function contentsLines2(contents, perList = 6) {
   return [
     `Before you install: ${beforeInstallSummary2(view)}`,
     ...view.fetchAndRun.length === 0 ? [] : [`Fetches and runs code: ${at(view.fetchAndRun, "fetchAndRun")}`],
-    `Asks for: ${view.keys.length === 0 ? `no keys${others}` : `${list(view.keys.map((key3) => `${key3.name} (${key3.why === "secret" ? "" : "set in SKILL.md, "}${key3.file}:${key3.line})`), cut("keys"))}${others}`}`,
+    `Asks for: ${asked.length === 0 ? "no keys" : list(asked.map(keyText), cut("keys") && optional.length === 0)}${optional.length === 0 ? "" : `; ${optional.length === 1 ? "optional key" : "optional keys"}: ${list(optional.map(keyText), cut("keys"))}`}${others}`,
     `Paid services: ${view.services.length === 0 ? "none named" : list(view.services.map((entry) => `${entry.name} (${[...entry.hosts, ...entry.keys].join(", ")})`), false)}`,
     `Needs installed: ${view.programs.length === 0 ? "none named" : list(view.programs.map((program) => `${program.name} (${programSourceText2(program)})`), cut("programs"))}`,
     `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural5(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,

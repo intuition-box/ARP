@@ -1,6 +1,10 @@
 # Task 168 — a setting the code can do without is not shown as a key
 
-**Status:** open, written 2026-12-15 at Maxime's request. Not started.
+**Status:** code complete 2026-12-15 on `task/168-optional-key`; `task-verifier` not yet run. Written 2026-12-15 at
+Maxime's request.
+**Evidence ladder:** skill column, declared tier: the check reads what a skill's own files declare, and this makes one
+of its readings say less than before where the files show less. It does not move ARP up the ladder; it keeps a
+declared-tier fact from overstating.
 **Rules:** `code.md`, `claims.md`, `workflow.md`. Gates: `packages/protocol` test (90 %), `apps/hook` and `apps/cli`
 tests, `check:node`, `packages --check` (the hook bundles the scan), root `bun run check`, root `bun run test`.
 **Required skills:** `arp-contributing`.
@@ -62,6 +66,44 @@ goes on without it is not read.
 2. The same run on three skills whose key is required (pick them from the catalogue and name them) still says
    "1 key" or more.
 3. `docs` and the CHANGELOG say what "optional" means.
+
+## What changed
+
+1. `SkillKey.why` gains `"optional"` (`packages/protocol/src/skill-needs.ts`). `keysIn` gives it to a secret by its
+   name when SKILL.md does not name it, not even in prose, and `fallsBackFrom` holds.
+2. `fallsBackFrom(files, name)`: the name is read at least once in a script (a test file, Markdown and data files
+   prove nothing), and every read is one of:
+   - a default that is not empty: `|| x`, `?? x`, `or x`, `.get(NAME, x)`, `getenv(NAME, x)`, `ENV.fetch(NAME, x)`
+     or with a block, `${NAME:-x}`, `${NAME-x}`, `${NAME:=x}`;
+   - a use only when set: a ternary on it, `${NAME:+…}`, and any read in the branch either opens on the same line;
+   - a read inside a positive condition on it (`if (process.env.X) {…}`, `if os.getenv("X"):`), when the two lines
+     of code after the block, `else` included, do not stop.
+
+   It stays a key on anything else, and when any line names it beside `throw`, `raise`, `exit`, `abort`, `die`,
+   "required", "missing", "not set" or "must be set". An empty default (`""`, `null`, `undefined`, `None`, `nil`,
+   `${NAME:-}`) is not a fallback: the code still has nothing, and what it does next is not read.
+3. `before-install.ts`: "N keys" counts `secret` only; "Asks for" lists the asked keys, then
+   `optional key(s): NAME (file:line)`. An optional key still names the paid service it reaches (`PAID_SERVICES`):
+   the skill can use that service, and leaving it out would understate.
+4. The web panel (`BeforeInstall.tsx`) says "no keys" when every key is optional and marks each "optional, ".
+   `apps/web/src/data/skill-contents.json` is a dated reading and was not rebuilt; its entries keep `secret` until
+   the next build.
+5. `apps/web/public/docs/concepts.md` and the CLI CHANGELOG say what "optional" means.
+
+## Acceptance, as run
+
+`scripts/measure/optional-keys-live.ts`, run from outside the repository on 2026-12-15; output with the run on `main`
+(`3e35e69c`, before this task) in `data/measurements/optional-keys-2026-12-15T1109.json`:
+
+| skill | before | after |
+| --- | --- | --- |
+| `obra/superpowers` · brainstorming | `1 key` · `Asks for: BRAINSTORM_TOKEN (scripts/server.cjs:133)` | `no keys` · `Asks for: no keys; optional key: BRAINSTORM_TOKEN (scripts/server.cjs:133)` |
+| `heygen-com/hyperframes` · figma | `2 keys` | `2 keys` |
+| `vercel-labs/agent-skills` · vercel-cli-with-tokens | `1 key, 2 settings` | `1 key, 2 settings` |
+| `designed-by-ai/skills` · design-mobile-apps | `1 key` | `1 key` |
+
+The three required keys are all named in their SKILL.md, so they stay keys before `fallsBackFrom` is asked; the unit
+tests cover keys read only in code with no fallback.
 
 ## Note for whoever runs it locally
 

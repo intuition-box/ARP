@@ -132,7 +132,8 @@ export function beforeInstall(input: BeforeInstallInput): BeforeInstall {
         else otherHosts.push(host);
     }
     for (const key of input.keys) {
-        if (key.why !== "secret") continue;
+        // An optional key still names the service the skill can use.
+        if (key.why === "set in SKILL.md") continue;
         const known = PAID_SERVICES.find((entry) => entry.keyPrefixes.some((prefix) => key.name.startsWith(prefix)));
         if (known !== undefined) service(known.name).keys.push(key.name);
     }
@@ -164,7 +165,7 @@ function programNames(programs: readonly ContentsProgram[], shown = 4): string {
 /** One line, the answers in the questions' order: "3 keys · 2 paid services · needs Chrome, ffmpeg · 6 scripts". */
 export function beforeInstallSummary(view: BeforeInstall): string {
     const secrets = view.keys.filter((key) => key.why === "secret").length;
-    const toSet = view.keys.length - secrets;
+    const toSet = view.keys.filter((key) => key.why === "set in SKILL.md").length;
     const asks =
         secrets + toSet === 0
             ? "no keys"
@@ -221,6 +222,9 @@ export function contentsLines(contents: SkillContents, perList = 6): string[] {
             cut(name),
         );
     const others = view.otherSettings === 0 ? "" : `; ${plural(view.otherSettings, "other setting")} it reads`;
+    const keyText = (key: SkillKey) => `${key.name} (${key.why === "set in SKILL.md" ? "set in SKILL.md, " : ""}${key.file}:${key.line})`;
+    const asked = view.keys.filter((key) => key.why !== "optional");
+    const optional = view.keys.filter((key) => key.why === "optional");
     const hostParts = [
         view.apiHosts.length === 0 ? "no API host" : list(view.apiHosts, false),
         ...(view.staticHosts.length === 0 ? [] : [`fonts, CDNs and map tiles: ${view.staticHosts.length}`]),
@@ -229,14 +233,11 @@ export function contentsLines(contents: SkillContents, perList = 6): string[] {
     return [
         `Before you install: ${beforeInstallSummary(view)}`,
         ...(view.fetchAndRun.length === 0 ? [] : [`Fetches and runs code: ${at(view.fetchAndRun, "fetchAndRun")}`]),
-        `Asks for: ${
-            view.keys.length === 0
-                ? `no keys${others}`
-                : `${list(
-                      view.keys.map((key) => `${key.name} (${key.why === "secret" ? "" : "set in SKILL.md, "}${key.file}:${key.line})`),
-                      cut("keys"),
-                  )}${others}`
-        }`,
+        `Asks for: ${asked.length === 0 ? "no keys" : list(asked.map(keyText), cut("keys") && optional.length === 0)}${
+            optional.length === 0
+                ? ""
+                : `; ${optional.length === 1 ? "optional key" : "optional keys"}: ${list(optional.map(keyText), cut("keys"))}`
+        }${others}`,
         `Paid services: ${
             view.services.length === 0
                 ? "none named"

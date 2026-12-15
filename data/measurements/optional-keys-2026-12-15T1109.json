@@ -1,0 +1,76 @@
+{
+  "_note": "Task 168. `after` is scripts/measure/optional-keys-live.ts run from outside the repository on branch task/168-optional-key. `before` is the same four commands run through apps/hook/src/pre-install.ts on main at 3e35e69c (the code before task 168), the same day, by a one-off copy of the script. Read-only GitHub requests, index read off.",
+  "ranAt": "2026-12-15T11:09:48.289Z",
+  "before": [
+    {
+      "command": "npx skills add obra/superpowers --skill brainstorming",
+      "lines": [
+        "obra/superpowers \u00b7 brainstorming (skills/brainstorming/SKILL.md, 8 files, 338107 stars, last push 2026-12-12)",
+        "Before you install: 1 key \u00b7 no paid services \u00b7 nothing to install named \u00b7 4 scripts",
+        "Asks for: BRAINSTORM_TOKEN (scripts/server.cjs:133); 16 other settings it reads"
+      ]
+    },
+    {
+      "command": "npx skills add heygen-com/hyperframes --skill figma",
+      "lines": [
+        "heygen-com/hyperframes \u00b7 figma (skills/figma/SKILL.md, 4 files, 105680 stars, last push 2026-12-15)",
+        "Before you install: 2 keys \u00b7 no paid services \u00b7 needs ffmpeg, ffprobe, node \u00b7 3 scripts",
+        "Asks for: BAD_TOKEN (SKILL.md:20), FIGMA_TOKEN (SKILL.md:16)"
+      ]
+    },
+    {
+      "command": "npx skills add vercel-labs/agent-skills --skill vercel-cli-with-tokens",
+      "lines": [
+        "vercel-labs/agent-skills \u00b7 vercel-cli-with-tokens (skills/vercel-cli-with-tokens/SKILL.md, 1 file, 35962 stars, last push 2026-12-11)",
+        "Before you install: 1 key, 2 settings \u00b7 no paid services \u00b7 needs printenv \u00b7 no scripts",
+        "Asks for: VERCEL_ORG_ID (set in SKILL.md, SKILL.md:75), VERCEL_PROJECT_ID (set in SKILL.md, SKILL.md:74), VERCEL_TOKEN (SKILL.md:17)"
+      ]
+    },
+    {
+      "command": "npx skills add designed-by-ai/skills --skill design-mobile-apps",
+      "lines": [
+        "designed-by-ai/skills \u00b7 design-mobile-apps (skills/design-mobile-apps/SKILL.md, 7 files, 64 stars, last push 2026-12-01)",
+        "Before you install: 1 key \u00b7 no paid services \u00b7 nothing to install named \u00b7 no scripts",
+        "Asks for: SLEEK_API_KEY (SKILL.md:5)"
+      ]
+    }
+  ],
+  "after": [
+    {
+      "command": "npx skills add obra/superpowers --skill brainstorming",
+      "expected": "none asked, one optional",
+      "lines": [
+        "obra/superpowers \u00b7 brainstorming (skills/brainstorming/SKILL.md, 8 files, 338107 stars, last push 2026-12-12)",
+        "Before you install: no keys \u00b7 no paid services \u00b7 nothing to install named \u00b7 4 scripts",
+        "Asks for: no keys; optional key: BRAINSTORM_TOKEN (scripts/server.cjs:133); 16 other settings it reads"
+      ]
+    },
+    {
+      "command": "npx skills add heygen-com/hyperframes --skill figma",
+      "expected": "asked",
+      "lines": [
+        "heygen-com/hyperframes \u00b7 figma (skills/figma/SKILL.md, 4 files, 105683 stars, last push 2026-12-15)",
+        "Before you install: 2 keys \u00b7 no paid services \u00b7 needs ffmpeg, ffprobe, node \u00b7 3 scripts",
+        "Asks for: BAD_TOKEN (SKILL.md:20), FIGMA_TOKEN (SKILL.md:16)"
+      ]
+    },
+    {
+      "command": "npx skills add vercel-labs/agent-skills --skill vercel-cli-with-tokens",
+      "expected": "asked",
+      "lines": [
+        "vercel-labs/agent-skills \u00b7 vercel-cli-with-tokens (skills/vercel-cli-with-tokens/SKILL.md, 1 file, 35962 stars, last push 2026-12-11)",
+        "Before you install: 1 key, 2 settings \u00b7 no paid services \u00b7 needs printenv \u00b7 no scripts",
+        "Asks for: VERCEL_ORG_ID (set in SKILL.md, SKILL.md:75), VERCEL_PROJECT_ID (set in SKILL.md, SKILL.md:74), VERCEL_TOKEN (SKILL.md:17)"
+      ]
+    },
+    {
+      "command": "npx skills add designed-by-ai/skills --skill design-mobile-apps",
+      "expected": "asked",
+      "lines": [
+        "designed-by-ai/skills \u00b7 design-mobile-apps (skills/design-mobile-apps/SKILL.md, 7 files, 64 stars, last push 2026-12-01)",
+        "Before you install: 1 key \u00b7 no paid services \u00b7 nothing to install named \u00b7 no scripts",
+        "Asks for: SLEEK_API_KEY (SKILL.md:5)"
+      ]
+    }
+  ]
+}

@@ -29,6 +29,8 @@ A skill is listed by its public source: the repository and the skill's name in i
 
 Before you install a skill, ARP reads its files and reports what they name: key names, a login, words that suggest a paid service, hosts, the command-line programs it declares and the commands it runs, its size and its scripts. These are **matches in a file**. A key named in the file is not proof that the skill needs it; it is a reason to read that part of the file.
 
+A key is shown as **optional** when the skill's own scripts go on without it: every place they read it has a default, or reads it only to use it when it is set, and SKILL.md does not mention it. An optional key is still listed, with the line that names it, but it does not count among the keys a skill asks for. When the code's shape is anything else, the key stays counted.
+
 A tool nobody has listed yet can be listed by anyone, from the web app.
 
 ## Agents and identity

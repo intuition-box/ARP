@@ -57,6 +57,18 @@ describe("BeforeInstall, the other shapes a skill comes in", () => {
         expect(row("Asks for")).toHaveTextContent("1 other setting");
     });
 
+    it("says no keys beside an optional one, and names the optional one as such (task 168)", () => {
+        show(
+            bare({
+                settings: ["BRAINSTORM_TOKEN"],
+                keys: [{name: "BRAINSTORM_TOKEN", why: "optional", file: "scripts/server.cjs", line: 133}],
+            }),
+        );
+        expect(row("Asks for")).toHaveTextContent("no keys");
+        expect(row("Asks for")).toHaveTextContent("BRAINSTORM_TOKEN optional, scripts/server.cjs:133");
+        expect(screen.getByText(/no keys · /)).toBeInTheDocument();
+    });
+
     it("prints the line without a link when the repository is unknown", () => {
         show(bare({keys: [{name: "API_TOKEN", why: "secret", file: "SKILL.md", line: 9}]}), null);
         expect(row("Asks for")).toHaveTextContent("SKILL.md:9");
