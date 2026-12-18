@@ -27,6 +27,7 @@ import {
   x402Policy,
   type X402Funding,
   type X402TermsReading,
+  type DeclaredWalletList,
   type X402TransferReads,
   type MultiVaultReads,
   type PreparedCall,
@@ -2918,6 +2919,7 @@ describe('POST /line', () => {
             offers: null,
             offers_read_at: null,
             offers_unread: 'not read by this build',
+            declared: null,
           },
         });
         // Task 156, ADR 0208: the same record under the address it paid, on Base.
@@ -3014,6 +3016,40 @@ describe('POST /line', () => {
           offers: [{ recipient: CALLEE.address, schemes: ['exact'], price: '20000', offered: true, keyed: true, payers: 1 }],
           offers_unread: null,
         });
+      });
+
+      test('serves each endpoint against its seller\'s own wallet list, and null where none is known (task 171)', async () => {
+        const store = new X402FeedStore(null);
+        const w = seeded();
+        const wallet = chainLike(w);
+        const service = (declared: DeclaredWalletList[]) =>
+          paid(w, base(AGENT.address), {
+            wallet: { ...wallet, blockTimeOf: async () => WRITTEN_AT },
+            lines: {
+              inContextOf: IN_CONTEXT,
+              subject: async () => 'other',
+              toolUrl: async () => TOOL_URL,
+              payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => base(AGENT.address) },
+              requests: new LineRequestStore(null),
+              x402Terms: { probe: async () => null, live: async () => ({ at: WRITTEN_AT - 1, offers: [{ network: 'eip155:8453', asset: USDC, payTo: CALLEE.address, amount: '20000' }] }) },
+              feed: { ...feedOf(store), declared },
+            },
+          });
+        const list = (wallets: string[]): DeclaredWalletList => ({
+          seller: 'Seller',
+          hosts: ['seller.example'],
+          source: 'https://seller.example/wallets.json',
+          version: null,
+          read_at: '2026-12-18',
+          wallets: wallets.map((address) => ({ address: getAddress(address), label: 'heartbeat', listed_since: null })),
+        });
+        expect((await post(service([list([AGENT.address])]), { request: await withPayment() })).status).toBe(200);
+        const endpoint = 'https://seller.example/x402/weather?a=&b=';
+        const on = (await getFeed(service([list([AGENT.address])]))).body['by_endpoint'] as Record<string, Record<string, unknown>>;
+        expect(on[endpoint]?.['declared']).toMatchObject({ seller: 'Seller', payers: 1, payers_declared: 1, payers_by_label: { heartbeat: 1 } });
+        const elsewhere = { ...list([AGENT.address]), hosts: ['other.example'] };
+        const off = (await getFeed(service([elsewhere]))).body['by_endpoint'] as Record<string, Record<string, unknown>>;
+        expect(off[endpoint]?.['declared']).toBeNull();
       });
 
       test('names the payment level it created, and the line_id is that level', async () => {

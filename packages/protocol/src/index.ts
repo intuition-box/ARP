@@ -456,6 +456,18 @@ export {
     type X402OffersRead,
     type X402OffersReading,
 } from "./x402-offers.js";
+/** A seller's own wallets, as it publishes them, against an endpoint's payers (task 171). */
+export {
+    declaredListFor,
+    declaredSummary,
+    declaredWalletLists,
+    parseDeclaredWalletList,
+    withDeclared,
+    type DeclaredWallet,
+    type DeclaredWalletList,
+    type X402Declared,
+    type X402EndpointDeclared,
+} from "./x402-declared.js";
 /** What an x402 endpoint URL may carry onto the chain: values removed before signing (task 119, ADR `0186`). */
 export {
     EndpointNotRedactableError,

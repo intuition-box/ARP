@@ -68,6 +68,7 @@ import type {
   AgentIdentityRef,
   AgentKeyReads,
   AgentThing,
+  DeclaredWalletList,
   MultiVaultReads,
   PaymentReads,
   PreparedCall,
@@ -281,6 +282,8 @@ export type SponsorOptions = {
        * after each append. Absent, every endpoint's `offers` is `null`, not read.
        */
       offers?: X402OffersCache | null;
+      /** Sellers' own wallet lists (task 171), read once at start from ARP's catalogue. Absent, `declared` is `null`. */
+      declared?: readonly DeclaredWalletList[];
     } | null;
   } | null;
   /**

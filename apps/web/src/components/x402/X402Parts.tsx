@@ -13,6 +13,7 @@ import {
     x402PayeeOf,
     x402PayeePath,
     X402_FEED_PATH,
+    type X402DeclaredState,
     type X402EndpointCounts,
     type X402EndpointRecord,
     type X402FundingFigures,
@@ -351,7 +352,7 @@ function FundingFiguresList({figures}: {figures: X402FundingFigures}) {
                 <FundingRow
                     name="funders"
                     value={String(figures.funders)}
-                    definition="Distinct addresses that sent each payer most of its money before its first payment; an address that sent to 50 or more in the hour before is left out."
+                    definition="Distinct addresses that sent each payer most of its money before its first payment; an address that sent to 50 or more addresses in the hour before is left out."
                 />
                 <FundingRow
                     name="funded by the payee"
@@ -501,5 +502,54 @@ function OfferRow({entry, payees}: {entry: X402OfferEntry; payees: {network: str
             </div>
             <p className={`mt-0.5 break-words ${steel}`}>{terms.join(" · ")}</p>
         </li>
+    );
+}
+
+/**
+ * The endpoint's payers against the wallet list its seller publishes as its own (task 171). Absent when ARP knows no
+ * list for the endpoint's host: no card is no list, not "none of them".
+ */
+export function DeclaredCard({declared}: {declared: X402DeclaredState}) {
+    if (declared === null) return null;
+    return (
+        <section aria-label="The seller's own wallets" className={cardClass}>
+            <div className="flex items-center justify-between gap-2">
+                <h2 className={label}>The seller&rsquo;s own wallets</h2>
+                <Hint label="What the seller's list says" align="right">
+                    The wallets the seller publishes as its own traffic, and how many of the payers counted above are on it. The
+                    seller&rsquo;s word, copied by ARP on the day shown.
+                </Hint>
+            </div>
+            <dl className="mt-1 font-mono text-[length:var(--text-body-sm)]">
+                <div className="flex items-baseline justify-between gap-4 border-b border-[color:var(--color-rule)] py-2">
+                    <dt className={steel}>payers on the list</dt>
+                    <dd className="tabular-nums">
+                        {declared.payersDeclared} of {declared.payers}
+                    </dd>
+                </div>
+                {declared.volumeShare === null ? null : (
+                    <div className="flex items-baseline justify-between gap-4 border-b border-[color:var(--color-rule)] py-2">
+                        <dt className={steel}>volume from the list</dt>
+                        <dd className="tabular-nums">{percent(declared.volumeShare)}</dd>
+                    </div>
+                )}
+                {declared.byLabel.map((one) => (
+                    <div key={one.label} className="flex items-baseline justify-between gap-4 border-b border-[color:var(--color-rule)] py-2">
+                        <dt className={`break-all ${steel}`}>{one.label}</dt>
+                        <dd className="tabular-nums">{one.payers}</dd>
+                    </div>
+                ))}
+                <div className="flex items-baseline justify-between gap-4 py-2">
+                    <dt className={steel}>wallets listed</dt>
+                    <dd className="tabular-nums">{declared.wallets}</dd>
+                </div>
+            </dl>
+            <p className={`mt-3 font-mono text-[length:var(--text-label)] uppercase tracking-[0.08em] ${steel}`}>
+                <a href={declared.source} target="_blank" rel="noreferrer" className={linkClass} aria-label={`${declared.seller}'s list of its own wallets`}>
+                    {`${declared.seller}'s list ↗`}
+                </a>{" "}
+                · read {formatDay(declared.readAt)}
+            </p>
+        </section>
     );
 }

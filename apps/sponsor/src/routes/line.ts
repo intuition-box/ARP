@@ -611,6 +611,7 @@ export function x402Feed(ctx: SponsorContext): Response {
       verifiedBy: feed.verifiedBy,
       ...(feed.funding === undefined || feed.funding === null ? {} : { funding: feed.funding.get() }),
       ...(feed.offers === undefined || feed.offers === null ? {} : { offers: feed.offers.get() }),
+      ...(feed.declared === undefined ? {} : { declared: feed.declared }),
     }),
   );
   response.headers.set('access-control-allow-origin', '*');

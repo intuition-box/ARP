@@ -112,6 +112,23 @@ export type X402OfferEntry = {
 /** The entries and when the reading was made, or why there is none; `null` for a feed written before task 170. */
 export type X402OffersState = {entries: X402OfferEntry[]; readAt: string | null} | {unread: string} | null;
 
+/** The endpoint's payers against the wallet list its seller publishes (task 171): the feed's figures, renamed. */
+export type X402DeclaredFigures = {
+    seller: string;
+    source: string;
+    readAt: string;
+    wallets: number;
+    payers: number;
+    payersDeclared: number;
+    /** Share of the counted volume paid from wallets on the list, 0 to 1, or `null` when nothing was paid. */
+    volumeShare: number | null;
+    /** Payers on the list by the seller's label, most first. */
+    byLabel: {label: string; payers: number}[];
+};
+
+/** `null` when the feed knows no list for this endpoint, or predates task 171. */
+export type X402DeclaredState = X402DeclaredFigures | null;
+
 export type X402EndpointView = {
     canonical: string;
     generatedAt: string;
@@ -129,9 +146,11 @@ export type X402EndpointView = {
     funding: X402FundingState;
     /** What the endpoint offers to be paid through, by recipient (ADR `0219`). */
     offers: X402OffersState;
+    /** Its payers on its seller's own wallet list (task 171). */
+    declared: X402DeclaredState;
 };
 
-export type X402PayeeView = Omit<X402EndpointView, "canonical" | "offers"> & {
+export type X402PayeeView = Omit<X402EndpointView, "canonical" | "offers" | "declared"> & {
     payee: string;
     /** CAIP-2: the one network the payee's figures are counted on. */
     network: string;
@@ -353,6 +372,34 @@ export function offersOf(summary: unknown): X402OffersState {
     };
 }
 
+const digits = (value: unknown): bigint | null => (typeof value === "string" && /^\d+$/.test(value) ? BigInt(value) : null);
+
+/** A summary's `declared`, read field by field (task 171); `null` when it is absent, `null`, or not whole. */
+export function declaredOf(summary: unknown): X402DeclaredState {
+    if (!isRecord(summary) || !isRecord(summary.declared)) return null;
+    const value = summary.declared;
+    const seller = text(value.seller);
+    const source = text(value.source);
+    const readAt = text(value.read_at)?.slice(0, 10) ?? null;
+    const volume = digits(value.volume);
+    const volumeDeclared = digits(value.volume_declared);
+    if (seller === null || source === null || !source.startsWith("https://") || readAt === null || volume === null || volumeDeclared === null) return null;
+    const labels = isRecord(value.payers_by_label) ? value.payers_by_label : {};
+    return {
+        seller,
+        source,
+        readAt,
+        wallets: count(value.wallets),
+        payers: count(value.payers),
+        payersDeclared: count(value.payers_declared),
+        volumeShare: volume === 0n ? null : Number((volumeDeclared * 10_000n) / volume) / 10_000,
+        byLabel: Object.entries(labels)
+            .map(([label, payers]) => ({label, payers: count(payers)}))
+            .filter((one) => one.payers > 0)
+            .sort((a, b) => b.payers - a.payers || a.label.localeCompare(b.label)),
+    };
+}
+
 /** The records `keep` selects, latest payment first, and the latest payee check among them. */
 function recordsOf(feed: Feed, keep: (record: X402EndpointRecord) => boolean): Pick<X402EndpointView, "records" | "payeeCheck"> {
     const records = feed.records
@@ -384,6 +431,7 @@ export function x402EndpointView(body: unknown, canonical: string): X402Endpoint
         counts: countsOf(feed.by_endpoint[canonical]),
         funding: fundingOf(feed.by_endpoint[canonical]),
         offers: offersOf(feed.by_endpoint[canonical]),
+        declared: declaredOf(feed.by_endpoint[canonical]),
         ...recordsOf(feed, (record) => record.canonical === canonical),
         refused: refusedIn(feed, (entry) => entry.canonical === canonical),
     };

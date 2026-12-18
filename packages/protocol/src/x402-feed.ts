@@ -26,6 +26,7 @@ import {
 import {WALLETS_TO_MOVE} from "./pulse-score.js";
 import {privateProbeTarget} from "./verify/probe.js";
 import type {X402Funding, X402FundingRead} from "./x402-funding.js";
+import {withDeclared, type DeclaredWalletList, type X402EndpointDeclared} from "./x402-declared.js";
 import {withOffers, type X402EndpointOffers, type X402OffersRead} from "./x402-offers.js";
 import {
     checkX402Payment,
@@ -120,6 +121,10 @@ import type {PayeeSource, X402Terms} from "./x402-terms.js";
  * one entry per network, asset and recipient its `402` names or its counted records paid, with the schemes, the
  * price, the payers and the volume there, and `keyed: false` when no counted record in the feed paid that recipient
  * (`x402-offers.ts`). `null` with `offers_unread` when no reading answered. Added fields: the schema stays 7.
+ *
+ * **The seller's own wallets** (task 171): each summary in `by_endpoint` carries `declared`, how many of its counted
+ * payers and how much of its volume are on the wallet list its seller publishes, from ARP's dated copy
+ * (`x402-declared.ts`), or `null` when ARP knows no list for the endpoint's host. An added field: the schema stays 7.
  */
 export const X402_FEED_SCHEMA = "arp.x402-outcomes/7";
 
@@ -321,7 +326,7 @@ export type X402Feed = {
      * Keyed by `endpoint_canonical`, so every spelling of one endpoint counts once, old lines included. Each carries
      * what the endpoint offers to be paid through, by recipient (ADR `0219`).
      */
-    by_endpoint: Record<string, X402EndpointSummary & X402EndpointOffers>;
+    by_endpoint: Record<string, X402EndpointSummary & X402EndpointOffers & X402EndpointDeclared>;
     /** The network `by_payee` counts, CAIP-2 (ADR `0208`). */
     by_payee_network: string;
     /** Keyed by the checksummed `pay_to`, over the records on `by_payee_network` only. */
@@ -390,6 +395,8 @@ export type X402FeedConfig = {
      * `offers` is `null`, `OFFERS_NOT_READ`.
      */
     offers?: (endpoints: readonly string[]) => Promise<X402OffersRead>;
+    /** Sellers' own wallet lists (task 171). Absent, every endpoint's `declared` is `null`. */
+    declared?: readonly DeclaredWalletList[];
     /** ISO 8601. Passed in, so two builds of one graph differ only here. */
     generatedAt: string;
     pageSize?: number;
@@ -398,7 +405,7 @@ export type X402FeedConfig = {
 
 export const X402_FEED_NOTE =
     "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " +
-    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219).";
+    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219). declared counts the payers on the wallet list the endpoint's seller publishes as its own, from ARP's dated copy, and is null where ARP knows no such list.";
 
 type Level = {
     termId: string;
@@ -781,6 +788,7 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         ...(config.offers === undefined
             ? {}
             : {offers: await config.offers([...records, ...refused.records].map((record) => record.endpoint_canonical))}),
+        ...(config.declared === undefined ? {} : {declared: config.declared}),
     });
 }
 
@@ -1219,6 +1227,8 @@ export function assembleX402Feed(params: {
      * `OFFERS_NOT_READ`.
      */
     offers?: X402OffersRead;
+    /** Sellers' own wallet lists (task 171). Absent, every endpoint's `declared` is `null`. */
+    declared?: readonly DeclaredWalletList[];
 }): X402Feed {
     const byWritten = (a: {written_at: string; line_id: string}, b: {written_at: string; line_id: string}) =>
         a.written_at.localeCompare(b.written_at) || a.line_id.localeCompare(b.line_id);
@@ -1240,7 +1250,11 @@ export function assembleX402Feed(params: {
         by_endpoint: Object.fromEntries(
             Object.entries(byEndpoint).map(([at, summary]) => [
                 at,
-                {...withFunding(summary, read?.byEndpoint[at], read, network), ...withOffers(at, records, params.offers ?? null)},
+                {
+                    ...withFunding(summary, read?.byEndpoint[at], read, network),
+                    ...withOffers(at, records, params.offers ?? null),
+                    ...withDeclared(at, records, params.declared ?? null),
+                },
             ]),
         ),
         by_payee_network: network,

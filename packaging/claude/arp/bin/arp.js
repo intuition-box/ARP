@@ -25842,6 +25842,108 @@ var init_x402_offers = __esm(() => {
   init__esm();
 });
 
+// ../../packages/protocol/dist/x402-declared.js
+function parseDeclaredWalletList(raw) {
+  if (!isRecord2(raw))
+    return null;
+  const { seller, hosts, source, version: version5, read_at: readAt, wallets } = raw;
+  if (typeof seller !== "string" || seller === "")
+    return null;
+  if (!Array.isArray(hosts) || hosts.length === 0 || !hosts.every((host) => typeof host === "string" && host !== ""))
+    return null;
+  if (typeof source !== "string" || !source.startsWith("https://"))
+    return null;
+  if (typeof readAt !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(readAt))
+    return null;
+  if (version5 !== undefined && version5 !== null && typeof version5 !== "string")
+    return null;
+  if (!Array.isArray(wallets))
+    return null;
+  const parsed = [];
+  for (const one of wallets) {
+    if (!isRecord2(one) || typeof one["address"] !== "string" || !isAddress(one["address"], { strict: false }))
+      return null;
+    if (typeof one["label"] !== "string")
+      return null;
+    const since = one["listed_since"];
+    if (since !== undefined && since !== null && typeof since !== "string")
+      return null;
+    parsed.push({ address: getAddress(one["address"]), label: one["label"], listed_since: since ?? null });
+  }
+  return {
+    seller,
+    hosts: hosts.map((host) => host.toLowerCase()),
+    source,
+    version: version5 ?? null,
+    read_at: readAt,
+    wallets: parsed
+  };
+}
+function declaredListFor(endpoint, lists) {
+  let host;
+  try {
+    host = new URL(endpoint).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  return lists.find((list) => list.hosts.some((one) => host === one || host.endsWith(`.${one}`))) ?? null;
+}
+function declaredSummary(payments, list) {
+  const labelOf = new Map(list.wallets.map((wallet) => [wallet.address.toLowerCase(), wallet.label]));
+  const payers = new Set;
+  const declared = new Set;
+  let volume = 0n;
+  let volumeDeclared = 0n;
+  for (const payment of payments) {
+    const payer = payment.payer.toLowerCase();
+    const amount = BigInt(payment.amount);
+    payers.add(payer);
+    volume += amount;
+    if (labelOf.has(payer)) {
+      declared.add(payer);
+      volumeDeclared += amount;
+    }
+  }
+  const byLabel = {};
+  for (const payer of [...declared].sort()) {
+    const label = labelOf.get(payer);
+    byLabel[label] = (byLabel[label] ?? 0) + 1;
+  }
+  return {
+    seller: list.seller,
+    source: list.source,
+    version: list.version,
+    read_at: list.read_at,
+    wallets: list.wallets.length,
+    payers: payers.size,
+    payers_declared: declared.size,
+    volume: volume.toString(),
+    volume_declared: volumeDeclared.toString(),
+    payers_by_label: byLabel
+  };
+}
+function withDeclared(canonical, records, lists) {
+  const list = lists === null ? null : declaredListFor(canonical, lists);
+  if (list === null)
+    return { declared: null };
+  return { declared: declaredSummary(records.filter((record) => record.endpoint_canonical === canonical && record.payee_check !== "unchecked"), list) };
+}
+function declaredWalletLists(file) {
+  const lists = isRecord2(file) ? file["lists"] : undefined;
+  if (!Array.isArray(lists))
+    throw new Error("the declared-wallets file holds no lists");
+  return lists.map((raw, at) => {
+    const list = parseDeclaredWalletList(raw);
+    if (list === null)
+      throw new Error(`the declared-wallets file's list ${at} is not one this reads`);
+    return list;
+  });
+}
+var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var init_x402_declared = __esm(() => {
+  init__esm();
+});
+
 // ../../packages/protocol/dist/x402-local.js
 function x402CallKey(row) {
   if (row.settlement !== null && X402_PAID_OUTCOMES.has(row.outcome))
@@ -26860,7 +26962,8 @@ async function buildX402Feed(config) {
     verifiedBy: config.verifiers ?? null,
     ...config.payeeNetwork === undefined ? {} : { payeeNetwork: config.payeeNetwork },
     ...config.funding === undefined ? {} : { funding: await config.funding(records) },
-    ...config.offers === undefined ? {} : { offers: await config.offers([...records, ...refused.records].map((record) => record.endpoint_canonical)) }
+    ...config.offers === undefined ? {} : { offers: await config.offers([...records, ...refused.records].map((record) => record.endpoint_canonical)) },
+    ...config.declared === undefined ? {} : { declared: config.declared }
   });
 }
 async function refusedFromChain(config, refusedReason, shared) {
@@ -27153,7 +27256,11 @@ function assembleX402Feed(params) {
     refused_records: refused,
     by_endpoint: Object.fromEntries(Object.entries(byEndpoint).map(([at, summary]) => [
       at,
-      { ...withFunding(summary, read?.byEndpoint[at], read, network), ...withOffers(at, records, params.offers ?? null) }
+      {
+        ...withFunding(summary, read?.byEndpoint[at], read, network),
+        ...withOffers(at, records, params.offers ?? null),
+        ...withDeclared(at, records, params.declared ?? null)
+      }
     ])),
     by_payee_network: network,
     by_payee: Object.fromEntries(Object.entries(byPayee).map(([at, summary]) => [at, withFunding(summary, read?.byPayee[at], read, network)])),
@@ -27209,9 +27316,10 @@ var init_x402_feed2 = __esm(() => {
   init_line();
   init_pulse_score();
   init_probe();
+  init_x402_declared();
   init_x402_offers();
   init_x402_payment();
-  X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219).";
+  X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219). declared counts the payers on the wallet list the endpoint's seller publishes as its own, from ARP's dated copy, and is null where ARP knows no such list.";
 });
 
 // ../../packages/protocol/dist/x402-funding.js
@@ -32030,7 +32138,7 @@ var init_skill_install = __esm(() => {
 });
 
 // ../../packages/protocol/dist/agent-contents.js
-function isRecord2(value) {
+function isRecord3(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function hostOf2(url) {
@@ -32043,9 +32151,9 @@ function hostOf2(url) {
 function authIn(record) {
   const out = [];
   const schemes = record["securitySchemes"];
-  if (isRecord2(schemes)) {
+  if (isRecord3(schemes)) {
     for (const [name, scheme] of Object.entries(schemes)) {
-      const type = isRecord2(scheme) && typeof scheme["type"] === "string" ? scheme["type"] : null;
+      const type = isRecord3(scheme) && typeof scheme["type"] === "string" ? scheme["type"] : null;
       out.push(type === null || type === name ? name : `${name} (${type})`);
     }
   }
@@ -32053,7 +32161,7 @@ function authIn(record) {
     const value = record[key3];
     if (typeof value === "string" && value.trim() !== "")
       out.push(value.trim());
-    else if (isRecord2(value)) {
+    else if (isRecord3(value)) {
       const type = value["type"] ?? value["scheme"];
       if (typeof type === "string" && type.trim() !== "")
         out.push(type.trim());
@@ -32070,10 +32178,10 @@ function endpointRecords(document) {
   const registrations = document["registrations"];
   if (Array.isArray(registrations)) {
     for (const entry of registrations)
-      if (isRecord2(entry))
+      if (isRecord3(entry))
         lists.push(entry["endpoints"]);
   }
-  return lists.flatMap((list) => Array.isArray(list) ? list.filter(isRecord2) : []);
+  return lists.flatMap((list) => Array.isArray(list) ? list.filter(isRecord3) : []);
 }
 function readAgentContents(document, sieved) {
   const declared = readDeclaredEndpoints(document);
@@ -32084,7 +32192,7 @@ function readAgentContents(document, sieved) {
     notCheckable: endpoint.classification.status === "not-checkable" ? endpoint.classification.code : null
   }));
   const protocols = [...new Set(declared.flatMap((endpoint) => endpoint.protocol === null ? [] : [endpoint.protocol]))].sort();
-  const record = isRecord2(document) ? document : {};
+  const record = isRecord3(document) ? document : {};
   const x402 = record["x402Support"] === true || record["x402support"] === true || declared.some((endpoint) => (endpoint.name ?? "").toLowerCase() === "x402");
   const auth = [...new Set([record, ...endpointRecords(record)].flatMap(authIn))].sort();
   return {
@@ -33458,7 +33566,7 @@ function parseJson2(text) {
     return null;
   }
 }
-function isRecord3(value) {
+function isRecord4(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function pythonDependsOnMcp(text) {
@@ -33497,18 +33605,18 @@ function manifestForm(path, text) {
   const name = basename(path);
   if (name === "server.json") {
     const parsed = parseJson2(text);
-    const schema = isRecord3(parsed) ? parsed["$schema"] : null;
+    const schema = isRecord4(parsed) ? parsed["$schema"] : null;
     return typeof schema === "string" && schema.startsWith(MCP_REGISTRY_SCHEMA_PREFIX) ? "mcp-registry" : null;
   }
   if (path === "package.json") {
     const parsed = parseJson2(text);
-    if (!isRecord3(parsed))
+    if (!isRecord4(parsed))
       return null;
     if (typeof parsed["mcpName"] === "string")
       return "mcp-package";
     for (const field of ["dependencies", "peerDependencies"]) {
       const deps = parsed[field];
-      if (isRecord3(deps) && Object.keys(deps).some((dep) => NPM_MCP_PACKAGES.has(dep)))
+      if (isRecord4(deps) && Object.keys(deps).some((dep) => NPM_MCP_PACKAGES.has(dep)))
         return "mcp-package";
     }
     return null;
@@ -33535,8 +33643,8 @@ function isMcpAnswer(status, header, body) {
   if (status < 200 || status >= 300)
     return false;
   const parsed = parseJson2(unframe2(body));
-  const result = isRecord3(parsed) ? parsed["result"] : null;
-  return isRecord3(result) && (typeof result["protocolVersion"] === "string" || isRecord3(result["serverInfo"]));
+  const result = isRecord4(parsed) ? parsed["result"] : null;
+  return isRecord4(result) && (typeof result["protocolVersion"] === "string" || isRecord4(result["serverInfo"]));
 }
 function isMcpSseAnswer(status, header, body) {
   if (status < 200 || status >= 300)
@@ -33549,7 +33657,7 @@ function isA2aCard(status, body) {
   if (status < 200 || status >= 300)
     return false;
   const parsed = parseJson2(body);
-  return isRecord3(parsed) && typeof parsed["name"] === "string" && parsed["name"].trim().length > 0 && Array.isArray(parsed["skills"]);
+  return isRecord4(parsed) && typeof parsed["name"] === "string" && parsed["name"].trim().length > 0 && Array.isArray(parsed["skills"]);
 }
 function decodeBase64Json2(value) {
   try {
@@ -33561,7 +33669,7 @@ function decodeBase64Json2(value) {
   }
 }
 function isPaymentRequired(value) {
-  if (!isRecord3(value))
+  if (!isRecord4(value))
     return false;
   const version5 = value["x402Version"];
   const accepts = value["accepts"];
@@ -33569,7 +33677,7 @@ function isPaymentRequired(value) {
     return false;
   if (!Array.isArray(accepts) || accepts.length === 0)
     return false;
-  return accepts.every((offer) => isRecord3(offer) && typeof offer["scheme"] === "string" && typeof offer["network"] === "string" && typeof offer["payTo"] === "string");
+  return accepts.every((offer) => isRecord4(offer) && typeof offer["scheme"] === "string" && typeof offer["network"] === "string" && typeof offer["payTo"] === "string");
 }
 function isX402Answer(status, header, body) {
   if (status !== 402)
@@ -34067,6 +34175,7 @@ __export(exports_dist, {
   wordsMatchingOffer: () => wordsMatchingOffer,
   withdrawnBps: () => withdrawnBps,
   withOffers: () => withOffers,
+  withDeclared: () => withDeclared,
   wilsonInterval: () => wilsonInterval,
   walletControlsSubject: () => walletControlsSubject,
   versionedSubject: () => versionedSubject,
@@ -34223,6 +34332,7 @@ __export(exports_dist, {
   parsePaymentAtomLabel: () => parsePaymentAtomLabel,
   parseLocalOutcomes: () => parseLocalOutcomes,
   parseLocalFailures: () => parseLocalFailures,
+  parseDeclaredWalletList: () => parseDeclaredWalletList,
   parseCaip19: () => parseCaip19,
   parseAgentRegistry: () => parseAgentRegistry,
   outsideIndex: () => outsideIndex,
@@ -34350,6 +34460,9 @@ __export(exports_dist, {
   digestOfVersionLabel: () => digestOfVersionLabel,
   derivesItsOwnAtom: () => derivesItsOwnAtom,
   decodeMultiVaultCall: () => decodeMultiVaultCall,
+  declaredWalletLists: () => declaredWalletLists,
+  declaredSummary: () => declaredSummary,
+  declaredListFor: () => declaredListFor,
   decideX402: () => decideX402,
   decideTransition: () => decideTransition,
   decideShare: () => decideShare,
@@ -34603,6 +34716,7 @@ var init_dist2 = __esm(() => {
   init_x402_payment();
   init_x402_terms();
   init_x402_offers();
+  init_x402_declared();
   init_endpoint_redaction();
   init_tool_url_values();
   init_x402_local();
@@ -42306,7 +42420,7 @@ var init_tool_search = __esm(() => {
 });
 
 // ../mcp/src/desktop/file-category.ts
-function isRecord4(value) {
+function isRecord5(value) {
   return typeof value === "object" && value !== null;
 }
 async function fileCategory(args, deps) {
@@ -42335,15 +42449,15 @@ async function submitCategory(request, deps) {
     return { error: "ARP's sponsor is not reachable, so the category was not filed." };
   }
   const answer = await response.json().catch(() => null);
-  if (response.ok && isRecord4(answer) && typeof answer["label"] === "string") {
+  if (response.ok && isRecord5(answer) && typeof answer["label"] === "string") {
     return {
       filed: answer["label"],
       new_category: answer["newCategory"] === true,
       written: answer["created"] === true
     };
   }
-  const rule = isRecord4(answer) && typeof answer["rule"] === "string" ? answer["rule"] : "unknown";
-  const detail = isRecord4(answer) && typeof answer["error"] === "string" ? answer["error"] : `HTTP ${response.status}`;
+  const rule = isRecord5(answer) && typeof answer["rule"] === "string" ? answer["rule"] : "unknown";
+  const detail = isRecord5(answer) && typeof answer["error"] === "string" ? answer["error"] : `HTTP ${response.status}`;
   return { refused: rule, detail };
 }
 
@@ -53693,7 +53807,7 @@ function sharingFileText2(on, how, at) {
 var init_sharing_state2 = () => {};
 
 // src/install/edits.ts
-function isRecord5(value) {
+function isRecord6(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function parseJsonConfig(text2) {
@@ -53701,7 +53815,7 @@ function parseJsonConfig(text2) {
     return {};
   try {
     const parsed = JSON.parse(text2);
-    return isRecord5(parsed) ? parsed : new Error("not a JSON object");
+    return isRecord6(parsed) ? parsed : new Error("not a JSON object");
   } catch (error) {
     return error instanceof Error ? error : new Error(String(error));
   }
@@ -53711,7 +53825,7 @@ function formatJson(value) {
 `;
 }
 function withMcpServer(config, name, entry) {
-  const servers = isRecord5(config.mcpServers) ? { ...config.mcpServers } : {};
+  const servers = isRecord6(config.mcpServers) ? { ...config.mcpServers } : {};
   if (entry === null)
     delete servers[name];
   else
@@ -53725,7 +53839,7 @@ function eventNames(spec) {
   return [...new Set(spec.events.map((event) => event.name))];
 }
 function isOurs(hook, marker) {
-  return isRecord5(hook) && typeof hook.command === "string" && hook.command.includes(marker);
+  return isRecord6(hook) && typeof hook.command === "string" && hook.command.includes(marker);
 }
 function strip(list, spec, marker) {
   if (!Array.isArray(list))
@@ -53734,7 +53848,7 @@ function strip(list, spec, marker) {
     return list.filter((entry) => !isOurs(entry, marker));
   const kept2 = [];
   for (const group of list) {
-    if (!isRecord5(group) || !Array.isArray(group.hooks)) {
+    if (!isRecord6(group) || !Array.isArray(group.hooks)) {
       kept2.push(group);
       continue;
     }
@@ -53749,10 +53863,10 @@ function ours(list, spec, marker) {
     return [];
   if (spec.shape === "flat")
     return list.filter((entry) => isOurs(entry, marker));
-  return list.flatMap((group) => isRecord5(group) && Array.isArray(group.hooks) ? group.hooks.filter((hook) => isOurs(hook, marker)) : []);
+  return list.flatMap((group) => isRecord6(group) && Array.isArray(group.hooks) ? group.hooks.filter((hook) => isOurs(hook, marker)) : []);
 }
 function withHooks(settings, spec, command, marker) {
-  const hooks = isRecord5(settings.hooks) ? { ...settings.hooks } : {};
+  const hooks = isRecord6(settings.hooks) ? { ...settings.hooks } : {};
   for (const name of eventNames(spec)) {
     const kept2 = strip(hooks[name], spec, marker);
     if (command !== null) {
@@ -53777,7 +53891,7 @@ function withHooks(settings, spec, command, marker) {
   return next;
 }
 function hooksOf(settings, spec, marker) {
-  if (!isRecord5(settings.hooks))
+  if (!isRecord6(settings.hooks))
     return {};
   const out = {};
   for (const name of eventNames(spec)) {

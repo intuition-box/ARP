@@ -1,7 +1,7 @@
 # ARP's sponsoring service, hosted (task 78, ADR 0149). Testnet 13579 only: it refuses any other chain.
 #   docker build -f apps/sponsor/Dockerfile -t arp-sponsor .
 # The build context is the repository root: the service imports packages/protocol and reads
-# data/deployments/13579.json and data/catalogue/domains.proposal.json at start.
+# data/deployments/13579.json, data/catalogue/domains.proposal.json and data/catalogue/x402-declared-wallets.json at start.
 # apps/sponsor/Dockerfile.dockerignore is an allowlist: only the files named there enter the context.
 #
 # The image holds no key and no ledger. At run time it needs:

@@ -95,6 +95,9 @@ addresses it checked, so a name cannot be switched to a private one in between. 
 followed, each request has 5 seconds and keeps 64 KB, at most three requests per URL, and only the
 verdict is answered, never what the host sent.
 
+The x402 feed's `declared` (task 171) asks no seller: it reads ARP's dated copy of each seller's published wallet list,
+`data/catalogue/x402-declared-wallets.json`, once at start. A new copy needs a redeploy.
+
 ```bash
 bun test     # from apps/sponsor
 ```

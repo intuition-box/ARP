@@ -37,6 +37,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ADR_0092_LIMITS,
   ARP_DOMAIN_ATTESTORS,
+  declaredWalletLists,
   INTUITION_USES_TERM_ID,
   intuitionTestnet,
   multiVaultReads,
@@ -69,6 +70,7 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
+import declaredWallets from '../../../data/catalogue/x402-declared-wallets.json';
 import deployments from '../../../data/deployments/13579.json';
 import { assertSponsorChain, readKeyFile } from './key-file.ts';
 import { nullOnRevert } from './routes/context.ts';
@@ -462,6 +464,7 @@ const service = createSponsor({
       verifiedBy: [...new Set([account.address, getAddress(deployments.arp.sponsorV1)])],
       funding: x402Funding,
       offers: x402Offers,
+      declared: declaredWalletLists(declaredWallets),
     },
   },
   categories: {

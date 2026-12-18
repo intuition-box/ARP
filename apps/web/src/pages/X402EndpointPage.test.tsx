@@ -118,6 +118,44 @@ describe("X402EndpointPage (task 154)", () => {
         expect(screen.queryByRole("region", {name: "Paid through"})).toBeNull();
     });
 
+    it("shows how many payers are on the seller's own wallet list, by label, with its source and date (task 171)", async () => {
+        const declared = {
+            seller: "APIbase",
+            source: "https://apibase.pro/policy/test-wallets.json",
+            version: "2026-11-18.2",
+            read_at: "2026-12-18",
+            wallets: 20,
+            payers: 4,
+            payers_declared: 3,
+            volume: "4000",
+            volume_declared: "3000",
+            payers_by_label: {"team-shop": 1, "mcp-heartbeat": 2},
+        };
+        serve({...FEED, by_endpoint: {[ENDPOINT]: {...FEED.by_endpoint[ENDPOINT], declared}}});
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        const card = await screen.findByRole("region", {name: "The seller's own wallets"});
+        const text = card.textContent ?? "";
+        expect(text).toContain("payers on the list3 of 4");
+        expect(text).toContain("volume from the list75 %");
+        expect(text.indexOf("mcp-heartbeat")).toBeLessThan(text.indexOf("team-shop"));
+        expect(text).toContain("wallets listed20");
+        expect(text).toContain("read 18 Dec 2026");
+        expect(within(card).getByRole("link", {name: "APIbase's list of its own wallets"}).getAttribute("href")).toBe(declared.source);
+        expect(text).not.toMatch(/fraud|fake|wash|scam/i);
+    });
+
+    it("shows no seller's-list card when the feed knows no list, or the list is not whole", async () => {
+        serve({...FEED, by_endpoint: {[ENDPOINT]: {...FEED.by_endpoint[ENDPOINT], declared: null}}});
+        const first = at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        await screen.findByRole("region", {name: "Latest records"});
+        expect(screen.queryByRole("region", {name: "The seller's own wallets"})).toBeNull();
+        first.unmount();
+        serve({...FEED, by_endpoint: {[ENDPOINT]: {...FEED.by_endpoint[ENDPOINT], declared: {seller: "X", source: "http://x", read_at: "2026-12-18", volume: "1", volume_declared: "0"}}}});
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        await screen.findByRole("region", {name: "Latest records"});
+        expect(screen.queryByRole("region", {name: "The seller's own wallets"})).toBeNull();
+    });
+
     it("says there is no record yet, and how one appears", async () => {
         serve({...FEED, records: [], by_endpoint: {}, by_payee: {}, verified_by: undefined});
         at(`?u=${encodeURIComponent("https://nobody.example.com/x")}`);

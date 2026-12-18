@@ -1,0 +1,712 @@
+{
+  "measured_at": "2026-12-18T11:55:32.182Z",
+  "script": "scripts/measure/declared-wallets.ts",
+  "list_url": "https://apibase.pro/policy/test-wallets.json",
+  "list": {
+    "schema": "apibase-test-wallets/1",
+    "version": "2026-11-18.2",
+    "description": "Wallets operated by the APIbase team for monitoring, for testing and for the team's own shops. Payments from these wallets are APIbase's own traffic, not customer volume. Refunds owed to them are booked as internal and are not paid out. An address that is not listed here is not thereby a customer.",
+    "labels": {
+      "mcp-heartbeat": "Scheduled paid calls that check that tools answer.",
+      "mcp-protocol-tester": "The daily protocol test run.",
+      "integrator-shop-test": "A wallet of an Integrator test shop; it pays and receives in test runs.",
+      "team-shop": "A wallet of a shop that the APIbase team runs itself."
+    },
+    "wallets": [
+      {
+        "address": "0x46f110b1ad8195ac1e59366149dfc39e3a88638b",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0xe03d9423d06dd5e3300fb1c09a03ddbb5e8b274b",
+        "label": "mcp-protocol-tester",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x5fcbc361e7fb231f558b18dd99fb15df42c90310",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0xc6aee9ee80eeab4a9d524a50e10476b7bd684b04",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x18d76291ec67eb0e90a44353a816fd89a5de6ea4",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x941c2a1a7e3297f564f664dd5027fe59621a27e6",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0xb968dea0e8bef38d39dc2539d8eefcd383878b14",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x769439ffdaf4c13d77576cd3f4dffba93aae2e2c",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x672f6b63074e47988084b69a3795701a3f94ff2d",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x781dfd3f2687f8e5656313b2179fdefdf99d339d",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x688130810f0bede38742b66e7a443274c01d4213",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x5656dce7d16fc7dedce3a6eb02b9c6443dfd08a1",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x1eb51c15eebf9ec76d0e12655335d47e496f04fd",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0x6b414116d641d9af479297daf9892de91f72b4cf",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-06"
+      },
+      {
+        "address": "0xe2d8dc842fc5037c99c332bd57baaba3649f66c2",
+        "label": "mcp-heartbeat",
+        "listed_since": "2026-10-28"
+      },
+      {
+        "address": "0x03c545a6d6f1254e4bc4fb16dd6898863f0ea0a3",
+        "label": "integrator-shop-test",
+        "listed_since": "2026-11-16"
+      },
+      {
+        "address": "0xd35f407eaadbde1626f36f13524d20652d8330d0",
+        "label": "integrator-shop-test",
+        "listed_since": "2026-11-18"
+      },
+      {
+        "address": "0x2aeb8466f84057ba094b46f68ff79118ae9de344",
+        "label": "team-shop",
+        "listed_since": "2026-11-18"
+      },
+      {
+        "address": "0x04a17a77e17fa758ab043ce0d376cf9dcc72906e",
+        "label": "team-shop",
+        "listed_since": "2026-11-18"
+      },
+      {
+        "address": "0x90263ae6a6dc42cea10f96660c7ebd3278425c9e",
+        "label": "team-shop",
+        "listed_since": "2026-11-18"
+      }
+    ]
+  },
+  "network": "eip155:8453",
+  "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "rpc": "https://base.gateway.tenderly.co",
+  "blocks": {
+    "from": 2797221,
+    "to": 72012083,
+    "span": 10000
+  },
+  "wallets": 20,
+  "with_no_activity": 2,
+  "never_sent_usdc": 4,
+  "never_received_usdc": 2,
+  "rows": [
+    {
+      "address": "0x46f110B1ad8195aC1E59366149dFc39e3A88638b",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 4,
+      "usdc_balance": "3212643",
+      "first_usdc_activity": "2026-04-07T04:07:11.000Z",
+      "first_in": {
+        "block": 44372742,
+        "tx": "0xc5026edd3b35ad0ce86db6ae81252da79bd66322ccb06a24eff653c261bcb742",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "6950286",
+        "at": "2026-04-07T04:07:11.000Z"
+      },
+      "first_out": {
+        "block": 44372804,
+        "tx": "0xa5038fab1b07e2c66eff36a7c13d605ff648c511b38e349091fe298e591ddd4d",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-04-07T04:09:15.000Z"
+      },
+      "last_out": {
+        "block": 71853042,
+        "tx": "0xdf4e21fcd58a37f23a41787ddb83206352f16ce7abd5fb57fc2fa0ae0e5ca138",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "2000",
+        "at": "2026-12-18T02:29:44.000Z"
+      },
+      "transfers_in": 6,
+      "transfers_out": 8649,
+      "no_activity": false
+    },
+    {
+      "address": "0xe03D9423D06dd5E3300Fb1c09a03ddBB5E8B274b",
+      "label": "mcp-protocol-tester",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 4,
+      "usdc_balance": "59183201",
+      "first_usdc_activity": "2026-03-18T04:58:53.000Z",
+      "first_in": {
+        "block": 43510293,
+        "tx": "0x6a38ce58d1ffa10a49024dadf79d7c122e898015d001d1eaf48875ce80795bd0",
+        "counterparty": "0x717Eb2905407F5E4d828Ad8Abb2BBF7A8bB91041",
+        "value": "5330626",
+        "at": "2026-03-18T04:58:53.000Z"
+      },
+      "first_out": {
+        "block": 43525423,
+        "tx": "0x6620f28e8f509adaa9dc71c03f2e57cd9ec7a212ce76972783d1e7f70e19a564",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-03-18T13:23:13.000Z"
+      },
+      "last_out": {
+        "block": 71923266,
+        "tx": "0x75b5c8e80b4b45fbfb05bb80e1141cee841e90f1979832d7030362ee87a23721",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-18T06:23:48.000Z"
+      },
+      "transfers_in": 6,
+      "transfers_out": 12074,
+      "no_activity": false
+    },
+    {
+      "address": "0x5FcBc361e7fb231f558b18DD99Fb15DF42c90310",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 2,
+      "usdc_balance": "710",
+      "first_usdc_activity": "2026-09-06T06:10:07.000Z",
+      "first_in": {
+        "block": 50942830,
+        "tx": "0x2ffad1cc6d3f961dcd0257d8b1512999e6e76565d2f901751b986b2e5f47025f",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "5020210",
+        "at": "2026-09-06T06:10:07.000Z"
+      },
+      "first_out": {
+        "block": 51711263,
+        "tx": "0xd2cbd9b13328eb405a8a2e9787a8038ea5d474b96723c1cd8feca477eebfdf16",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-09-24T01:04:33.000Z"
+      },
+      "last_out": {
+        "block": 64430430,
+        "tx": "0x6f3aff6b376133a3b7452a73f5c1cd55ec770e7831ba8aa571bdad2745988eed",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-11-30T22:07:41.000Z"
+      },
+      "transfers_in": 1,
+      "transfers_out": 3869,
+      "no_activity": false
+    },
+    {
+      "address": "0xc6AEE9ee80EEab4A9d524A50E10476b7Bd684B04",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 6,
+      "usdc_balance": "709",
+      "first_usdc_activity": "2026-04-04T13:36:05.000Z",
+      "first_in": {
+        "block": 44260209,
+        "tx": "0x24e5eee6411735ad434a46cbdb7adcf444ed49dcaae58216d6059c00367bd10f",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "6199489",
+        "at": "2026-04-04T13:36:05.000Z"
+      },
+      "first_out": {
+        "block": 44260290,
+        "tx": "0xe51a5c02d0508e8baba8864ccc44004f315d71d1317ee4331d50d2638d790ae1",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-04-04T13:38:47.000Z"
+      },
+      "last_out": {
+        "block": 64593156,
+        "tx": "0x6ecbcab7c9e1503496e3a2677e6a8c6eed2b73efa0f033e5c45818428c6622e7",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-01T07:10:06.000Z"
+      },
+      "transfers_in": 4,
+      "transfers_out": 7715,
+      "no_activity": false
+    },
+    {
+      "address": "0x18D76291Ec67eb0E90a44353a816fD89A5de6EA4",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 15,
+      "usdc_balance": "2509112",
+      "first_usdc_activity": "2026-04-04T08:26:51.000Z",
+      "first_in": {
+        "block": 44250932,
+        "tx": "0x1e2610ce77860dd48f5567d74bbd62bfbf0a7c945f6e3da7747bebc39f3be413",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "5999745",
+        "at": "2026-04-04T08:26:51.000Z"
+      },
+      "first_out": {
+        "block": 44251127,
+        "tx": "0x39c9b9c8e65d7753d0d10594369ab710d8faa0b40edd51dc8185d26caa2774fc",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-04-04T08:33:21.000Z"
+      },
+      "last_out": {
+        "block": 71855730,
+        "tx": "0x4034939ee0febb6937c9bfc40f95f3aeb1ef6784173fe805945ca7381fbbe77b",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-18T02:38:41.000Z"
+      },
+      "transfers_in": 2,
+      "transfers_out": 8624,
+      "no_activity": false
+    },
+    {
+      "address": "0x941c2a1A7e3297F564f664Dd5027FE59621A27e6",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 4,
+      "usdc_balance": "4338668",
+      "first_usdc_activity": "2026-04-26T03:32:39.000Z",
+      "first_in": {
+        "block": 45192506,
+        "tx": "0xcaaac448e577ca546128d1b651f6f30088f68d6d5bb7e310e4007b40833a26ff",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "7398335",
+        "at": "2026-04-26T03:32:39.000Z"
+      },
+      "first_out": {
+        "block": 45192660,
+        "tx": "0xeb68cc28495f3c551d65047153ea7b4a60b8de536b713f4025d8ba280b587c48",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-04-26T03:37:47.000Z"
+      },
+      "last_out": {
+        "block": 71859893,
+        "tx": "0x836aaf0a3c3eb03665623fbad756088af31caac3ffe056eed0b264966aa438f9",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-18T02:52:34.000Z"
+      },
+      "transfers_in": 4,
+      "transfers_out": 6934,
+      "no_activity": false
+    },
+    {
+      "address": "0xb968DeA0e8bEF38d39Dc2539d8eeFcD383878B14",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 2,
+      "usdc_balance": "279055",
+      "first_usdc_activity": "2026-09-06T06:11:43.000Z",
+      "first_in": {
+        "block": 50942878,
+        "tx": "0xd0a664f2bfe743693dd14f7c896477feeeee5b58c984449e6d3930466b6079bb",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "6777555",
+        "at": "2026-09-06T06:11:43.000Z"
+      },
+      "first_out": {
+        "block": 51711339,
+        "tx": "0xc613bfc671e2bf3db2e2b06be5b44358c3da2b67f90518cc7f9ac56c0be83a70",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-09-24T01:07:05.000Z"
+      },
+      "last_out": {
+        "block": 71861832,
+        "tx": "0x1c5b6e40d3ad896605d582a6bb790f2d74c4f6c4c107ee62cc47597b6e38b1a1",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-18T02:59:02.000Z"
+      },
+      "transfers_in": 1,
+      "transfers_out": 5039,
+      "no_activity": false
+    },
+    {
+      "address": "0x769439fFDaf4C13d77576Cd3f4dFfbA93AaE2e2c",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 4,
+      "usdc_balance": "3240314",
+      "first_usdc_activity": "2026-04-22T04:34:13.000Z",
+      "first_in": {
+        "block": 45021553,
+        "tx": "0x899f3334c02ec7b4df72f87735a72161cc25cb66e91959643881a41300238874",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "7789627",
+        "at": "2026-04-22T04:34:13.000Z"
+      },
+      "first_out": {
+        "block": 45021887,
+        "tx": "0x95cf7033a47a6e37ab15321ed16f9b7b226d4a51352ae023a33af6b35456468b",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "15000",
+        "at": "2026-04-22T04:45:21.000Z"
+      },
+      "last_out": {
+        "block": 71854790,
+        "tx": "0x5a7d4b3c2857a4200f0843235e2b8c07f331a2ddd3d11eb8abca886b02225140",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-18T02:35:33.000Z"
+      },
+      "transfers_in": 2,
+      "transfers_out": 6932,
+      "no_activity": false
+    },
+    {
+      "address": "0x672f6B63074e47988084b69a3795701a3f94FF2D",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 5,
+      "usdc_balance": "3736743",
+      "first_usdc_activity": "2026-04-29T03:48:23.000Z",
+      "first_in": {
+        "block": 45322578,
+        "tx": "0xea925e360a740c5c14e67f7111a4e1110a47f6aec7185b35f6bd755cdd3dbc95",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "9242985",
+        "at": "2026-04-29T03:48:23.000Z"
+      },
+      "first_out": {
+        "block": 45322677,
+        "tx": "0xfa4ba8013ea2784c695c9aca4411c0d847583a09a974131b7218a82c369ce316",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-04-29T03:51:41.000Z"
+      },
+      "last_out": {
+        "block": 71860930,
+        "tx": "0xe0cb2f587cb554e47ea726eba74fe2029ef565e3cfd9b36a3bb863eb133a0c17",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "2000",
+        "at": "2026-12-18T02:56:01.000Z"
+      },
+      "transfers_in": 3,
+      "transfers_out": 6416,
+      "no_activity": false
+    },
+    {
+      "address": "0x781DFd3f2687F8e5656313B2179fdEFdf99D339d",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 4,
+      "usdc_balance": "4585762",
+      "first_usdc_activity": "2026-04-09T06:44:45.000Z",
+      "first_in": {
+        "block": 44463869,
+        "tx": "0x5c1aa96989e355a4c9c26023631eda79eeaa7b3e711f2dd74e6a2b61c0b69489",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "6948523",
+        "at": "2026-04-09T06:44:45.000Z"
+      },
+      "first_out": {
+        "block": 44464102,
+        "tx": "0x009d93ca818441b75ab5a13e7889709a5675c74d1ed4dc358a0414b8f2c927f8",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "3000",
+        "at": "2026-04-09T06:52:31.000Z"
+      },
+      "last_out": {
+        "block": 71862313,
+        "tx": "0x1694712abb078e4fdfe614323e362b5bfba498f161c0d626bd7f0a55e31b12c2",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-18T03:00:38.000Z"
+      },
+      "transfers_in": 3,
+      "transfers_out": 8113,
+      "no_activity": false
+    },
+    {
+      "address": "0x688130810f0BEdE38742b66E7A443274c01D4213",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 4,
+      "usdc_balance": "672902",
+      "first_usdc_activity": "2026-04-08T07:17:25.000Z",
+      "first_in": {
+        "block": 44421649,
+        "tx": "0x870bc003ba429465ebbeee1c1d7076444f297976aea25a3ae967223556e94d82",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "6976071",
+        "at": "2026-04-08T07:17:25.000Z"
+      },
+      "first_out": {
+        "block": 44421823,
+        "tx": "0x89533ab949ae413bca6b26d80cb83b24d8e95ec991f3ffa08aecda28be9e5f3a",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "500",
+        "at": "2026-04-08T07:23:13.000Z"
+      },
+      "last_out": {
+        "block": 71862726,
+        "tx": "0x50a07ec7fa8bc1c9534a2cff00b5e2228caffe4875d89d6a924c7f5c6a3422c4",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-18T03:02:00.000Z"
+      },
+      "transfers_in": 3,
+      "transfers_out": 8219,
+      "no_activity": false
+    },
+    {
+      "address": "0x5656DcE7D16fC7dEdCe3A6EB02b9C6443dFD08a1",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 2,
+      "usdc_balance": "401",
+      "first_usdc_activity": "2026-09-06T06:13:03.000Z",
+      "first_in": {
+        "block": 50942918,
+        "tx": "0x760a672ba3c6774809be268d32f7398923bcefea265b0d1ff3d9d9362dbc5734",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "6521401",
+        "at": "2026-09-06T06:13:03.000Z"
+      },
+      "first_out": {
+        "block": 51712934,
+        "tx": "0x99e113e93bcc5541313961fc174791a08797f1e790f1bdaca4ad7f8f9dba813f",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-09-24T02:00:15.000Z"
+      },
+      "last_out": {
+        "block": 71706629,
+        "tx": "0x8d8db331589a404f2a2ff71274b8c97a638e5198e3cfb59271b4fa3beaab04bc",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-17T18:21:41.000Z"
+      },
+      "transfers_in": 1,
+      "transfers_out": 5041,
+      "no_activity": false
+    },
+    {
+      "address": "0x1Eb51C15Eebf9eC76D0e12655335d47E496f04Fd",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 4,
+      "usdc_balance": "1941495",
+      "first_usdc_activity": "2026-04-23T05:12:11.000Z",
+      "first_in": {
+        "block": 45065892,
+        "tx": "0xee8574ac4314f82745b13a9707ae5b7b015aecaaf1fadddf37053a19bae59c5f",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "7641990",
+        "at": "2026-04-23T05:12:11.000Z"
+      },
+      "first_out": {
+        "block": 45066009,
+        "tx": "0x43640b4249d2afa86104fd042343dbb26ca7e53059106380559553b8a07cb17a",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-04-23T05:16:05.000Z"
+      },
+      "last_out": {
+        "block": 71861997,
+        "tx": "0x6235f8df279f83cb99e0442e1067b0f95cf501e207f2c00c99c6191159ed6aa4",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-18T02:59:35.000Z"
+      },
+      "transfers_in": 2,
+      "transfers_out": 6947,
+      "no_activity": false
+    },
+    {
+      "address": "0x6B414116d641d9AF479297dAf9892DE91f72b4Cf",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-06",
+      "transactions_sent": 4,
+      "usdc_balance": "4124841",
+      "first_usdc_activity": "2026-05-05T05:13:53.000Z",
+      "first_in": {
+        "block": 45584343,
+        "tx": "0x6c8dd7eb880ca5f8974b992212277c19aa4d0718bbcaca4487cad47e3c32bf0d",
+        "counterparty": "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f",
+        "value": "8088182",
+        "at": "2026-05-05T05:13:53.000Z"
+      },
+      "first_out": {
+        "block": 45584689,
+        "tx": "0x008fd457f24ff90410a355a357465c87ac23d528bdac7632d3608d09b174f2ad",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "2000",
+        "at": "2026-05-05T05:25:25.000Z"
+      },
+      "last_out": {
+        "block": 71860300,
+        "tx": "0x0c53bd3028ba221807416fba9838456474bbce7ec040f23143ab195d7e6cb097",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "2000",
+        "at": "2026-12-18T02:53:55.000Z"
+      },
+      "transfers_in": 2,
+      "transfers_out": 6023,
+      "no_activity": false
+    },
+    {
+      "address": "0xE2d8dc842FC5037C99c332BD57baAba3649F66C2",
+      "label": "mcp-heartbeat",
+      "listed_since": "2026-10-28",
+      "transactions_sent": 17,
+      "usdc_balance": "5397554",
+      "first_usdc_activity": "2026-03-28T12:02:17.000Z",
+      "first_in": {
+        "block": 43954995,
+        "tx": "0x8dcf05c57fbb3680017be9bda5e61c97d65aa424dff2f6b339017229009a5fa0",
+        "counterparty": "0x812E362307FA61f24783cb784080aE31b6926957",
+        "value": "10000000",
+        "at": "2026-03-28T12:02:17.000Z"
+      },
+      "first_out": {
+        "block": 43962183,
+        "tx": "0xf9f228c2f594730d10776a78304c625873e10ebbb743e95b983844ce559c0158",
+        "counterparty": "0x4cD00E387622C35bDDB9b4c962C136462338BC31",
+        "value": "14000000",
+        "at": "2026-03-28T16:01:53.000Z"
+      },
+      "last_out": {
+        "block": 71663548,
+        "tx": "0x144a132136a64e32a984badac7836090b266b5ccb602df517bca08836d3d932a",
+        "counterparty": "0x902d7968CC6bdb740899d6fcc6eb120149D17185",
+        "value": "60000",
+        "at": "2026-12-17T15:58:05.000Z"
+      },
+      "transfers_in": 8285,
+      "transfers_out": 11369,
+      "no_activity": false
+    },
+    {
+      "address": "0x03C545A6d6f1254E4bC4fB16dD6898863f0ea0a3",
+      "label": "integrator-shop-test",
+      "listed_since": "2026-11-16",
+      "transactions_sent": 2,
+      "usdc_balance": "5069004",
+      "first_usdc_activity": "2026-04-05T04:23:43.000Z",
+      "first_in": {
+        "block": 44286838,
+        "tx": "0x8a6201b95a3721af8b831e4ef7615752e2d3014a864a6f4f4036c16f18cc9c4c",
+        "counterparty": "0xf70da97812CB96acDF810712Aa562db8dfA3dbEF",
+        "value": "6157659",
+        "at": "2026-04-05T04:23:43.000Z"
+      },
+      "first_out": {
+        "block": 44286916,
+        "tx": "0xd2f8a4e48f23b448bfed2b8db12da9f7e78ddc222b4f5299c553a10ca24251f2",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "3000",
+        "at": "2026-04-05T04:26:19.000Z"
+      },
+      "last_out": {
+        "block": 71861340,
+        "tx": "0x880aa1ee98f9dd00615cc846248589fc2075da9d32a314ad93a140b82c1a1a2e",
+        "counterparty": "0x50EbDa9dA5dC19c302Ca059d7B9E06e264936480",
+        "value": "1000",
+        "at": "2026-12-18T02:57:23.000Z"
+      },
+      "transfers_in": 4,
+      "transfers_out": 8400,
+      "no_activity": false
+    },
+    {
+      "address": "0xd35f407EAaDBdE1626F36f13524d20652d8330d0",
+      "label": "integrator-shop-test",
+      "listed_since": "2026-11-18",
+      "transactions_sent": 0,
+      "usdc_balance": "10000",
+      "first_usdc_activity": "2026-11-16T03:50:09.000Z",
+      "first_in": {
+        "block": 58053167,
+        "tx": "0xa89b711c2f663a5e6a5b4854a932ea354ef094a2968b0510f084ad85b6d0a6c2",
+        "counterparty": "0xe03D9423D06dd5E3300Fb1c09a03ddBB5E8B274b",
+        "value": "10000",
+        "at": "2026-11-16T03:50:09.000Z"
+      },
+      "first_out": null,
+      "last_out": null,
+      "transfers_in": 1,
+      "transfers_out": 0,
+      "no_activity": false
+    },
+    {
+      "address": "0x2aeb8466f84057ba094b46f68fF79118ae9dE344",
+      "label": "team-shop",
+      "listed_since": "2026-11-18",
+      "transactions_sent": 0,
+      "usdc_balance": "0",
+      "first_usdc_activity": null,
+      "first_in": null,
+      "first_out": null,
+      "last_out": null,
+      "transfers_in": 0,
+      "transfers_out": 0,
+      "no_activity": true
+    },
+    {
+      "address": "0x04A17A77e17Fa758Ab043ce0D376cF9dCc72906E",
+      "label": "team-shop",
+      "listed_since": "2026-11-18",
+      "transactions_sent": 0,
+      "usdc_balance": "0",
+      "first_usdc_activity": null,
+      "first_in": null,
+      "first_out": null,
+      "last_out": null,
+      "transfers_in": 0,
+      "transfers_out": 0,
+      "no_activity": true
+    },
+    {
+      "address": "0x90263Ae6a6Dc42ceA10f96660c7ebD3278425c9e",
+      "label": "team-shop",
+      "listed_since": "2026-11-18",
+      "transactions_sent": 0,
+      "usdc_balance": "5000000",
+      "first_usdc_activity": "2026-11-15T04:08:57.000Z",
+      "first_in": {
+        "block": 57626809,
+        "tx": "0x70b6be05d99a0e759547b75c13f16a675b1e9516fa73b0334e3af0ec7a414e1b",
+        "counterparty": "0xe03D9423D06dd5E3300Fb1c09a03ddBB5E8B274b",
+        "value": "5000000",
+        "at": "2026-11-15T04:08:57.000Z"
+      },
+      "first_out": null,
+      "last_out": null,
+      "transfers_in": 1,
+      "transfers_out": 0,
+      "no_activity": false
+    }
+  ]
+}

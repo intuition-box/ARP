@@ -224,6 +224,28 @@ Only the EVM offers of an x402 `402` are read: an offer on another network, or a
 
 This site shows the entries on each endpoint's page.
 
+## The seller's own wallets
+
+Some sellers publish the wallets they pay their own endpoints from: monitoring, test runs, their own shops. A payer on that list is the seller's own traffic by the seller's word, a fact no funding trace gives and that needs no hop. APIbase publishes one at `https://apibase.pro/policy/test-wallets.json` (task 171). So each summary in `by_endpoint` carries `declared`, the endpoint's counted payers against its seller's list:
+
+```json
+"declared": {
+  "seller": "APIbase", "source": "https://apibase.pro/policy/test-wallets.json",
+  "version": "2026-11-18.2", "read_at": "2026-12-18", "wallets": 20,
+  "payers": 4, "payers_declared": 3, "volume": "4000", "volume_declared": "3000",
+  "payers_by_label": {"mcp-heartbeat": 2, "team-shop": 1}
+}
+```
+
+(An example of the shape: no APIbase endpoint is in the feed on 2026-12-18.)
+
+1. **The list is ARP's dated copy**, in `data/catalogue/x402-declared-wallets.json`, refreshed by `bun run scripts/build/build-declared-wallets.ts`: the feed asks no seller's server when it is built, and `read_at` says which day's list it counts against. Check it against `source`.
+2. **A list applies to the hosts ARP names for it**, a host and its subdomains: `apibase.pro` covers `mcp.apibase.pro`, never `notapibase.pro`.
+3. **The payers counted are the endpoint's counted payers**, those whose payee a reading of the endpoint's `402` confirmed, as everywhere else in `by_endpoint`. A wallet on the list that never paid is not counted: the list says whose wallets they are, not that they paid.
+4. **`null`** means ARP knows no list for the endpoint's host, not that none of its payers is the seller's.
+
+Display only: no score reads it. `by_payee` carries no `declared`.
+
 ## One payee, one endpoint, with curl and jq
 
 What the feed holds about one payee: its counts, then each record paid to it on `by_payee_network`, then each [refused attempt](#refused-attempts) that signed it as `payTo` there.

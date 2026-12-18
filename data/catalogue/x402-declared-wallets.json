@@ -1,0 +1,116 @@
+{
+  "note": "Wallets x402 sellers publish as their own, copied by ARP with the date it read each list (task 171). A payer on its seller's list is the seller's own traffic by the seller's word. seller and hosts are ARP's; the rest is the seller's list as read. Refresh: bun run scripts/build/build-declared-wallets.ts",
+  "lists": [
+    {
+      "seller": "APIbase",
+      "hosts": [
+        "apibase.pro"
+      ],
+      "source": "https://apibase.pro/policy/test-wallets.json",
+      "version": "2026-11-18.2",
+      "read_at": "2026-12-18",
+      "wallets": [
+        {
+          "address": "0x46f110B1ad8195aC1E59366149dFc39e3A88638b",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0xe03D9423D06dd5E3300Fb1c09a03ddBB5E8B274b",
+          "label": "mcp-protocol-tester",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x5FcBc361e7fb231f558b18DD99Fb15DF42c90310",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0xc6AEE9ee80EEab4A9d524A50E10476b7Bd684B04",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x18D76291Ec67eb0E90a44353a816fD89A5de6EA4",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x941c2a1A7e3297F564f664Dd5027FE59621A27e6",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0xb968DeA0e8bEF38d39Dc2539d8eeFcD383878B14",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x769439fFDaf4C13d77576Cd3f4dFfbA93AaE2e2c",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x672f6B63074e47988084b69a3795701a3f94FF2D",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x781DFd3f2687F8e5656313B2179fdEFdf99D339d",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x688130810f0BEdE38742b66E7A443274c01D4213",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x5656DcE7D16fC7dEdCe3A6EB02b9C6443dFD08a1",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x1Eb51C15Eebf9eC76D0e12655335d47E496f04Fd",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0x6B414116d641d9AF479297dAf9892DE91f72b4Cf",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-06"
+        },
+        {
+          "address": "0xE2d8dc842FC5037C99c332BD57baAba3649F66C2",
+          "label": "mcp-heartbeat",
+          "listed_since": "2026-10-28"
+        },
+        {
+          "address": "0x03C545A6d6f1254E4bC4fB16dD6898863f0ea0a3",
+          "label": "integrator-shop-test",
+          "listed_since": "2026-11-16"
+        },
+        {
+          "address": "0xd35f407EAaDBdE1626F36f13524d20652d8330d0",
+          "label": "integrator-shop-test",
+          "listed_since": "2026-11-18"
+        },
+        {
+          "address": "0x2aeb8466f84057ba094b46f68fF79118ae9dE344",
+          "label": "team-shop",
+          "listed_since": "2026-11-18"
+        },
+        {
+          "address": "0x04A17A77e17Fa758Ab043ce0D376cF9dCc72906E",
+          "label": "team-shop",
+          "listed_since": "2026-11-18"
+        },
+        {
+          "address": "0x90263Ae6a6Dc42ceA10f96660c7ebD3278425c9e",
+          "label": "team-shop",
+          "listed_since": "2026-11-18"
+        }
+      ]
+    }
+  ]
+}

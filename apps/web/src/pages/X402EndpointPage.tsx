@@ -2,7 +2,7 @@ import {useSearchParams} from "react-router-dom";
 
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
-import {CountsCard, FeedUnread, FundingCard, NoRecord, OffersCard, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
+import {CountsCard, DeclaredCard, FeedUnread, FundingCard, NoRecord, OffersCard, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {x402CanonicalOf, x402EndpointView, x402PayeesOf, type X402EndpointView} from "../services/x402-endpoint";
 
@@ -76,6 +76,7 @@ function Body({canonical}: {canonical: string}) {
                 <PayeeCheckCard check={view.payeeCheck} />
                 <OffersCard offers={view.offers} payees={x402PayeesOf(query.data)} />
                 <FundingCard funding={view.funding} />
+                <DeclaredCard declared={view.declared} />
                 <SourceCard generatedAt={view.generatedAt} verifiedBy={view.verifiedBy} />
             </aside>
         </div>

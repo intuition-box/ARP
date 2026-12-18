@@ -43,6 +43,9 @@
  *  counted records paid each recipient. `ARP_X402_OFFERS=off` reads none. An endpoint that does not answer with a `402`
  *  gets `offers: null` and the reason; the records are kept.
  *
+ *  And, per endpoint, how many of its payers are on the wallet list its seller publishes as its own (task 171), from
+ *  `data/catalogue/x402-declared-wallets.json`, ARP's dated copy: no seller's server is asked here.
+ *
  *  Base Sepolia's public RPCs (`https://sepolia.base.org`, `https://base-sepolia-rpc.publicnode.com`) answered
  *  "pruned history unavailable … earliest available 59500000" on 2026-12-18, so the test feed's payments of 2026-11
  *  are read with `ARP_X402_RPC_84532` and `ARP_X402_LOGS_RPC_84532` set to an RPC that keeps them, such as
@@ -65,6 +68,8 @@ import {x402FeedNetworks} from "../../packages/protocol/src/arp/x402-networks.ts
 import {buildX402Feed} from "../../packages/protocol/src/x402-feed.ts";
 import {x402FundingFrom} from "../../packages/protocol/src/x402-funding.ts";
 import {readX402Offers, type X402OffersReading} from "../../packages/protocol/src/x402-offers.ts";
+import {declaredWalletLists} from "../../packages/protocol/src/x402-declared.ts";
+import declaredWallets from "../../data/catalogue/x402-declared-wallets.json";
 import {x402SchemedOffersOf} from "../../packages/protocol/src/x402-terms.ts";
 import {PAID_WITH_LABEL, x402Reading} from "../../packages/protocol/src/x402-payment.ts";
 
@@ -157,6 +162,8 @@ const feed = await buildX402Feed({
     ...(funding === null ? {} : {funding}),
     // ADR `0219`: what each endpoint's 402 offers to be paid through, by recipient, display only.
     ...(offers === null ? {} : {offers}),
+    // Task 171: the wallets each seller publishes as its own, from ARP's dated copy.
+    declared: declaredWalletLists(declaredWallets),
     // ADR `0210`: the refused attempts, apart. One with no terms names no network, so only the main feed lists it.
     refusedReason,
     ...(test ? {listRefusedWithoutTerms: false} : {}),
