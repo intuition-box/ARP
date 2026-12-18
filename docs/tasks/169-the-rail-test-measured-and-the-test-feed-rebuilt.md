@@ -1,6 +1,6 @@
 # Task 169 — the rail test measured against one hour of Base, and the test feed rebuilt
 
-**Status:** in progress 2026-12-18 on `task-169-x402-followups`. Follow-ups 4 and 5 of task 167, on Maxime's go
+**Status:** complete 2026-12-18 on `task-169-x402-followups` (`3310f571`, `08ae6815`); `ui-reviewer` and `task-verifier` PASS (second round), post-mortem `.claude/learning/159-the-rail-test-measured-and-the-test-feed-rebuilt.md`. Follow-ups 4 and 5 of task 167, on Maxime's go
 ("toute", 2026-12-18).
 **Evidence ladder:** hire column (paid x402 calls), corroborated tier. It measures how far one rule of the funding block
 (ADR `0218`, rule 7) can be trusted and corrects what four sites said of it; the test feed gains the fields the main feed

@@ -1,6 +1,6 @@
 # Task 171 — a seller's own wallets, read against an endpoint's payers
 
-**Status:** in progress 2026-12-18 on `task-169-x402-followups`. Follow-up 2 of task 167, on Maxime's go ("toute",
+**Status:** complete 2026-12-18 on `task-169-x402-followups` (`b5274ffc`); `ui-reviewer` and `task-verifier` PASS, post-mortem `.claude/learning/160-a-sellers-own-wallets.md`. Follow-up 2 of task 167, on Maxime's go ("toute",
 2026-12-18).
 **ADR:** `0220`.
 **Evidence ladder:** hire column (paid x402 calls), corroborated tier. A seller's published list of its own wallets is a
