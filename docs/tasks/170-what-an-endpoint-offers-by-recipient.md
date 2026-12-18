@@ -1,6 +1,6 @@
 # Task 170 — What an x402 endpoint offers to be paid through, by recipient
 
-**Status:** built 2026-12-18 on `task-170-felix-unit`; `ui-reviewer` and `task-verifier` pending. Follow-up 1 of task
+**Status:** complete 2026-12-18 on `task-170-felix-unit` (`dc990f57`, `670837de`); `ui-reviewer` and `task-verifier` PASS, post-mortem `.claude/learning/158-what-an-endpoint-offers-by-recipient.md`. Follow-up 1 of task
 167 (`docs/tasks/167-where-the-payers-money-came-from.md`). Maxime's go for every 167 follow-up, 2026-12-18.
 **ADR:** `0219`.
 **Rules:** `code.md`, `claims.md` (never a verdict about a seller), `security.md` (an outbound `GET` to a listed URL),

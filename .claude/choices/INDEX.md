@@ -1,8 +1,8 @@
 # ADR index
 
-**Generated** 2026-12-15 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-18 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-208 decisions. Newest last. `choices/README.md` says when to write one.
+209 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -261,3 +261,4 @@ Read these before relying on them.
 | [0216](0216-paycheck-grade-at-pay-time.md) | 2026-12-06 | Accepted | PayCheck's grade at pay time, a named third-party source beside ARP's counts |
 | [0217](0217-the-bundled-search-starts-with-node-on-path-where-the-host-refuses.md) | 2026-12-09 | Accepted | The bundled search starts with a `node` on `PATH` where the host refuses its own runtime |
 | [0218](0218-where-the-payers-money-came-from-is-shown-not-scored.md) | 2026-12-15 | Accepted | Where an x402 endpoint's payers got their money is shown beside them, never scored |
+| [0219](0219-what-an-x402-endpoint-offers-is-listed-by-recipient.md) | 2026-12-18 | Accepted | What an x402 endpoint offers to be paid through is listed by recipient, beside what the feed paid there |

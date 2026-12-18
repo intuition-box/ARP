@@ -177,7 +177,6 @@ const x402Funding =
 /** A payer's later transfers (a refund) and newly read history change the figures: they are read again this often. */
 const FUNDING_REFRESH_MS = 6 * 60 * 60 * 1000;
 
-
 /** Vite's dev and preview servers, where the web app runs locally (the activity feed's list, ADR `0091`). */
 const DEFAULT_LIST_TOOL_ORIGINS = [
   'http://localhost:5173',

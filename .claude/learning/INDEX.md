@@ -1,8 +1,8 @@
 # Post-mortem index
 
-**Generated** 2026-12-15 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-18 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-161 entries, one per completed task. Written by `task-verifier` on a pass.
+162 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -167,3 +167,4 @@
 | [155](155-pulse-searches-in-claude-desktop.md) | `docs/tasks/166-pulse-searches-in-claude-desktop.md` | PASS, with the user's ` | `arp_pulse` searches when Claude Desktop runs the server |
 | [156](156-where-the-payers-money-came-from.md) | `docs/tasks/167-where-the-payers-money-came-from.md` | PASS on the second run | Where an x402 endpoint's payers got their money, and the feed's coverage |
 | [157](157-an-optional-setting-is-not-a-key.md) | `docs/tasks/168-an-optional-setting-is-not-a-key.md` | PASS on the first run | A setting the code can do without is not shown as a key |
+| [158](158-what-an-endpoint-offers-by-recipient.md) | `docs/tasks/170-what-an-endpoint-offers-by-recipient.md` | PASS on the first run | What an x402 endpoint offers to be paid through, by recipient |
