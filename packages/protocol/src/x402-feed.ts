@@ -26,6 +26,7 @@ import {
 import {WALLETS_TO_MOVE} from "./pulse-score.js";
 import {privateProbeTarget} from "./verify/probe.js";
 import type {X402Funding, X402FundingRead} from "./x402-funding.js";
+import {withOffers, type X402EndpointOffers, type X402OffersRead} from "./x402-offers.js";
 import {
     checkX402Payment,
     exactEndpointNamesTool,
@@ -114,6 +115,11 @@ import type {PayeeSource, X402Terms} from "./x402-terms.js";
  * why. Display only: no score reads it. And `coverage` counts the endpoints and payees where no outcome is said by
  * {@link WALLETS_TO_MOVE} distinct wallets: too few wallets to move the order, which says nothing of trust. Added
  * fields, so the schema stays 7, which the hook CLI 0.0.11 and 0.0.12 installed still read.
+ *
+ * **What each endpoint offers, by recipient** (task 170, ADR `0219`): each summary in `by_endpoint` carries `offers`,
+ * one entry per network, asset and recipient its `402` names or its counted records paid, with the schemes, the
+ * price, the payers and the volume there, and `keyed: false` when no counted record in the feed paid that recipient
+ * (`x402-offers.ts`). `null` with `offers_unread` when no reading answered. Added fields: the schema stays 7.
  */
 export const X402_FEED_SCHEMA = "arp.x402-outcomes/7";
 
@@ -311,8 +317,11 @@ export type X402Feed = {
     records: X402FeedRecord[];
     /** Refused attempts, apart from `records` (ADR `0210`): the agent's word, no payment behind it. */
     refused_records: X402RefusedRecord[];
-    /** Keyed by `endpoint_canonical`, so every spelling of one endpoint counts once, old lines included. */
-    by_endpoint: Record<string, X402EndpointSummary>;
+    /**
+     * Keyed by `endpoint_canonical`, so every spelling of one endpoint counts once, old lines included. Each carries
+     * what the endpoint offers to be paid through, by recipient (ADR `0219`).
+     */
+    by_endpoint: Record<string, X402EndpointSummary & X402EndpointOffers>;
     /** The network `by_payee` counts, CAIP-2 (ADR `0208`). */
     by_payee_network: string;
     /** Keyed by the checksummed `pay_to`, over the records on `by_payee_network` only. */
@@ -376,6 +385,11 @@ export type X402FeedConfig = {
      * every summary's `funding` is `null`, {@link FUNDING_NOT_READ}.
      */
     funding?: (records: readonly X402FeedRecord[]) => Promise<X402FundingRead>;
+    /**
+     * Read each endpoint's `402` (ADR `0219`), given every canonical endpoint the feed keys. Absent, every endpoint's
+     * `offers` is `null`, `OFFERS_NOT_READ`.
+     */
+    offers?: (endpoints: readonly string[]) => Promise<X402OffersRead>;
     /** ISO 8601. Passed in, so two builds of one graph differ only here. */
     generatedAt: string;
     pageSize?: number;
@@ -384,7 +398,7 @@ export type X402FeedConfig = {
 
 export const X402_FEED_NOTE =
     "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " +
-    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218).";
+    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219).";
 
 type Level = {
     termId: string;
@@ -764,6 +778,9 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         verifiedBy: config.verifiers ?? null,
         ...(config.payeeNetwork === undefined ? {} : {payeeNetwork: config.payeeNetwork}),
         ...(config.funding === undefined ? {} : {funding: await config.funding(records)}),
+        ...(config.offers === undefined
+            ? {}
+            : {offers: await config.offers([...records, ...refused.records].map((record) => record.endpoint_canonical))}),
     });
 }
 
@@ -1197,6 +1214,11 @@ export function assembleX402Feed(params: {
      * summary's `funding` is `null` with {@link FUNDING_NOT_READ}.
      */
     funding?: X402FundingRead;
+    /**
+     * Each endpoint's reading of its `402` (ADR `0219`). Absent, every endpoint's `offers` is `null` with
+     * `OFFERS_NOT_READ`.
+     */
+    offers?: X402OffersRead;
 }): X402Feed {
     const byWritten = (a: {written_at: string; line_id: string}, b: {written_at: string; line_id: string}) =>
         a.written_at.localeCompare(b.written_at) || a.line_id.localeCompare(b.line_id);
@@ -1216,7 +1238,10 @@ export function assembleX402Feed(params: {
         records,
         refused_records: refused,
         by_endpoint: Object.fromEntries(
-            Object.entries(byEndpoint).map(([at, summary]) => [at, withFunding(summary, read?.byEndpoint[at], read, network)]),
+            Object.entries(byEndpoint).map(([at, summary]) => [
+                at,
+                {...withFunding(summary, read?.byEndpoint[at], read, network), ...withOffers(at, records, params.offers ?? null)},
+            ]),
         ),
         by_payee_network: network,
         by_payee: Object.fromEntries(Object.entries(byPayee).map(([at, summary]) => [at, withFunding(summary, read?.byPayee[at], read, network)])),

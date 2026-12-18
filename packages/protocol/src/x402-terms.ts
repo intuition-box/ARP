@@ -19,6 +19,13 @@
 /** One offer of a `402`, every field as the endpoint wrote it except `network`, which is CAIP-2. */
 export type X402Offer = {network: string; asset: string; payTo: string; amount: string};
 
+/**
+ * An offer with the scheme the endpoint named it under (`exact`, `batch-settlement`, …), `null` when it named none
+ * or one this does not read (task 170, ADR `0219`). Only the x402 feed's offers read the scheme; the terms check
+ * compares network, asset, payee and amount, and a settled transfer does not say which scheme it went through.
+ */
+export type X402SchemedOffer = X402Offer & {scheme: string | null};
+
 /** The terms a payer says it paid against. `amount` in the asset's smallest unit. */
 export type X402Terms = {network: string; asset: string; payTo: string; amount: bigint};
 
@@ -36,6 +43,7 @@ export type PayeeSource = "probe" | "live" | "unchecked";
 const EVM_NETWORK = /^eip155:[1-9][0-9]{0,9}$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const AMOUNT = /^(0|[1-9][0-9]{0,77})$/;
+const SCHEME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /**
  * x402 v1 named networks by a word, v2 by CAIP-2. Only the two this repo reads (`X402_DEFAULT_NETWORKS` and the
@@ -68,7 +76,7 @@ function parseJson(text: string): unknown {
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-function offerOf(raw: unknown, version: number): X402Offer | null {
+function offerOf(raw: unknown, version: number): X402SchemedOffer | null {
     if (!isObject(raw)) return null;
     const {asset, payTo} = raw;
     const word = raw["network"];
@@ -77,7 +85,8 @@ function offerOf(raw: unknown, version: number): X402Offer | null {
     if (typeof word !== "string" || typeof asset !== "string" || typeof payTo !== "string" || typeof amount !== "string") return null;
     const network = x402NetworkOf(word);
     if (network === null || !ADDRESS.test(asset) || !ADDRESS.test(payTo) || !AMOUNT.test(amount)) return null;
-    return {network, asset, payTo, amount};
+    const scheme = raw["scheme"];
+    return {network, asset, payTo, amount, scheme: typeof scheme === "string" && SCHEME.test(scheme) ? scheme : null};
 }
 
 /**
@@ -86,9 +95,7 @@ function offerOf(raw: unknown, version: number): X402Offer | null {
  * list can be empty.
  */
 export function x402OffersOf(status: number, header: (name: string) => string | null, body: string): X402Offer[] | null {
-    if (status !== 402) return null;
-    const encoded = header("payment-required");
-    return x402OffersOfRequired(encoded === null ? parseJson(body) : decodeBase64Json(encoded));
+    return x402SchemedOffersOf(status, header, body)?.map(({network, asset, payTo, amount}) => ({network, asset, payTo, amount})) ?? null;
 }
 
 /**
@@ -96,11 +103,23 @@ export function x402OffersOf(status: number, header: (name: string) => string | 
  * and `accepts`. The hook reads it from a tool's result (task 154), where no status or header is at hand.
  */
 export function x402OffersOfRequired(required: unknown): X402Offer[] | null {
+    return x402SchemedOffersOfRequired(required)?.map(({network, asset, payTo, amount}) => ({network, asset, payTo, amount})) ?? null;
+}
+
+/** {@link x402OffersOf}, each offer with its scheme (task 170, ADR `0219`). */
+export function x402SchemedOffersOf(status: number, header: (name: string) => string | null, body: string): X402SchemedOffer[] | null {
+    if (status !== 402) return null;
+    const encoded = header("payment-required");
+    return x402SchemedOffersOfRequired(encoded === null ? parseJson(body) : decodeBase64Json(encoded));
+}
+
+/** {@link x402OffersOfRequired}, each offer with its scheme (task 170, ADR `0219`). */
+export function x402SchemedOffersOfRequired(required: unknown): X402SchemedOffer[] | null {
     if (!isObject(required)) return null;
     const version = required["x402Version"];
     const accepts = required["accepts"];
     if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || !Array.isArray(accepts)) return null;
-    return accepts.map((raw) => offerOf(raw, version)).filter((offer): offer is X402Offer => offer !== null);
+    return accepts.map((raw) => offerOf(raw, version)).filter((offer): offer is X402SchemedOffer => offer !== null);
 }
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

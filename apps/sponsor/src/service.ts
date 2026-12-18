@@ -88,6 +88,7 @@ import type { LineReceiptStore } from './line-receipts.ts';
 import type { LineRequestStore } from './line-requests.ts';
 import type { X402FeedStore } from './x402-feed-store.ts';
 import type { X402FundingCache } from './x402-funding-cache.ts';
+import type { X402OffersCache } from './x402-offers-cache.ts';
 import { createContext, json, readBody, REGISTRY } from './routes/context.ts';
 import { deposit } from './routes/deposit.ts';
 import { gas } from './routes/gas.ts';
@@ -275,6 +276,11 @@ export type SponsorOptions = {
        * append. Absent, every summary's `funding` is `null`, not read.
        */
       funding?: X402FundingCache | null;
+      /**
+       * What each endpoint offers to be paid through (task 170, ADR `0219`), read off the request path and refreshed
+       * after each append. Absent, every endpoint's `offers` is `null`, not read.
+       */
+      offers?: X402OffersCache | null;
     } | null;
   } | null;
   /**

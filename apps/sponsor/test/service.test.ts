@@ -55,6 +55,7 @@ import { LineReceiptStore } from '../src/line-receipts.ts';
 import { LineRequestStore } from '../src/line-requests.ts';
 import { recordsOfFeedFile, X402FeedStore } from '../src/x402-feed-store.ts';
 import { FUNDING_BEING_READ, X402FundingCache } from '../src/x402-funding-cache.ts';
+import { X402OffersCache } from '../src/x402-offers-cache.ts';
 import { nullOnRevert } from '../src/routes/context.ts';
 import { countOutcome, sponsorCounts } from '../src/routes/stats.ts';
 import {
@@ -2914,6 +2915,9 @@ describe('POST /line', () => {
             refused: 0,
             funding: null,
             funding_unread: 'not read by this build',
+            offers: null,
+            offers_read_at: null,
+            offers_unread: 'not read by this build',
           },
         });
         // Task 156, ADR 0208: the same record under the address it paid, on Base.
@@ -2974,6 +2978,42 @@ describe('POST /line', () => {
         await cache.refresh();
         const after = (await getFeed(service)).body['by_endpoint'] as Record<string, Record<string, unknown>>;
         expect(after['https://seller.example/x402/weather?a=&b=']).toMatchObject({ funding: { payers: 1 }, funding_unread: null });
+      });
+
+      test('reads the endpoint\'s offers after the append, off the request path, and serves them (task 170, ADR 0219)', async () => {
+        const store = new X402FeedStore(null);
+        const asked: string[] = [];
+        const cache = new X402OffersCache(
+          async (endpoint) => {
+            asked.push(endpoint);
+            return { at: WRITTEN_AT, offers: [{ network: 'eip155:8453', asset: USDC, payTo: CALLEE.address, amount: '20000', scheme: 'exact' }] };
+          },
+          () => store.records().map((record) => record.endpoint_canonical),
+        );
+        const w = seeded();
+        const wallet = chainLike(w);
+        const service = paid(w, base(AGENT.address), {
+          wallet: { ...wallet, blockTimeOf: async () => WRITTEN_AT },
+          lines: {
+            inContextOf: IN_CONTEXT,
+            subject: async () => 'other',
+            toolUrl: async () => TOOL_URL,
+            payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => base(AGENT.address) },
+            requests: new LineRequestStore(null),
+            x402Terms: { probe: async () => null, live: async () => ({ at: WRITTEN_AT - 1, offers: [{ network: 'eip155:8453', asset: USDC, payTo: CALLEE.address, amount: '20000' }] }) },
+            feed: { ...feedOf(store), offers: cache },
+          },
+        });
+        const before = (await getFeed(service)).body['by_endpoint'] as Record<string, Record<string, unknown>>;
+        expect(before).toEqual({});
+        expect((await post(service, { request: await withPayment() })).status).toBe(200);
+        await cache.refresh();
+        expect([...new Set(asked)]).toEqual(['https://seller.example/x402/weather?a=&b=']);
+        const after = (await getFeed(service)).body['by_endpoint'] as Record<string, Record<string, unknown>>;
+        expect(after['https://seller.example/x402/weather?a=&b=']).toMatchObject({
+          offers: [{ recipient: CALLEE.address, schemes: ['exact'], price: '20000', offered: true, keyed: true, payers: 1 }],
+          offers_unread: null,
+        });
       });
 
       test('names the payment level it created, and the line_id is that level', async () => {

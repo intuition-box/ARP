@@ -3,6 +3,7 @@ import {
     fundingSummary,
     type FundingPayment,
     type PayerTransfers,
+    type X402EndpointOffers,
     type X402EndpointSummary,
     type X402FeedRecord,
 } from "@arp-protocol/core";
@@ -168,7 +169,7 @@ describe("where the payers' money came from (task 167, ADR 0218)", () => {
     it("says why the funding was not read", async () => {
         const unread = felixFeed();
         unread.by_endpoint[SELLER] = {
-            ...(unread.by_endpoint[SELLER] as X402EndpointSummary),
+            ...(unread.by_endpoint[SELLER] as X402EndpointSummary & X402EndpointOffers),
             funding: null,
             funding_unread: "eip155:84532 could not be read: down",
         };
@@ -210,7 +211,7 @@ describe("where the payers' money came from (task 167, ADR 0218)", () => {
 
     it("names a rail and a payer with no transfer in, and says none was paid", async () => {
         const feed = felixFeed();
-        const summary = feed.by_endpoint[SELLER] as X402EndpointSummary;
+        const summary = feed.by_endpoint[SELLER] as X402EndpointSummary & X402EndpointOffers;
         feed.by_endpoint[SELLER] = {
             ...summary,
             funding: {

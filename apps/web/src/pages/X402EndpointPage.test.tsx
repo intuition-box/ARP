@@ -75,6 +75,49 @@ describe("X402EndpointPage (task 154)", () => {
         expect(screen.getByRole("region", {name: "Source"}).textContent).toContain("verified by 0x7793…7ec9");
     });
 
+    it("lists what the endpoint offers to be paid through, by recipient, and marks an unkeyed one (task 170, ADR 0219)", async () => {
+        const PAYEE = "0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea";
+        const OTHER = "0x19B8e99079A5558ff4460357b0a78e14a7F600B7";
+        const offers = [
+            {network: "eip155:8453", asset: record().asset, recipient: PAYEE, schemes: ["batch-settlement", "exact"], price: "1000", offered: true, keyed: true, payers: 1, volume: "1000"},
+            {network: "eip155:8453", asset: record().asset, recipient: OTHER, schemes: ["exact"], price: "2000", offered: true, keyed: false, payers: 0, volume: "0"},
+            {network: "eip155:8453", asset: record().asset, recipient: "0x000000000000000000000000000000000000dEaD", schemes: [], price: null, offered: false, keyed: true, payers: 1, volume: "5000"},
+            {network: "eip155:8453", recipient: "broken"},
+        ];
+        serve({...FEED, by_endpoint: {[ENDPOINT]: {...FEED.by_endpoint[ENDPOINT], offers, offers_read_at: "2026-12-18T11:11:52.000Z", offers_unread: null}}});
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        const card = await screen.findByRole("region", {name: "Paid through"});
+        const rows = within(card).getAllByRole("listitem");
+        expect(rows).toHaveLength(3);
+        expect(rows[0]?.textContent).toContain("Base · batch-settlement · exact · 0.001 USDC");
+        expect(rows[0]?.textContent).toContain("1 payer · 0.001 USDC");
+        expect(rows[0]?.textContent).not.toContain("unkeyed");
+        expect(within(rows[0] as HTMLElement).getByRole("link", {name: `Everything paid to ${PAYEE}`}).getAttribute("href")).toBe(`/x402?payee=${PAYEE}`);
+        expect(rows[1]?.textContent).toContain("unkeyed");
+        expect(rows[1]?.textContent).toContain("0 payers · 0 USDC");
+        expect(within(rows[1] as HTMLElement).getByRole("link", {name: `The address ${OTHER} on the block explorer`}).getAttribute("href")).toBe(`https://basescan.org/address/${OTHER}`);
+        expect(rows[2]?.textContent).toContain("not offered now");
+        expect(card.textContent).toContain("read 18 Dec 2026");
+        expect(card.textContent).not.toMatch(/fraud|fake|wash|scam/i);
+    });
+
+    it("says why the offers were not read, says when none is an EVM offer, and shows nothing for a feed before them", async () => {
+        serve({...FEED, by_endpoint: {[ENDPOINT]: {...FEED.by_endpoint[ENDPOINT], offers: null, offers_read_at: null, offers_unread: "the endpoint did not answer with a 402"}}});
+        const first = at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        expect((await screen.findByRole("region", {name: "Paid through"})).textContent).toContain("not read · the endpoint did not answer with a 402");
+        first.unmount();
+        serve({...FEED, by_endpoint: {[ENDPOINT]: {...FEED.by_endpoint[ENDPOINT], offers: [], offers_read_at: null, offers_unread: null}}});
+        const second = at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        const card = await screen.findByRole("region", {name: "Paid through"});
+        expect(card.textContent).toContain("no EVM offer");
+        expect(card.textContent).not.toContain("read ");
+        second.unmount();
+        serve(FEED);
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        await screen.findByRole("region", {name: "Latest records"});
+        expect(screen.queryByRole("region", {name: "Paid through"})).toBeNull();
+    });
+
     it("says there is no record yet, and how one appears", async () => {
         serve({...FEED, records: [], by_endpoint: {}, by_payee: {}, verified_by: undefined});
         at(`?u=${encodeURIComponent("https://nobody.example.com/x")}`);

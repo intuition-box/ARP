@@ -1,7 +1,7 @@
 {
   "test": true,
   "schema": "arp.x402-outcomes/7",
-  "generated_at": "2026-12-05T17:10:41.564Z",
+  "generated_at": "2026-12-18T11:11:59.121Z",
   "trace": {
     "chain": "eip155:13579",
     "graphql": "https://testnet.intuition.sh/v1/graphql"
@@ -9,7 +9,7 @@
   "networks": [
     "eip155:84532"
   ],
-  "note": "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader.",
+  "note": "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219).",
   "records": [
     {
       "endpoint": "https://seller.arp.intuition.box/x402-demo/no-delivery",
@@ -27,6 +27,7 @@
       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "paid_at": "2026-11-11T15:06:33.000Z",
       "writer": "0x56BC52C2A0B863C39dBcBE9aC853f301D79bec42",
+      "backed_by": "position",
       "signed_request": {
         "typed_data": {
           "domain": {
@@ -140,7 +141,51 @@
       "buyer_side": 0,
       "payers": 1,
       "unchecked": 0,
-      "refused": 0
+      "refused": 0,
+      "funding": {
+        "network": "eip155:84532",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "lookback_days": 30,
+        "hops": 1,
+        "payers": 1,
+        "payers_without_inflow": 0,
+        "funders": 1,
+        "payee_funded_payers": 0,
+        "rail_funded_payers": 0,
+        "volume": "1000",
+        "payee_funded_volume": "0",
+        "payee_funded_volume_share": 0,
+        "volume_without_inflow": "0",
+        "refunds": 0,
+        "funded_within_60_min": 0,
+        "repeated_funding_amounts": 0,
+        "top_funders": [
+          {
+            "address": "0xFaEc9cDC3Ef75713b48f46057B98BA04885e3391",
+            "payers": 1,
+            "payee": false,
+            "rail": false
+          }
+        ]
+      },
+      "funding_unread": null,
+      "offers": [
+        {
+          "network": "eip155:84532",
+          "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+          "recipient": "0x000000000000000000000000000000000000dEaD",
+          "schemes": [
+            "exact"
+          ],
+          "price": "1000",
+          "offered": true,
+          "keyed": true,
+          "payers": 1,
+          "volume": "1000"
+        }
+      ],
+      "offers_read_at": "2026-12-18T11:13:47.000Z",
+      "offers_unread": null
     }
   },
   "by_payee_network": "eip155:84532",
@@ -154,10 +199,44 @@
       "payers": 1,
       "unchecked": 0,
       "refused": 0,
+      "funding": {
+        "network": "eip155:84532",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "lookback_days": 30,
+        "hops": 1,
+        "payers": 1,
+        "payers_without_inflow": 0,
+        "funders": 1,
+        "payee_funded_payers": 0,
+        "rail_funded_payers": 0,
+        "volume": "1000",
+        "payee_funded_volume": "0",
+        "payee_funded_volume_share": 0,
+        "volume_without_inflow": "0",
+        "refunds": 0,
+        "funded_within_60_min": 0,
+        "repeated_funding_amounts": 0,
+        "top_funders": [
+          {
+            "address": "0xFaEc9cDC3Ef75713b48f46057B98BA04885e3391",
+            "payers": 1,
+            "payee": false,
+            "rail": false
+          }
+        ]
+      },
+      "funding_unread": null,
       "endpoints": [
         "https://seller.arp.intuition.box/x402-demo/no-delivery"
       ]
     }
+  },
+  "coverage": {
+    "wallets_to_move": 3,
+    "endpoints": 1,
+    "endpoints_too_few_wallets": 1,
+    "payees": 1,
+    "payees_too_few_wallets": 1
   },
   "skipped": {
     "count": 3,

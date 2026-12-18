@@ -45,6 +45,7 @@ import {
   X402_PAYEE_NETWORK,
   x402FundingFrom,
   x402NetworksFrom,
+  refusedPlacement,
   x402Policy,
   x402Reading,
   type PreparedCall,
@@ -77,7 +78,8 @@ import { LineReceiptStore } from './line-receipts.ts';
 import { LineRequestStore } from './line-requests.ts';
 import { recordsOfFeedFile, X402FeedStore } from './x402-feed-store.ts';
 import { X402FundingCache } from './x402-funding-cache.ts';
-import { liveTerms, probeTerms } from './x402-terms-read.ts';
+import { X402OffersCache } from './x402-offers-cache.ts';
+import { liveOffers, liveTerms, probeTerms } from './x402-terms-read.ts';
 import { listenFrom, type Listen } from './listen.ts';
 import { categoryLog, categoryTree, compoundsFrom, lineSubjectCheck, lineToolUrl, toolCheck } from './categories.ts';
 import { resolveOnGitHubCached, skillDigestOnGitHub, skillMarkdownOnGitHub } from './github.ts';
@@ -175,6 +177,7 @@ const x402Funding =
 /** A payer's later transfers (a refund) and newly read history change the figures: they are read again this often. */
 const FUNDING_REFRESH_MS = 6 * 60 * 60 * 1000;
 
+
 /** Vite's dev and preview servers, where the web app runs locally (the activity feed's list, ADR `0091`). */
 const DEFAULT_LIST_TOOL_ORIGINS = [
   'http://localhost:5173',
@@ -202,6 +205,16 @@ function originList(raw: string | undefined): string[] {
 // unless `ARP_ALLOW_PRIVATE_PROBE=1`, the setting `apps/mcp` reads for the same choice: the task 91
 // demo lists a seller on loopback. Never set it where the service is hosted.
 const ALLOW_PRIVATE_TOOL_CHECK = process.env.ARP_ALLOW_PRIVATE_PROBE === '1';
+// ADR `0206`: the main feed reads Base alone, whatever ARP_X402_NETWORKS adds for a demo.
+const FEED_POLICY = x402Policy(X402_DEFAULT_NETWORKS);
+// ADR `0219`: what each endpoint the main feed keys offers to be paid through, one unpaid GET each, off the request path.
+const x402Offers =
+  process.env.ARP_X402_OFFERS?.trim() === 'off'
+    ? null
+    : new X402OffersCache(liveOffers(pinnedAsk({ allowPrivate: ALLOW_PRIVATE_TOOL_CHECK }), Date.now), () => [
+        ...x402Feed.records().filter((record) => FEED_POLICY.has(record.network)),
+        ...x402Feed.refused().filter((record) => refusedPlacement(record, FEED_POLICY) === null),
+      ].map((record) => record.endpoint_canonical));
 const ENDPOINT_CHECKS_PER_HOUR = count(
   'SPONSOR_ENDPOINT_CHECKS_PER_HOUR',
   DEFAULT_ENDPOINT_CHECKS_PER_HOUR,
@@ -441,15 +454,15 @@ const service = createSponsor({
       probe: PROBE_URL === '' ? async () => null : probeTerms(PROBE_URL, { log: (line) => process.stderr.write(`${line}\n`) }),
       live: liveTerms(pinnedAsk({ allowPrivate: ALLOW_PRIVATE_TOOL_CHECK }), Date.now),
     },
-    // ADR `0206`: the main feed reads Base alone, whatever ARP_X402_NETWORKS adds for a demo.
     feed: {
       store: x402Feed,
-      policy: x402Policy(X402_DEFAULT_NETWORKS),
+      policy: FEED_POLICY,
       trace: { chain: `eip155:${intuitionTestnet.id}`, graphql: deployments.chain.graphqlUrl },
       signedRequestsFrom:
         LISTEN.hosts.length > loopbackHosts(PORT).length ? `https://${LISTEN.hosts.at(-1)}/line-request` : null,
       verifiedBy: [...new Set([account.address, getAddress(deployments.arp.sponsorV1)])],
       funding: x402Funding,
+      offers: x402Offers,
     },
   },
   categories: {
@@ -526,6 +539,11 @@ export async function main(): Promise<void> {
   if (x402Funding !== null) {
     void x402Funding.refresh();
     setInterval(() => void x402Funding.refresh(), FUNDING_REFRESH_MS).unref();
+  }
+  process.stderr.write(`  offers     ${x402Offers === null ? 'off (ARP_X402_OFFERS=off)' : "each endpoint's 402 read at start, after each x402 line and every 6 h (ADR 0219)"}\n`);
+  if (x402Offers !== null) {
+    void x402Offers.refresh();
+    setInterval(() => void x402Offers.refresh(), FUNDING_REFRESH_MS).unref();
   }
   process.stderr.write(`  stats      ${STATS} (GET /stats, ADR 0204)\n`);
   process.stderr.write(`  x402 terms ${PROBE_URL === '' ? 'live read only (no ARP_PROBE_URL)' : `probe ${PROBE_URL}, then a live read`}\n`);

@@ -25713,15 +25713,22 @@ function offerOf(raw, version5) {
   const network = x402NetworkOf(word);
   if (network === null || !ADDRESS2.test(asset) || !ADDRESS2.test(payTo) || !AMOUNT.test(amount))
     return null;
-  return { network, asset, payTo, amount };
+  const scheme = raw["scheme"];
+  return { network, asset, payTo, amount, scheme: typeof scheme === "string" && SCHEME.test(scheme) ? scheme : null };
 }
 function x402OffersOf(status, header, body) {
+  return x402SchemedOffersOf(status, header, body)?.map(({ network, asset, payTo, amount }) => ({ network, asset, payTo, amount })) ?? null;
+}
+function x402OffersOfRequired(required) {
+  return x402SchemedOffersOfRequired(required)?.map(({ network, asset, payTo, amount }) => ({ network, asset, payTo, amount })) ?? null;
+}
+function x402SchemedOffersOf(status, header, body) {
   if (status !== 402)
     return null;
   const encoded = header("payment-required");
-  return x402OffersOfRequired(encoded === null ? parseJson(body) : decodeBase64Json(encoded));
+  return x402SchemedOffersOfRequired(encoded === null ? parseJson(body) : decodeBase64Json(encoded));
 }
-function x402OffersOfRequired(required) {
+function x402SchemedOffersOfRequired(required) {
   if (!isObject(required))
     return null;
   const version5 = required["x402Version"];
@@ -25756,12 +25763,83 @@ async function checkPayee(params) {
     return { status: "refused", reason: `ARP's probe reading: ${probeProblem}` };
   return { status: "unchecked", checkedAt: null };
 }
-var EVM_NETWORK, ADDRESS2, AMOUNT, V1_NETWORKS, isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value), same = (a, b) => a.toLowerCase() === b.toLowerCase();
+var EVM_NETWORK, ADDRESS2, AMOUNT, SCHEME, V1_NETWORKS, isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value), same = (a, b) => a.toLowerCase() === b.toLowerCase();
 var init_x402_terms = __esm(() => {
   EVM_NETWORK = /^eip155:[1-9][0-9]{0,9}$/;
   ADDRESS2 = /^0x[0-9a-fA-F]{40}$/;
   AMOUNT = /^(0|[1-9][0-9]{0,77})$/;
+  SCHEME = /^[a-z0-9][a-z0-9-]{0,39}$/;
   V1_NETWORKS = { base: "eip155:8453", "base-sepolia": "eip155:84532" };
+});
+
+// ../../packages/protocol/dist/x402-offers.js
+function x402EndpointOffers(canonical, records, reading) {
+  const keyed = new Set(records.filter(counted).map((record) => `${record.network}|${lower(record.pay_to)}`));
+  const entries = new Map;
+  const entryAt = (network, asset, recipient) => {
+    const at = slot(network, asset, recipient);
+    const found = entries.get(at);
+    if (found !== undefined)
+      return found;
+    const made = {
+      network,
+      asset: getAddress(asset),
+      recipient: getAddress(recipient),
+      schemes: [],
+      price: null,
+      offered: false,
+      keyed: keyed.has(`${network}|${lower(recipient)}`),
+      payers: 0,
+      volume: "0",
+      wallets: new Set,
+      paid: 0n
+    };
+    entries.set(at, made);
+    return made;
+  };
+  for (const offer of reading.offers) {
+    const entry = entryAt(offer.network, offer.asset, offer.payTo);
+    entry.offered = true;
+    if (offer.scheme !== null && !entry.schemes.includes(offer.scheme))
+      entry.schemes.push(offer.scheme);
+    if (entry.price === null || BigInt(offer.amount) < BigInt(entry.price))
+      entry.price = offer.amount;
+  }
+  for (const record of records) {
+    if (record.endpoint_canonical !== canonical || !counted(record) || !/^[0-9]+$/.test(record.amount))
+      continue;
+    const entry = entryAt(record.network, record.asset, record.pay_to);
+    entry.wallets.add(lower(record.payer));
+    entry.paid += BigInt(record.amount);
+  }
+  return [...entries.values()].map(({ wallets, paid, ...entry }) => ({ ...entry, schemes: [...entry.schemes].sort(), payers: wallets.size, volume: paid.toString() })).sort((a, b) => Number(b.offered) - Number(a.offered) || a.network.localeCompare(b.network) || lower(a.asset).localeCompare(lower(b.asset)) || lower(a.recipient).localeCompare(lower(b.recipient)));
+}
+function withOffers(canonical, records, read) {
+  const reading = read?.byEndpoint[canonical];
+  if (reading === undefined)
+    return { offers: null, offers_read_at: null, offers_unread: read?.missing ?? OFFERS_NOT_READ };
+  if ("unread" in reading)
+    return { offers: null, offers_read_at: null, offers_unread: reading.unread };
+  return {
+    offers: x402EndpointOffers(canonical, records, reading),
+    offers_read_at: new Date(reading.at * 1000).toISOString(),
+    offers_unread: null
+  };
+}
+async function readX402Offers(endpoints, read) {
+  const byEndpoint = {};
+  for (const endpoint of [...new Set(endpoints)].sort()) {
+    try {
+      byEndpoint[endpoint] = await read(endpoint) ?? { unread: OFFERS_NO_402 };
+    } catch (error) {
+      byEndpoint[endpoint] = { unread: String(error instanceof Error ? error.message : error).slice(0, 200) };
+    }
+  }
+  return { byEndpoint };
+}
+var OFFERS_NOT_READ = "not read by this build", OFFERS_NO_402 = "the endpoint did not answer with a 402", lower = (value) => value.toLowerCase(), counted = (record) => record.payee_check !== "unchecked", slot = (network, asset, recipient) => `${network}|${lower(asset)}|${lower(recipient)}`;
+var init_x402_offers = __esm(() => {
+  init__esm();
 });
 
 // ../../packages/protocol/dist/x402-local.js
@@ -26781,7 +26859,8 @@ async function buildX402Feed(config) {
     signedRequestsFrom: config.signedRequests?.source ?? null,
     verifiedBy: config.verifiers ?? null,
     ...config.payeeNetwork === undefined ? {} : { payeeNetwork: config.payeeNetwork },
-    ...config.funding === undefined ? {} : { funding: await config.funding(records) }
+    ...config.funding === undefined ? {} : { funding: await config.funding(records) },
+    ...config.offers === undefined ? {} : { offers: await config.offers([...records, ...refused.records].map((record) => record.endpoint_canonical)) }
   });
 }
 async function refusedFromChain(config, refusedReason, shared) {
@@ -27072,7 +27151,10 @@ function assembleX402Feed(params) {
     note: X402_FEED_NOTE,
     records,
     refused_records: refused,
-    by_endpoint: Object.fromEntries(Object.entries(byEndpoint).map(([at, summary]) => [at, withFunding(summary, read?.byEndpoint[at], read, network)])),
+    by_endpoint: Object.fromEntries(Object.entries(byEndpoint).map(([at, summary]) => [
+      at,
+      { ...withFunding(summary, read?.byEndpoint[at], read, network), ...withOffers(at, records, params.offers ?? null) }
+    ])),
     by_payee_network: network,
     by_payee: Object.fromEntries(Object.entries(byPayee).map(([at, summary]) => [at, withFunding(summary, read?.byPayee[at], read, network)])),
     coverage: x402Coverage(records, network, Object.keys(byEndpoint), Object.keys(byPayee)),
@@ -27127,8 +27209,9 @@ var init_x402_feed2 = __esm(() => {
   init_line();
   init_pulse_score();
   init_probe();
+  init_x402_offers();
   init_x402_payment();
-  X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218).";
+  X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219).";
 });
 
 // ../../packages/protocol/dist/x402-funding.js
@@ -27138,28 +27221,28 @@ function isRail(destinations) {
 function majorityFunder(inflows) {
   const totals = new Map;
   for (const inflow of inflows) {
-    const entry = totals.get(lower(inflow.from)) ?? {
+    const entry = totals.get(lower2(inflow.from)) ?? {
       address: getAddress(inflow.from),
       total: 0n
     };
     entry.total += inflow.value;
-    totals.set(lower(inflow.from), entry);
+    totals.set(lower2(inflow.from), entry);
   }
   let best = null;
   for (const entry of totals.values()) {
-    if (best === null || entry.total > best.total || entry.total === best.total && lower(entry.address) < lower(best.address))
+    if (best === null || entry.total > best.total || entry.total === best.total && lower2(entry.address) < lower2(best.address))
       best = entry;
   }
   return best?.address ?? null;
 }
 function fundingSummary(params) {
-  const payees = new Set(params.payees.map(lower));
-  const settlements = new Set(params.payments.map((payment) => lower(payment.tx)));
+  const payees = new Set(params.payees.map(lower2));
+  const settlements = new Set(params.payments.map((payment) => lower2(payment.tx)));
   const byPayer = new Map;
   for (const payment of params.payments) {
-    const list = byPayer.get(lower(payment.payer)) ?? [];
+    const list = byPayer.get(lower2(payment.payer)) ?? [];
     list.push(payment);
-    byPayer.set(lower(payment.payer), list);
+    byPayer.set(lower2(payment.payer), list);
   }
   const funders = new Map;
   const fundingValues = new Map;
@@ -27177,7 +27260,7 @@ function fundingSummary(params) {
     const first = payments[0];
     const start = first.at - FUNDING_LOOKBACK_SECONDS;
     const { inflows: allIn = [], outflows = [] } = params.transfers.get(payer) ?? {};
-    const inflows = allIn.filter((inflow) => inflow.at >= start && lower(inflow.from) !== payer).sort(position);
+    const inflows = allIn.filter((inflow) => inflow.at >= start && lower2(inflow.from) !== payer).sort(position);
     for (const payment of payments) {
       volume += payment.amount;
       const upTo = inflows.filter((inflow) => atOrBefore(inflow, payment));
@@ -27186,7 +27269,7 @@ function fundingSummary(params) {
         volumeWithoutInflow += payment.amount;
         continue;
       }
-      const fromPayee = upTo.filter((inflow) => payees.has(lower(inflow.from))).reduce((sum, inflow) => sum + inflow.value, 0n);
+      const fromPayee = upTo.filter((inflow) => payees.has(lower2(inflow.from))).reduce((sum, inflow) => sum + inflow.value, 0n);
       payeeVolume += payment.amount * fromPayee / total;
     }
     const beforeFirst = inflows.filter((inflow) => atOrBefore(inflow, first));
@@ -27200,26 +27283,26 @@ function fundingSummary(params) {
     fundingValues.set(funding.value.toString(), (fundingValues.get(funding.value.toString()) ?? 0) + 1);
     if (first.at - funding.at <= FUNDING_SYNC_SECONDS)
       synchronous += 1;
-    const back = outflows.some((outflow) => position(outflow, first) > 0 && lower(outflow.to) === lower(funding.from) && !settlements.has(lower(outflow.tx)));
+    const back = outflows.some((outflow) => position(outflow, first) > 0 && lower2(outflow.to) === lower2(funding.from) && !settlements.has(lower2(outflow.tx)));
     if (back)
       refunds += 1;
-    const isPayee = payees.has(lower(majority));
-    const rail = !isPayee && params.rails.has(lower(majority));
+    const isPayee = payees.has(lower2(majority));
+    const rail = !isPayee && params.rails.has(lower2(majority));
     if (isPayee)
       payeeFunded += 1;
     if (rail)
       railFunded += 1;
-    const funder = funders.get(lower(majority)) ?? {
+    const funder = funders.get(lower2(majority)) ?? {
       address: majority,
       payers: 0,
       payee: isPayee,
       rail
     };
     funder.payers += 1;
-    funders.set(lower(majority), funder);
+    funders.set(lower2(majority), funder);
   }
   const share = volume === 0n ? null : Math.round(Number(payeeVolume * 10000n / volume)) / 1e4;
-  const top = [...funders.values()].sort((a, b) => b.payers - a.payers || lower(a.address).localeCompare(lower(b.address))).slice(0, TOP_FUNDERS);
+  const top = [...funders.values()].sort((a, b) => b.payers - a.payers || lower2(a.address).localeCompare(lower2(b.address))).slice(0, TOP_FUNDERS);
   return {
     network: params.network,
     asset: getAddress(params.asset),
@@ -27243,7 +27326,7 @@ function fundingSummary(params) {
 async function paymentOf(record, reads) {
   const receipt = await reads.getTransactionReceipt({ hash: record.settlement_tx });
   const word = (address) => `0x${address.slice(2).toLowerCase().padStart(64, "0")}`;
-  const log = receipt.logs.find((one) => lower(one.address) === lower(record.asset) && lower(one.topics[0] ?? "") === TRANSFER_TOPIC2 && lower(one.topics[1] ?? "") === word(record.payer) && lower(one.topics[2] ?? "") === word(record.pay_to) && BigInt(one.data) === BigInt(record.amount));
+  const log = receipt.logs.find((one) => lower2(one.address) === lower2(record.asset) && lower2(one.topics[0] ?? "") === TRANSFER_TOPIC2 && lower2(one.topics[1] ?? "") === word(record.payer) && lower2(one.topics[2] ?? "") === word(record.pay_to) && BigInt(one.data) === BigInt(record.amount));
   if (log === undefined)
     throw new Error(`no transfer from ${record.payer} to ${record.pay_to} in ${record.settlement_tx}`);
   return {
@@ -27283,9 +27366,9 @@ async function readFundingInputs(params) {
   const lookbackBlocks = BigInt(Math.ceil(FUNDING_LOOKBACK_SECONDS / seconds));
   const firstBlock = new Map;
   for (const payment of payments) {
-    const known = firstBlock.get(lower(payment.payer));
+    const known = firstBlock.get(lower2(payment.payer));
     if (known === undefined || payment.block < known)
-      firstBlock.set(lower(payment.payer), payment.block);
+      firstBlock.set(lower2(payment.payer), payment.block);
   }
   const transfers = new Map;
   for (const [payer, block] of firstBlock) {
@@ -27294,25 +27377,25 @@ async function readFundingInputs(params) {
     const outflows = await ranged({ from: address }, block, head);
     transfers.set(payer, { inflows, outflows });
   }
-  const payees = new Set(params.payees.map(lower));
+  const payees = new Set(params.payees.map(lower2));
   const fundedAt = new Map;
   for (const [payer, { inflows }] of transfers) {
-    const first = payments.filter((payment) => lower(payment.payer) === payer).sort(position)[0];
-    const before = inflows.filter((inflow) => atOrBefore(inflow, first) && inflow.at >= first.at - FUNDING_LOOKBACK_SECONDS && lower(inflow.from) !== payer);
+    const first = payments.filter((payment) => lower2(payment.payer) === payer).sort(position)[0];
+    const before = inflows.filter((inflow) => atOrBefore(inflow, first) && inflow.at >= first.at - FUNDING_LOOKBACK_SECONDS && lower2(inflow.from) !== payer);
     const majority = majorityFunder(before);
-    if (majority === null || payees.has(lower(majority)))
+    if (majority === null || payees.has(lower2(majority)))
       continue;
-    const theirs = before.filter((inflow) => lower(inflow.from) === lower(majority));
+    const theirs = before.filter((inflow) => lower2(inflow.from) === lower2(majority));
     const block = theirs.at(-1).block;
-    const known = fundedAt.get(lower(majority));
+    const known = fundedAt.get(lower2(majority));
     if (known === undefined || block < known)
-      fundedAt.set(lower(majority), block);
+      fundedAt.set(lower2(majority), block);
   }
   const railBlocks = BigInt(Math.ceil(RAIL_WINDOW_SECONDS / seconds));
   const rails = new Set;
   for (const [funder, block] of fundedAt) {
     const out = await ranged({ from: getAddress(funder) }, block - railBlocks, block);
-    if (isRail(new Set(out.map((transfer) => lower(transfer.to))).size))
+    if (isRail(new Set(out.map((transfer) => lower2(transfer.to))).size))
       rails.add(funder);
   }
   return { network, asset: getAddress(asset), payments, transfers, rails };
@@ -27321,7 +27404,7 @@ function fundingOfGroup(inputs, txs, payees) {
   return fundingSummary({
     network: inputs.network,
     asset: inputs.asset,
-    payments: inputs.payments.filter((payment) => txs.has(lower(payment.tx))),
+    payments: inputs.payments.filter((payment) => txs.has(lower2(payment.tx))),
     payees,
     transfers: inputs.transfers,
     rails: inputs.rails
@@ -27366,16 +27449,16 @@ function x402FundingFrom(network, assets, env, readsOf = x402FundingReads) {
   return (records) => readX402Funding({ records, network, asset, reads, span });
 }
 async function readX402Funding(params) {
-  const counted = params.records.filter((record) => record.payee_check !== "unchecked" && record.network === params.network && lower(record.asset) === lower(params.asset));
-  if (counted.length === 0)
+  const counted2 = params.records.filter((record) => record.payee_check !== "unchecked" && record.network === params.network && lower2(record.asset) === lower2(params.asset));
+  if (counted2.length === 0)
     return { byEndpoint: {}, byPayee: {}, unread: null };
   let inputs;
   try {
     inputs = await readFundingInputs({
       network: params.network,
       asset: params.asset,
-      records: counted,
-      payees: [...new Set(counted.map((record) => getAddress(record.pay_to)))],
+      records: counted2,
+      payees: [...new Set(counted2.map((record) => getAddress(record.pay_to)))],
       reads: params.reads,
       head: await params.reads.getBlockNumber(),
       span: params.span ?? FUNDING_LOGS_SPAN
@@ -27389,11 +27472,11 @@ async function readX402Funding(params) {
   }
   const group = (keyOf) => {
     const groups = new Map;
-    for (const record of counted)
+    for (const record of counted2)
       groups.set(keyOf(record), [...groups.get(keyOf(record)) ?? [], record]);
     return Object.fromEntries([...groups].sort(([a], [b]) => a.localeCompare(b)).map(([key2, records]) => [
       key2,
-      fundingOfGroup(inputs, new Set(records.map((record) => lower(record.settlement_tx))), [...new Set(records.map((record) => getAddress(record.pay_to)))])
+      fundingOfGroup(inputs, new Set(records.map((record) => lower2(record.settlement_tx))), [...new Set(records.map((record) => getAddress(record.pay_to)))])
     ]));
   };
   return {
@@ -27402,7 +27485,7 @@ async function readX402Funding(params) {
     unread: null
   };
 }
-var FUNDING_LOOKBACK_DAYS = 30, FUNDING_LOOKBACK_SECONDS, FUNDING_SYNC_SECONDS, RAIL_WINDOW_SECONDS, RAIL_MIN_DESTINATIONS = 50, TOP_FUNDERS = 5, FUNDING_BLOCK_SECONDS, lower = (address) => address.toLowerCase(), position = (a, b) => a.block === b.block ? a.logIndex - b.logIndex : a.block < b.block ? -1 : 1, atOrBefore = (a, b) => position(a, b) <= 0, TRANSFER_TOPIC2 = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", FUNDING_LOGS_RPC, FUNDING_LOGS_SPAN = 50000n;
+var FUNDING_LOOKBACK_DAYS = 30, FUNDING_LOOKBACK_SECONDS, FUNDING_SYNC_SECONDS, RAIL_WINDOW_SECONDS, RAIL_MIN_DESTINATIONS = 50, TOP_FUNDERS = 5, FUNDING_BLOCK_SECONDS, lower2 = (address) => address.toLowerCase(), position = (a, b) => a.block === b.block ? a.logIndex - b.logIndex : a.block < b.block ? -1 : 1, atOrBefore = (a, b) => position(a, b) <= 0, TRANSFER_TOPIC2 = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", FUNDING_LOGS_RPC, FUNDING_LOGS_SPAN = 50000n;
 var init_x402_funding = __esm(() => {
   init__esm();
   FUNDING_LOOKBACK_SECONDS = FUNDING_LOOKBACK_DAYS * 24 * 60 * 60;
@@ -29786,15 +29869,15 @@ function parseSkillsFind(output) {
     const line = (lines[index2] ?? "").trim();
     const next = (lines[index2 + 1] ?? "").trim();
     const link = /^└\s*(https?:\/\/\S+)/.exec(next)?.[1] ?? null;
-    const counted = RESULT.exec(line);
-    const match = counted ?? (link === null ? null : RESULT_NO_COUNT.exec(line));
+    const counted2 = RESULT.exec(line);
+    const match = counted2 ?? (link === null ? null : RESULT_NO_COUNT.exec(line));
     if (match === null)
       continue;
     const key2 = `${match[1]}@${match[2]}`;
     if (seen.has(key2))
       continue;
     seen.add(key2);
-    const installsText = counted?.[3] ?? null;
+    const installsText = counted2?.[3] ?? null;
     results.push({
       source: match[1] ?? "",
       skill: match[2] ?? "",
@@ -33956,6 +34039,8 @@ var exports_dist = {};
 __export(exports_dist, {
   yourFailures: () => yourFailures,
   x402TransferReads: () => x402TransferReads,
+  x402SchemedOffersOfRequired: () => x402SchemedOffersOfRequired,
+  x402SchemedOffersOf: () => x402SchemedOffersOf,
   x402RefusedRecordOf: () => x402RefusedRecordOf,
   x402RecordReason: () => x402RecordReason,
   x402RecordOfSponsoredLine: () => x402RecordOfSponsoredLine,
@@ -33974,12 +34059,14 @@ __export(exports_dist, {
   x402FundingFrom: () => x402FundingFrom,
   x402FeedRecordOf: () => x402FeedRecordOf,
   x402EndpointSummaries: () => x402EndpointSummaries,
+  x402EndpointOffers: () => x402EndpointOffers,
   x402Coverage: () => x402Coverage,
   x402CallKey: () => x402CallKey,
   x402AnswersIn: () => x402AnswersIn,
   workedInDomain: () => workedInDomain,
   wordsMatchingOffer: () => wordsMatchingOffer,
   withdrawnBps: () => withdrawnBps,
+  withOffers: () => withOffers,
   wilsonInterval: () => wilsonInterval,
   walletControlsSubject: () => walletControlsSubject,
   versionedSubject: () => versionedSubject,
@@ -34077,6 +34164,7 @@ __export(exports_dist, {
   receiptHashOfEvidenceLabel: () => receiptHashOfEvidenceLabel,
   receiptEvidenceLabel: () => receiptEvidenceLabel,
   readingDisagrees: () => readingDisagrees,
+  readX402Offers: () => readX402Offers,
   readX402Funding: () => readX402Funding,
   readThingUrl: () => readThingUrl,
   readSkillInstall: () => readSkillInstall,
@@ -34385,6 +34473,8 @@ __export(exports_dist, {
   PAID_SERVICES: () => PAID_SERVICES,
   PAID_REASONS: () => PAID_REASONS,
   OUTCOME_ANSWERS: () => OUTCOME_ANSWERS,
+  OFFERS_NO_402: () => OFFERS_NO_402,
+  OFFERS_NOT_READ: () => OFFERS_NOT_READ,
   NonPositiveAmountError: () => NonPositiveAmountError,
   NoListingSourceError: () => NoListingSourceError,
   NoAgentIdentityError: () => NoAgentIdentityError,
@@ -34512,6 +34602,7 @@ var init_dist2 = __esm(() => {
   init_arp();
   init_x402_payment();
   init_x402_terms();
+  init_x402_offers();
   init_endpoint_redaction();
   init_tool_url_values();
   init_x402_local();
@@ -48184,8 +48275,8 @@ async function agentsForDomain(domain) {
     };
   }));
   const usageCut = truncated || [...usage.values()].some((entry) => entry.truncated);
-  const counted = rows.filter((row) => row.lines_in_domain + row.lines_not_counted > 0);
-  counted.sort((a, b) => moving(b.wallets_worked) - moving(a.wallets_worked) || moving(a.wallets_failed) - moving(b.wallets_failed));
+  const counted2 = rows.filter((row) => row.lines_in_domain + row.lines_not_counted > 0);
+  counted2.sort((a, b) => moving(b.wallets_worked) - moving(a.wallets_worked) || moving(a.wallets_failed) - moving(b.wallets_failed));
   let tagged = null;
   try {
     const page = await findAgents(domain, { graphqlUrl: GRAPHQL });
@@ -48198,7 +48289,7 @@ async function agentsForDomain(domain) {
     return {
       domain,
       searched: scope,
-      used_here: counted,
+      used_here: counted2,
       truncated: usageCut,
       say_they_do_this: null,
       error: error instanceof Error ? error.message : String(error)
@@ -48208,7 +48299,7 @@ async function agentsForDomain(domain) {
     domain,
     searched: scope,
     order: `wallets that said it worked, then failed, and 0 below ${WALLETS_TO_MOVE} wallets saying the same thing, which are only shown; deposits do not count`,
-    used_here: counted,
+    used_here: counted2,
     truncated: usageCut,
     say_they_do_this: tagged,
     note: "used_here counts lines written by the wallet controlling the agent they name; lines_not_counted are the others. A wallet is not a person. say_they_do_this is an agent describing itself."
@@ -50761,7 +50852,7 @@ async function readSkillLines(atomUri, config) {
   });
   return usage.get(tool.toLowerCase()) ?? null;
 }
-function counted(counts) {
+function counted2(counts) {
   return [...counts.entries()].sort(([a, x], [b, y]) => y.size - x.size || a.localeCompare(b)).map(([name, wallets]) => `${name} (${wallets.size})`).join(", ");
 }
 function linesSentence(usage, label, where, lead = "ARP, lines agents wrote on") {
@@ -50788,8 +50879,8 @@ function linesSentence(usage, label, where, lead = "ARP, lines agents wrote on")
     if (wallets.size === 0)
       continue;
     const detail = [
-      ...because.size === 0 ? [] : [`because ${counted(because)}`],
-      ...named.size === 0 ? [] : [`${outcome === "failed" ? "needs" : "with"} ${counted(named)}`]
+      ...because.size === 0 ? [] : [`because ${counted2(because)}`],
+      ...named.size === 0 ? [] : [`${outcome === "failed" ? "needs" : "with"} ${counted2(named)}`]
     ];
     parts.push([`${usage.truncated ? "at least " : ""}${plural4(wallets.size)} wrote ${outcome}`, ...detail].join(" · "));
   }

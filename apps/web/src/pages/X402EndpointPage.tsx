@@ -2,7 +2,7 @@ import {useSearchParams} from "react-router-dom";
 
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
-import {CountsCard, FeedUnread, FundingCard, NoRecord, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
+import {CountsCard, FeedUnread, FundingCard, NoRecord, OffersCard, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {x402CanonicalOf, x402EndpointView, x402PayeesOf, type X402EndpointView} from "../services/x402-endpoint";
 
@@ -17,7 +17,8 @@ import {X402PayeePage} from "./X402PayeePage";
  * `/x402?payee=<address>` is the same records by the address paid (task 156, ADR `0208`), in {@link X402PayeePage}.
  *
  * Content on the left, facts on the right (`ui.md`, ADR `0104`). Among the facts, where the payers' money came from
- * (task 167, ADR `0218`), as the feed read it.
+ * (task 167, ADR `0218`), as the feed read it, and what the endpoint offers to be paid through, by recipient (task 170,
+ * ADR `0219`).
  */
 export function X402EndpointPage() {
     const [params] = useSearchParams();
@@ -73,6 +74,7 @@ function Body({canonical}: {canonical: string}) {
                     hint="Lines about a paid call whose payment went to this endpoint’s payee. Failed counts the endpoint’s failures; a failure on the buyer’s side is apart, and so is a refused attempt, which no payment backs."
                 />
                 <PayeeCheckCard check={view.payeeCheck} />
+                <OffersCard offers={view.offers} payees={x402PayeesOf(query.data)} />
                 <FundingCard funding={view.funding} />
                 <SourceCard generatedAt={view.generatedAt} verifiedBy={view.verifiedBy} />
             </aside>

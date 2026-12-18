@@ -50,6 +50,7 @@ prints it. To host it, with its own key, see `apps/web/DEPLOY.md`, "The sponsor"
 | `SPONSOR_DEPOSITS_PER_AGENT_PER_DAY` | a per-agent cap on deposits, off unless set |
 | `SPONSOR_NEW_AGENTS_PER_DAY` | a daily cap on new agents, off unless set |
 | `ARP_X402_FUNDING=off`      | stops reading where the x402 feed's payers got their money; on by default, at start, after each x402 line and every 6 h (ADR `0218`) |
+| `ARP_X402_OFFERS=off`       | stops reading what each x402 endpoint's `402` offers, by recipient; on by default, at start, after each x402 line and every 6 h (ADR `0219`) |
 | `ARP_X402_LOGS_SPAN_<chain id>` | blocks per `eth_getLogs` call for that read, default 50,000, the most PublicNode accepts (ADR `0218`) |
 | `SPONSOR_BUYERS=off`        | refuses an x402 line from a buyer with no agent (503); on by default, about the buyer's account (ADR `0215`) |
 | `SPONSOR_ALLOWED_ORIGINS`   | extra origins allowed to call it from a browser |
@@ -86,8 +87,10 @@ A refusal is `422` with a stable `rule` and an `error` that says why, and spends
 When it cannot tell (GitHub rate-limited, or more than `SPONSOR_ENDPOINT_CHECKS_PER_HOUR` checks
 of other URLs in the last hour, default 60), it answers `503` with `retry`.
 
-Asking a URL somebody else named is the one time this process connects where a caller points it.
-Each request resolves the name once, refuses it if any address is private, and connects to the
+Asking a URL somebody else named is when this process connects where a caller points it: here, in
+`/line` to check an x402 line's payee against the endpoint's live `402`, and for the x402 feed's `offers`,
+one unpaid `GET` of each endpoint the feed keys at start, after each x402 line and every 6 h, of which only
+the offers are kept (task 170, ADR `0219`). Each request resolves the name once, refuses it if any address is private, and connects to the
 addresses it checked, so a name cannot be switched to a private one in between. No redirect is
 followed, each request has 5 seconds and keeps 64 KB, at most three requests per URL, and only the
 verdict is answered, never what the host sent.

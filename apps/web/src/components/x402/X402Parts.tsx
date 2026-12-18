@@ -17,7 +17,10 @@ import {
     type X402EndpointRecord,
     type X402FundingFigures,
     type X402FundingState,
+    type X402OfferEntry,
+    type X402OffersState,
     type X402RefusedEntry,
+    X402_NETWORK_NAMES,
 } from "../../services/x402-endpoint";
 
 /**
@@ -423,6 +426,79 @@ function FunderRow({network, address, payers, payee, rail}: {network: string; ad
             <span className={steel}>
                 {payers} {payers === 1 ? "payer" : "payers"}
             </span>
+        </li>
+    );
+}
+
+/**
+ * What the endpoint offers to be paid through, by recipient (task 170, ADR `0219`): one row per network, asset and
+ * address paid, from a reading of the endpoint's own `402`, with the payers and the volume the feed's records paid
+ * there. `unkeyed` marks a recipient no record in the feed paid; `not offered now` one the records paid and the reading
+ * no longer names. Facts only. Nothing when the feed predates the field.
+ */
+export function OffersCard({offers, payees}: {offers: X402OffersState; payees: {network: string; payees: ReadonlySet<string>}}) {
+    if (offers === null) return null;
+    return (
+        <section aria-label="Paid through" className={cardClass}>
+            <div className="flex items-center justify-between gap-2">
+                <h2 className={label}>Paid through</h2>
+                <Hint label="How the offers are read" align="right">
+                    What a reading of the endpoint&rsquo;s own 402 offers, by network, asset and address paid, beside what the
+                    payments counted above paid there. Unkeyed: no payment in this feed went to that address.
+                </Hint>
+            </div>
+            {"unread" in offers ? (
+                <p className={`mt-3 font-mono text-[length:var(--text-body-sm)] break-words ${steel}`}>not read · {offers.unread}</p>
+            ) : (
+                <>
+                    {offers.entries.length === 0 ? (
+                        <p className={`mt-3 font-mono text-[length:var(--text-body-sm)] ${steel}`}>no EVM offer</p>
+                    ) : (
+                        <ul aria-label="Offers" className="mt-1 font-mono text-[length:var(--text-body-sm)]">
+                            {offers.entries.map((entry) => (
+                                <OfferRow key={`${entry.network}|${entry.asset}|${entry.recipient}`} entry={entry} payees={payees} />
+                            ))}
+                        </ul>
+                    )}
+                    {offers.readAt === null ? null : (
+                        <p className={`mt-3 font-mono text-[length:var(--text-label)] uppercase tracking-[0.08em] ${steel}`}>
+                            read {formatDay(offers.readAt.slice(0, 10))}
+                        </p>
+                    )}
+                </>
+            )}
+        </section>
+    );
+}
+
+function OfferRow({entry, payees}: {entry: X402OfferEntry; payees: {network: string; payees: ReadonlySet<string>}}) {
+    const payee = x402PayeeOf(entry.recipient);
+    const short = truncateMiddle(entry.recipient, 6, 4);
+    const href = x402AddressHref(entry.network, entry.recipient);
+    const terms = [X402_NETWORK_NAMES[entry.network] ?? entry.network, ...entry.schemes, ...(entry.price === null ? [] : [x402Amount(entry.price, entry.asset)])];
+    return (
+        <li className="border-b border-[color:var(--color-rule)] py-2 last:border-b-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <span className="flex items-baseline gap-2">
+                    {payee !== null && entry.network === payees.network && payees.payees.has(payee) ? (
+                        <Link to={x402PayeePath(payee)} className={linkClass} aria-label={`Everything paid to ${payee}`}>
+                            {short}
+                        </Link>
+                    ) : href === null ? (
+                        <span>{short}</span>
+                    ) : (
+                        <a href={href} target="_blank" rel="noreferrer" className={linkClass} aria-label={`The address ${entry.recipient} on the block explorer`}>
+                            {`${short} ↗`}
+                        </a>
+                    )}
+                    {entry.keyed ? null : <span className={steel}>unkeyed</span>}
+                    {entry.offered ? null : <span className={steel}>not offered now</span>}
+                </span>
+                <span className="tabular-nums">
+                    {entry.payers} {entry.payers === 1 ? "payer" : "payers"} · {x402Amount(entry.volume, entry.asset)}
+                </span>
+            </div>
+            <p className={`mt-0.5 break-words ${steel}`}>{terms.join(" · ")}</p>
         </li>
     );
 }

@@ -433,13 +433,29 @@ export {
     readingDisagrees,
     x402OffersOf,
     x402OffersOfRequired,
+    x402SchemedOffersOf,
+    x402SchemedOffersOfRequired,
     x402NetworkOf,
     type PayeeCheck,
     type PayeeSource,
     type X402Offer,
+    type X402SchemedOffer,
     type X402Terms,
     type X402TermsReading,
 } from "./x402-terms.js";
+/** What each x402 endpoint offers to be paid through, by recipient, and what the feed paid there (task 170, ADR `0219`). */
+export {
+    OFFERS_NO_402,
+    OFFERS_NOT_READ,
+    readX402Offers,
+    withOffers,
+    x402EndpointOffers,
+    type X402EndpointOffer,
+    type X402EndpointOffers,
+    type X402OfferRecord,
+    type X402OffersRead,
+    type X402OffersReading,
+} from "./x402-offers.js";
 /** What an x402 endpoint URL may carry onto the chain: values removed before signing (task 119, ADR `0186`). */
 export {
     EndpointNotRedactableError,

@@ -5433,6 +5433,7 @@ function refusedProposalText(row, sharing, question) {
 var EVM_NETWORK = /^eip155:[1-9][0-9]{0,9}$/;
 var ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 var AMOUNT = /^(0|[1-9][0-9]{0,77})$/;
+var SCHEME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 var V1_NETWORKS = { base: "eip155:8453", "base-sepolia": "eip155:84532" };
 function x402NetworkOf2(word) {
   return EVM_NETWORK.test(word) ? word : V1_NETWORKS[word] ?? null;
@@ -5449,9 +5450,13 @@ function offerOf(raw, version) {
   const network = x402NetworkOf2(word);
   if (network === null || !ADDRESS.test(asset) || !ADDRESS.test(payTo) || !AMOUNT.test(amount))
     return null;
-  return { network, asset, payTo, amount };
+  const scheme = raw["scheme"];
+  return { network, asset, payTo, amount, scheme: typeof scheme === "string" && SCHEME.test(scheme) ? scheme : null };
 }
 function x402OffersOfRequired2(required) {
+  return x402SchemedOffersOfRequired2(required)?.map(({ network, asset, payTo, amount }) => ({ network, asset, payTo, amount })) ?? null;
+}
+function x402SchemedOffersOfRequired2(required) {
   if (!isObject2(required))
     return null;
   const version = required["x402Version"];

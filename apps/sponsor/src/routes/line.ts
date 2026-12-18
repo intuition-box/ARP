@@ -505,6 +505,8 @@ async function appendToFeed(
     feed.store.append(record, ctx.now());
     // ADR `0218`: the new payer's funding is read off the request path.
     void feed.funding?.refresh();
+    // ADR `0219`: and the endpoint's offers, off the request path too.
+    void feed.offers?.refresh();
   } catch (error) {
     (ctx.options.log ?? console.error)(`x402 feed: the record of ${lineId} was not kept: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`);
   }
@@ -608,6 +610,7 @@ export function x402Feed(ctx: SponsorContext): Response {
       signedRequestsFrom: feed.signedRequestsFrom,
       verifiedBy: feed.verifiedBy,
       ...(feed.funding === undefined || feed.funding === null ? {} : { funding: feed.funding.get() }),
+      ...(feed.offers === undefined || feed.offers === null ? {} : { offers: feed.offers.get() }),
     }),
   );
   response.headers.set('access-control-allow-origin', '*');

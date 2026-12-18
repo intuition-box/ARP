@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { Refused, type Ask } from '../src/admit-tool.ts';
-import { liveTerms, probeTerms } from '../src/x402-terms-read.ts';
+import { liveOffers, liveTerms, probeTerms } from '../src/x402-terms-read.ts';
 
 const OFFER = {
   network: 'eip155:8453',
@@ -30,6 +30,25 @@ describe('liveTerms', () => {
     expect(await liveTerms(down, () => NOW)('https://seller.example/x')).toBeNull();
     const refused: Ask = async () => Promise.reject(new Refused('private-address', '127.0.0.1 is not a public address'));
     expect(await liveTerms(refused, () => NOW)('http://127.0.0.1/x')).toBeNull();
+  });
+});
+
+describe('liveOffers (task 170, ADR 0219)', () => {
+  const answering = (status: number, header: Record<string, string>, body = ''): Ask => async () => ({
+    status,
+    header: (name) => header[name] ?? null,
+    body,
+  });
+
+  test('reads the offers of a 402 with their scheme, null without a 402, and throws when the endpoint cannot be asked', async () => {
+    const required = btoa(JSON.stringify({ x402Version: 2, accepts: [{ scheme: 'batch-settlement', ...OFFER }] }));
+    expect(await liveOffers(answering(402, { 'payment-required': required }), () => NOW)('https://seller.example/x')).toEqual({
+      at: NOW / 1000,
+      offers: [{ ...OFFER, scheme: 'batch-settlement' }],
+    });
+    expect(await liveOffers(answering(200, {}, '{}'), () => NOW)('https://seller.example/x')).toBeNull();
+    const down: Ask = async () => Promise.reject(new Error('ECONNREFUSED'));
+    expect(liveOffers(down, () => NOW)('https://seller.example/x')).rejects.toThrow('ECONNREFUSED');
   });
 });
 

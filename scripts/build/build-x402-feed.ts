@@ -38,6 +38,16 @@
  *  `ARP_X402_LOGS_RPC_<chain id>` names another. `ARP_X402_FUNDING=off` reads none. A failed read writes `funding: null`
  *  with the reason on every summary; the records are kept.
  *
+ *  And what each endpoint offers to be paid through, by recipient (task 170, ADR `0219`): one unpaid `GET` of each
+ *  endpoint the feed keys, https only, no redirect followed, its `402`'s offers kept with their schemes, beside what the
+ *  counted records paid each recipient. `ARP_X402_OFFERS=off` reads none. An endpoint that does not answer with a `402`
+ *  gets `offers: null` and the reason; the records are kept.
+ *
+ *  Base Sepolia's public RPCs (`https://sepolia.base.org`, `https://base-sepolia-rpc.publicnode.com`) answered
+ *  "pruned history unavailable … earliest available 59500000" on 2026-12-18, so the test feed's payments of 2026-11
+ *  are read with `ARP_X402_RPC_84532` and `ARP_X402_LOGS_RPC_84532` set to an RPC that keeps them, such as
+ *  `https://base-sepolia.gateway.tenderly.co`.
+ *
  *  The file is a dated snapshot (ADR `0154`): rerun it to refresh. It refuses to write when a paying
  *  chain or the named sponsoring service does not answer, so a record never loses a field to an outage.
  */
@@ -54,6 +64,8 @@ import {INTUITION_USES_TERM_ID, isContractRevert} from "../../packages/protocol/
 import {x402FeedNetworks} from "../../packages/protocol/src/arp/x402-networks.ts";
 import {buildX402Feed} from "../../packages/protocol/src/x402-feed.ts";
 import {x402FundingFrom} from "../../packages/protocol/src/x402-funding.ts";
+import {readX402Offers, type X402OffersReading} from "../../packages/protocol/src/x402-offers.ts";
+import {x402SchemedOffersOf} from "../../packages/protocol/src/x402-terms.ts";
 import {PAID_WITH_LABEL, x402Reading} from "../../packages/protocol/src/x402-payment.ts";
 
 const test = process.argv.includes("--test");
@@ -115,6 +127,18 @@ const signedRequests =
 const reading = x402Reading(x402FeedNetworks(test ? "test" : "main", process.env), process.env);
 const payeeNetwork = test ? "eip155:84532" : "eip155:8453";
 const funding = x402FundingFrom(payeeNetwork, reading.policy.get(payeeNetwork)?.assets, process.env);
+/**
+ * ADR `0219`: one unpaid `GET` of each endpoint the feed keys, its `402`'s offers kept and nothing else. No redirect is
+ * followed, and only an https URL is asked: the feed keeps no loopback or private endpoint in the first place.
+ */
+async function offersOf(endpoint: string): Promise<X402OffersReading | null> {
+    if (!endpoint.startsWith("https://")) throw new Error("not asked: not an https URL");
+    const response = await fetch(endpoint, {redirect: "manual", headers: {accept: "application/json, */*"}, signal: AbortSignal.timeout(15_000)});
+    const offers = x402SchemedOffersOf(response.status, (name) => response.headers.get(name), await response.text());
+    return offers === null ? null : {at: Math.floor(Date.now() / 1000), offers};
+}
+const offers = process.env["ARP_X402_OFFERS"]?.trim() === "off" ? null : (endpoints: readonly string[]) => readX402Offers(endpoints, offersOf);
+
 const feed = await buildX402Feed({
     transport: createGraphqlTransport({url: deployment.chain.graphqlUrl, fetch: defaultFetch(), timeoutMs: 20_000}),
     trace: {chain: `eip155:${chainId}`, graphql: deployment.chain.graphqlUrl},
@@ -131,6 +155,8 @@ const feed = await buildX402Feed({
     ...(test ? {payeeNetwork} : {}),
     // ADR `0218`: where the payers' money came from, read on the same network, display only.
     ...(funding === null ? {} : {funding}),
+    // ADR `0219`: what each endpoint's 402 offers to be paid through, by recipient, display only.
+    ...(offers === null ? {} : {offers}),
     // ADR `0210`: the refused attempts, apart. One with no terms names no network, so only the main feed lists it.
     refusedReason,
     ...(test ? {listRefusedWithoutTerms: false} : {}),
@@ -143,3 +169,5 @@ const signedByPayer = feed.records.filter((record) => record.signed_by_payer).le
 const unread = Object.values(feed.by_endpoint).find((summary) => summary.funding === null && summary.records > 0)?.funding_unread ?? null;
 console.log(`${feed.records.length} records (${signedByPayer} signed by the payer), ${feed.refused_records.length} refused, ${feed.skipped.count} skipped, truncated ${feed.truncated}: ${out}`);
 console.log(`funding ${unread === null ? "read" : `not read: ${unread}`}; coverage ${JSON.stringify(feed.coverage)}`);
+const offersUnread = Object.entries(feed.by_endpoint).filter(([, summary]) => summary.offers === null).map(([at, summary]) => `${at}: ${summary.offers_unread}`);
+console.log(`offers read for ${Object.keys(feed.by_endpoint).length - offersUnread.length} of ${Object.keys(feed.by_endpoint).length} endpoints${offersUnread.length === 0 ? "" : `; not read: ${offersUnread.join("; ")}`}`);

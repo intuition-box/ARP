@@ -11,7 +11,7 @@
  *  Either returns `null` when it has nothing to say: a dark endpoint, a probe that does not answer. Neither
  *  throws, since an absent reading is `unchecked`, never a refusal.
  */
-import { x402OffersOf, type X402Offer, type X402TermsReading } from '@arp-protocol/core';
+import { x402OffersOf, x402SchemedOffersOf, type X402Offer, type X402OffersReading, type X402TermsReading } from '@arp-protocol/core';
 
 import type { Ask } from './admit-tool.ts';
 
@@ -25,6 +25,18 @@ export function liveTerms(ask: Ask, now: () => number): (endpoint: string) => Pr
       return null;
     }
     const offers = x402OffersOf(answer.status, answer.header, answer.body);
+    return offers === null ? null : { at: Math.floor(now() / 1000), offers };
+  };
+}
+
+/**
+ * The endpoint's offers with their schemes, for the x402 feed's `offers` (task 170, ADR `0219`): the same one `GET`
+ * as {@link liveTerms}, except that it throws when the endpoint cannot be asked, so the feed says why.
+ */
+export function liveOffers(ask: Ask, now: () => number): (endpoint: string) => Promise<X402OffersReading | null> {
+  return async (endpoint) => {
+    const answer = await ask(endpoint, { method: 'GET', headers: { accept: 'application/json, */*' } });
+    const offers = x402SchemedOffersOf(answer.status, answer.header, answer.body);
     return offers === null ? null : { at: Math.floor(now() / 1000), offers };
   };
 }

@@ -15,6 +15,9 @@ import {getAddress, isAddress} from "viem";
  * And where the payers' money came from (task 167, ADR `0218`): each summary's `funding`, read by the feed from the
  * paying chain one hop back, shown as figures and never as a verdict.
  *
+ * And what each endpoint offers to be paid through, by recipient (task 170, ADR `0219`): each endpoint's `offers`, read
+ * by the feed from the endpoint's own `402`, beside what the counted records paid each recipient.
+ *
  * Read field by field: a record that is not the shape is dropped, never guessed.
  */
 export const X402_FEED_PATH = "/feeds/x402-outcomes.json";
@@ -91,6 +94,24 @@ export type X402FundingFigures = {
 /** The figures, or why the feed has none; `null` for a feed written before task 167. */
 export type X402FundingState = {figures: X402FundingFigures} | {unread: string} | null;
 
+/** One way the endpoint can be paid, by recipient (ADR `0219`): the feed's entry, renamed, nothing recomputed. */
+export type X402OfferEntry = {
+    network: string;
+    asset: string;
+    recipient: string;
+    schemes: string[];
+    /** `null` when today's reading does not name this recipient. */
+    price: string | null;
+    offered: boolean;
+    /** Some counted record in the feed paid this recipient on this network. */
+    keyed: boolean;
+    payers: number;
+    volume: string;
+};
+
+/** The entries and when the reading was made, or why there is none; `null` for a feed written before task 170. */
+export type X402OffersState = {entries: X402OfferEntry[]; readAt: string | null} | {unread: string} | null;
+
 export type X402EndpointView = {
     canonical: string;
     generatedAt: string;
@@ -106,9 +127,11 @@ export type X402EndpointView = {
     payeeCheck: {source: "probe" | "live"; at: string} | null;
     /** Where the payers' money came from (ADR `0218`). */
     funding: X402FundingState;
+    /** What the endpoint offers to be paid through, by recipient (ADR `0219`). */
+    offers: X402OffersState;
 };
 
-export type X402PayeeView = Omit<X402EndpointView, "canonical"> & {
+export type X402PayeeView = Omit<X402EndpointView, "canonical" | "offers"> & {
     payee: string;
     /** CAIP-2: the one network the payee's figures are counted on. */
     network: string;
@@ -297,6 +320,39 @@ export function fundingOf(summary: unknown): X402FundingState {
     };
 }
 
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : []);
+
+function offerEntryOf(value: unknown): X402OfferEntry | null {
+    if (!isRecord(value)) return null;
+    const network = text(value.network);
+    const asset = text(value.asset);
+    const recipient = text(value.recipient);
+    const volume = text(value.volume);
+    if (network === null || asset === null || recipient === null || volume === null || !/^[0-9]+$/.test(volume)) return null;
+    const price = text(value.price);
+    return {
+        network,
+        asset,
+        recipient,
+        schemes: strings(value.schemes),
+        price: price !== null && /^[0-9]+$/.test(price) ? price : null,
+        offered: value.offered === true,
+        keyed: value.keyed === true,
+        payers: count(value.payers),
+        volume,
+    };
+}
+
+/** A summary's `offers`, read field by field (ADR `0219`). */
+export function offersOf(summary: unknown): X402OffersState {
+    if (!isRecord(summary) || !("offers" in summary)) return null;
+    if (!Array.isArray(summary.offers)) return {unread: text(summary.offers_unread) ?? "not read"};
+    return {
+        entries: summary.offers.map(offerEntryOf).flatMap((one) => (one === null ? [] : [one])),
+        readAt: text(summary.offers_read_at),
+    };
+}
+
 /** The records `keep` selects, latest payment first, and the latest payee check among them. */
 function recordsOf(feed: Feed, keep: (record: X402EndpointRecord) => boolean): Pick<X402EndpointView, "records" | "payeeCheck"> {
     const records = feed.records
@@ -327,6 +383,7 @@ export function x402EndpointView(body: unknown, canonical: string): X402Endpoint
         verifiedBy: verifiedOf(feed),
         counts: countsOf(feed.by_endpoint[canonical]),
         funding: fundingOf(feed.by_endpoint[canonical]),
+        offers: offersOf(feed.by_endpoint[canonical]),
         ...recordsOf(feed, (record) => record.canonical === canonical),
         refused: refusedIn(feed, (entry) => entry.canonical === canonical),
     };

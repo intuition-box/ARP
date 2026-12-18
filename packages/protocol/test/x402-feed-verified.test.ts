@@ -195,6 +195,20 @@ describe("the sponsoring service's feed and a rebuild from the chain (task 154, 
         });
     }
 
+    it("reads each endpoint's offers once, given every endpoint the feed keys (task 170, ADR 0219)", async () => {
+        const signed = await signLineRequest(request(), 13579, AGENT);
+        const asked: string[][] = [];
+        const reading = {at: 1_765_000_000, offers: [{network: "eip155:8453", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", payTo: getAddress(PAY_TO), amount: "1000", scheme: "exact"}]};
+        const chain = await rebuilt(chainLine(0, signed.request), signed, {
+            offers: async (endpoints) => {
+                asked.push([...endpoints]);
+                return {byEndpoint: {[ENDPOINT]: reading}};
+            },
+        });
+        expect(asked).toEqual([[ENDPOINT]]);
+        expect(chain.by_endpoint[ENDPOINT]?.offers?.[0]).toMatchObject({recipient: getAddress(PAY_TO), offered: true, keyed: true, payers: 1});
+    });
+
     it("leaves out a payment level anyone else created, even naming the same payment", async () => {
         const signed = await signLineRequest(request(), 13579, AGENT);
         const theirs = chainLine(100, signed.request, STRANGER);
@@ -359,7 +373,7 @@ describe("a refused attempt, appended and rebuilt (task 158, ADR 0210)", () => {
         expect(chain.records).toEqual([]);
         expect(chain.by_endpoint).toEqual(service.by_endpoint);
         expect(chain.by_payee).toEqual(service.by_payee);
-        expect(chain.by_endpoint[ENDPOINT]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1, funding: null, funding_unread: "not read by this build"});
+        expect(chain.by_endpoint[ENDPOINT]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1, funding: null, funding_unread: "not read by this build", offers: null, offers_read_at: null, offers_unread: "not read by this build"});
         expect(chain.by_payee[getAddress(PAY_TO)]).toEqual({records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0, refused: 1, funding: null, funding_unread: "not read by this build", endpoints: [ENDPOINT]});
         expect(record).toMatchObject({
             endpoint: CALLED,

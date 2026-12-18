@@ -201,6 +201,29 @@ An endpoint or payee is counted in `*_too_few_wallets` when no outcome is said b
 
 This site shows the figures on each endpoint's and payee's page, each with its definition.
 
+## What each endpoint offers, by recipient
+
+One endpoint can be paid on several networks, in several assets, under several schemes, to several addresses. A reader of the feed (Felix, on dev.to) put the unit under the endpoint as the payment rail and who it pays, with a rail whose recipient no row of the feed names marked as unkeyed. So each summary in `by_endpoint` carries `offers`, read from the endpoint's own `402` when the feed is built:
+
+```json
+"offers": [
+  {"network": "eip155:8453", "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+   "recipient": "0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea", "schemes": ["batch-settlement", "exact"],
+   "price": "1000", "offered": true, "keyed": true, "payers": 1, "volume": "1000"}
+],
+"offers_read_at": "2026-12-18T11:11:52.000Z",
+"offers_unread": null
+```
+
+1. **One entry per network, asset and recipient.** `schemes` lists every scheme the `402` names it under, `price` the lowest amount it asks there, in the asset's smallest unit. Two offers that differ only by scheme are one entry: a settled transfer does not say which scheme it went through, so the payments cannot be split between them.
+2. **`payers` and `volume`** are this endpoint's counted payments (a payee a reading named) on that network, in that asset, to that recipient.
+3. **`keyed`** is `false` when no counted payment in the feed, of any endpoint, went to that recipient on that network: an unkeyed rail. It says what the feed holds, not what the address is.
+4. **`offered`** is `false` for a recipient the payments went to that today's reading no longer names: the endpoint changed who it is paid by, or stopped offering it.
+
+Only the EVM offers of an x402 `402` are read: an offer on another network, or a payment method outside x402 that the same endpoint may announce in another header, is not in the list. **When it is `null`**, `offers_unread` says why: the endpoint did not answer with a `402`, it could not be asked, `being read` while ARP's sponsoring service reads an endpoint it has just added, or `not read by this build`. The entries are never guessed from the payments alone. Display only: no score reads it. The feed build asks each endpoint once, https only, with no redirect followed, and keeps the offers and nothing else; `ARP_X402_OFFERS=off` reads none.
+
+This site shows the entries on each endpoint's page.
+
 ## One payee, one endpoint, with curl and jq
 
 What the feed holds about one payee: its counts, then each record paid to it on `by_payee_network`, then each [refused attempt](#refused-attempts) that signed it as `payTo` there.
