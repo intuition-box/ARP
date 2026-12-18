@@ -444,7 +444,8 @@ export function OffersCard({offers, payees}: {offers: X402OffersState; payees: {
                 <h2 className={label}>Paid through</h2>
                 <Hint label="How the offers are read" align="right">
                     What a reading of the endpoint&rsquo;s own 402 offers, by network, asset and address paid, beside what the
-                    payments counted above paid there. Unkeyed: no payment in this feed went to that address.
+                    payments counted above paid there. Unkeyed: no payment in this feed went to that address. Not offered now: a
+                    payment went there and today&rsquo;s 402 no longer names it.
                 </Hint>
             </div>
             {"unread" in offers ? (

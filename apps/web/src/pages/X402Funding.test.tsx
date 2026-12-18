@@ -169,6 +169,7 @@ describe("where the payers' money came from (task 167, ADR 0218)", () => {
     it("says why the funding was not read", async () => {
         const unread = felixFeed();
         unread.by_endpoint[SELLER] = {
+            // felixFeed() builds this endpoint with offers, so the key is set and the shape is known
             ...(unread.by_endpoint[SELLER] as X402EndpointSummary & X402EndpointOffers),
             funding: null,
             funding_unread: "eip155:84532 could not be read: down",
@@ -211,6 +212,7 @@ describe("where the payers' money came from (task 167, ADR 0218)", () => {
 
     it("names a rail and a payer with no transfer in, and says none was paid", async () => {
         const feed = felixFeed();
+        // felixFeed() builds this endpoint with offers, so the key is set and the shape is known
         const summary = feed.by_endpoint[SELLER] as X402EndpointSummary & X402EndpointOffers;
         feed.by_endpoint[SELLER] = {
             ...summary,
