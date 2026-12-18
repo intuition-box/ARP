@@ -22,7 +22,8 @@ left out" and "such as an exchange" (the two `Hint` definitions in `apps/web/src
 sender's distinct destinations. Run 2026-12-18, `data/measurements/rail-threshold-2026-12-18T1104.json`:
 
 - blocks 72,007,614 to 72,009,413 (1,800), 16,196 transfer logs, 3,357 senders, read at `https://base-rpc.publicnode.com`
-  in 50-block calls (a 50-block call returned 329 logs there and at `https://base.gateway.tenderly.co`, the same);
+  in 50-block calls (blocks 72,008,000 to 72,008,049 checked by hand against `https://base.gateway.tenderly.co` the
+  same day: the same count at both, so the reader is not truncated; not committed);
 - distinct destinations per sender: 1 for 2,681; 2–4 for 466; 5–9 for 108; 10–24 for 74; 25–49 for 16; 50–99 for 9;
   100–249 for 3; none above;
 - so **12 senders are rails** by the test.
@@ -48,8 +49,9 @@ with the names (`bun run scripts/measure/rail-threshold.ts --join data/measureme
 
 and ten more pools and unverified contracts between 25 and 37.
 
-**What it shows.** The test splits fan-out as built, and fan-out is not a kind of sender. In this hour it called pools and
-multisigs rails, missed a bridge solver, an aggregator's executor and a contract named HotWallet, and no wallet basescan
+**What it shows.** The test splits fan-out as built, and fan-out is not a kind of sender. In this hour its 12 rails were six
+liquidity pools, two Safe multisigs, a proxy named OwnedProxy, an unverified contract and two externally owned accounts
+(one delegated by EIP-7702); it missed a bridge solver, an aggregator's executor and a contract named HotWallet, and no wallet basescan
 tags as an exchange sent USDC to 25 or more addresses. So "an exchange, a bridge" was not shown, and a payer funded by a
 bridge solver can still be counted as sharing that funder with others. One hour, one chain: the interval on any rate drawn
 from 12 senders is wide, and the result is quoted as counts.
