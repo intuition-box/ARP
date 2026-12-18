@@ -1,0 +1,42 @@
+{
+  "source": "https://basescan.org/address/<address>, one page per address, read 2026-12-18 by a web fetch; the name tag when the page shows one, else the verified contract name in parentheses, else (unverified contract) or (EOA). Entries with \"verbatim\": false were read from a summary of a truncated page, not the page text.",
+  "read_at": "2026-12-18",
+  "for_measurement": "data/measurements/rail-threshold-2026-12-18T1104.json",
+  "labels": {
+    "0x0D7cCAA31d2166a0BF74e5D824f8dA5B5B52e365": "(SafeProxy)",
+    "0x8Cc4c1369B4c6bF89D5511a9fa9223b75cf1b131": "(SafeProxy)",
+    "0x4c2c0F0bB2631B02aC9299C59690914ee7A200B8": "(EOA)",
+    "0x498581fF718922c3f8e6A244956aF099B2652b2b": "Uniswap V4: Pool Manager",
+    "0x80111E4bD2F7c728feB14E4bDe1742916d044E26": "(EOA, EIP-7702 delegated)",
+    "0x278d858f05b94576C1E6f73285886876ff6eF8D2": "(OwnedProxy)",
+    "0x57FdFCCA239D67f22e2d468d8c1f65737bb27520": "(unverified contract)",
+    "0xadfBb8ce464997eB3d432e7f1aDEA4c8E3b0f621": "(MetricOmmPool)",
+    "0xd0b53D9277642d899DF5C87A3966A349A798F224": "(UniswapV3Pool)",
+    "0x72AB388E2E2F6FaceF59E3C3FA2C4E29011c2D38": "(PancakeV3Pool)",
+    "0xb4CB800910B228ED3d0834cF79D697127BBB00e5": "(UniswapV3Pool)",
+    "0x4760B87BD7d5bABEAb498987b94541f00Ce8F04d": "(CLPool)",
+    "0x8F10B468b06c6FD214B65F87778827F7D113f996": "KyberSwap: Aggregation Executor Proxy",
+    "0x7130a552999C7e2cae6B38F9336e90c457ABD47d": "(BaseSettler)",
+    "0xF39fDF817eDC78e4709635eCe93D097F71422797": "Fake_Phishing3124990",
+    "0x29BE31E7EF434A74D69DA1cb6B51Ad65c83e9a7B": "(unverified proxy)",
+    "0x422dF9aa896e883c9CDcBad309C0785b7364A1cF": "(CLPool)",
+    "0xf70da97812CB96acDF810712Aa562db8dfA3dbEF": "Relay: Solver",
+    "0xbF2f1213F47e76f1c1d9B7A536f2Cb8B347D59B4": "(HotWallet)",
+    "0x66C4aa1fa656240acf941779272B6bA29038B432": "(ALTBCPool)",
+    "0x4A7af46bC8aBc00048c6c7920a1488DAF568366c": "(CLPool)",
+    "0xb2cc224c1c9feE385f8ad6a55b4d94E92359DC59": "(CLPool)",
+    "0x8A7c2F017d57AD5249AE9f37DFf49E65A2eadb80": "(unverified contract)",
+    "0x51C72848c68a965f66FA7a88855F9f7784502a7F": "Market Maker",
+    "0x1E8A70d90Ef9763B2AacA3B5a2222d7749c35f7A": "(UniswapV3Pool)",
+    "0x8f905f09C0C1982b7149F35E1D23bD649a65A177": "(ALTBCPool)",
+    "0x61040E143A77F165Ba44543AF4A079F2C809D14b": "(unverified proxy)",
+    "0x563203867b12Cf2405f415042db11f6fA9FB937b": "(unverified contract)"
+  },
+  "not_verbatim": [
+    "0x278d858f05b94576C1E6f73285886876ff6eF8D2", "0xd0b53D9277642d899DF5C87A3966A349A798F224",
+    "0xb4CB800910B228ED3d0834cF79D697127BBB00e5", "0x72AB388E2E2F6FaceF59E3C3FA2C4E29011c2D38",
+    "0x7130a552999C7e2cae6B38F9336e90c457ABD47d", "0xbF2f1213F47e76f1c1d9B7A536f2Cb8B347D59B4",
+    "0x422dF9aa896e883c9CDcBad309C0785b7364A1cF", "0x4A7af46bC8aBc00048c6c7920a1488DAF568366c",
+    "0xb2cc224c1c9feE385f8ad6a55b4d94E92359DC59", "0x0D7cCAA31d2166a0BF74e5D824f8dA5B5B52e365"
+  ]
+}

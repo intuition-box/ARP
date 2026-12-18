@@ -21,9 +21,13 @@
  *    in a transaction that is no recorded payment. A plain transfer to the payee from a payer someone else funded is
  *    not counted: it cannot be told from a payment no line was written about.
  * 7. **A rail** is a funder whose transfers out reached at least {@link RAIL_MIN_DESTINATIONS} distinct addresses in
- *    the {@link RAIL_WINDOW_SECONDS} before its transfer to the payer: an exchange, a bridge, a pool. Its payers are
- *    counted in `rail_funded_payers` and it is never counted as a funder they share. A measured heuristic: the half
- *    of the test that would check those destinations pay many different payees is not read (it needs a second hop).
+ *    the {@link RAIL_WINDOW_SECONDS} before its transfer to the payer. Its payers are counted in `rail_funded_payers`
+ *    and it is never counted as a funder they share. A measured heuristic, and what it catches is fan-out, not a kind
+ *    of sender: over one hour of Base USDC (task 169, `data/measurements/rail-threshold-2026-12-18T1104.json`) the 12
+ *    senders at or above it were pools, multisigs, an unverified contract and two plain accounts; a bridge solver (34),
+ *    an aggregator's executor (49) and a contract named HotWallet (33) fell below, and no exchange-tagged wallet sent
+ *    to 25 or more. The half of the test that would check those destinations pay many different payees is not read
+ *    (it needs a second hop).
  * 8. **Synchrony**, as facts: payers funded within {@link FUNDING_SYNC_SECONDS} before their first payment, and payers
  *    whose funding amount another payer received exactly.
  *

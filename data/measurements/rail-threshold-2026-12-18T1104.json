@@ -1,0 +1,308 @@
+{
+  "measured_at": "2026-12-18T11:04:40.327Z",
+  "script": "scripts/measure/rail-threshold.ts",
+  "network": "eip155:8453",
+  "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "rpc": "https://base-rpc.publicnode.com",
+  "window": {
+    "blocks": 1800,
+    "from_block": 72007614,
+    "to_block": 72009413,
+    "seconds": 3600
+  },
+  "rail_min_destinations": 50,
+  "transfer_logs": 16196,
+  "senders": 3357,
+  "rails": 12,
+  "distribution": [
+    {
+      "from": 1,
+      "below": 2,
+      "senders": 2681
+    },
+    {
+      "from": 2,
+      "below": 5,
+      "senders": 466
+    },
+    {
+      "from": 5,
+      "below": 10,
+      "senders": 108
+    },
+    {
+      "from": 10,
+      "below": 25,
+      "senders": 74
+    },
+    {
+      "from": 25,
+      "below": 50,
+      "senders": 16
+    },
+    {
+      "from": 50,
+      "below": 100,
+      "senders": 9
+    },
+    {
+      "from": 100,
+      "below": 250,
+      "senders": 3
+    },
+    {
+      "from": 250,
+      "below": 1000,
+      "senders": 0
+    },
+    {
+      "from": 1000,
+      "below": null,
+      "senders": 0
+    }
+  ],
+  "top": [
+    {
+      "address": "0x0D7cCAA31d2166a0BF74e5D824f8dA5B5B52e365",
+      "destinations": 147,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0x8Cc4c1369B4c6bF89D5511a9fa9223b75cf1b131",
+      "destinations": 130,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0x4c2c0F0bB2631B02aC9299C59690914ee7A200B8",
+      "destinations": 122,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0x498581fF718922c3f8e6A244956aF099B2652b2b",
+      "destinations": 80,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0x80111E4bD2F7c728feB14E4bDe1742916d044E26",
+      "destinations": 79,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0x278d858f05b94576C1E6f73285886876ff6eF8D2",
+      "destinations": 75,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0x57FdFCCA239D67f22e2d468d8c1f65737bb27520",
+      "destinations": 68,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0xadfBb8ce464997eB3d432e7f1aDEA4c8E3b0f621",
+      "destinations": 63,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0xd0b53D9277642d899DF5C87A3966A349A798F224",
+      "destinations": 62,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0x72AB388E2E2F6FaceF59E3C3FA2C4E29011c2D38",
+      "destinations": 59,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0xb4CB800910B228ED3d0834cF79D697127BBB00e5",
+      "destinations": 59,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0x4760B87BD7d5bABEAb498987b94541f00Ce8F04d",
+      "destinations": 56,
+      "rail": true,
+      "label": null
+    },
+    {
+      "address": "0x8F10B468b06c6FD214B65F87778827F7D113f996",
+      "destinations": 49,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x7130a552999C7e2cae6B38F9336e90c457ABD47d",
+      "destinations": 44,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0xF39fDF817eDC78e4709635eCe93D097F71422797",
+      "destinations": 40,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x29BE31E7EF434A74D69DA1cb6B51Ad65c83e9a7B",
+      "destinations": 37,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x422dF9aa896e883c9CDcBad309C0785b7364A1cF",
+      "destinations": 37,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0xf70da97812CB96acDF810712Aa562db8dfA3dbEF",
+      "destinations": 34,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0xbF2f1213F47e76f1c1d9B7A536f2Cb8B347D59B4",
+      "destinations": 33,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x66C4aa1fa656240acf941779272B6bA29038B432",
+      "destinations": 32,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x4A7af46bC8aBc00048c6c7920a1488DAF568366c",
+      "destinations": 30,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0xb2cc224c1c9feE385f8ad6a55b4d94E92359DC59",
+      "destinations": 30,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x8A7c2F017d57AD5249AE9f37DFf49E65A2eadb80",
+      "destinations": 29,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x51C72848c68a965f66FA7a88855F9f7784502a7F",
+      "destinations": 29,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x1E8A70d90Ef9763B2AacA3B5a2222d7749c35f7A",
+      "destinations": 29,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x8f905f09C0C1982b7149F35E1D23bD649a65A177",
+      "destinations": 27,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x61040E143A77F165Ba44543AF4A079F2C809D14b",
+      "destinations": 26,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x563203867b12Cf2405f415042db11f6fA9FB937b",
+      "destinations": 25,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x4B5c71082d027D16d2A146465d66f9EEC11634F6",
+      "destinations": 23,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0xD448990883e3Bf9cDD8ebCA368A3ECF9D629aAf7",
+      "destinations": 23,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x9294CedBae8d2b50F1e98b5157308fb0EbA17e45",
+      "destinations": 23,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x939E398d2c31b0757d009222de99c6e461d3de15",
+      "destinations": 23,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0xE4A42541E0f1623539652D33c612E9aee950c827",
+      "destinations": 22,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x42609aA1E58C5dD7E5a012DC74118fFf975F0Eac",
+      "destinations": 22,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x25B45fF27bd03dAfa0C0bf458762FFD0911fA9de",
+      "destinations": 22,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x2aCFe5952EA0E78c73Ea7Ca5d709C3C1C13AB661",
+      "destinations": 22,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x67d03631FE51B741C0C00c4E16eb662AC84381df",
+      "destinations": 21,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x9331F571F79d1E186a095C93756b5680a43932AC",
+      "destinations": 21,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC",
+      "destinations": 21,
+      "rail": false,
+      "label": null
+    },
+    {
+      "address": "0x599C4225FE90214795a0be228D20d7680f8CED15",
+      "destinations": 20,
+      "rail": false,
+      "label": null
+    }
+  ],
+  "labels_from": null,
+  "named_senders": []
+}

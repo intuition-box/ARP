@@ -351,7 +351,7 @@ function FundingFiguresList({figures}: {figures: X402FundingFigures}) {
                 <FundingRow
                     name="funders"
                     value={String(figures.funders)}
-                    definition="Distinct addresses that sent each payer most of its money before its first payment; an exchange or bridge is left out."
+                    definition="Distinct addresses that sent each payer most of its money before its first payment; an address that sent to 50 or more in the hour before is left out."
                 />
                 <FundingRow
                     name="funded by the payee"
@@ -382,7 +382,7 @@ function FundingFiguresList({figures}: {figures: X402FundingFigures}) {
                     <FundingRow
                         name="through a rail"
                         value={String(figures.railFundedPayers)}
-                        definition="Payers funded by an address that sent to 50 or more addresses in the hour before, such as an exchange: not treated as one funder."
+                        definition="Payers funded by an address that sent to 50 or more addresses in the hour before: not treated as one funder."
                     />
                 ) : null}
                 {figures.payersWithoutInflow > 0 ? (
