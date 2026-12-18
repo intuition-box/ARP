@@ -48,7 +48,6 @@ Read these before relying on them.
 - **0192** (Accepted. Amends ADR `0185` on where the version hangs; the digest stays `0185`'s.) — A line names what its subject is, which version was used, and what backs it
 - **0201** (Accepted. Amended by ADR `0217`, 2026-12-09: where the host refuses to start the bundled copy with its own runtime (Claude Desktop, `ERR_MCP_NODE_HOST_NOT_NODE`), it starts with a `node` found on `PATH`, or the search says to install Node.js 22.) — The search package is bundled in the release, and runs beside an agent key
 - **0214** (Accepted. Superseded in part by ADR `0215`, 2026-12-06: points 2 to 4 (the agent minted for a buyer) and point 7 (the call outside the MultiVault) are withdrawn, and point 5's subject condition is replaced: the line is about the buyer's own `caip10:` account, and nothing is minted.) — An x402 buyer writes its line with one signature, and ARP gives it an agent
-- **0220** (Accepted, 2026-12-18. Task 171, follow-up 2 of task 167, on Maxime's go ("toute").) — ADR 0220 — a seller's own wallets are read from ARP's dated copy of its list
 
 ## All
 
@@ -263,8 +262,4 @@ Read these before relying on them.
 | [0217](0217-the-bundled-search-starts-with-node-on-path-where-the-host-refuses.md) | 2026-12-09 | Accepted | The bundled search starts with a `node` on `PATH` where the host refuses its own runtime |
 | [0218](0218-where-the-payers-money-came-from-is-shown-not-scored.md) | 2026-12-15 | Accepted | Where an x402 endpoint's payers got their money is shown beside them, never scored |
 | [0219](0219-what-an-x402-endpoint-offers-is-listed-by-recipient.md) | 2026-12-18 | Accepted | What an x402 endpoint offers to be paid through is listed by recipient, beside what the feed paid there |
-| [0220](0220-a-sellers-own-wallets-are-read-from-a-dated-copy.md) | — | Accepted, 2026-12-18. Task 171, follow-up 2 of task 167, on Maxime's go ("toute"). | ADR 0220 — a seller's own wallets are read from ARP's dated copy of its list |
-
-## Could not be parsed
-
-- 0220-a-sellers-own-wallets-are-read-from-a-dated-copy.md — no **Date:** field
+| [0220](0220-a-sellers-own-wallets-are-read-from-a-dated-copy.md) | 2026-12-18 | Accepted | A seller's own wallets are read from ARP's dated copy of its list |

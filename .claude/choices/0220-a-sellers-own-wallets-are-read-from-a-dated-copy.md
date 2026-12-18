@@ -1,6 +1,8 @@
-# ADR 0220 — a seller's own wallets are read from ARP's dated copy of its list
+# 0220 — A seller's own wallets are read from ARP's dated copy of its list
 
-**Status:** Accepted, 2026-12-18. Task 171, follow-up 2 of task 167, on Maxime's go ("toute").
+**Status:** Accepted
+**Date:** 2026-12-18
+**Triggered by:** `docs/tasks/171-a-sellers-own-wallets.md`, follow-up 2 of task 167, on Maxime's go ("toute").
 
 ## Context
 
