@@ -1,6 +1,6 @@
 # Task 177 — the public record, on the endpoint's page
 
-**Status:** in progress 2026-12-22 on `task/177-observed-on-page`. Maxime's question, 2026-12-22: « je voit ca sur le
+**Status:** complete 2026-12-22 on `task/177-observed-on-page` (`4714b881`, `a6fb2f5e`); `task-verifier` PASS on the second round, post-mortem `.claude/learning/166-observed-on-the-endpoint-page.md`. Maxime's question, 2026-12-22: « je voit ca sur le
 front ? » — no, until this task: `/x402?u=` read the feed only. The follow-up of task 176, ADR `0222`, ADR `0223`.
 **Evidence ladder:** hire column (paid x402 calls), observed tier. The endpoint's page now shows what the chain and a
 third party's list say about it before anyone has written a line. It moves ARP up the ladder in what a reader sees
