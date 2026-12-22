@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-22 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-212 decisions. Newest last. `choices/README.md` says when to write one.
+213 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -265,3 +265,4 @@ Read these before relying on them.
 | [0220](0220-a-sellers-own-wallets-are-read-from-a-dated-copy.md) | 2026-12-18 | Accepted | A seller's own wallets are read from ARP's dated copy of its list |
 | [0221](0221-one-endpoint-read-on-the-sponsor.md) | 2026-12-22 | Accepted | One endpoint's part of the x402 feed is served by the sponsor, and the URL asked about reaches it |
 | [0222](0222-observed-first.md) | 2026-12-22 | Accepted | Observed first: ARP shows what is already on the record before any line exists, and lines are added on top |
+| [0223](0223-the-observed-record-on-the-endpoint-read.md) | 2026-12-22 | Accepted | The observed record is read off the request, on demand for the chain, and served on the endpoint read only |

@@ -1,6 +1,6 @@
 # Task 176 — what the public record says, on one endpoint's read
 
-**Status:** in progress on `task/176-observed-read`. Maxime's go, 2026-12-22 (the follow-up of task 175). ADR `0223`.
+**Status:** complete 2026-12-22 on `task/176-observed-read` (`9262fe15`, `7fb23e3a`); `task-verifier` PASS, post-mortem `.claude/learning/165-observed-on-the-endpoint-read.md`. Maxime's go, 2026-12-22 (the follow-up of task 175). ADR `0223`.
 **Evidence ladder:** hire column (paid x402 calls), observed tier. A check before a payment now reads, for one endpoint,
 the payments the chain shows to its payee and a third party's figures, without anyone having written a line. It moves
 ARP up the ladder in what it serves before a line, and moves no order.
