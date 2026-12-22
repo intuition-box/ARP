@@ -1,6 +1,7 @@
 # Task 180 — the x402 list against the chain
 
-**Status:** in progress 2026-12-22 on `task/180-list-vs-chain`. Maxime's « ok continue » on the open question left by
+**Status:** in progress 2026-12-22 on `task/180-list-vs-chain`. `task-verifier` FAIL on the first round (an uncited
+specification, ten payees generalised to the list, three wordings), all fixed. Maxime's « ok continue » on the open question left by
 task 175: why Coinbase's x402 list counts 3.8 to 35 times the transfers seen on chain.
 **Evidence ladder:** hire column, observed tier. It says what one observed source measures and what it does not, so a
 reader weighs the list's figures for what they are. It moves no order.
@@ -19,9 +20,10 @@ reader weighs the list's figures for what they are. It moves no order.
 
 ## Result
 
-Batching, another network and other USDC are ruled out for the ten payees; two payees with one price have a mean
-transfer equal to it. The list's calls and payers are not settled payments on Base; what it counts is not stated by
-Coinbase. Details and figures: ADR `0222`, amendment.
+For the ten payees, batching and another network are ruled out by measurement (one of the ten also accepts Solana) and
+other USDC by reasoning; two of the three single-price payees have a mean transfer equal to their price, the third a
+lower one. For those ten, the list's calls are not payments settled on Base and its payers are not wallets seen paying
+there; what it counts is not stated by Coinbase. Details and figures: ADR `0222`, amendment.
 
 ## Not done, on purpose
 

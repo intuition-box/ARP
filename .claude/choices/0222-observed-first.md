@@ -66,22 +66,28 @@ measurement has been read.
 
 ## Amendment, 2026-12-22 (task 180)
 
-The three candidate causes in Consequences were tested on the ten most called Base payees, one run at 18:57 UTC
-(`scripts/measure/x402-observed.ts`, `data/measurements/x402-observed-2026-12-22T1857.json`, blocks 72,582,102 to
-73,878,102):
+The three candidate causes in Consequences were tested or ruled out on the ten most called Base payees, one run at
+18:57 UTC (`scripts/measure/x402-observed.ts`, `data/measurements/x402-observed-2026-12-22T1857.json`, blocks
+72,582,102 to 73,878,102, 52,483 resources listed):
 
-- **Batching is not it.** Every resource those ten payees are listed for accepts only the `exact` scheme, one transfer
-  per paid call. None accepts `batch-settlement` or `upto`.
-- **Another network is not it for nine of them.** Nine accept Base only; the tenth also accepts Solana.
-- **Other USDC would make the gap smaller, not larger**: it adds transfers on chain and none to the list.
-- **The transfers are the paid calls.** Two payees ask one price, 0.001 USDC, on every resource, and their mean transfer
-  is exactly 0.001 USDC; the list counts 5.7 and 7.6 calls per transfer for them.
+- **Batching is not it.** Every resource those ten payees are listed for accepts only the `exact` scheme, which the x402
+  specification settles by a transfer of the stated amount to the stated payee through `transferWithAuthorization`
+  (https://github.com/coinbase/x402/blob/main/specs/schemes/exact/scheme_exact_evm.md, read 2026-12-22). None accepts
+  `batch-settlement` or `upto`.
+- **Another network is not it for nine of them.** Nine accept Base only; the tenth, 0x325bdF…, also accepts Solana.
+- **Other USDC is ruled out by reasoning, not measured**: it would add transfers on chain and none to the list, so it
+  makes the gap smaller.
+- **The transfers match the paid calls where the price allows a check.** Three payees ask a single price on every
+  resource. Two ask 0.001 USDC and their mean transfer is exactly 0.001 USDC, with 5.7 and 7.6 listed calls per
+  transfer. The third, 0x7284D4…, asks 0.02 USDC and its mean transfer is 0.018436 USDC: some of its transfers are
+  smaller than a call's price, which can only widen the gap.
 
-On that run the list counts 5.7 to 35.2 calls per transfer to the same payee, and 2.5 to 76.6 listed payers per wallet
-seen paying on chain (listed payers are summed over resources, so a wallet paying two resources counts twice there; even
-so, the payee with 2 resources shows 11.2). The list's « calls » and « payers » are therefore not settled payments on
-Base. What they count instead is not stated: Coinbase's documentation says only that the quality field « reports its
-call count and unique payer count over the last 30 days » (https://docs.cdp.coinbase.com/x402/bazaar, read
-2026-12-22), and no page read defines a call. ARP keeps quoting the list as it states it, beside the chain, and draws no
-cause from the gap.
-
+On that run, for these ten payees, the list counts 5.7 to 35.2 calls per transfer to the same payee, and 2.5 to 76.6
+listed payers per wallet seen paying on chain (listed payers are summed over resources, so a wallet paying two resources
+counts twice there; 0x7284D4…, with two resources, shows 11.2). For these ten payees, then, the list's calls are not
+payments settled on Base, and its listed payers are not wallets seen paying on Base. Between the 15:47 and 18:57 runs
+the same day, 0x7284D4…'s listed calls rose from 2,259,538 to 3,993,926 while its transfers over each run's 30 days went
+from 598,946 to 582,857: the list's figure is not a rolling count of those payments either. What it counts instead is
+not stated: Coinbase's documentation says only that the quality field « reports its call count and unique payer count
+over the last 30 days » (https://docs.cdp.coinbase.com/x402/bazaar, read 2026-12-22), and no page read defines a call.
+ARP keeps quoting the list as it states it, beside the chain, and draws no cause from the gap.

@@ -108,9 +108,9 @@ for (const one of called) {
     entry.calls += callsOf(one);
     entry.payers_listed += payersOf(one);
     entry.resources.push(one.resource ?? '');
-    for (const any of one.accepts ?? []) {
-      entry.schemes.add(any.scheme ?? 'none');
-      entry.networks.add(any.network ?? 'none');
+    for (const offer of one.accepts ?? []) {
+      entry.schemes.add(offer.scheme ?? 'none');
+      entry.networks.add(offer.network ?? 'none');
     }
     if (accept.amount !== undefined) entry.prices.set(accept.amount, (entry.prices.get(accept.amount) ?? 0) + 1);
     payees.set(payee, entry);
