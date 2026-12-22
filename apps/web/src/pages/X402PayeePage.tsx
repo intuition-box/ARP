@@ -3,7 +3,9 @@ import {Link} from "react-router-dom";
 import {Hint} from "../components/brand/Hint";
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
-import {CountsCard, FeedUnread, FundingCard, NoRecord, Observed, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
+import {PayeeBefore, X402Head} from "../components/x402/X402Before";
+import {FeedUnread, FundingCard, NoRecord, Observed, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
+import {truncateMiddle} from "../services/trust-format";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {linkClass} from "../lib/control-class";
 import {
@@ -27,20 +29,19 @@ export function X402PayeePage({given}: {given: string | null}) {
     const payee = x402PayeeOf(given);
     useNavTrail([{label: "x402 payee"}]);
     return (
-        <section className="max-w-[72rem]">
-            <header className="pt-14 pb-8">
-                <h1 className="type-display">x402 payee</h1>
-                <p className="mt-4 font-mono break-all">{payee ?? (given === null || given === "" ? "none named" : given)}</p>
-            </header>
+        <article className="mt-8">
+            <X402Head tag="x402 payee" title={payee === null ? (given === null || given === "" ? "none named" : given) : truncateMiddle(payee, 6, 4)}>
+                {payee === null ? null : <span className="break-all">{payee}</span>}
+            </X402Head>
             {payee === null ? (
-                <p className={steel}>
+                <p className={`mt-6 ${steel}`}>
                     This names no address. It takes one as <span className="font-mono">?payee=0x…</span>, forty hexadecimal
                     characters.
                 </p>
             ) : (
                 <Body payee={payee} />
             )}
-        </section>
+        </article>
     );
 }
 
@@ -60,34 +61,32 @@ function Body({payee}: {payee: string}) {
     if (view === null) return <FeedUnread onRetry={() => void query.refetch()} />;
     const explorer = x402AddressHref(view.network, payee);
     return (
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
-            <div className="flex min-w-0 flex-col gap-10">
-                <p className="font-mono text-[length:var(--text-body-sm)]">
-                    <span className={steel}>on {X402_NETWORK_NAMES[view.network] ?? view.network}</span>
-                    {explorer === null ? null : <span className={steel}> · </span>}
-                    {explorer === null ? null : (
-                        <a href={explorer} target="_blank" rel="noreferrer" className={linkClass} aria-label={`The address ${payee} on the block explorer`}>
-                            explorer ↗
-                        </a>
-                    )}
-                </p>
-                {view.endpoints.length === 0 ? null : <Endpoints view={view} />}
-                {view.records.length === 0 && view.refused.length === 0 ? <NoRecord what="address" /> : null}
-                {view.records.length === 0 ? null : <Records records={view.records} links={{kind: "payee"}} />}
-                {view.refused.length === 0 ? null : <RefusedRecords entries={view.refused} links="payee" />}
+        <>
+            <p className="mt-3 font-mono text-[length:var(--text-body-sm)]">
+                <span className={steel}>on {X402_NETWORK_NAMES[view.network] ?? view.network}</span>
+                {explorer === null ? null : <span className={steel}> · </span>}
+                {explorer === null ? null : (
+                    <a href={explorer} target="_blank" rel="noreferrer" className={linkClass} aria-label={`The address ${payee} on the block explorer`}>
+                        explorer ↗
+                    </a>
+                )}
+            </p>
+            <div className="mt-8 grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+                <div className="flex min-w-0 flex-col gap-10">
+                    <PayeeBefore payee={payee} counts={view.counts} endpoints={view.endpoints.length} generatedAt={view.generatedAt} />
+                    {view.endpoints.length === 0 ? null : <Endpoints view={view} />}
+                    {view.records.length === 0 && view.refused.length === 0 ? <NoRecord what="address" /> : null}
+                    {view.records.length === 0 ? null : <Records records={view.records} links={{kind: "payee"}} />}
+                    {view.refused.length === 0 ? null : <RefusedRecords entries={view.refused} links="payee" />}
+                </div>
+                <aside className="grid gap-4 max-lg:[grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))]" aria-label="Facts">
+                    <Observed subject={{kind: "payee", address: payee}} />
+                    <PayeeCheckCard check={view.payeeCheck} />
+                    <FundingCard funding={view.funding} />
+                    <SourceCard generatedAt={view.generatedAt} verifiedBy={view.verifiedBy} />
+                </aside>
             </div>
-            <aside className="flex flex-col gap-4" aria-label="Facts">
-                <CountsCard
-                    counts={view.counts}
-                    title="Paid to this address"
-                    hint="Lines about a paid call to this address, where the endpoint’s own 402 named it as the payee. Failed counts the endpoints’ failures; a failure on the buyer’s side is apart, and so is a refused attempt, which no payment backs."
-                />
-                <PayeeCheckCard check={view.payeeCheck} />
-                <Observed subject={{kind: "payee", address: payee}} />
-                <FundingCard funding={view.funding} />
-                <SourceCard generatedAt={view.generatedAt} verifiedBy={view.verifiedBy} />
-            </aside>
-        </div>
+        </>
     );
 }
 
@@ -108,7 +107,7 @@ function Endpoints({view}: {view: X402PayeeView}) {
                             {canonical}
                         </Link>
                         <span className={`font-mono text-[length:var(--text-body-sm)] whitespace-nowrap tabular-nums ${steel}`}>
-                            {counts === null ? "no count" : `${counts.records} records · ${counts.worked} worked · ${counts.failed} failed`}
+                            {counts === null ? "no count" : `${counts.records} ${counts.records === 1 ? "record" : "records"} · ${counts.worked} worked · ${counts.failed} failed`}
                         </span>
                     </li>
                 ))}

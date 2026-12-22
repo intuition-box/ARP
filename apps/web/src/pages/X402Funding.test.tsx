@@ -191,7 +191,7 @@ describe("where the payers' money came from (task 167, ADR 0218)", () => {
         delete before.funding_unread;
         serve({...old, by_endpoint: {[SELLER]: before}});
         at(`?u=${encodeURIComponent(SELLER)}`);
-        await screen.findByRole("region", {name: "Counts"});
+        await screen.findByRole("region", {name: "Before you pay"});
         expect(screen.queryByRole("region", {name: BLOCK})).toBeNull();
         expect(fundingOf({funding: null})).toEqual({unread: "not read"});
         expect(fundingOf({funding: {network: SEPOLIA}})).toEqual({unread: "not read"});

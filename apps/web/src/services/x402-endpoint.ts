@@ -191,6 +191,17 @@ export function x402EndpointPath(canonical: string): string {
     return `/x402?u=${encodeURIComponent(canonical)}`;
 }
 
+/** `https://api.example.com/v1/x?a=` → host and the rest, the rest being the title unless it is only `/`. */
+export function x402EndpointParts(canonical: string): {host: string; path: string} {
+    try {
+        const url = new URL(canonical);
+        const path = `${url.pathname}${url.search}`;
+        return {host: url.host, path: path === "/" ? url.host : path};
+    } catch {
+        return {host: canonical, path: canonical};
+    }
+}
+
 /** The address as `by_payee` keys it, checksummed, or `null` when it is not one (task 156, ADR `0208`). */
 export function x402PayeeOf(given: string | null): string | null {
     const trimmed = given?.trim() ?? "";

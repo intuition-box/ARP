@@ -62,7 +62,7 @@ describe("the payee view, /x402?payee= (task 156, ADR 0208)", () => {
     it("shows the payee's counts, its endpoints and the records paid to it on its network, each with its transaction, line and payee check", async () => {
         serve(FEED);
         at(`?payee=${PAYEE.toLowerCase()}`);
-        expect(await screen.findByRole("heading", {name: "x402 payee"})).toBeTruthy();
+        expect(await screen.findByRole("heading", {name: "0x52E2…f3ea"})).toBeTruthy();
         // The address as the feed keys it, checksummed, whatever case it was given in.
         expect(screen.getByText(PAYEE)).toBeTruthy();
         const records = await screen.findByRole("region", {name: "Latest records"});
@@ -80,9 +80,9 @@ describe("the payee view, /x402?payee= (task 156, ADR 0208)", () => {
         expect(listed).toHaveLength(1);
         expect(within(listed[0] as HTMLElement).getByRole("link", {name: A}).getAttribute("href")).toBe(`/x402?u=${encodeURIComponent(A)}`);
         expect(listed[0]?.textContent).toContain("3 records · 3 worked · 0 failed");
-        const counts = screen.getByRole("region", {name: "Counts"});
-        expect(counts.textContent).toContain("records1");
-        expect(counts.textContent).toContain("payee not checked1");
+        const before = screen.getByRole("region", {name: "Before you pay"});
+        expect(before.textContent).toContain("1 paid call");
+        expect(before.textContent).toContain("1 payee not checked");
         expect(screen.getByText(/on Base/)).toBeTruthy();
         expect(screen.getByRole("link", {name: `The address ${PAYEE} on the block explorer`}).getAttribute("href")).toBe(`https://basescan.org/address/${PAYEE}`);
         expect(screen.getByRole("link", {name: "What a record does not prove"}).getAttribute("href")).toBe("/docs/x402-feed#what-a-record-does-not-prove");
@@ -93,7 +93,7 @@ describe("the payee view, /x402?payee= (task 156, ADR 0208)", () => {
         at(`?payee=0x${"12".repeat(20)}`);
         expect(await screen.findByRole("heading", {name: "No record yet"})).toBeTruthy();
         expect(screen.getByRole("link", {name: /Pay an endpoint/}).getAttribute("href")).toBe("/start/x402");
-        expect(screen.getByRole("region", {name: "Counts"}).textContent).toContain("none in the feed");
+        expect(screen.getByRole("region", {name: "Before you pay"}).textContent).toContain("no paid call written yet");
         expect(screen.queryByRole("region", {name: "Endpoints"})).toBeNull();
     });
 
@@ -154,7 +154,7 @@ describe("refused attempts on the payee page (task 158, ADR 0210)", () => {
         expect(rows).toHaveLength(1);
         expect(rows[0]?.textContent).toContain("no payment");
         expect(within(rows[0] as HTMLElement).getByRole("link", {name: `The endpoint ${A}`}).getAttribute("href")).toBe(`/x402?u=${encodeURIComponent(A)}`);
-        expect(screen.getByRole("region", {name: "Counts"}).textContent).toContain("refused, no payment1");
+        expect(screen.getByRole("region", {name: "Before you pay"}).textContent).toContain("1 refused, no payment");
         expect(within(screen.getByRole("region", {name: "Latest records"})).getAllByRole("listitem")).toHaveLength(2);
     });
 });

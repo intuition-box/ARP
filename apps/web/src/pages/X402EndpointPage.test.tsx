@@ -2,7 +2,7 @@ import {screen, within} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vitest";
 
 import {renderWithProviders} from "../test/render";
-import {x402Amount, x402CanonicalOf, x402EndpointPath, x402EndpointsOf, x402EndpointView} from "../services/x402-endpoint";
+import {x402Amount, x402CanonicalOf, x402EndpointParts, x402EndpointPath, x402EndpointsOf, x402EndpointView} from "../services/x402-endpoint";
 
 import {X402EndpointPage} from "./X402EndpointPage";
 
@@ -67,10 +67,8 @@ describe("X402EndpointPage (task 154)", () => {
         expect(within(rows[1] as HTMLElement).getByRole("link", {name: `Everything paid to ${record().pay_to}`}).getAttribute("href")).toBe(`/x402?payee=${record().pay_to}`);
         // A payee the feed does not count stays plain text.
         expect(within(rows[0] as HTMLElement).queryByRole("link", {name: /Everything paid to/})).toBeNull();
-        const counts = screen.getByRole("region", {name: "Counts"});
-        expect(counts.textContent).toContain("paying wallets1");
-        expect(counts.textContent).toContain("payee not checked1");
-        expect(screen.getByRole("region", {name: "Payee check"}).textContent).toContain("checked by a live read, 4 Dec 2026");
+        const before = screen.getByRole("region", {name: "Before you pay"});
+        expect(before.textContent).toContain("2 paid calls · 1 worked · 1 failed, 1 with no delivery · 1 paying wallet · 1 payee not checked");
         expect(screen.getByRole("link", {name: "What a record does not prove"}).getAttribute("href")).toBe("/docs/x402-feed#what-a-record-does-not-prove");
         expect(screen.getByRole("region", {name: "Source"}).textContent).toContain("verified by 0x7793…7ec9");
     });
@@ -99,18 +97,24 @@ describe("X402EndpointPage (task 154)", () => {
         expect(rows[2]?.textContent).toContain("not offered now");
         expect(card.textContent).toContain("read 18 Dec 2026");
         expect(card.textContent).not.toMatch(/fraud|fake|wash|scam/i);
+        // Task 179: Before you pay quotes the first offer's price and payee, and says how many others there are.
+        const before = screen.getByRole("region", {name: "Before you pay"});
+        expect(before.textContent).toContain("0.001 USDC on Base · 1 more offer");
+        expect(within(before).getByRole("link", {name: `Everything paid to ${PAYEE}`})).toBeTruthy();
     });
 
     it("says why the offers were not read, says when none is an EVM offer, and shows nothing for a feed before them", async () => {
         serve({...FEED, by_endpoint: {[ENDPOINT]: {...FEED.by_endpoint[ENDPOINT], offers: null, offers_read_at: null, offers_unread: "the endpoint did not answer with a 402"}}});
         const first = at(`?u=${encodeURIComponent(ENDPOINT)}`);
         expect((await screen.findByRole("region", {name: "Paid through"})).textContent).toContain("not read · the endpoint did not answer with a 402");
+        expect(screen.getByRole("region", {name: "Before you pay"}).textContent).toContain("Pricethe endpoint did not answer with a 402");
         first.unmount();
         serve({...FEED, by_endpoint: {[ENDPOINT]: {...FEED.by_endpoint[ENDPOINT], offers: [], offers_read_at: null, offers_unread: null}}});
         const second = at(`?u=${encodeURIComponent(ENDPOINT)}`);
         const card = await screen.findByRole("region", {name: "Paid through"});
         expect(card.textContent).toContain("no EVM offer");
         expect(card.textContent).not.toContain("read ");
+        expect(screen.getByRole("region", {name: "Before you pay"}).textContent).toContain("Priceno EVM offer");
         second.unmount();
         serve(FEED);
         at(`?u=${encodeURIComponent(ENDPOINT)}`);
@@ -161,8 +165,7 @@ describe("X402EndpointPage (task 154)", () => {
         at(`?u=${encodeURIComponent("https://nobody.example.com/x")}`);
         expect(await screen.findByRole("heading", {name: "No record yet"})).toBeTruthy();
         expect(screen.getByRole("link", {name: /Pay an endpoint/}).getAttribute("href")).toBe("/start/x402");
-        expect(screen.getByRole("region", {name: "Counts"}).textContent).toContain("none in the feed");
-        expect(screen.getByRole("region", {name: "Payee check"}).textContent).toContain("not checked");
+        expect(screen.getByRole("region", {name: "Before you pay"}).textContent).toContain("no paid call written yet");
     });
 
     it("says a feed that could not be read is not a no, and a missing endpoint is not one", async () => {
@@ -226,9 +229,9 @@ describe("refused attempts on the endpoint page (task 158, ADR 0210)", () => {
         expect(within(rows[1] as HTMLElement).getByRole("link", {name: /The refused attempt's line/}).getAttribute("href")).toBe(`/check/wallet/${refused().writer}`);
         // Never in the failures: the paid records and their counts are unchanged.
         expect(within(screen.getByRole("region", {name: "Latest records"})).getAllByRole("listitem")).toHaveLength(2);
-        const counts = screen.getByRole("region", {name: "Counts"});
-        expect(counts.textContent).toContain("failed1");
-        expect(counts.textContent).toContain("refused, no payment2");
+        const before = screen.getByRole("region", {name: "Before you pay"});
+        expect(before.textContent).toContain("1 failed");
+        expect(before.textContent).toContain("2 refused, no payment");
     });
 
     it("shows an endpoint with only refused attempts as such, not as no record", async () => {
@@ -327,5 +330,14 @@ describe("X402EndpointPage, the public record (task 177)", () => {
         at(`?u=${encodeURIComponent(ENDPOINT)}`);
         await screen.findByRole("region", {name: "Latest records"});
         await vi.waitFor(() => expect(screen.queryByRole("region", {name: "On the public record"})).toBeNull());
+    });
+});
+
+describe("x402EndpointParts (task 179)", () => {
+    it("takes the path and query as the title, the host apart, and the host when there is no path", () => {
+        expect(x402EndpointParts("https://api.onesource.io/api/chain/block-number")).toEqual({host: "api.onesource.io", path: "/api/chain/block-number"});
+        expect(x402EndpointParts("https://a.example.com/x?key=")).toEqual({host: "a.example.com", path: "/x?key="});
+        expect(x402EndpointParts("https://a.example.com/")).toEqual({host: "a.example.com", path: "a.example.com"});
+        expect(x402EndpointParts("not a url")).toEqual({host: "not a url", path: "not a url"});
     });
 });

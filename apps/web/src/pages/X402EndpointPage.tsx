@@ -2,9 +2,10 @@ import {useSearchParams} from "react-router-dom";
 
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
-import {CountsCard, DeclaredCard, FeedUnread, FundingCard, NoRecord, Observed, OffersCard, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
+import {EndpointBefore, X402Head} from "../components/x402/X402Before";
+import {DeclaredCard, FeedUnread, FundingCard, NoRecord, Observed, OffersCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
-import {x402CanonicalOf, x402EndpointView, x402PayeesOf, type X402EndpointView} from "../services/x402-endpoint";
+import {x402CanonicalOf, x402EndpointParts, x402EndpointView, x402PayeesOf, type X402EndpointView} from "../services/x402-endpoint";
 
 import {X402PayeePage} from "./X402PayeePage";
 
@@ -29,20 +30,23 @@ export function X402EndpointPage() {
 function EndpointPage({given}: {given: string | null}) {
     const canonical = x402CanonicalOf(given);
     useNavTrail([{label: "x402 endpoint"}]);
+    const parts = canonical === null ? null : x402EndpointParts(canonical);
     return (
-        <section className="max-w-[72rem]">
-            <header className="pt-14 pb-8">
-                <h1 className="type-display">x402 endpoint</h1>
-                <p className="mt-4 font-mono break-all">{canonical ?? given ?? "none named"}</p>
-            </header>
+        <article className="mt-8">
+            <X402Head tag="x402 endpoint" title={parts?.path ?? given ?? "none named"}>
+                {parts === null ? null : <span className="break-all">{parts.host}</span>}
+            </X402Head>
             {canonical === null ? (
-                <p className={steel}>
+                <p className={`mt-6 ${steel}`}>
                     This address names no endpoint. It takes one as <span className="font-mono">?u=https://…</span>.
                 </p>
             ) : (
-                <Body canonical={canonical} />
+                <>
+                    <p className="mt-3 font-mono text-[length:var(--text-body-sm)] break-all text-[color:var(--color-steel)]">{canonical}</p>
+                    <Body canonical={canonical} />
+                </>
             )}
-        </section>
+        </article>
     );
 }
 
@@ -60,22 +64,25 @@ function Body({canonical}: {canonical: string}) {
         }
     }
     if (view === null) return <FeedUnread onRetry={() => void query.refetch()} />;
+    const payees = x402PayeesOf(query.data);
     return (
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+        <div className="mt-8 grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
             <div className="flex min-w-0 flex-col gap-10">
+                <EndpointBefore
+                    canonical={canonical}
+                    counts={view.counts}
+                    payeeCheck={view.payeeCheck}
+                    offers={view.offers}
+                    generatedAt={view.generatedAt}
+                    payees={payees}
+                />
                 {view.records.length === 0 && view.refused.length === 0 ? <NoRecord what="endpoint" /> : null}
-                {view.records.length === 0 ? null : <Records records={view.records} links={{kind: "endpoint", payees: x402PayeesOf(query.data)}} />}
+                {view.records.length === 0 ? null : <Records records={view.records} links={{kind: "endpoint", payees}} />}
                 {view.refused.length === 0 ? null : <RefusedRecords entries={view.refused} links="endpoint" />}
             </div>
-            <aside className="flex flex-col gap-4" aria-label="Facts">
-                <CountsCard
-                    counts={view.counts}
-                    title="Paid calls"
-                    hint="Lines about a paid call whose payment went to this endpoint’s payee. Failed counts the endpoint’s failures; a failure on the buyer’s side is apart, and so is a refused attempt, which no payment backs."
-                />
-                <PayeeCheckCard check={view.payeeCheck} />
-                <OffersCard offers={view.offers} payees={x402PayeesOf(query.data)} />
+            <aside className="grid gap-4 max-lg:[grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))]" aria-label="Facts">
                 <Observed subject={{kind: "endpoint", canonical}} />
+                <OffersCard offers={view.offers} payees={payees} />
                 <FundingCard funding={view.funding} />
                 <DeclaredCard declared={view.declared} />
                 <SourceCard generatedAt={view.generatedAt} verifiedBy={view.verifiedBy} />
