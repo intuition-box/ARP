@@ -17,9 +17,11 @@ export const COUNTED_TOOLS = ['arp_pulse', 'arp_tool_reputation', 'arp_agent_end
 /**
  * What an `arp_pulse` call came to: skills to show, a search that found nothing, a call with nothing to search
  * for (`invalid`, refused with -32602, which a directory's tool check may send, as an agent may), or a
- * search that did not run.
+ * search that did not run, by why (task 181): the answer says `search: unavailable` (`failed.unavailable`), the
+ * answer is any other JSON-RPC error (`failed.error`), or the answer could not be read as one (`failed.unreadable`).
+ * Every failure also counts in `pulse.failed`, its total, as before.
  */
-export type PulseOutcome = 'results' | 'none' | 'invalid' | 'failed';
+export type PulseOutcome = 'results' | 'none' | 'invalid' | 'failed.unavailable' | 'failed.error' | 'failed.unreadable';
 
 export const MCP_COUNT_NAMES = [
   'sessions',
@@ -29,6 +31,9 @@ export const MCP_COUNT_NAMES = [
   'pulse.none',
   'pulse.invalid',
   'pulse.failed',
+  'pulse.failed.unavailable',
+  'pulse.failed.error',
+  'pulse.failed.unreadable',
 ] as const;
 
 export const CONTENT_COUNT_NAMES = ['requests', 'receipts_signed', 'refused', 'failed'] as const;
@@ -51,7 +56,7 @@ export function callName(tool: string | null): string {
 
 /**
  * An `arp_pulse` answer, read from the response the caller gets: an invalid-params error is `invalid`, any other
- * JSON-RPC error or a search that did not run is `failed`, a non-empty `skills` is `results`, anything else
+ * JSON-RPC error, a search that did not run or an answer not readable is a `failed.` kind, a non-empty `skills` is `results`, anything else
  * `none`. Only the shape is read. It read `results` until task 174, a field the answer never had, so every
  * search that found skills was counted `none`.
  */
@@ -60,26 +65,27 @@ export async function pulseOutcome(response: Response): Promise<PulseOutcome> {
   try {
     body = await response.clone().json();
   } catch {
-    return 'failed';
+    return 'failed.unreadable';
   }
   const envelope = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   const result = envelope['result'];
   const error = envelope['error'];
   if (typeof error === 'object' && error !== null && (error as { code?: unknown }).code === -32602) return 'invalid';
-  if (error !== undefined || typeof result !== 'object' || result === null) return 'failed';
+  if (error !== undefined) return 'failed.error';
+  if (typeof result !== 'object' || result === null) return 'failed.unreadable';
   const content = (result as { content?: unknown }).content;
   const first = Array.isArray(content) ? (content[0] as { text?: unknown } | undefined) : undefined;
-  if (typeof first?.text !== 'string') return 'failed';
+  if (typeof first?.text !== 'string') return 'failed.unreadable';
   let answer: unknown;
   try {
     answer = JSON.parse(first.text);
   } catch {
-    return 'failed';
+    return 'failed.unreadable';
   }
   const fields = typeof answer === 'object' && answer !== null ? (answer as Record<string, unknown>) : {};
   const skills = fields['skills'];
   if (Array.isArray(skills) && skills.length > 0) return 'results';
-  return fields['search'] === 'unavailable' ? 'failed' : 'none';
+  return fields['search'] === 'unavailable' ? 'failed.unavailable' : 'none';
 }
 
 /** `GET /stats` for a hosted server: the last {@link STATS_DAYS} UTC days, and what the counts can and cannot say. */
@@ -101,7 +107,10 @@ export function countsResponse(service: 'mcp' | 'content', counts: DailyCounts, 
 export async function countCall(counts: DailyCounts, params: Record<string, unknown> | undefined, response: Response): Promise<void> {
   const tool = typeof params?.['name'] === 'string' ? params['name'] : null;
   counts.add(callName(tool));
-  if (tool === 'arp_pulse') counts.add(`pulse.${await pulseOutcome(response)}`);
+  if (tool !== 'arp_pulse') return;
+  const outcome = await pulseOutcome(response);
+  if (outcome.startsWith('failed.')) counts.add('pulse.failed');
+  counts.add(`pulse.${outcome}`);
 }
 
 /**

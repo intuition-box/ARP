@@ -25,14 +25,14 @@ describe('pulseOutcome', () => {
     expect(await pulseOutcome(answered({ skills: [{ source: 'a/b' }] }))).toBe('results');
     expect(await pulseOutcome(answered({ skills: [] }))).toBe('none');
     expect(await pulseOutcome(answered({ results: [{ source: 'a/b' }] }))).toBe('none');
-    expect(await pulseOutcome(answered({ search: 'unavailable', detail: 'x' }))).toBe('failed');
+    expect(await pulseOutcome(answered({ search: 'unavailable', detail: 'x' }))).toBe('failed.unavailable');
     expect(await pulseOutcome(answered({ search: 'unavailable', skills: [{ source: 'a/b' }] }))).toBe('results');
     expect(await pulseOutcome(Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'x' } }))).toBe('invalid');
-    expect(await pulseOutcome(Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'x' } }))).toBe('failed');
-    expect(await pulseOutcome(new Response('not json'))).toBe('failed');
-    expect(await pulseOutcome(Response.json(null))).toBe('failed');
-    expect(await pulseOutcome(Response.json({ result: { content: [] } }))).toBe('failed');
-    expect(await pulseOutcome(Response.json({ result: { content: [{ text: 'not json' }] } }))).toBe('failed');
+    expect(await pulseOutcome(Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'x' } }))).toBe('failed.error');
+    expect(await pulseOutcome(new Response('not json'))).toBe('failed.unreadable');
+    expect(await pulseOutcome(Response.json(null))).toBe('failed.unreadable');
+    expect(await pulseOutcome(Response.json({ result: { content: [] } }))).toBe('failed.unreadable');
+    expect(await pulseOutcome(Response.json({ result: { content: [{ text: 'not json' }] } }))).toBe('failed.unreadable');
     expect(await pulseOutcome(answered(null))).toBe('none');
   });
 
@@ -70,6 +70,9 @@ describe('countCall and countsResponse', () => {
         'pulse.none': 0,
         'pulse.invalid': 0,
         'pulse.failed': 0,
+        'pulse.failed.unavailable': 0,
+        'pulse.failed.error': 0,
+        'pulse.failed.unreadable': 0,
       },
     });
     expect(JSON.stringify(body)).not.toContain('secret');

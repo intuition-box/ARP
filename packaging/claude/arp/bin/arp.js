@@ -50322,30 +50322,32 @@ async function pulseOutcome(response) {
   try {
     body = await response.clone().json();
   } catch {
-    return "failed";
+    return "failed.unreadable";
   }
   const envelope = typeof body === "object" && body !== null ? body : {};
   const result2 = envelope["result"];
   const error = envelope["error"];
   if (typeof error === "object" && error !== null && error.code === -32602)
     return "invalid";
-  if (error !== undefined || typeof result2 !== "object" || result2 === null)
-    return "failed";
+  if (error !== undefined)
+    return "failed.error";
+  if (typeof result2 !== "object" || result2 === null)
+    return "failed.unreadable";
   const content2 = result2.content;
   const first = Array.isArray(content2) ? content2[0] : undefined;
   if (typeof first?.text !== "string")
-    return "failed";
+    return "failed.unreadable";
   let answer2;
   try {
     answer2 = JSON.parse(first.text);
   } catch {
-    return "failed";
+    return "failed.unreadable";
   }
   const fields = typeof answer2 === "object" && answer2 !== null ? answer2 : {};
   const skills = fields["skills"];
   if (Array.isArray(skills) && skills.length > 0)
     return "results";
-  return fields["search"] === "unavailable" ? "failed" : "none";
+  return fields["search"] === "unavailable" ? "failed.unavailable" : "none";
 }
 function countsResponse(service, counts, chainId2) {
   return statsResponse({
@@ -50362,8 +50364,12 @@ function countsResponse(service, counts, chainId2) {
 async function countCall(counts, params, response) {
   const tool = typeof params?.["name"] === "string" ? params["name"] : null;
   counts.add(callName(tool));
-  if (tool === "arp_pulse")
-    counts.add(`pulse.${await pulseOutcome(response)}`);
+  if (tool !== "arp_pulse")
+    return;
+  const outcome = await pulseOutcome(response);
+  if (outcome.startsWith("failed."))
+    counts.add("pulse.failed");
+  counts.add(`pulse.${outcome}`);
 }
 function flushOnExit(counts) {
   if (counts.kept === "memory")
@@ -50387,7 +50393,10 @@ var init_stats = __esm(() => {
     "pulse.results",
     "pulse.none",
     "pulse.invalid",
-    "pulse.failed"
+    "pulse.failed",
+    "pulse.failed.unavailable",
+    "pulse.failed.error",
+    "pulse.failed.unreadable"
   ];
   CONTENT_COUNT_NAMES = ["requests", "receipts_signed", "refused", "failed"];
   MCP_NAMES = new Set(MCP_COUNT_NAMES);

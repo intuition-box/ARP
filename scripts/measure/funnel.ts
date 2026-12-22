@@ -72,8 +72,13 @@ const funnel = {
             none: mcpSum?.["pulse.none"] ?? null,
             invalid: mcpSum?.["pulse.invalid"] ?? null,
             failed: mcpSum?.["pulse.failed"] ?? null,
+            failed_why: {
+                unavailable: mcpSum?.["pulse.failed.unavailable"] ?? null,
+                error: mcpSum?.["pulse.failed.error"] ?? null,
+                unreadable: mcpSum?.["pulse.failed.unreadable"] ?? null,
+            },
             split_note:
-                "before task 174 reached the hosted server (2026-12-22), a search that found skills was counted as none, and a call with nothing to search for as failed",
+                "before task 174 reached the hosted server (2026-12-22), a search that found skills was counted as none, and a call with nothing to search for as failed; failed_why is counted only since task 181 reached it, so before then its parts sum to less than failed",
             who: NOT_SPLIT,
             ...source(MCP, mcp),
         },
