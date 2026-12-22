@@ -6,7 +6,6 @@
  * For Task 04b's MVP scope we only need:
  *
  *   - register() — create a new agent NFT for `msg.sender`
- *   - totalAgents()
  *   - agentExists(id)
  *   - balanceOf(owner) — count NFTs owned (heuristic: if > 0, user has an agent)
  *   - tokenURI(id)
@@ -48,13 +47,6 @@ export const identityRegistryAbi = [
             {name: "agentURI", type: "string"},
         ],
         outputs: [],
-    },
-    {
-        type: "function",
-        stateMutability: "view",
-        name: "totalAgents",
-        inputs: [],
-        outputs: [{name: "count", type: "uint256"}],
     },
     {
         type: "function",
