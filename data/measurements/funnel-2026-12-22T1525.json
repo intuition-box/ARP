@@ -1,0 +1,72 @@
+{
+ "at": "2026-12-22T15:25:29.382Z",
+ "chain": 13579,
+ "window": {
+  "from": "2026-11-23",
+  "to": "2026-12-22",
+  "days": 30
+ },
+ "steps": [
+  {
+   "step": "sessions",
+   "count": 11236,
+   "who": "not split: no caller identifier is kept, so ARP's own tests are counted with everybody else's",
+   "source": "https://mcp.arp.intuition.box/stats",
+   "counted_from": "2026-12-04",
+   "kept": "file"
+  },
+  {
+   "step": "searches",
+   "count": 94,
+   "with_results": 0,
+   "none": 16,
+   "failed": 78,
+   "who": "not split: no caller identifier is kept, so ARP's own tests are counted with everybody else's",
+   "source": "https://mcp.arp.intuition.box/stats",
+   "counted_from": "2026-12-04",
+   "kept": "file"
+  },
+  {
+   "step": "content receipts",
+   "count": 0,
+   "requests": 12,
+   "who": "not split: no caller identifier is kept, so ARP's own tests are counted with everybody else's",
+   "source": "https://content.arp.intuition.box/stats",
+   "counted_from": "2026-12-04",
+   "kept": "file"
+  },
+  {
+   "step": "identities",
+   "minted": 0,
+   "identity_atoms": 3,
+   "who": "not split: no caller identifier is kept, so ARP's own tests are counted with everybody else's",
+   "source": "https://sponsor.arp.intuition.box/stats",
+   "counted_from": "2026-12-04",
+   "kept": "file"
+  },
+  {
+   "step": "lines",
+   "sponsored": 1,
+   "on_chain": {
+    "window": {
+     "ours": 3,
+     "third_party": 0
+    },
+    "all_time": {
+     "ours": 17,
+     "third_party": 0
+    }
+   },
+   "who": "on chain: ARP's own when about one of its test agents (apps/web/src/data/arp-test-identities.json) or written by its wallets",
+   "source": "has outcome triples on testnet 13579, scripts/helpers/line-writers.ts"
+  }
+ ],
+ "sponsor_answers": {
+  "list-tool 200": 2,
+  "line 422 tool": 21,
+  "line 200": 1,
+  "line 400": 14,
+  "line 422 payment": 1,
+  "list-tool 503 resolves": 5
+ }
+}

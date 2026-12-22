@@ -26,8 +26,8 @@ _Amended 2026-12-22 by the user (ADR `0222`, observed first): the mechanism abov
 before a line exists comes first. For a skill, what its files hold; for an x402 endpoint, what the public record
 already says (the paying wallets on the chain it settles on, who repeats, a third-party list's figures quoted with
 their source). Lines are the layer on top that explains a failure and moves the order. Measured the same day: 0 result
-lines by a third party (`scripts/measure/funnel.ts`), and on Base 19 to 495 distinct wallets paying each of the ten most
-called payees of Coinbase's x402 list, one of them a single wallet (`scripts/measure/x402-observed.ts`)._
+lines by a third party (`scripts/measure/funnel.ts`), and on Base 1 to 495 distinct wallets paying each of the ten most
+called payees of Coinbase's x402 list, one of them paid by a single wallet (`scripts/measure/x402-observed.ts`)._
 
 ## Why the signal is not free
 

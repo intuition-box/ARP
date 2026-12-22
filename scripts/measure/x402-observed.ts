@@ -30,8 +30,8 @@ const DAYS = Number(arg('--days', '30'));
 const DISCOVERY = 'https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources';
 const PAGE = 1000;
 const NETWORK = 'eip155:8453';
-const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as Address;
-const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' as Hex;
+const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as Address; // a checksummed literal
+const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' as Hex; // a hex literal
 /** Base produces a block every 2 seconds. */
 const BLOCK_SECONDS = 2;
 
@@ -121,7 +121,7 @@ async function logsTo(payee: string, start: bigint, end: bigint): Promise<Log[]>
   try {
     return (await client.request({
       method: 'eth_getLogs',
-      params: [{ address: USDC, topics: [TRANSFER_TOPIC, null, pad(payee.toLowerCase() as Hex)], fromBlock: `0x${start.toString(16)}`, toBlock: `0x${end.toString(16)}` }],
+      params: [{ address: USDC, topics: [TRANSFER_TOPIC, null, pad(payee.toLowerCase() as Hex /* a getAddress result, lowercased */)], fromBlock: `0x${start.toString(16)}`, toBlock: `0x${end.toString(16)}` }],
     })) as Log[]; // eth_getLogs' documented shape
   } catch (error) {
     if (end <= start || !String(error).includes('exceeds max results')) throw error;
@@ -137,7 +137,7 @@ for (const [payee, listed] of top) {
   for (let start = from; start <= head; start += FUNDING_LOGS_SPAN) {
     const end = start + FUNDING_LOGS_SPAN - 1n > head ? head : start + FUNDING_LOGS_SPAN - 1n;
     for (const log of await logsTo(payee, start, end)) {
-      const payer = getAddress(`0x${(log.topics[1] as Hex).slice(26)}`);
+      const payer = getAddress(`0x${(log.topics[1] as Hex /* a Transfer log has its sender in topic 1 */).slice(26)}`);
       counts.set(payer, (counts.get(payer) ?? 0) + 1);
       transfers += 1;
       volume += BigInt(log.data);

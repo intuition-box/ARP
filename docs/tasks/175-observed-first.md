@@ -23,7 +23,8 @@ user decided to put the observed record first (D1) and to measure it (D2). ADR `
   Coinbase's; then, for the `--top` Base USDC payees by those calls, reads USDC `Transfer` logs to each over `--days`:
   transfers, distinct payers, payers more than once, largest payer's share, volume. A range over the RPC's cap on
   results is halved until it fits. Writes `data/measurements/x402-observed-<UTC>.json`.
-- `data/measurements/x402-observed-2026-12-22T1547.json`: the first run, committed (ADR `0064`).
+- `data/measurements/x402-observed-2026-12-22T1547.json`: the first run, committed (ADR `0064`), with the funnel and
+  outside-lines runs the ADR cites (`funnel-2026-12-22T1525.json`, `outside-lines-2026-12-22T1525.json`).
 
 ## What the first run says (2026-12-22, 15:47 UTC)
 
@@ -34,7 +35,8 @@ user decided to put the observed record first (D1) and to measure it (D2). ADR `
   days): 1 to 495 distinct paying wallets each; one payee's 2,845 transfers all come from one wallet; the largest
   payer's share runs from 0.008 to 1.
 - The list's summed call figures are 3.8 to 35 times the transfers seen on chain for the same payee. Why is not known:
-  the list does not say how it counts, and a payee can take USDC that is not a call.
+  the list does not say how it counts, a payee can take USDC that is not a call, and a resource that also accepts
+  another network may have been paid there.
 
 ## Not done, on purpose
 

@@ -10,13 +10,14 @@
 `docs/12` makes the line an agent writes the fuel of the signal, and `docs/32` puts the observed tier as a rung a line
 can reach. Two months after the public launch (2026-11-11), measured on 2026-12-22:
 
-- **No line by a third party.** `scripts/measure/funnel.ts`: 17 result lines on testnet 13579, all ARP's, 0 third
-  party. `scripts/measure/outside-lines.ts`: 0 of 35 deposits on a line since 2026-11-11 by or for an outside wallet.
+- **No line by a third party.** `scripts/measure/funnel.ts`: 17 result lines on testnet 13579 all time, all ARP's, 0 third
+  party (`data/measurements/funnel-2026-12-22T1525.json`). `scripts/measure/outside-lines.ts`: 0 of 35 deposits on a line since 2026-11-11 by or for an outside wallet
+  (`data/measurements/outside-lines-2026-12-22T1525.json`).
 - **The x402 feed holds 1 record**, ARP's own (`apps/web/public/feeds/x402-outcomes.json`).
 - **What exists without anyone writing.** Coinbase's public x402 discovery list carries 52,421 resources, with call and
   payer figures per resource (`scripts/measure/x402-observed.ts`, `data/measurements/x402-observed-2026-12-22T1547.json`).
-  On Base, USDC `Transfer` logs to the ten payees with the most calls on that list name 19 to 495 distinct paying
-  wallets each over 30 days, and one names a single wallet.
+  On Base, USDC `Transfer` logs to the ten payees with the most calls on that list name 1 to 495 distinct paying
+  wallets each over 30 days; one payee's transfers all come from a single wallet.
 - **What third parties replied about.** The exchanges that went somewhere (a pre-payment checker, a seller-side auditor,
   a commenter on dev.to) asked about facts observed before paying: who is paid, the price announced, whether the
   endpoint answers. None asked about a skill's line.
@@ -58,6 +59,7 @@ measurement has been read.
 - ARP depends on public sources it does not control (a list's figures, an RPC's log history). Each figure carries its
   source and date. A source that stops answering leaves a figure absent, never guessed.
 - The two sources disagree, and the disagreement is a finding, not an error to reconcile. On the ten payees above, the
-  list's summed call figures are 3.8 to 35 times the transfers seen on chain over the same 30 days. Why is not known: the
-  list does not say how it counts, and a payee can take USDC that is not a call.
+  list's summed call figures are 3.8 to 35 times the transfers seen on chain, each source counting its own 30 days. Why is not
+  known: the list does not say how it counts, a payee can take USDC that is not a call, and a resource that also
+  accepts another network may have been paid there.
 - `docs/12` and `docs/30` carry a dated amendment pointing here. Nothing is removed from them.
