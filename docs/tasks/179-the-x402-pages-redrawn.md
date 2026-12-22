@@ -1,6 +1,6 @@
 # Task 179 — the x402 pages, redrawn
 
-**Status:** in progress 2026-12-22 on `task/179-x402-pages-redesign`. `ui-reviewer` FAIL on the first round (a
+**Status:** complete 2026-12-22 on `task/179-x402-pages-redesign` (`f66bb1e3`, `ad7e37c2`, `56c20918`, `4bde287b`); `task-verifier` PASS on the second round, post-mortem `.claude/learning/168-the-x402-pages-redrawn.md`. `ui-reviewer` FAIL on the first round (a
 five-sentence `Hint`, a payee check attached to the wrong recipient, an inert wrap utility, an address in display type,
 the URL three times, two wordings for one empty state), all fixed; PASS on the second. Maxime, 2026-12-22: « dans x402 endpoint faut
 revoir tout le front pour que ce soit jolie ».
