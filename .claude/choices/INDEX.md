@@ -1,6 +1,6 @@
 # ADR index
 
-**Generated** 2026-12-18 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-22 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
 210 decisions. Newest last. `choices/README.md` says when to write one.
 

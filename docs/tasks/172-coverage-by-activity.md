@@ -1,6 +1,6 @@
 # Task 172 — coverage by activity: the paid calls and the money below the wallet floor
 
-**Status:** in progress on `task-172-coverage-activity`, Maxime's go ("construis la couverture par activité",
+**Status:** complete 2026-12-22 on `task-172-coverage-activity` (`964093b0`); `task-verifier` PASS, post-mortem `.claude/learning/161-coverage-by-activity.md`. Maxime's go ("construis la couverture par activité",
 2026-12-22).
 **Evidence ladder:** hire column (paid x402 calls), corroborated tier. `coverage` said how many endpoints and payees sit
 below the 3-wallet floor; it now also says how many of the counted paid calls, and how much of the money, sit there. It

@@ -1,8 +1,8 @@
 # Post-mortem index
 
-**Generated** 2026-12-18 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-22 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-164 entries, one per completed task. Written by `task-verifier` on a pass.
+165 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -170,3 +170,4 @@
 | [158](158-what-an-endpoint-offers-by-recipient.md) | `docs/tasks/170-what-an-endpoint-offers-by-recipient.md` | PASS on the first run | What an x402 endpoint offers to be paid through, by recipient |
 | [159](159-the-rail-test-measured-and-the-test-feed-rebuilt.md) | `docs/tasks/169-the-rail-test-measured-and-the-test-feed-rebuilt.md` | PASS (second run) | the rail test measured against one hour of Base, and the test feed rebuilt |
 | [160](160-a-sellers-own-wallets.md) | `docs/tasks/171-a-sellers-own-wallets.md` | PASS | a seller's own wallets, read against an endpoint's payers |
+| [161](161-coverage-by-activity.md) | `docs/tasks/172-coverage-by-activity.md` | PASS | coverage by activity: the paid calls and the money below the wallet floor |
