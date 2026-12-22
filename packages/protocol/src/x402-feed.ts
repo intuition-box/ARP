@@ -125,6 +125,10 @@ import type {PayeeSource, X402Terms} from "./x402-terms.js";
  * **The seller's own wallets** (task 171): each summary in `by_endpoint` carries `declared`, how many of its counted
  * payers and how much of its volume are on the wallet list its seller publishes, from ARP's dated copy
  * (`x402-declared.ts`), or `null` when ARP knows no list for the endpoint's host. An added field: the schema stays 7.
+ *
+ * **Coverage by activity** (task 172): `coverage` also says how many of the counted paid calls, and how much of the money
+ * per network and asset, sit at endpoints below the floor, so the share of endpoints there reads with the share of
+ * activity beside it. Added fields: the schema stays 7.
  */
 export const X402_FEED_SCHEMA = "arp.x402-outcomes/7";
 
@@ -301,6 +305,19 @@ export type X402Coverage = {
     endpoints_too_few_wallets: number;
     payees: number;
     payees_too_few_wallets: number;
+    /**
+     * The activity on both sides of the floor (task 172), from a reader of the feed (Phoenix, dev.to, 2026-12-11): the
+     * share of endpoints below it says little alone, because they can carry almost none of the paid calls. `records`
+     * counts the paid calls `by_endpoint` counts (a payee a reading named), `records_too_few_wallets` those of them
+     * whose endpoint is below the floor.
+     */
+    records: number;
+    records_too_few_wallets: number;
+    /**
+     * The same split in money, one entry per network and asset, never added across them: `volume` and
+     * `volume_too_few_wallets` in the asset's smallest unit.
+     */
+    volume: {network: string; asset: string; volume: string; volume_too_few_wallets: string}[];
 };
 
 /**
@@ -405,7 +422,7 @@ export type X402FeedConfig = {
 
 export const X402_FEED_NOTE =
     "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " +
-    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219). declared counts the payers on the wallet list the endpoint's seller publishes as its own, from ARP's dated copy, and is null where ARP knows no such list.";
+    "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor, and the paid calls and money at those endpoints: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219). declared counts the payers on the wallet list the endpoint's seller publishes as its own, from ARP's dated copy, and is null where ARP knows no such list.";
 
 type Level = {
     termId: string;
@@ -1141,12 +1158,27 @@ export function x402Coverage(
 ): X402Coverage {
     const tooFew = (keys: readonly string[], keyOf: (record: X402FeedRecord) => string | null) =>
         keys.filter((at) => !movesTheOrder(records.filter((record) => keyOf(record) === at))).length;
+    const counted = records.filter((record) => record.payee_check !== "unchecked");
+    const below = new Set(endpoints.filter((at) => !movesTheOrder(records.filter((record) => record.endpoint_canonical === at))));
+    const money = new Map<string, {network: string; asset: string; volume: bigint; volume_too_few_wallets: bigint}>();
+    for (const record of counted) {
+        const at = `${record.network}|${record.asset.toLowerCase()}`;
+        const entry = money.get(at) ?? {network: record.network, asset: getAddress(record.asset), volume: 0n, volume_too_few_wallets: 0n};
+        entry.volume += BigInt(record.amount);
+        if (below.has(record.endpoint_canonical)) entry.volume_too_few_wallets += BigInt(record.amount);
+        money.set(at, entry);
+    }
     return {
         wallets_to_move: WALLETS_TO_MOVE,
         endpoints: endpoints.length,
         endpoints_too_few_wallets: tooFew(endpoints, (record) => record.endpoint_canonical),
         payees: payees.length,
         payees_too_few_wallets: tooFew(payees, (record) => (record.network === network ? getAddress(record.pay_to) : null)),
+        records: counted.length,
+        records_too_few_wallets: counted.filter((record) => below.has(record.endpoint_canonical)).length,
+        volume: [...money.entries()]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([, entry]) => ({...entry, volume: entry.volume.toString(), volume_too_few_wallets: entry.volume_too_few_wallets.toString()})),
     };
 }
 

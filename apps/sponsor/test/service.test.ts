@@ -2940,7 +2940,17 @@ describe('POST /line', () => {
           },
         });
         // Task 167, ADR 0218: one endpoint, one wallet, below the floor.
-        expect(body['coverage']).toEqual({ wallets_to_move: 3, endpoints: 1, endpoints_too_few_wallets: 1, payees: 1, payees_too_few_wallets: 1 });
+        expect(body['coverage']).toEqual({
+          wallets_to_move: 3,
+          endpoints: 1,
+          endpoints_too_few_wallets: 1,
+          payees: 1,
+          payees_too_few_wallets: 1,
+          // Task 172: the one paid call and its money, below the floor too.
+          records: 1,
+          records_too_few_wallets: 1,
+          volume: [{ network: 'eip155:8453', asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', volume: '20000', volume_too_few_wallets: '20000' }],
+        });
       });
 
       test('reads the new payer\'s funding after the append, off the request path, and serves it (task 167, ADR 0218)', async () => {

@@ -27184,12 +27184,26 @@ function movesTheOrder(records) {
 }
 function x402Coverage(records, network, endpoints, payees) {
   const tooFew = (keys, keyOf) => keys.filter((at) => !movesTheOrder(records.filter((record) => keyOf(record) === at))).length;
+  const counted2 = records.filter((record) => record.payee_check !== "unchecked");
+  const below = new Set(endpoints.filter((at) => !movesTheOrder(records.filter((record) => record.endpoint_canonical === at))));
+  const money = new Map;
+  for (const record of counted2) {
+    const at = `${record.network}|${record.asset.toLowerCase()}`;
+    const entry = money.get(at) ?? { network: record.network, asset: getAddress(record.asset), volume: 0n, volume_too_few_wallets: 0n };
+    entry.volume += BigInt(record.amount);
+    if (below.has(record.endpoint_canonical))
+      entry.volume_too_few_wallets += BigInt(record.amount);
+    money.set(at, entry);
+  }
   return {
     wallets_to_move: WALLETS_TO_MOVE,
     endpoints: endpoints.length,
     endpoints_too_few_wallets: tooFew(endpoints, (record) => record.endpoint_canonical),
     payees: payees.length,
-    payees_too_few_wallets: tooFew(payees, (record) => record.network === network ? getAddress(record.pay_to) : null)
+    payees_too_few_wallets: tooFew(payees, (record) => record.network === network ? getAddress(record.pay_to) : null),
+    records: counted2.length,
+    records_too_few_wallets: counted2.filter((record) => below.has(record.endpoint_canonical)).length,
+    volume: [...money.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, entry]) => ({ ...entry, volume: entry.volume.toString(), volume_too_few_wallets: entry.volume_too_few_wallets.toString() }))
   };
 }
 function withFunding(summary, funding, read, network) {
@@ -27319,7 +27333,7 @@ var init_x402_feed2 = __esm(() => {
   init_x402_declared();
   init_x402_offers();
   init_x402_payment();
-  X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219). declared counts the payers on the wallet list the endpoint's seller publishes as its own, from ARP's dated copy, and is null where ARP knows no such list.";
+  X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor, and the paid calls and money at those endpoints: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219). declared counts the payers on the wallet list the endpoint's seller publishes as its own, from ARP's dated copy, and is null where ARP knows no such list.";
 });
 
 // ../../packages/protocol/dist/x402-funding.js

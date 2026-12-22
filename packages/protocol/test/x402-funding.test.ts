@@ -5,7 +5,7 @@ import {getAddress, type Address, type Hex} from "viem";
 import {afterAll, beforeAll, describe, expect, it} from "vitest";
 
 import {X402_DEFAULT_NETWORKS} from "../src/arp/x402-networks.js";
-import {assembleX402Feed, FUNDING_NOT_READ, type X402FeedRecord} from "../src/x402-feed.js";
+import {assembleX402Feed, FUNDING_NOT_READ, x402Coverage, type X402FeedRecord} from "../src/x402-feed.js";
 import {
     FUNDING_LOOKBACK_SECONDS,
     fundingSummary,
@@ -498,7 +498,27 @@ describe("the feed carries funding and coverage (task 167, ADR 0218)", () => {
             endpoints_too_few_wallets: 1,
             payees: 2,
             payees_too_few_wallets: 1,
+            records: 4,
+            records_too_few_wallets: 1,
+            volume: [{network: "eip155:8453", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", volume: "4000", volume_too_few_wallets: "1000"}],
         });
+    });
+
+    it("splits paid calls and money on both sides of the floor, leaves unchecked payments out, and never adds two assets (task 172)", () => {
+        const three = [at(0x1), at(0x2), at(0x3)].map((payer) => feedRecord({payer, endpoint_canonical: "https://three.example", amount: "100"}));
+        const below = [
+            feedRecord({payer: at(0x4), endpoint_canonical: "https://one.example", amount: "7"}),
+            feedRecord({payer: at(0x4), endpoint_canonical: "https://one.example", amount: "5", asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", network: "eip155:84532"}),
+        ];
+        const unchecked = feedRecord({payer: at(0x5), endpoint_canonical: "https://one.example", amount: "999", payee_check: "unchecked"});
+        const coverage = x402Coverage([...three, ...below, unchecked], "eip155:8453", ["https://three.example", "https://one.example"], []);
+        expect(coverage.records).toBe(5);
+        expect(coverage.records_too_few_wallets).toBe(2);
+        expect(coverage.volume).toEqual([
+            {network: "eip155:8453", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", volume: "307", volume_too_few_wallets: "7"},
+            {network: "eip155:84532", asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", volume: "5", volume_too_few_wallets: "5"},
+        ]);
+        expect(x402Coverage([], "eip155:8453", [], [])).toMatchObject({records: 0, records_too_few_wallets: 0, volume: []});
     });
 
     it("writes funding null with the reason on a failed read, and not read without one", () => {
