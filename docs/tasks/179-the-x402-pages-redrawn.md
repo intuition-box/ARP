@@ -31,7 +31,7 @@ empty content column and seven cards stacked in a narrower column than the rest 
   leads with « On the public record ». The « Paid calls » card is gone, its figures in the « Through ARP » row; the
   endpoint page's « Payee » card is gone, its date in the « Paid to » row.
 - `apps/web/src/services/x402-endpoint.ts`: `x402EndpointParts` (host and title).
-- « 1 records » in the payee page's endpoint list reads « 1 record ».
+- « 1 records » in the payee page's endpoint list reads « 1 record ». `CountsCard`, left with no caller, is deleted.
 - Tests: the page tests read « Before you pay » where they read the removed cards; the price row with more than one
   offer, unread and without an EVM offer; a recipient no checked record paid; `x402EndpointParts`.
 

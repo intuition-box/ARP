@@ -14,7 +14,6 @@ import {
     x402PayeePath,
     X402_FEED_PATH,
     type X402DeclaredState,
-    type X402EndpointCounts,
     type X402EndpointRecord,
     type X402FundingFigures,
     type X402FundingState,
@@ -210,54 +209,6 @@ function payeeCheckWords(record: X402EndpointRecord): string {
     if (record.payeeCheck === "unchecked" || record.payeeCheckedAt === null) return "payee not checked";
     const day = formatDay(record.payeeCheckedAt.slice(0, 10));
     return `payee checked by ${record.payeeCheck === "probe" ? "the probe's reading" : "a live read"}, ${day}`;
-}
-
-export function CountsCard({counts, title, hint}: {counts: X402EndpointCounts | null; title: string; hint: string}) {
-    const rows: [string, number][] =
-        counts === null
-            ? []
-            : [
-                  ["records", counts.records],
-                  ["worked", counts.worked],
-                  ["failed", counts.failed],
-                  ["no delivery", counts.noDelivery],
-                  ["buyer's side", counts.buyerSide],
-                  ["paying wallets", counts.payers],
-              ];
-    return (
-        <section aria-label="Counts" className={cardClass}>
-            <div className="flex items-center justify-between gap-2">
-                <h2 className={label}>{title}</h2>
-                <Hint label="What these count" align="right">
-                    {hint}
-                </Hint>
-            </div>
-            {counts === null ? (
-                <p className={`mt-3 font-mono text-[length:var(--text-body-sm)] ${steel}`}>none in the feed</p>
-            ) : (
-                <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 font-mono text-[length:var(--text-body-sm)] tabular-nums">
-                    {rows.map(([name, value]) => (
-                        <div key={name} className="contents">
-                            <dt className={steel}>{name}</dt>
-                            <dd className="text-right">{value}</dd>
-                        </div>
-                    ))}
-                    {counts.unchecked > 0 ? (
-                        <div className="contents">
-                            <dt className={steel}>payee not checked</dt>
-                            <dd className="text-right">{counts.unchecked}</dd>
-                        </div>
-                    ) : null}
-                    {counts.refused > 0 ? (
-                        <div className="contents">
-                            <dt className={steel}>refused, no payment</dt>
-                            <dd className="text-right">{counts.refused}</dd>
-                        </div>
-                    ) : null}
-                </dl>
-            )}
-        </section>
-    );
 }
 
 export function PayeeCheckCard({check}: {check: {source: "probe" | "live"; at: string} | null}) {

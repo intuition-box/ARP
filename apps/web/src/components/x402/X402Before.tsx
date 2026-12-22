@@ -210,7 +210,7 @@ export function EndpointBefore({
     const summary = [
         "unread" in price ? null : price.price.split(" · ")[0],
         arpShort(counts),
-        record.view !== null && !("unread" in record.view.listed) ? `${record.view.listed.calls30d} calls on Coinbase’s list` : null,
+        record.view !== null && !("unread" in record.view.listed) ? `${record.view.listed.calls30d} calls in 30 days on Coinbase’s list` : null,
     ].filter((part) => part !== null);
     return (
         <BeforeSection id="x402-before" label="Before you pay" aside={<>{endpointHint}<Dated day={formatDay(generatedAt.slice(0, 10))} /></>} summary={summary.join(" · ")}>
@@ -253,7 +253,7 @@ export function PayeeBefore({
     const summary = [
         `${endpoints} ${endpoints === 1 ? "endpoint" : "endpoints"} in the feed`,
         arpShort(counts),
-        record.view !== null && !("unread" in record.view.chain) ? `${record.view.chain.transfers} payments on chain` : null,
+        record.view !== null && !("unread" in record.view.chain) ? `${record.view.chain.transfers} payments in ${record.view.chain.windowDays} days on chain` : null,
     ].filter((part) => part !== null);
     return (
         <BeforeSection id="x402-before" label="Before you pay" aside={<>{payeeHint}<Dated day={formatDay(generatedAt.slice(0, 10))} /></>} summary={summary.join(" · ")}>
