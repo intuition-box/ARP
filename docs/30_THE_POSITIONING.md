@@ -17,6 +17,11 @@ remembers. The message is the line beside it (the user, 2026-11-05). On 2026-11-
 The argument for partners and investors is a third level. It is deliberately not here, because this
 repository is public (ADR `0142`).
 
+_Amended 2026-12-22 (ADR `0222`, observed first): the message stands. "Check before your agent installs or pays" is
+now answered first from the record that exists without a line, the skill's files and, for a paid endpoint, the public
+payments to it, each figure with its source and date. Nothing new may be claimed from it until it ships: the
+measurement is `scripts/measure/x402-observed.ts`, and no surface shows its figures yet._
+
 ## What may be said today
 
 | Claim | Say it? | Checked by |

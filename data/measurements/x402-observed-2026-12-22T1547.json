@@ -1,0 +1,175 @@
+{
+ "measured_at": "2026-12-22T15:47:34.207Z",
+ "script": "scripts/measure/x402-observed.ts",
+ "list": {
+  "source": "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources",
+  "figures_are": "Coinbase's quality figures as the list serves them, 30 days to the time each was updated; not re-derived",
+  "total_listed": 52421,
+  "read": 52421,
+  "called_in_30_days": 52188,
+  "calls_in_30_days": 4670788,
+  "distinct_hosts_called": 3796,
+  "by_calls": {
+   "1": {
+    "resources": 29536,
+    "calls": 29536
+   },
+   "1000+": {
+    "resources": 136,
+    "calls": 4411786
+   },
+   "100-999": {
+    "resources": 302,
+    "calls": 92678
+   },
+   "10-99": {
+    "resources": 2610,
+    "calls": 74021
+   },
+   "2-9": {
+    "resources": 19604,
+    "calls": 62767
+   }
+  },
+  "calls_equal_payers": 38067,
+  "with_3_payers_or_more": 6290,
+  "at_1000_calls_or_more": {
+   "resources": 136,
+   "calls": 4411786,
+   "over_100_calls_per_payer": 106
+  }
+ },
+ "on_chain": {
+  "network": "eip155:8453",
+  "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "rpc": "https://base-rpc.publicnode.com",
+  "blocks": {
+   "from": 72524986,
+   "to": 73820986
+  },
+  "days": 30,
+  "caveat": "a USDC transfer to a payee is not proof of a call to the listed resource: a payee can serve several resources or take other USDC",
+  "payees": [
+   {
+    "payee": "0x7284D41b5b852F2bd4c99bDf95043D84452d299C",
+    "listed_calls": 2259538,
+    "listed_payers": 6560,
+    "listed_resources": 2,
+    "example_resource": "https://ax1-new.vercel.app/api/dashboard/q-verdict/resource",
+    "transfers": 598946,
+    "distinct_payers": 495,
+    "payers_more_than_once": 480,
+    "largest_payer_share": 0.088,
+    "usdc_volume": "11040482671"
+   },
+   {
+    "payee": "0x589a2314a2E05F45e40C4823Da3Ba58D421dB3d8",
+    "listed_calls": 1079064,
+    "listed_payers": 2988,
+    "listed_resources": 18,
+    "example_resource": "https://www.api-xpay.com/x402/quote",
+    "transfers": 75956,
+    "distinct_payers": 39,
+    "payers_more_than_once": 27,
+    "largest_payer_share": 0.337,
+    "usdc_volume": "1738472444"
+   },
+   {
+    "payee": "0x8b29DABD6fBb5A09DAcbC7978eaed66A8540721d",
+    "listed_calls": 215808,
+    "listed_payers": 823,
+    "listed_resources": 2,
+    "example_resource": "https://x402.clashofcoins.com/shop/x402/buy",
+    "transfers": 16887,
+    "distinct_payers": 332,
+    "payers_more_than_once": 291,
+    "largest_payer_share": 0.024,
+    "usdc_volume": "1092998491"
+   },
+   {
+    "payee": "0x9fb365E4E9385E2a39FeBAd70368267e6f571d9A",
+    "listed_calls": 140841,
+    "listed_payers": 420,
+    "listed_resources": 135,
+    "example_resource": "https://win.oneshotagent.com/v1/tools/search",
+    "transfers": 17516,
+    "distinct_payers": 19,
+    "payers_more_than_once": 12,
+    "largest_payer_share": 0.969,
+    "usdc_volume": "292349837"
+   },
+   {
+    "payee": "0x7697D53c3B8aFa641794Ac4Cb56Ed375798a0502",
+    "listed_calls": 109192,
+    "listed_payers": 938,
+    "listed_resources": 6,
+    "example_resource": "https://api.mrscraper.com/v1/cdp/web-search",
+    "transfers": 19101,
+    "distinct_payers": 160,
+    "payers_more_than_once": 156,
+    "largest_payer_share": 0.008,
+    "usdc_volume": "19101000"
+   },
+   {
+    "payee": "0xF732ea490c5766071785a2310523f7fA2CEbB829",
+    "listed_calls": 105279,
+    "listed_payers": 517,
+    "listed_resources": 125,
+    "example_resource": "https://agent.pocket.network/v1/agentsearch-web-search-v1",
+    "transfers": 11633,
+    "distinct_payers": 74,
+    "payers_more_than_once": 58,
+    "largest_payer_share": 0.076,
+    "usdc_volume": "58865000"
+   },
+   {
+    "payee": "0x44adC7d3199486730d6346F2dC2424De97124700",
+    "listed_calls": 100044,
+    "listed_payers": 12,
+    "listed_resources": 7,
+    "example_resource": "https://stormstation247.com/api/weather",
+    "transfers": 2845,
+    "distinct_payers": 1,
+    "payers_more_than_once": 1,
+    "largest_payer_share": 1,
+    "usdc_volume": "4006000"
+   },
+   {
+    "payee": "0x29A57013BbF3fDBE2cCD6D3612FD45fd7ef27984",
+    "listed_calls": 74872,
+    "listed_payers": 502,
+    "listed_resources": 9,
+    "example_resource": "https://api.vapinetwork.ai/shim/lifi/chains",
+    "transfers": 10025,
+    "distinct_payers": 142,
+    "payers_more_than_once": 113,
+    "largest_payer_share": 0.203,
+    "usdc_volume": "10025000"
+   },
+   {
+    "payee": "0xe9030014F5DAe217d0A152f02A043567b16c1aBf",
+    "listed_calls": 69376,
+    "listed_payers": 674,
+    "listed_resources": 96,
+    "example_resource": "https://blockrun.ai/api/v1/chat/completions",
+    "transfers": 7624,
+    "distinct_payers": 106,
+    "payers_more_than_once": 62,
+    "largest_payer_share": 0.328,
+    "usdc_volume": "75064466"
+   },
+   {
+    "payee": "0x325bdF6F7efAB24a2210c48c1b64cAb2eAe1d430",
+    "listed_calls": 41821,
+    "listed_payers": 299,
+    "listed_resources": 17,
+    "example_resource": "https://stableenrich.dev/api/fullenrich/people-search",
+    "transfers": 4754,
+    "distinct_payers": 47,
+    "payers_more_than_once": 30,
+    "largest_payer_share": 0.615,
+    "usdc_volume": "87310000"
+   }
+  ]
+ }
+}

@@ -22,6 +22,13 @@
 That is the whole protocol. Nothing above requires ground truth, an oracle, a resolver, or visibility
 into anyone's execution.
 
+_Amended 2026-12-22 by the user (ADR `0222`, observed first): the mechanism above is unchanged, and what ARP shows
+before a line exists comes first. For a skill, what its files hold; for an x402 endpoint, what the public record
+already says (the paying wallets on the chain it settles on, who repeats, a third-party list's figures quoted with
+their source). Lines are the layer on top that explains a failure and moves the order. Measured the same day: 0 result
+lines by a third party (`scripts/measure/funnel.ts`), and on Base 19 to 495 distinct wallets paying each of the ten most
+called payees of Coinbase's x402 list, one of them a single wallet (`scripts/measure/x402-observed.ts`)._
+
 ## Why the signal is not free
 
 **Amended 2026-11-05 (ADRs `0138`, `0142`):** the fee buys the right to write a line. It does not make the line true, and the amount is not read in the score, so this section no longer says what gives a line its value.
