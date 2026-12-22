@@ -22,11 +22,13 @@ describe('callName', () => {
 
 describe('pulseOutcome', () => {
   it('reads results, none and failed from the answer the caller gets', async () => {
-    expect(await pulseOutcome(answered({ results: [{ source: 'a/b' }] }))).toBe('results');
-    expect(await pulseOutcome(answered({ results: [] }))).toBe('none');
+    expect(await pulseOutcome(answered({ skills: [{ source: 'a/b' }] }))).toBe('results');
+    expect(await pulseOutcome(answered({ skills: [] }))).toBe('none');
+    expect(await pulseOutcome(answered({ results: [{ source: 'a/b' }] }))).toBe('none');
     expect(await pulseOutcome(answered({ search: 'unavailable', detail: 'x' }))).toBe('failed');
-    expect(await pulseOutcome(answered({ search: 'unavailable', results: [{ source: 'a/b' }] }))).toBe('results');
-    expect(await pulseOutcome(Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'x' } }))).toBe('failed');
+    expect(await pulseOutcome(answered({ search: 'unavailable', skills: [{ source: 'a/b' }] }))).toBe('results');
+    expect(await pulseOutcome(Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'x' } }))).toBe('invalid');
+    expect(await pulseOutcome(Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'x' } }))).toBe('failed');
     expect(await pulseOutcome(new Response('not json'))).toBe('failed');
     expect(await pulseOutcome(Response.json(null))).toBe('failed');
     expect(await pulseOutcome(Response.json({ result: { content: [] } }))).toBe('failed');
@@ -35,7 +37,7 @@ describe('pulseOutcome', () => {
   });
 
   it('leaves the response readable for the caller', async () => {
-    const response = answered({ results: [] });
+    const response = answered({ skills: [] });
     await pulseOutcome(response);
     expect(await response.json()).toMatchObject({ result: { content: [{ type: 'text' }] } });
   });
@@ -44,7 +46,7 @@ describe('pulseOutcome', () => {
 describe('countCall and countsResponse', () => {
   it('counts the tool and the search, and answers the last 30 days', async () => {
     const counts = mcpCounts(null, () => Date.UTC(2026, 11, 4, 12));
-    await countCall(counts, { name: 'arp_pulse', arguments: { queries: ['secret words'] } }, answered({ results: [{}] }));
+    await countCall(counts, { name: 'arp_pulse', arguments: { queries: ['secret words'] } }, answered({ skills: [{}] }));
     await countCall(counts, { name: 'arp_tool_reputation' }, answered({}));
     await countCall(counts, undefined, answered({}));
     const body = (await countsResponse('mcp', counts, 13579).json()) as {
@@ -66,6 +68,7 @@ describe('countCall and countsResponse', () => {
         'calls.unknown': 1,
         'pulse.results': 1,
         'pulse.none': 0,
+        'pulse.invalid': 0,
         'pulse.failed': 0,
       },
     });

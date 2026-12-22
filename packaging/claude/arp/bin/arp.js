@@ -49888,16 +49888,27 @@ async function pulse(id, args, budget2 = PULSE_BUDGET) {
     call2.end();
   }
 }
+function phrasesOf(args) {
+  const phrases = [];
+  for (const name of PHRASE_ARGUMENTS) {
+    const value = args[name];
+    const entries = Array.isArray(value) ? value : [value];
+    for (const entry of entries) {
+      if (typeof entry !== "string")
+        continue;
+      const phrase = entry.trim();
+      if (phrase !== "" && !phrases.includes(phrase) && phrases.length < MAX_PHRASES)
+        phrases.push(phrase);
+    }
+  }
+  return phrases;
+}
 async function answer(id, args, budget2, cancelled) {
   const started = Date.now();
   const left = () => budget2.totalMs - (Date.now() - started);
   const stop = AbortSignal.any([cancelled, AbortSignal.timeout(budget2.totalMs)]);
-  const query = args["query"];
   const given = args["search_output"];
-  const phrasesRaw = args["queries"];
-  const phrases = Array.isArray(phrasesRaw) ? phrasesRaw.filter((entry) => typeof entry === "string" && entry.trim() !== "").slice(0, MAX_PHRASES) : [];
-  if (typeof query === "string" && query.trim() !== "" && phrases.length < MAX_PHRASES && !phrases.includes(query))
-    phrases.push(query);
+  const phrases = phrasesOf(args);
   if (phrases.length === 0 && typeof given !== "string") {
     return fail(id, -32602, "pass `queries`, `query`, or `search_output` holding the text of `npx skills find`");
   }
@@ -50124,7 +50135,7 @@ async function answer(id, args, budget2, cancelled) {
     ...await agentsWithin(domain)
   });
 }
-var DEFAULT_LIMIT3 = 5, MAX_LIMIT = 20, MAX_PHRASES = 4, SKILLS_CLI = "skills@1.7.6", PULSE_BUDGET, PROBE_MS = 3000, VENDORED, NO_NODE_RUNNER = "this app runs ARP in a runtime that cannot start the search package, and no Node.js was found on PATH: install Node.js 22 or later and restart the app", ownRefused = false, searchGate, CONTAINS_PER_LIST = 4, bounded2 = (words) => words.slice(0, 30).map((word) => word.slice(0, 80));
+var DEFAULT_LIMIT3 = 5, MAX_LIMIT = 20, MAX_PHRASES = 4, SKILLS_CLI = "skills@1.7.6", PULSE_BUDGET, PROBE_MS = 3000, VENDORED, NO_NODE_RUNNER = "this app runs ARP in a runtime that cannot start the search package, and no Node.js was found on PATH: install Node.js 22 or later and restart the app", ownRefused = false, searchGate, CONTAINS_PER_LIST = 4, bounded2 = (words) => words.slice(0, 30).map((word) => word.slice(0, 80)), PHRASE_ARGUMENTS;
 var init_pulse2 = __esm(() => {
   init_dist2();
   init_node2();
@@ -50150,6 +50161,7 @@ var init_pulse2 = __esm(() => {
     maxRunning: positiveSetting(process.env["ARP_SEARCH_CONCURRENCY"], 4),
     maxWaiting: positiveSetting(process.env["ARP_SEARCH_QUEUE"], 64)
   });
+  PHRASE_ARGUMENTS = ["queries", "query", "need", "q", "search", "keywords", "text", "prompt"];
 });
 
 // ../mcp/src/stats.ts
@@ -50168,7 +50180,10 @@ async function pulseOutcome(response) {
   }
   const envelope = typeof body === "object" && body !== null ? body : {};
   const result2 = envelope["result"];
-  if (envelope["error"] !== undefined || typeof result2 !== "object" || result2 === null)
+  const error = envelope["error"];
+  if (typeof error === "object" && error !== null && error.code === -32602)
+    return "invalid";
+  if (error !== undefined || typeof result2 !== "object" || result2 === null)
     return "failed";
   const content2 = result2.content;
   const first = Array.isArray(content2) ? content2[0] : undefined;
@@ -50181,8 +50196,8 @@ async function pulseOutcome(response) {
     return "failed";
   }
   const fields = typeof answer2 === "object" && answer2 !== null ? answer2 : {};
-  const results = fields["results"];
-  if (Array.isArray(results) && results.length > 0)
+  const skills = fields["skills"];
+  if (Array.isArray(skills) && skills.length > 0)
     return "results";
   return fields["search"] === "unavailable" ? "failed" : "none";
 }
@@ -50225,6 +50240,7 @@ var init_stats = __esm(() => {
     "calls.unknown",
     "pulse.results",
     "pulse.none",
+    "pulse.invalid",
     "pulse.failed"
   ];
   CONTENT_COUNT_NAMES = ["requests", "receipts_signed", "refused", "failed"];

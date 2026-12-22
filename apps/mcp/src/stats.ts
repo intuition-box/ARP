@@ -14,8 +14,12 @@ import { DailyCounts, STATS_DAYS, statsResponse } from '@arp-protocol/core/node'
 
 export const COUNTED_TOOLS = ['arp_pulse', 'arp_tool_reputation', 'arp_agent_endpoints'] as const;
 
-/** What an `arp_pulse` call came to: results to show, a search that found nothing, or no search at all. */
-export type PulseOutcome = 'results' | 'none' | 'failed';
+/**
+ * What an `arp_pulse` call came to: skills to show, a search that found nothing, a call with nothing to search
+ * for (`invalid`, refused with -32602, which a directory's tool check sends as often as an agent does), or a
+ * search that did not run.
+ */
+export type PulseOutcome = 'results' | 'none' | 'invalid' | 'failed';
 
 export const MCP_COUNT_NAMES = [
   'sessions',
@@ -23,6 +27,7 @@ export const MCP_COUNT_NAMES = [
   'calls.unknown',
   'pulse.results',
   'pulse.none',
+  'pulse.invalid',
   'pulse.failed',
 ] as const;
 
@@ -45,8 +50,10 @@ export function callName(tool: string | null): string {
 }
 
 /**
- * An `arp_pulse` answer, read from the response the caller gets: a JSON-RPC error or a search that did not
- * run is `failed`, a non-empty `results` is `results`, anything else `none`. Only the shape is read.
+ * An `arp_pulse` answer, read from the response the caller gets: an invalid-params error is `invalid`, any other
+ * JSON-RPC error or a search that did not run is `failed`, a non-empty `skills` is `results`, anything else
+ * `none`. Only the shape is read. It read `results` until task 174, a field the answer never had, so every
+ * search that found skills was counted `none`.
  */
 export async function pulseOutcome(response: Response): Promise<PulseOutcome> {
   let body: unknown;
@@ -57,7 +64,9 @@ export async function pulseOutcome(response: Response): Promise<PulseOutcome> {
   }
   const envelope = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   const result = envelope['result'];
-  if (envelope['error'] !== undefined || typeof result !== 'object' || result === null) return 'failed';
+  const error = envelope['error'];
+  if (typeof error === 'object' && error !== null && (error as { code?: unknown }).code === -32602) return 'invalid';
+  if (error !== undefined || typeof result !== 'object' || result === null) return 'failed';
   const content = (result as { content?: unknown }).content;
   const first = Array.isArray(content) ? (content[0] as { text?: unknown } | undefined) : undefined;
   if (typeof first?.text !== 'string') return 'failed';
@@ -68,8 +77,8 @@ export async function pulseOutcome(response: Response): Promise<PulseOutcome> {
     return 'failed';
   }
   const fields = typeof answer === 'object' && answer !== null ? (answer as Record<string, unknown>) : {};
-  const results = fields['results'];
-  if (Array.isArray(results) && results.length > 0) return 'results';
+  const skills = fields['skills'];
+  if (Array.isArray(skills) && skills.length > 0) return 'results';
   return fields['search'] === 'unavailable' ? 'failed' : 'none';
 }
 

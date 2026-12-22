@@ -302,7 +302,7 @@ describe("the hosted server", () => {
         // The search is off in this test, so it did not run.
         expect(now["pulse.failed"]).toBe((was["pulse.failed"] ?? 0) + 1);
         expect(Object.keys(now).sort()).toEqual(
-            ["calls.arp_agent_endpoints", "calls.arp_pulse", "calls.arp_tool_reputation", "calls.unknown", "pulse.failed", "pulse.none", "pulse.results", "sessions"],
+            ["calls.arp_agent_endpoints", "calls.arp_pulse", "calls.arp_tool_reputation", "calls.unknown", "pulse.failed", "pulse.invalid", "pulse.none", "pulse.results", "sessions"],
         );
         for (const word of [...WORDS.split(" "), ATOM.slice(2, 18)]) expect(text).not.toContain(word);
 

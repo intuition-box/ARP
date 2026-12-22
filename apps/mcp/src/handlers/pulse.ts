@@ -572,17 +572,34 @@ export async function pulse(id: JsonRpcId, args: Record<string, unknown>, budget
   }
 }
 
+/**
+ * The phrases a call asks for. `queries` and `query` are the schema's names; a caller that guesses passes one as
+ * the other's type, or a name of its own, and was refused for it: 78 of the 94 hosted searches from 2026-12-04 to
+ * 2026-12-22 (task 174). Each name below is read as a string or a list of strings, in this order, up to
+ * {@link MAX_PHRASES}.
+ */
+const PHRASE_ARGUMENTS = ['queries', 'query', 'need', 'q', 'search', 'keywords', 'text', 'prompt'] as const;
+
+export function phrasesOf(args: Record<string, unknown>): string[] {
+  const phrases: string[] = [];
+  for (const name of PHRASE_ARGUMENTS) {
+    const value = args[name];
+    const entries = Array.isArray(value) ? value : [value];
+    for (const entry of entries) {
+      if (typeof entry !== 'string') continue;
+      const phrase = entry.trim();
+      if (phrase !== '' && !phrases.includes(phrase) && phrases.length < MAX_PHRASES) phrases.push(phrase);
+    }
+  }
+  return phrases;
+}
+
 async function answer(id: JsonRpcId, args: Record<string, unknown>, budget: PulseBudget, cancelled: AbortSignal) {
   const started = Date.now();
   const left = () => budget.totalMs - (Date.now() - started);
   const stop = AbortSignal.any([cancelled, AbortSignal.timeout(budget.totalMs)]);
-  const query = args['query'];
   const given = args['search_output'];
-  const phrasesRaw = args['queries'];
-  const phrases = Array.isArray(phrasesRaw)
-    ? phrasesRaw.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').slice(0, MAX_PHRASES)
-    : [];
-  if (typeof query === 'string' && query.trim() !== '' && phrases.length < MAX_PHRASES && !phrases.includes(query)) phrases.push(query);
+  const phrases = phrasesOf(args);
   if (phrases.length === 0 && typeof given !== 'string') {
     return fail(id, -32602, 'pass `queries`, `query`, or `search_output` holding the text of `npx skills find`');
   }

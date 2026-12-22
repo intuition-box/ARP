@@ -70,7 +70,10 @@ const funnel = {
             count: mcpSum?.["calls.arp_pulse"] ?? null,
             with_results: mcpSum?.["pulse.results"] ?? null,
             none: mcpSum?.["pulse.none"] ?? null,
+            invalid: mcpSum?.["pulse.invalid"] ?? null,
             failed: mcpSum?.["pulse.failed"] ?? null,
+            split_note:
+                "before task 174 reached the hosted server (2026-12-22), a search that found skills was counted as none, and a call with nothing to search for as failed",
             who: NOT_SPLIT,
             ...source(MCP, mcp),
         },
