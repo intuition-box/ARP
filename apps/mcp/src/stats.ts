@@ -16,7 +16,7 @@ export const COUNTED_TOOLS = ['arp_pulse', 'arp_tool_reputation', 'arp_agent_end
 
 /**
  * What an `arp_pulse` call came to: skills to show, a search that found nothing, a call with nothing to search
- * for (`invalid`, refused with -32602, which a directory's tool check sends as often as an agent does), or a
+ * for (`invalid`, refused with -32602, which a directory's tool check may send, as an agent may), or a
  * search that did not run.
  */
 export type PulseOutcome = 'results' | 'none' | 'invalid' | 'failed';

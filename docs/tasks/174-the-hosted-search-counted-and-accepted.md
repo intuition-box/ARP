@@ -11,13 +11,14 @@ it repairs the instrument, and it removes a refusal that kept searches from runn
 ## Why
 
 `scripts/measure/funnel.ts`, run on 2026-12-22 (`data/measurements/funnel-2026-12-22T1525.json`, uncommitted, in the
-main checkout), printed 94 hosted searches since 2026-12-04: 0 with results, 16 none and 78 failed. Two causes:
+main checkout), printed 94 hosted searches since 2026-12-04: 0 with results, 16 none and 78 failed, a count that
+held -32602 refusals among searches that did not run. Two defects:
 
 1. `pulseOutcome` (`apps/mcp/src/stats.ts`) counted `results` only from a non-empty `results` field. The answer has
    never had one: it puts skills under `skills`. A call to the hosted server that returned 251 found and 15 read raised
    `pulse.none` (checked on `/stats`, 2026-12-22 15:32 UTC). The unit test passed because it faked the field.
 2. A call whose arguments held no phrase under `queries` or `query` was refused with -32602 and counted `failed`.
-   A call with `need` set was refused that way (checked the same day). Who sent the 78 is not known: no argument and no
+   A call with `need` set was refused that way (checked the same day). How many of the 78 were such refusals, and who sent them, is not known: no argument and no
    caller is kept (ADR `0204`). Some may be directory tool checks with no arguments at all.
 
 ## What changed

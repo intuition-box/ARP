@@ -574,9 +574,9 @@ export async function pulse(id: JsonRpcId, args: Record<string, unknown>, budget
 
 /**
  * The phrases a call asks for. `queries` and `query` are the schema's names; a caller that guesses passes one as
- * the other's type, or a name of its own, and was refused for it: 78 of the 94 hosted searches from 2026-12-04 to
- * 2026-12-22 (task 174). Each name below is read as a string or a list of strings, in this order, up to
- * {@link MAX_PHRASES}.
+ * the other's type, or a name of its own, and was refused for it (a call with `need` was, 2026-12-22). How many of the
+ * hosted searches were such refusals is not known (task 174). Each name below is read as a string or a list of
+ * strings, in this order, up to {@link MAX_PHRASES}.
  */
 const PHRASE_ARGUMENTS = ['queries', 'query', 'need', 'q', 'search', 'keywords', 'text', 'prompt'] as const;
 
