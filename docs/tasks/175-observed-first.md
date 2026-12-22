@@ -1,6 +1,6 @@
 # Task 175 — observed first: the premise amended, and what the public x402 record already says, measured
 
-**Status:** in progress on `task/175-observed-first`. Maxime's decision, 2026-12-22 (D1 and D2 of the premise review).
+**Status:** complete 2026-12-22 on `task/175-observed-first` (`dd07e68a`, `983c3cdd`); `task-verifier` PASS, post-mortem `.claude/learning/164-observed-first.md`. Maxime's decision, 2026-12-22 (D1 and D2 of the premise review).
 ADR `0222`.
 **Evidence ladder:** hire column (paid x402 calls), observed tier. The tier is reached here from records ARP did not
 write, without a line: payments on Base, and a third party's list beside them. It moves ARP up the ladder in what ARP can

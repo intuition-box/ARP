@@ -1,5 +1,6 @@
 # Project state
 
+**Updated** 2026-12-22 (task 175, observed first: ADR `0222`). Before that
 **Updated** 2026-12-22 (task 174, the hosted search counted right). Before that
 **Updated** 2026-12-09 (task 165, Lumière PayCheck named in the notice and a docs section). Before that
 **Updated** 2026-12-05 (task 158, refused x402 attempts in the feed: ADR `0210`). Before that
@@ -64,6 +65,7 @@ The user's decisions, 2026-11-03:
 
    | task | branch | where it stands | what is left |
    | ---- | ------ | --------------- | ------------ |
+   | 175 | `task/175-observed-first` (2026-12-22) | verified, `learning/164`, ADR `0222` (the user's D1 and D2). Observed first: before a line exists ARP shows what the public record holds, lines on top; dated amendments in `docs/12` and `docs/30`. `scripts/measure/x402-observed.ts` reads Coinbase's x402 discovery list (quoted, never re-derived) and USDC `Transfer` logs on Base to the top payees; first run `data/measurements/x402-observed-2026-12-22T1547.json`: 52,421 listed, 136 resources hold 4,411,786 of 4,670,788 calls, 1 to 495 paying wallets per top-10 payee, list figures 3.8 to 35 times the transfers | count how many top resources accept more than one network; then a task to show the observed figures in `/x402/endpoint` or the hook |
    | 174 | `task/174-pulse-fixes` (2026-12-22) | verified, `learning/163`. The hosted search's `/stats` counted every search that found skills as `none` (`pulseOutcome` read a `results` field the answer never had); it reads `skills` now, and a -32602 refusal is `pulse.invalid`, apart from `failed`. `arp_pulse` reads its phrases from `queries`, `query`, `need`, `q`, `search`, `keywords`, `text`, `prompt` (`phrasesOf`). `funnel.ts` prints `invalid` and a `split_note`; the 30 kept days are not rewritten | the hosted MCP endpoint redeploys from `main`; rerun `funnel.ts` after a few days |
    | 173 | `task-173-endpoint-read` (2026-12-22) | verified, `learning/162`, ADR `0221`. `GET /x402/endpoint?u=` on the sponsor: one endpoint's part of the x402 feed (`arp.x402-endpoint/1`: its `by_endpoint` entry, the `by_payee` entries it paid, `too_few_wallets`), same store and instant as the feed, any origin, never cached, the URL not stored. For a check before a payment; the hook still reads the whole feed | on `main`, live; the doc's `curl` run 2026-12-22 |
    | 172 | `task-172-coverage-activity` (2026-12-22) | verified, `learning/161`, no ADR. The feed `coverage` also counts the paid calls (`records`, `records_too_few_wallets`) and the money (`volume[]`, per network and asset, never summed) at endpoints below the 3-wallet floor, after Phoenix's dev.to comment 3om35 (67.8% of his sellers, 0.43% of calls). Schema 7, display only, no web display | on `dev` |
