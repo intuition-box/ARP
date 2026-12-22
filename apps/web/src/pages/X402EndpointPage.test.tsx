@@ -101,6 +101,21 @@ describe("X402EndpointPage (task 154)", () => {
         const before = screen.getByRole("region", {name: "Before you pay"});
         expect(before.textContent).toContain("0.001 USDC on Base · 1 more offer");
         expect(within(before).getByRole("link", {name: `Everything paid to ${PAYEE}`})).toBeTruthy();
+        // The payee's check is the one a record paying that recipient carried.
+        expect(before.textContent).toContain("checked by a live read, 4 Dec 2026");
+    });
+
+    it("says a recipient no checked record paid is not checked, whatever another payee's check says (task 179)", async () => {
+        const OTHER = "0x19B8e99079A5558ff4460357b0a78e14a7F600B7";
+        const offers = [{network: "eip155:8453", asset: record().asset, recipient: OTHER, schemes: ["exact"], price: "2000", offered: true, keyed: false, payers: 0, volume: "0"}];
+        serve({...FEED, by_endpoint: {[ENDPOINT]: {...FEED.by_endpoint[ENDPOINT], offers, offers_read_at: "2026-12-18T11:11:52.000Z", offers_unread: null}}});
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        await screen.findByRole("region", {name: "Paid through"});
+        const before = screen.getByRole("region", {name: "Before you pay"});
+        expect(before.textContent).toContain("0.002 USDC on Base");
+        expect(before.textContent).toContain("0x19B8…00B7 ↗ · not checked");
+        expect(before.textContent).toContain("2 paid calls through ARP, 1 worked");
+        expect(screen.getByRole("heading", {level: 1}).textContent).toBe("/api/chain/block-number");
     });
 
     it("says why the offers were not read, says when none is an EVM offer, and shows nothing for a feed before them", async () => {
@@ -165,7 +180,7 @@ describe("X402EndpointPage (task 154)", () => {
         at(`?u=${encodeURIComponent("https://nobody.example.com/x")}`);
         expect(await screen.findByRole("heading", {name: "No record yet"})).toBeTruthy();
         expect(screen.getByRole("link", {name: /Pay an endpoint/}).getAttribute("href")).toBe("/start/x402");
-        expect(screen.getByRole("region", {name: "Before you pay"}).textContent).toContain("no paid call written yet");
+        expect(screen.getByRole("region", {name: "Before you pay"}).textContent).toContain("no paid call written through ARP yet");
     });
 
     it("says a feed that could not be read is not a no, and a missing endpoint is not one", async () => {

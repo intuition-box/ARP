@@ -41,10 +41,7 @@ function EndpointPage({given}: {given: string | null}) {
                     This address names no endpoint. It takes one as <span className="font-mono">?u=https://…</span>.
                 </p>
             ) : (
-                <>
-                    <p className="mt-3 font-mono text-[length:var(--text-body-sm)] break-all text-[color:var(--color-steel)]">{canonical}</p>
-                    <Body canonical={canonical} />
-                </>
+                <Body canonical={canonical} />
             )}
         </article>
     );
@@ -71,7 +68,7 @@ function Body({canonical}: {canonical: string}) {
                 <EndpointBefore
                     canonical={canonical}
                     counts={view.counts}
-                    payeeCheck={view.payeeCheck}
+                    records={view.records}
                     offers={view.offers}
                     generatedAt={view.generatedAt}
                     payees={payees}

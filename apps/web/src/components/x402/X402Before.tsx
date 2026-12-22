@@ -14,6 +14,7 @@ import {
     x402PayeePath,
     X402_NETWORK_NAMES,
     type X402EndpointCounts,
+    type X402EndpointRecord,
     type X402OffersState,
 } from "../../services/x402-endpoint";
 import {OBSERVED_BEING_READ, type X402ObservedSubject, type X402ObservedView} from "../../services/x402-observed";
@@ -23,7 +24,7 @@ import {OBSERVED_BEING_READ, type X402ObservedSubject, type X402ObservedView} fr
  * the thing's own name as the title, then « Before you pay », one line that answers it and one row per question. The
  * cards beside it hold the detail and every definition; these rows only quote them.
  */
-export function X402Head({tag, title, children}: {tag: string; title: string; children?: ReactNode}) {
+export function X402Head({tag, title, mono = false, children}: {tag: string; title: string; mono?: boolean; children?: ReactNode}) {
     return (
         <header>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[12px] text-[color:var(--color-steel)]">
@@ -32,15 +33,21 @@ export function X402Head({tag, title, children}: {tag: string; title: string; ch
                 </span>
                 {children}
             </div>
-            {/* A path breaks after a slash first, and inside a segment only when one is wider than the screen. */}
-            <h1 className="type-title mt-[18px] [overflow-wrap:break-word]">
-                {title.split(/(?<=\/)/).map((segment, index) => (
-                    <span key={index}>
-                        {segment}
-                        <wbr />
-                    </span>
-                ))}
-            </h1>
+            {mono ? (
+                // An address is data, so mono (`ui.md`), at a size forty characters fit at.
+                <h1 className="mt-[18px] font-mono text-[clamp(20px,3.2vw,40px)] leading-[1.1] tracking-[-0.01em] [overflow-wrap:anywhere]">{title}</h1>
+            ) : (
+                // `.type-title` (unlayered in index.css) wraps anywhere; the `<wbr>` after each slash is where it
+                // prefers to, so a path breaks between segments before it breaks inside one.
+                <h1 className="type-title mt-[18px]">
+                    {title.split(/(?<=\/)/).map((segment, index) => (
+                        <span key={index}>
+                            {segment}
+                            <wbr />
+                        </span>
+                    ))}
+                </h1>
+            )}
         </header>
     );
 }
@@ -58,6 +65,14 @@ function throughArp(counts: X402EndpointCounts | null): string | null {
         ...(counts.refused > 0 ? [`${counts.refused} refused, no payment`] : []),
     ];
     return parts.join(" · ");
+}
+
+const NO_CALL = "no paid call written through ARP yet";
+
+/** The summary's few words for the calls through ARP. */
+function arpShort(counts: X402EndpointCounts | null): string {
+    if (counts === null || counts.records === 0) return NO_CALL;
+    return `${counts.records} paid ${counts.records === 1 ? "call" : "calls"} through ARP, ${counts.worked} worked`;
 }
 
 function checkWords(check: {source: "probe" | "live"; at: string} | null): string {
@@ -131,28 +146,58 @@ function PayeeLink({network, address, payees}: {network: string; address: string
     );
 }
 
-const beforeHint = (
+const endpointHint = (
     <Hint label="What these rows say" align="left">
-        What is known before paying: the price the endpoint&rsquo;s own 402 asks, the calls agents wrote about through ARP,
-        and what a third party&rsquo;s list and the chain show, each with its source in the cards beside. A payee is checked
-        against the endpoint&rsquo;s own 402 before a line is written. Failed counts the endpoint&rsquo;s failures; a
-        failure on the buyer&rsquo;s side is apart, and so is a refused attempt, which no payment backs. None of it says
-        the endpoint works.
+        What the endpoint&rsquo;s own 402 asks, what agents wrote about it through ARP, and what Coinbase&rsquo;s list and
+        the chain show; none of it says the endpoint works.
     </Hint>
 );
+
+const payeeHint = (
+    <Hint label="What these rows say" align="left">
+        What agents wrote through ARP about calls paid to this address, and what Coinbase&rsquo;s list and the chain show;
+        none of it says its endpoints work.
+    </Hint>
+);
+
+const throughHint = (
+    <Hint label="What the calls through ARP count" align="left">
+        Paid calls an agent wrote a line about, its payment checked first; failed counts the endpoint&rsquo;s failures, a
+        failure on the buyer&rsquo;s side and a refused attempt, which no payment backs, apart.
+    </Hint>
+);
+
+const checkHint = (
+    <Hint label="How the payee is checked" align="left">
+        Before a line is written, the terms its payer signed are compared with the endpoint&rsquo;s own 402: ARP&rsquo;s
+        probe reading from before the payment, or a live read.
+    </Hint>
+);
+
+/** The latest check of this recipient, on its network, among the records; `null` when none checked it. */
+function checkOf(records: readonly X402EndpointRecord[], network: string, recipient: string): {source: "probe" | "live"; at: string} | null {
+    let latest: {source: "probe" | "live"; at: string} | null = null;
+    for (const one of records) {
+        if (one.payeeCheck === "unchecked" || one.payeeCheckedAt === null) continue;
+        if (one.network !== network || one.payTo.toLowerCase() !== recipient.toLowerCase()) continue;
+        if (latest === null || one.payeeCheckedAt > latest.at) latest = {source: one.payeeCheck, at: one.payeeCheckedAt};
+    }
+    return latest;
+}
 
 /** « Before you pay », for one endpoint. */
 export function EndpointBefore({
     canonical,
     counts,
-    payeeCheck,
+    records,
     offers,
     generatedAt,
     payees,
 }: {
     canonical: string;
     counts: X402EndpointCounts | null;
-    payeeCheck: {source: "probe" | "live"; at: string} | null;
+    /** The endpoint's records: a payee is said to be checked only when a record paid that recipient and was checked. */
+    records: readonly X402EndpointRecord[];
     offers: X402OffersState;
     generatedAt: string;
     payees: {network: string; payees: ReadonlySet<string>};
@@ -164,23 +209,25 @@ export function EndpointBefore({
     const chain = chainWords(record.view, record.state);
     const summary = [
         "unread" in price ? null : price.price.split(" · ")[0],
-        arp === null ? "no paid call written through ARP" : `${counts?.records} through ARP, ${counts?.worked} worked`,
+        arpShort(counts),
         record.view !== null && !("unread" in record.view.listed) ? `${record.view.listed.calls30d} calls on Coinbase’s list` : null,
     ].filter((part) => part !== null);
     return (
-        <BeforeSection id="x402-before" label="Before you pay" aside={<>{beforeHint}<Dated day={formatDay(generatedAt.slice(0, 10))} /></>} summary={summary.join(" · ")}>
+        <BeforeSection id="x402-before" label="Before you pay" aside={<>{endpointHint}<Dated day={formatDay(generatedAt.slice(0, 10))} /></>} summary={summary.join(" · ")}>
             <QuestionRow term="Price">{"unread" in price ? <span className={steel}>{price.unread}</span> : price.price}</QuestionRow>
-            <QuestionRow term="Paid to">
+            <QuestionRow term="Paid to" hint={checkHint}>
                 {"unread" in price || price.payTo === null ? (
                     <span className={steel}>not read</span>
                 ) : (
                     <>
                         <PayeeLink network={price.payTo.network} address={price.payTo.address} payees={payees} />
-                        <span className={steel}> · {checkWords(payeeCheck)}</span>
+                        <span className={steel}> · {checkWords(checkOf(records, price.payTo.network, price.payTo.address))}</span>
                     </>
                 )}
             </QuestionRow>
-            <QuestionRow term="Through ARP">{arp ?? <span className={steel}>no paid call written yet</span>}</QuestionRow>
+            <QuestionRow term="Through ARP" hint={throughHint}>
+                {arp ?? <span className={steel}>{NO_CALL}</span>}
+            </QuestionRow>
             <QuestionRow term="Coinbase’s list">{listed}</QuestionRow>
             <QuestionRow term={chain.label}>{chain.words}</QuestionRow>
         </BeforeSection>
@@ -205,12 +252,14 @@ export function PayeeBefore({
     const chain = chainWords(record.view, record.state);
     const summary = [
         `${endpoints} ${endpoints === 1 ? "endpoint" : "endpoints"} in the feed`,
-        arp === null ? "no paid call written through ARP" : `${counts?.records} through ARP, ${counts?.worked} worked`,
+        arpShort(counts),
         record.view !== null && !("unread" in record.view.chain) ? `${record.view.chain.transfers} payments on chain` : null,
     ].filter((part) => part !== null);
     return (
-        <BeforeSection id="x402-before" label="Before you pay" aside={<>{beforeHint}<Dated day={formatDay(generatedAt.slice(0, 10))} /></>} summary={summary.join(" · ")}>
-            <QuestionRow term="Through ARP">{arp ?? <span className={steel}>no paid call written yet</span>}</QuestionRow>
+        <BeforeSection id="x402-before" label="Before you pay" aside={<>{payeeHint}<Dated day={formatDay(generatedAt.slice(0, 10))} /></>} summary={summary.join(" · ")}>
+            <QuestionRow term="Through ARP" hint={throughHint}>
+                {arp ?? <span className={steel}>{NO_CALL}</span>}
+            </QuestionRow>
             <QuestionRow term="Coinbase’s list">{listed}</QuestionRow>
             <QuestionRow term={chain.label}>{chain.words}</QuestionRow>
         </BeforeSection>

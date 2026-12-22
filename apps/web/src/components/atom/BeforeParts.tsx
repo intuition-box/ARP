@@ -54,10 +54,13 @@ export function BeforeSection({
 }
 
 /** One question's answer. The term column is wide enough for "Runs on your machine" at 13px. */
-export function QuestionRow({term, children}: {term: string; children: React.ReactNode}) {
+export function QuestionRow({term, hint, children}: {term: string; hint?: React.ReactNode; children: React.ReactNode}) {
     return (
         <div className="grid gap-x-4 gap-y-1 border-t border-[color:var(--color-rule)] py-2 text-[13.5px] sm:grid-cols-[10.5rem_minmax(0,1fr)]">
-            <dt className={steel}>{term}</dt>
+            <dt className={hint === undefined ? steel : `flex items-center gap-1.5 ${steel}`}>
+                {term}
+                {hint}
+            </dt>
             <dd className="m-0 font-mono text-[13px] [overflow-wrap:anywhere]">{children}</dd>
         </div>
     );

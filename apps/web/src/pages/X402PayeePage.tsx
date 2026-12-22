@@ -5,7 +5,6 @@ import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
 import {PayeeBefore, X402Head} from "../components/x402/X402Before";
 import {FeedUnread, FundingCard, NoRecord, Observed, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
-import {truncateMiddle} from "../services/trust-format";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {linkClass} from "../lib/control-class";
 import {
@@ -30,9 +29,7 @@ export function X402PayeePage({given}: {given: string | null}) {
     useNavTrail([{label: "x402 payee"}]);
     return (
         <article className="mt-8">
-            <X402Head tag="x402 payee" title={payee === null ? (given === null || given === "" ? "none named" : given) : truncateMiddle(payee, 6, 4)}>
-                {payee === null ? null : <span className="break-all">{payee}</span>}
-            </X402Head>
+            <X402Head tag="x402 payee" title={payee ?? (given === null || given === "" ? "none named" : given)} mono />
             {payee === null ? (
                 <p className={`mt-6 ${steel}`}>
                     This names no address. It takes one as <span className="font-mono">?payee=0x…</span>, forty hexadecimal
