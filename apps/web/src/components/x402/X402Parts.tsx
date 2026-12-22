@@ -563,9 +563,9 @@ const observedFigures = "mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 font-mon
 const observedHead = `mt-4 border-t border-[color:var(--color-rule)] pt-3 ${label}`;
 
 /**
- * What the public record says about the endpoint before any line (task 177, ADR `0222`, ADR `0223`): Coinbase's x402
- * list, with its own figures, and the USDC transfers to the endpoint's payee on the chain they settle on. The two are
- * kept apart and neither is a verdict. The page leaves it out when the service's answer carries no `observed`.
+ * What the public record says about an endpoint (task 177) or a payee (task 178) before any line (ADR `0222`, ADR
+ * `0223`): Coinbase's x402 list, with its own figures, and the USDC transfers to the payee on the chain they settle on.
+ * The two are kept apart and neither is a verdict. `Observed` leaves it out when the service's answer carries none.
  */
 export function ObservedCard({state, about = "endpoint"}: {state: X402ObservedState; about?: "endpoint" | "payee"}) {
     return (
