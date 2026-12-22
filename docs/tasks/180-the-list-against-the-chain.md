@@ -1,7 +1,8 @@
 # Task 180 — the x402 list against the chain
 
-**Status:** in progress 2026-12-22 on `task/180-list-vs-chain`. `task-verifier` FAIL on the first round (an uncited
-specification, ten payees generalised to the list, three wordings), all fixed. Maxime's « ok continue » on the open question left by
+**Status:** complete 2026-12-22 on `task/180-list-vs-chain` (`1998918a`, `9adc5bdb`); `task-verifier` FAIL on the first
+round (an uncited specification, ten payees generalised to the list, three wordings), all fixed, PASS on the second;
+post-mortem `.claude/learning/169-the-list-against-the-chain.md`. Maxime's « ok continue » on the open question left by
 task 175: why Coinbase's x402 list counts 3.8 to 35 times the transfers seen on chain.
 **Evidence ladder:** hire column, observed tier. It says what one observed source measures and what it does not, so a
 reader weighs the list's figures for what they are. It moves no order.

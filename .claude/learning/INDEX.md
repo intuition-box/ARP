@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-22 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-172 entries, one per completed task. Written by `task-verifier` on a pass.
+173 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -178,3 +178,4 @@
 | [166](166-observed-on-the-endpoint-page.md) | `docs/tasks/177-observed-on-the-endpoint-page.md` | PASS (second round) | The public record, on the endpoint's page |
 | [167](167-observed-on-the-payee-page.md) | `docs/tasks/178-observed-on-the-payee-page.md` | PASS (first round) | The public record, on a payee's page |
 | [168](168-the-x402-pages-redrawn.md) | `docs/tasks/179-the-x402-pages-redrawn.md` | PASS (second round) | The x402 pages, redrawn |
+| [169](169-the-list-against-the-chain.md) | `docs/tasks/180-the-list-against-the-chain.md` | PASS (second round) | The x402 list against the chain |
