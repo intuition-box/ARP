@@ -22,7 +22,8 @@ now answered first from the record that exists without a line, the skill's files
 payments to it, each figure with its source and date. Nothing new may be claimed from it until it ships: the
 measurement is `scripts/measure/x402-observed.ts`, and no surface shows its figures yet._
 _Amended later on 2026-12-22: `GET /x402/endpoint` serves those figures for one endpoint since task 176 (deployed),
-and the endpoint's page `/x402?u=` shows them since task 177 (on `dev`, not deployed until `main` is). What may be
+and the endpoint's page `/x402?u=` shows them since task 177 (deployed 2026-12-22). For one payee, `GET /x402/payee`
+serves them and `/x402?payee=` shows them since task 178 (on `dev`, not deployed until `main` is). What may be
 claimed about them is unchanged._
 
 ## What may be said today

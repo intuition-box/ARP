@@ -83,4 +83,3 @@ function Body({canonical}: {canonical: string}) {
         </div>
     );
 }
-

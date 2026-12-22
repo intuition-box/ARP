@@ -1,6 +1,6 @@
 # Task 178 — the public record, on a payee's page
 
-**Status:** in progress 2026-12-22 on `task/178-observed-on-payee`. `ui-reviewer` PASS (one docstring widened). Maxime's go, 2026-12-22: « non, fais la carte sur la
+**Status:** complete 2026-12-22 on `task/178-observed-on-payee` (`98d17a7e`, `0759423e`); `ui-reviewer` PASS (one docstring widened), `task-verifier` PASS, post-mortem `.claude/learning/167-observed-on-the-payee-page.md`. Maxime's go, 2026-12-22: « non, fais la carte sur la
 page payee » (no to the hook sending an endpoint URL out; yes to this). Follows task 177, ADR `0222`, ADR `0223`.
 **Evidence ladder:** hire column (paid x402 calls), observed tier. A payee's page now shows what a third party's list and
 the chain say about the address before anyone has written a line. It moves ARP up in what a reader sees before a line,
