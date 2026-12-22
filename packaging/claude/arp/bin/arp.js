@@ -27485,7 +27485,22 @@ async function readX402ChainObserved(args) {
     read_at: new Date(args.now()).toISOString()
   };
 }
-var X402_LISTED_SOURCE = "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources", count = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0, TOO_MANY_RESULTS, CHAIN_TOO_BUSY = "more transfers than one read covers: the payee was not counted", X402_OBSERVED_NOTE = "What the public record says about this endpoint before anyone writes a line, from two sources kept apart: listed is a third party's list, quoted as it states it, and chain is the transfers to the endpoint's payee on the chain it settles on. A transfer to a payee is not proof of a call to this endpoint. Neither is a verdict, and no order reads either (ADR 0222).";
+function x402ListedByPayee(index2, network, asset) {
+  const byPayee = new Map;
+  for (const resource of Object.values(index2)) {
+    const named = new Set(resource.payees.filter((one) => one.network === network && one.asset === asset).map((one) => one.pay_to));
+    for (const payTo of named) {
+      const entry = byPayee.get(payTo) ?? { resources: 0, calls_30d: 0, updated_at: null };
+      entry.resources += 1;
+      entry.calls_30d += resource.calls_30d;
+      if (resource.updated_at !== null && (entry.updated_at === null || resource.updated_at > entry.updated_at))
+        entry.updated_at = resource.updated_at;
+      byPayee.set(payTo, entry);
+    }
+  }
+  return byPayee;
+}
+var X402_LISTED_SOURCE = "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources", count = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0, TOO_MANY_RESULTS, CHAIN_TOO_BUSY = "more transfers than one read covers: the payee was not counted", X402_OBSERVED_NOTE = "What the public record says about this endpoint before anyone writes a line, from two sources kept apart: listed is a third party's list, quoted as it states it, and chain is the transfers to the endpoint's payee on the chain it settles on. A transfer to a payee is not proof of a call to this endpoint. Neither is a verdict, and no order reads either (ADR 0222).", X402_PAYEE_OBSERVED_NOTE = "What the public record says about this payee before anyone writes a line, from two sources kept apart: listed is a third party's list, the resources that name this address and their calls summed, quoted as it states them, and chain is the transfers to this address on the chain it settles on, whatever they paid for. Neither is a verdict, and no order reads either (ADR 0222).";
 var init_x402_observed = __esm(() => {
   init__esm();
   init_x402_endpoint_read();
@@ -34333,6 +34348,7 @@ __export(exports_dist, {
   x402NetworksFrom: () => x402NetworksFrom,
   x402NetworkOf: () => x402NetworkOf,
   x402ListedIndex: () => x402ListedIndex,
+  x402ListedByPayee: () => x402ListedByPayee,
   x402GrantKey: () => x402GrantKey,
   x402FundingReads: () => x402FundingReads,
   x402FundingFrom: () => x402FundingFrom,
@@ -34706,6 +34722,7 @@ __export(exports_dist, {
   activityFromRecord: () => activityFromRecord,
   activityFromLine: () => activityFromLine,
   ZeroPositionError: () => ZeroPositionError,
+  X402_PAYEE_OBSERVED_NOTE: () => X402_PAYEE_OBSERVED_NOTE,
   X402_PAYEE_NETWORK: () => X402_PAYEE_NETWORK,
   X402_PAID_OUTCOMES: () => X402_PAID_OUTCOMES,
   X402_OBSERVED_NOTE: () => X402_OBSERVED_NOTE,

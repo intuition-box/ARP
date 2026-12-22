@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from "vitest";
 
-import {fetchX402Observed, OBSERVED_BEING_READ, X402_OBSERVED_PATH, x402ObservedPending, x402ObservedView} from "../x402-observed";
+import {fetchX402Observed, OBSERVED_BEING_READ, X402_OBSERVED_PATH, X402_PAYEE_OBSERVED_PATH, x402ObservedPending, x402ObservedView} from "../x402-observed";
 
 const PAYEE = "0x7284D41b5b852F2bd4c99bDf95043D84452d299C";
 const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
@@ -28,7 +28,7 @@ describe("x402ObservedView (task 177)", () => {
     it("renames the service's figures without recomputing any", () => {
         const view = x402ObservedView({summary: null, observed: {note: "n", listed: LISTED, chain: CHAIN}});
         expect(view).toEqual({
-            listed: {source: LISTED.source, readAt: LISTED.read_at, calls30d: 1200, payers30d: 40, updatedAt: "2026-12-21T08:00:00.000Z"},
+            listed: {source: LISTED.source, readAt: LISTED.read_at, calls30d: 1200, payers30d: 40, resources: null, updatedAt: "2026-12-21T08:00:00.000Z"},
             chain: {
                 network: "eip155:8453",
                 asset: USDC,
@@ -76,12 +76,34 @@ describe("x402ObservedView (task 177)", () => {
 describe("fetchX402Observed", () => {
     it("asks this site for the endpoint, encoded, and reads the answer", async () => {
         const fetcher = vi.fn(async () => new Response(JSON.stringify({observed: {listed: LISTED, chain: CHAIN}})));
-        const view = await fetchX402Observed("https://a.example.com/x?key=", fetcher);
+        const view = await fetchX402Observed({kind: "endpoint", canonical: "https://a.example.com/x?key="}, fetcher);
         expect(fetcher).toHaveBeenCalledWith(`${X402_OBSERVED_PATH}?u=${encodeURIComponent("https://a.example.com/x?key=")}`, {headers: {accept: "application/json"}});
         expect(view?.chain).toMatchObject({transfers: 27184});
     });
 
     it("throws on a failed read", async () => {
-        await expect(fetchX402Observed("https://a.example.com/x", async () => new Response("{}", {status: 503}))).rejects.toThrow("503");
+        await expect(fetchX402Observed({kind: "endpoint", canonical: "https://a.example.com/x"}, async () => new Response("{}", {status: 503}))).rejects.toThrow("503");
+    });
+});
+
+describe("a payee's read (task 178)", () => {
+    const PAYEE_LISTED = {source: LISTED.source, read_at: LISTED.read_at, payee: {resources: 3, calls_30d: 900, updated_at: null}};
+
+    it("reads how many resources name the payee and their calls, with no payer figure", () => {
+        expect(x402ObservedView({payee: PAYEE, observed: {listed: PAYEE_LISTED, chain: CHAIN}})?.listed).toEqual({
+            source: LISTED.source,
+            readAt: LISTED.read_at,
+            calls30d: 900,
+            payers30d: null,
+            resources: 3,
+            updatedAt: null,
+        });
+        expect(x402ObservedView({observed: {listed: {...PAYEE_LISTED, payee: {calls_30d: 1}}, listed_unread: "x"}})?.listed).toEqual({unread: "x"});
+    });
+
+    it("asks this site for the payee by its address", async () => {
+        const fetcher = vi.fn(async () => new Response(JSON.stringify({observed: {listed: PAYEE_LISTED, chain: CHAIN}})));
+        await fetchX402Observed({kind: "payee", address: PAYEE}, fetcher);
+        expect(fetcher).toHaveBeenCalledWith(`${X402_PAYEE_OBSERVED_PATH}?address=${PAYEE}`, {headers: {accept: "application/json"}});
     });
 });

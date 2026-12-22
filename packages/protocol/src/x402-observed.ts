@@ -202,3 +202,43 @@ export type X402Observed = {
     chain: X402ChainObserved | null;
     chain_unread?: string;
 };
+
+/**
+ * What the list says about one payee (task 178): how many of its resources name it, on one network and asset, and
+ * their calls summed. Calls add up across resources; payers do not, since one wallet can pay several, so the list's
+ * payer figures are left out here rather than summed into a count of nothing.
+ */
+export type X402ListedForPayee = {
+    resources: number;
+    calls_30d: number;
+    /** The latest time the list updated any of them, as it says. */
+    updated_at: string | null;
+};
+
+/** The list grouped by payee, keyed by the checksummed `pay_to`, over one network and asset. */
+export function x402ListedByPayee(index: X402ListedIndex, network: string, asset: Address): Map<string, X402ListedForPayee> {
+    const byPayee = new Map<string, X402ListedForPayee>();
+    for (const resource of Object.values(index)) {
+        const named = new Set(resource.payees.filter((one) => one.network === network && one.asset === asset).map((one) => one.pay_to));
+        for (const payTo of named) {
+            const entry = byPayee.get(payTo) ?? {resources: 0, calls_30d: 0, updated_at: null};
+            entry.resources += 1;
+            entry.calls_30d += resource.calls_30d;
+            if (resource.updated_at !== null && (entry.updated_at === null || resource.updated_at > entry.updated_at)) entry.updated_at = resource.updated_at;
+            byPayee.set(payTo, entry);
+        }
+    }
+    return byPayee;
+}
+
+export const X402_PAYEE_OBSERVED_NOTE =
+    "What the public record says about this payee before anyone writes a line, from two sources kept apart: listed is a third party's list, the resources that name this address and their calls summed, quoted as it states them, and chain is the transfers to this address on the chain it settles on, whatever they paid for. Neither is a verdict, and no order reads either (ADR 0222).";
+
+/** The `observed` block of one payee's read (task 178). A source with nothing to say is `null` with why. */
+export type X402PayeeObserved = {
+    note: string;
+    listed: {source: string; read_at: string; payee: X402ListedForPayee} | null;
+    listed_unread?: string;
+    chain: X402ChainObserved | null;
+    chain_unread?: string;
+};

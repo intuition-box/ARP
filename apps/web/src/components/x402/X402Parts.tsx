@@ -23,7 +23,8 @@ import {
     type X402RefusedEntry,
     X402_NETWORK_NAMES,
 } from "../../services/x402-endpoint";
-import type {X402ObservedView} from "../../services/x402-observed";
+import {useX402Observed} from "../../hooks/use-x402-observed";
+import type {X402ObservedSubject, X402ObservedView} from "../../services/x402-observed";
 
 /**
  * The pieces the two x402 views share (task 154, task 156): one endpoint's records (`/x402?u=`) and one payee's
@@ -566,15 +567,15 @@ const observedHead = `mt-4 border-t border-[color:var(--color-rule)] pt-3 ${labe
  * list, with its own figures, and the USDC transfers to the endpoint's payee on the chain they settle on. The two are
  * kept apart and neither is a verdict. The page leaves it out when the service's answer carries no `observed`.
  */
-export function ObservedCard({state}: {state: X402ObservedState}) {
+export function ObservedCard({state, about = "endpoint"}: {state: X402ObservedState; about?: "endpoint" | "payee"}) {
     return (
         <section aria-label="On the public record" className={cardClass}>
             <div className="flex items-center justify-between gap-2">
                 <h2 className={label}>On the public record</h2>
                 <Hint label="What the public record is" align="right">
-                    What others publish about this endpoint, before any line: Coinbase&rsquo;s x402 list, with its own figures,
-                    and the USDC transfers to its payee on the chain. A transfer to the payee is not proof of a call to this
-                    endpoint: a payee can serve several. Neither says the endpoint works.
+                    {about === "endpoint"
+                        ? "What others publish about this endpoint, before any line: Coinbase’s x402 list, with its own figures, and the USDC transfers to its payee on the chain. A transfer to the payee is not proof of a call to this endpoint: a payee can serve several. Neither says the endpoint works."
+                        : "What others publish about this address, before any line: the resources Coinbase’s x402 list names it for, with the list’s own figures, and the USDC transfers to it on the chain, whatever they paid for. Neither says its endpoints work."}
                 </Hint>
             </div>
             {state.kind === "read" ? (
@@ -611,8 +612,21 @@ function ListedPart({listed}: {listed: X402ObservedView["listed"]}) {
             ) : (
                 <>
                     <dl className={observedFigures}>
-                        <FundingRow name="calls" value={String(listed.calls30d)} definition="Calls over 30 days, as the list counts them. How it counts is not stated on the list." />
-                        <FundingRow name="paying wallets" value={String(listed.payers30d)} definition="Distinct payers over 30 days, as the list counts them." />
+                        {listed.resources === null ? null : (
+                            <FundingRow name="resources" value={String(listed.resources)} definition="The list's resources that name this address as their payee, on this network and asset." />
+                        )}
+                        <FundingRow
+                            name="calls"
+                            value={String(listed.calls30d)}
+                            definition={
+                                listed.resources === null
+                                    ? "Calls over 30 days, as the list counts them. How it counts is not stated on the list."
+                                    : "Calls over 30 days, as the list counts them, summed over those resources. How it counts is not stated on the list."
+                            }
+                        />
+                        {listed.payers30d === null ? null : (
+                            <FundingRow name="paying wallets" value={String(listed.payers30d)} definition="Distinct payers over 30 days, as the list counts them." />
+                        )}
                     </dl>
                     <p className={`mt-2 font-mono text-[length:var(--text-label)] uppercase tracking-[0.08em] ${steel}`}>
                         {listed.updatedAt === null ? "" : `updated ${formatDay(listed.updatedAt.slice(0, 10))} · `}read {formatDay(listed.readAt.slice(0, 10))}
@@ -663,4 +677,14 @@ function ChainPart({chain}: {chain: X402ObservedView["chain"]}) {
             </p>
         </>
     );
+}
+
+/** The public record's card for an endpoint or a payee: absent when the service's answer carries none. */
+export function Observed({subject}: {subject: X402ObservedSubject}) {
+    const query = useX402Observed(subject);
+    const about = subject.kind;
+    if (query.isPending) return <ObservedCard state={{kind: "reading"}} about={about} />;
+    if (query.isError) return <ObservedCard state={{kind: "unread"}} about={about} />;
+    if (query.data === null) return null;
+    return <ObservedCard state={{kind: "read", view: query.data}} about={about} />;
 }

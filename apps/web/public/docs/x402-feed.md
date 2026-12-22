@@ -332,6 +332,8 @@ Since task 176 (ADR `0222`) the same answer carries `observed`: what is on the r
 
 Neither is a verdict, and no order reads either.
 
+For one payee, `GET /x402/payee?address=0x…` answers `{"payee", "network", "observed"}` (task 178). Its `listed` holds `payee` in place of `resource`: `{"resources", "calls_30d", "updated_at"}`, how many of the list's resources name the address on Base in USDC and their calls summed. The list's payer figures are not summed, since one wallet can pay several resources. Its `chain` is the same read as above, for that address. The chain is read only for an address the list names as a payee or the feed's `by_payee` holds; any other answers `chain_unread` and is never read.
+
 ## When a line becomes a record
 
 All of these, checked by the sponsoring service before it writes the line, and again by the rebuild:

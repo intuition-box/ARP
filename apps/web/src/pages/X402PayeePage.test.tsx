@@ -180,3 +180,26 @@ describe("x402-endpoint service, by payee", () => {
         expect(() => x402PayeeView({records: "no"}, PAYEE)).toThrow("not an x402 outcomes feed");
     });
 });
+
+describe("the public record on the payee page (task 178)", () => {
+    it("shows the resources the list names the payee for, their calls, no payer figure from the list, and the chain", async () => {
+        const observed = {
+            note: "n",
+            listed: {source: "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources", read_at: "2026-12-22T15:00:00.000Z", payee: {resources: 3, calls_30d: 900, updated_at: null}},
+            chain: {network: "eip155:8453", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", pay_to: PAYEE, window_days: 7, from_block: "1", to_block: "2", transfers: 218, distinct_payers: 32, payers_more_than_once: 26, largest_payer_share: 0.064, volume: "1273000", read_at: "2026-12-22T15:05:00.000Z"},
+        };
+        const fetcher = vi.fn(async (input: RequestInfo | URL) =>
+            String(input).startsWith("/x402/payee") ? new Response(JSON.stringify({payee: PAYEE, observed})) : new Response(JSON.stringify(FEED)),
+        );
+        vi.stubGlobal("fetch", fetcher);
+        at(`?payee=${PAYEE}`);
+        const card = await screen.findByRole("region", {name: "On the public record"});
+        await within(card).findByText("900");
+        expect(fetcher).toHaveBeenCalledWith(`/x402/payee?address=${PAYEE}`, {headers: {accept: "application/json"}});
+        expect(card.textContent).toContain("resources?3");
+        const listPart = card.textContent?.split("On Base")[0] ?? "";
+        expect(listPart).not.toContain("paying wallets");
+        expect(card.textContent).toContain("payments?218");
+        expect(within(card).getByRole("button", {name: "What the public record is"})).toBeTruthy();
+    });
+});

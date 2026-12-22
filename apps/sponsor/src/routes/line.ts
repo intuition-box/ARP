@@ -38,7 +38,7 @@ import {
   type SignedLineRequest,
   type X402Terms,
 } from '@arp-protocol/core';
-import { getAddress, stringToHex, type Address, type Hex } from 'viem';
+import { getAddress, isAddress, stringToHex, type Address, type Hex } from 'viem';
 import { SPONSOR_CHAIN_ID } from '../key-file.ts';
 import { chainUnreadable, json, REGISTRY, type Body, type SponsorContext } from './context.ts';
 
@@ -47,6 +47,7 @@ export const X402_FEED_PATH = '/feeds/x402-outcomes.json';
 
 /** Where one endpoint's part of it is served (task 173). */
 export const X402_ENDPOINT_PATH = '/x402/endpoint';
+export const X402_PAYEE_PATH = '/x402/payee';
 
 /**
  * One line, form B, paid by the service (ADR `0144`): the `uses` edge if missing, the domain, the
@@ -627,6 +628,24 @@ export function x402Endpoint(ctx: SponsorContext, url: URL): Response {
   const observed = ctx.options.lines?.feed?.observed;
   if (observed === undefined || observed === null) return publicRead(json(read));
   return publicRead(json({ ...read, observed: observed.observedFor(canonical, read.summary?.offers) }));
+}
+
+/**
+ * `GET /x402/payee?address=<0x…>`: what the public record says about one payee (task 178, ADR `0222`): the resources
+ * the x402 list names it for, and the transfers to it on the chain. Read-only, any origin. The chain is read only for
+ * an address the list or this service's feed names as a payee.
+ */
+export function x402Payee(ctx: SponsorContext, url: URL): Response {
+  const observed = ctx.options.lines?.feed?.observed ?? null;
+  if (observed === null) return publicRead(json({ error: 'the public record is not read on this service', rule: 'config' }, 503));
+  const given = url.searchParams.get('address') ?? '';
+  if (!isAddress(given, { strict: false })) {
+    return publicRead(json({ error: 'address is the payee, 0x and forty hexadecimal characters', rule: 'address' }, 400));
+  }
+  const payee = getAddress(given);
+  const feed = currentX402Feed(ctx);
+  const feedPayees = new Set(feed !== null && feed.by_payee_network === observed.network ? Object.keys(feed.by_payee) : []);
+  return publicRead(json({ payee, network: observed.network, observed: observed.observedForPayee(payee, feedPayees) }));
 }
 
 /** The feed as this service holds it now, or `null` when it keeps none. */

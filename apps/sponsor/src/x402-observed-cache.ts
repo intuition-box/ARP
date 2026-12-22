@@ -14,17 +14,22 @@
 import {
   X402_LISTED_SOURCE,
   X402_OBSERVED_NOTE,
+  X402_PAYEE_OBSERVED_NOTE,
+  x402ListedByPayee,
   type X402ChainObserved,
   type X402EndpointOffer,
+  type X402ListedForPayee,
   type X402ListedIndex,
   type X402ListedPayee,
   type X402Observed,
+  type X402PayeeObserved,
 } from '@arp-protocol/core';
 import { getAddress, type Address } from 'viem';
 
 export const OBSERVED_BEING_READ = 'being read';
 export const NO_PAYEE = 'no payee on this network and asset, in the list or in the endpoint\'s own reading';
 export const QUEUE_FULL = 'not read: too many payees are waiting to be read';
+export const NOT_A_PAYEE = 'not read: neither the list nor the feed names this address as a payee';
 
 type ChainRead = X402ChainObserved | { unread: string };
 
@@ -41,7 +46,7 @@ export type X402ObservedDeps = {
 };
 
 export class X402ObservedCache {
-  private listed: { read_at: string; index: X402ListedIndex } | null = null;
+  private listed: { read_at: string; index: X402ListedIndex; byPayee: Map<string, X402ListedForPayee> } | null = null;
   private listedUnread = OBSERVED_BEING_READ;
   private listing: Promise<void> | null = null;
   private readonly chain = new Map<string, { read: ChainRead; at: number }>();
@@ -50,13 +55,19 @@ export class X402ObservedCache {
 
   constructor(private readonly deps: X402ObservedDeps) {}
 
+  /** The network the chain reads cover. */
+  get network(): string {
+    return this.deps.network;
+  }
+
   /** Read the list now, unless a read is under way. A failed read keeps the last one. */
   refreshList(): Promise<void> {
     if (this.listing !== null) return this.listing;
     this.listing = (async () => {
       try {
         const index = await this.deps.readList();
-        this.listed = { read_at: new Date(this.deps.now()).toISOString(), index };
+        const byPayee = x402ListedByPayee(index, this.deps.network, this.deps.asset);
+        this.listed = { read_at: new Date(this.deps.now()).toISOString(), index, byPayee };
       } catch (error) {
         this.deps.log?.(`x402 list: ${error instanceof Error ? error.message : String(error)}`);
         if (this.listed === null) this.listedUnread = 'the list could not be read';
@@ -78,6 +89,28 @@ export class X402ObservedCache {
           : { listed: { source: X402_LISTED_SOURCE, read_at: this.listed.read_at, resource } };
     const payee = this.payeeOf(resource?.payees ?? [], offers ?? []);
     return { note: X402_OBSERVED_NOTE, ...listedPart, ...this.chainPart(payee) };
+  }
+
+  /**
+   * The `observed` block for one payee (task 178), on the cache's network and asset. The chain is read only for an
+   * address the list names as a payee or `feedPayees` holds (the feed's `by_payee` on the same network), so a caller
+   * still cannot make the service read an address of its choosing.
+   */
+  observedForPayee(payTo: Address, feedPayees: ReadonlySet<string>): X402PayeeObserved {
+    const listedPayee = this.listed?.byPayee.get(payTo);
+    const listedPart =
+      this.listed === null
+        ? { listed: null, listed_unread: this.listedUnread }
+        : listedPayee === undefined
+          ? { listed: null, listed_unread: 'not on the list' }
+          : { listed: { source: X402_LISTED_SOURCE, read_at: this.listed.read_at, payee: listedPayee } };
+    const named = listedPayee !== undefined || feedPayees.has(payTo);
+    // Until the list's first read ends, an address the feed does not hold may still be one the list names.
+    const waiting = this.listed === null && this.listedUnread === OBSERVED_BEING_READ;
+    const chainPart: Pick<X402PayeeObserved, 'chain' | 'chain_unread'> = named
+      ? this.chainPart({ network: this.deps.network, asset: this.deps.asset, pay_to: payTo })
+      : { chain: null, chain_unread: waiting ? OBSERVED_BEING_READ : NOT_A_PAYEE };
+    return { note: X402_PAYEE_OBSERVED_NOTE, ...listedPart, ...chainPart };
   }
 
   /** Resolves when every queued read is done. For tests. */

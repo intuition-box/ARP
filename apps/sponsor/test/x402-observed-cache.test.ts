@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { X402ChainObserved, X402ListedIndex, X402ListedPayee } from '@arp-protocol/core';
 import { getAddress, type Address } from 'viem';
 
-import { NO_PAYEE, OBSERVED_BEING_READ, QUEUE_FULL, X402ObservedCache, type X402ObservedDeps } from '../src/x402-observed-cache.ts';
+import { NO_PAYEE, NOT_A_PAYEE, OBSERVED_BEING_READ, QUEUE_FULL, X402ObservedCache, type X402ObservedDeps } from '../src/x402-observed-cache.ts';
 
 const USDC = getAddress('0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
 const at = (n: number) => getAddress(`0x${n.toString(16).padStart(40, '0')}`);
@@ -142,5 +142,38 @@ describe('X402ObservedCache', () => {
     await observed.settled();
     expect(observed.observedFor('https://a.example/2', null)).toMatchObject({ chain: { pay_to: at(2) } });
     expect(await observed.settled()).toBeUndefined();
+  });
+});
+
+describe('X402ObservedCache.observedForPayee (task 178)', () => {
+  test('serves the list grouped by payee and reads the chain for a payee the list names', async () => {
+    const { observed } = cache({ readList: async () => listing({ 'https://a.example/1': at(1), 'https://a.example/2': at(1) }) });
+    expect(observed.network).toBe('eip155:8453');
+    expect(observed.observedForPayee(at(1), new Set())).toMatchObject({ listed: null, listed_unread: OBSERVED_BEING_READ, chain: null, chain_unread: OBSERVED_BEING_READ });
+    await observed.refreshList();
+    expect(observed.observedForPayee(at(1), new Set())).toMatchObject({
+      listed: { payee: { resources: 2, calls_30d: 2, updated_at: null } },
+      chain: null,
+      chain_unread: OBSERVED_BEING_READ,
+    });
+    await observed.settled();
+    expect(observed.observedForPayee(at(1), new Set())).toMatchObject({ chain: { pay_to: at(1), transfers: 1 } });
+  });
+
+  test('reads the chain for a payee the feed holds, and refuses an address nobody names', async () => {
+    const asked: string[] = [];
+    const { observed } = cache({ readChain: async (payee) => (asked.push(payee.pay_to), figures(payee, 4)) });
+    await observed.refreshList();
+    expect(observed.observedForPayee(at(9), new Set())).toMatchObject({ listed_unread: 'not on the list', chain: null, chain_unread: NOT_A_PAYEE });
+    expect(observed.observedForPayee(at(2), new Set([at(2)]))).toMatchObject({ listed_unread: 'not on the list', chain_unread: OBSERVED_BEING_READ });
+    await observed.settled();
+    expect(observed.observedForPayee(at(2), new Set([at(2)]))).toMatchObject({ chain: { transfers: 4 } });
+    expect(asked).toEqual([at(2)]);
+  });
+
+  test('once the list has failed, an address only it could name is refused rather than left being read', async () => {
+    const { observed } = cache({ readList: async () => Promise.reject(new Error('down')) });
+    await observed.refreshList();
+    expect(observed.observedForPayee(at(1), new Set())).toMatchObject({ listed_unread: 'the list could not be read', chain_unread: NOT_A_PAYEE });
   });
 });

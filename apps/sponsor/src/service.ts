@@ -97,7 +97,7 @@ import { gas } from './routes/gas.ts';
 import { identity } from './routes/identity.ts';
 import { info } from './routes/info.ts';
 import { mintGas } from './routes/mint-gas.ts';
-import { line, lineReceipt, lineRequest, X402_ENDPOINT_PATH, x402Endpoint, x402Feed, X402_FEED_PATH } from './routes/line.ts';
+import { line, lineReceipt, lineRequest, X402_ENDPOINT_PATH, x402Endpoint, x402Feed, X402_FEED_PATH, x402Payee, X402_PAYEE_PATH } from './routes/line.ts';
 import { listTool } from './routes/list-tool.ts';
 import { pinTool } from './routes/pin-tool.ts';
 import { proposeCategory, type CategoryLogEntry } from './routes/propose-category.ts';
@@ -303,7 +303,7 @@ export type SponsorOptions = {
   log?: (line: string) => void;
 };
 
-export { X402_ENDPOINT_PATH, X402_FEED_PATH } from './routes/line.ts';
+export { X402_ENDPOINT_PATH, X402_FEED_PATH, X402_PAYEE_PATH } from './routes/line.ts';
 
 export function createSponsor(options: SponsorOptions): {
   fetch(request: Request): Promise<Response>;
@@ -320,13 +320,18 @@ export function createSponsor(options: SponsorOptions): {
         url.pathname === '/list-tool' || url.pathname === '/pin-tool' || url.pathname === '/propose-category';
       const corsOrigins = listing ? (options.listToolOrigins ?? []) : [];
       // The feed is for readers anywhere (ADR `0206`): a GET that reads a public file, so any origin. Still this host only.
-      const feed = request.method === 'GET' && (url.pathname === X402_FEED_PATH || url.pathname === X402_ENDPOINT_PATH);
+      const feed =
+        request.method === 'GET' &&
+        (url.pathname === X402_FEED_PATH || url.pathname === X402_ENDPOINT_PATH || url.pathname === X402_PAYEE_PATH);
       const foreign = refuseForeignRequest(request, {
         hosts: options.hosts,
         origins: [...(options.origins ?? []), ...corsOrigins, ...(feed ? [request.headers.get('origin') ?? ''] : [])],
       });
       if (foreign !== null) return foreign;
-      if (feed) return url.pathname === X402_FEED_PATH ? x402Feed(ctx) : x402Endpoint(ctx, url);
+      if (feed) {
+        if (url.pathname === X402_FEED_PATH) return x402Feed(ctx);
+        return url.pathname === X402_PAYEE_PATH ? x402Payee(ctx, url) : x402Endpoint(ctx, url);
+      }
       const origin = request.headers.get('origin');
       const cors =
         origin !== null && corsOrigins.includes(origin)

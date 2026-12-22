@@ -6,6 +6,7 @@ import {
     readX402ChainObserved,
     readX402Listed,
     summariseTransfers,
+    x402ListedByPayee,
     x402ListedIndex,
 } from "../src/x402-observed.js";
 
@@ -176,5 +177,28 @@ describe("readX402ChainObserved", () => {
             return [];
         }, {maxCalls: 5}));
         expect(read).toEqual({unread: CHAIN_TOO_BUSY});
+    });
+});
+
+describe("x402ListedByPayee (task 178)", () => {
+    it("counts the resources that name a payee and sums their calls, on one network and asset, never their payers", () => {
+        const index = x402ListedIndex([
+            item("https://a.example.com/one", 10, 9, [base(at(1))], "2026-12-20T00:00:00.000Z"),
+            item("https://a.example.com/two", 5, 9, [base(at(1)), base(at(2))], "2026-12-21T00:00:00.000Z"),
+            item("https://a.example.com/three", 7, 9, [base(at(2))]),
+            item("https://a.example.com/sol", 100, 9, [{network: "solana:mainnet", asset: USDC, payTo: at(1)}]),
+        ]);
+        const byPayee = x402ListedByPayee(index, "eip155:8453", USDC);
+        expect(byPayee.get(at(1))).toEqual({resources: 2, calls_30d: 15, updated_at: "2026-12-21T00:00:00.000Z"});
+        expect(byPayee.get(at(2))).toEqual({resources: 2, calls_30d: 12, updated_at: "2026-12-21T00:00:00.000Z"});
+        expect(byPayee.size).toBe(2);
+    });
+
+    it("counts a resource once when it names the payee twice, and keeps the first update when a later one has none", () => {
+        const index = {
+            "https://a.example.com/x": {calls_30d: 3, payers_30d: 1, updated_at: "2026-12-22T00:00:00.000Z", payees: [{network: "eip155:8453", asset: USDC, pay_to: at(1)}, {network: "eip155:8453", asset: USDC, pay_to: at(1)}]},
+            "https://a.example.com/y": {calls_30d: 4, payers_30d: 1, updated_at: null, payees: [{network: "eip155:8453", asset: USDC, pay_to: at(1)}]},
+        };
+        expect(x402ListedByPayee(index, "eip155:8453", USDC).get(at(1))).toEqual({resources: 2, calls_30d: 7, updated_at: "2026-12-22T00:00:00.000Z"});
     });
 });

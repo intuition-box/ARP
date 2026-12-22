@@ -56,7 +56,7 @@ import { LineReceiptStore } from '../src/line-receipts.ts';
 import { LineRequestStore } from '../src/line-requests.ts';
 import { recordsOfFeedFile, X402FeedStore } from '../src/x402-feed-store.ts';
 import { FUNDING_BEING_READ, X402FundingCache } from '../src/x402-funding-cache.ts';
-import { OBSERVED_BEING_READ, X402ObservedCache } from '../src/x402-observed-cache.ts';
+import { NOT_A_PAYEE, OBSERVED_BEING_READ, X402ObservedCache } from '../src/x402-observed-cache.ts';
 import { X402OffersCache } from '../src/x402-offers-cache.ts';
 import { nullOnRevert } from '../src/routes/context.ts';
 import { countOutcome, sponsorCounts } from '../src/routes/stats.ts';
@@ -3129,6 +3129,53 @@ describe('POST /line', () => {
 
         // The feed itself carries none of it.
         expect(JSON.stringify((await getFeed(service)).body)).not.toContain('observed');
+      });
+
+      test('serves what the public record says about one payee, and reads the chain only for a named one (task 178)', async () => {
+        const store = new X402FeedStore(null);
+        const offers = new X402OffersCache(async () => ({ at: WRITTEN_AT, offers: [] }), () => []);
+        const LISTED = '0x00000000000000000000000000000000000000a1';
+        const observed = new X402ObservedCache({
+          readList: async () => ({
+            'https://listed.example/x402': { calls_30d: 900, payers_30d: 9, updated_at: null, payees: [{ network: 'eip155:8453', asset: USDC, pay_to: getAddress(LISTED) }] },
+          }),
+          readChain: async (payee) => ({
+            network: payee.network, asset: payee.asset, pay_to: payee.pay_to, window_days: 7, from_block: '1', to_block: '2',
+            transfers: 3, distinct_payers: 2, payers_more_than_once: 1, largest_payer_share: 0.667, volume: '60000', read_at: '2026-12-22T16:00:00.000Z',
+          }),
+          network: 'eip155:8453',
+          asset: USDC,
+          now: () => WRITTEN_AT * 1000,
+          chainTtlMs: 1_000,
+          maxQueue: 5,
+        });
+        const make = (withObserved: boolean) =>
+          paid(seeded(), base(AGENT.address), {
+            lines: {
+              inContextOf: IN_CONTEXT,
+              subject: async () => 'other',
+              toolUrl: async () => TOOL_URL,
+              payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => base(AGENT.address) },
+              requests: new LineRequestStore(null),
+              feed: { ...feedOf(store), offers, observed: withObserved ? observed : null },
+            },
+          });
+        const read = async (service: ReturnType<typeof make>, address: string, origin?: string) => {
+          const response = await service.fetch(
+            new Request(`http://sponsor/x402/payee?address=${address}`, { headers: { host: 'sponsor', ...(origin === undefined ? {} : { origin }) } }),
+          );
+          return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+        };
+        const service = make(true);
+        expect((await read(service, 'nope')).status).toBe(400);
+        expect((await read(make(false), LISTED)).status).toBe(503);
+        await observed.refreshList();
+        const first = await read(service, LISTED, 'https://anywhere.example');
+        expect(first.status).toBe(200);
+        expect(first.body).toMatchObject({ payee: getAddress(LISTED), network: 'eip155:8453', observed: { listed: { payee: { resources: 1, calls_30d: 900 } }, chain_unread: OBSERVED_BEING_READ } });
+        await observed.settled();
+        expect((await read(service, LISTED.toUpperCase().replace('0X', '0x'))).body).toMatchObject({ observed: { chain: { transfers: 3 } } });
+        expect((await read(service, AGENT.address)).body).toMatchObject({ observed: { listed_unread: 'not on the list', chain: null, chain_unread: NOT_A_PAYEE } });
       });
 
       test('serves each endpoint against its seller\'s own wallet list, and null where none is known (task 171)', async () => {

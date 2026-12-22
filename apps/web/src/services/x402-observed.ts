@@ -5,11 +5,17 @@
  * field: a part that is not the shape is said to be unread, never guessed.
  */
 export const X402_OBSERVED_PATH = "/x402/endpoint";
+/** One payee's read (task 178), forwarded like the endpoint's. */
+export const X402_PAYEE_OBSERVED_PATH = "/x402/payee";
 
 /** What the sponsoring service says while it reads a part for the first time. */
 export const OBSERVED_BEING_READ = "being read";
 
-export type X402ListedView = {source: string; readAt: string; calls30d: number; payers30d: number; updatedAt: string | null};
+/**
+ * The list's part. For an endpoint, its resource's calls and payers; for a payee (task 178), how many resources name it
+ * and their calls summed, with no payer figure, since one wallet can pay several resources.
+ */
+export type X402ListedView = {source: string; readAt: string; calls30d: number; payers30d: number | null; resources: number | null; updatedAt: string | null};
 export type X402ChainView = {
     network: string;
     asset: string;
@@ -36,13 +42,18 @@ const unreadOf = (value: unknown): {unread: string} => ({unread: text(value) ?? 
 
 function listedOf(observed: Record<string, unknown>): X402ListedView | {unread: string} {
     const listed = record(observed["listed"]);
-    const resource = record(listed?.["resource"]);
     const source = text(listed?.["source"]);
     const readAt = text(listed?.["read_at"]);
-    const calls = count(resource?.["calls_30d"]);
-    const payers = count(resource?.["payers_30d"]);
-    if (source === null || readAt === null || calls === null || payers === null) return unreadOf(observed["listed_unread"]);
-    return {source, readAt, calls30d: calls, payers30d: payers, updatedAt: text(resource?.["updated_at"])};
+    const resource = record(listed?.["resource"]);
+    const payee = record(listed?.["payee"]);
+    const of = resource ?? payee;
+    const calls = count(of?.["calls_30d"]);
+    const payers = resource === null ? null : count(resource["payers_30d"]);
+    const resources = payee === null || resource !== null ? null : count(payee["resources"]);
+    if (source === null || readAt === null || calls === null || (resource !== null ? payers === null : resources === null)) {
+        return unreadOf(observed["listed_unread"]);
+    }
+    return {source, readAt, calls30d: calls, payers30d: payers, resources, updatedAt: text(of?.["updated_at"])};
 }
 
 function chainOf(observed: Record<string, unknown>): X402ChainView | {unread: string} {
@@ -90,9 +101,16 @@ export function x402ObservedPending(view: X402ObservedView | null): boolean {
     return [view.listed, view.chain].some((part) => "unread" in part && part.unread === OBSERVED_BEING_READ);
 }
 
-/** One endpoint's read, from this site. Throws on a failed read. */
-export async function fetchX402Observed(canonical: string, fetcher: typeof fetch = fetch): Promise<X402ObservedView | null> {
-    const response = await fetcher(`${X402_OBSERVED_PATH}?u=${encodeURIComponent(canonical)}`, {headers: {accept: "application/json"}});
+/** What the page asks about: an endpoint by its canonical URL, or a payee by its address. */
+export type X402ObservedSubject = {kind: "endpoint"; canonical: string} | {kind: "payee"; address: string};
+
+/** One endpoint's or one payee's read, from this site. Throws on a failed read. */
+export async function fetchX402Observed(subject: X402ObservedSubject, fetcher: typeof fetch = fetch): Promise<X402ObservedView | null> {
+    const path =
+        subject.kind === "endpoint"
+            ? `${X402_OBSERVED_PATH}?u=${encodeURIComponent(subject.canonical)}`
+            : `${X402_PAYEE_OBSERVED_PATH}?address=${encodeURIComponent(subject.address)}`;
+    const response = await fetcher(path, {headers: {accept: "application/json"}});
     if (!response.ok) throw new Error(`the endpoint read answered ${response.status}`);
     // Widening only: the body is narrowed field by field by x402ObservedView.
     return x402ObservedView((await response.json()) as unknown);

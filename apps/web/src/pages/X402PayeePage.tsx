@@ -3,7 +3,7 @@ import {Link} from "react-router-dom";
 import {Hint} from "../components/brand/Hint";
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
-import {CountsCard, FeedUnread, FundingCard, NoRecord, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
+import {CountsCard, FeedUnread, FundingCard, NoRecord, Observed, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {linkClass} from "../lib/control-class";
 import {
@@ -83,6 +83,7 @@ function Body({payee}: {payee: string}) {
                     hint="Lines about a paid call to this address, where the endpoint’s own 402 named it as the payee. Failed counts the endpoints’ failures; a failure on the buyer’s side is apart, and so is a refused attempt, which no payment backs."
                 />
                 <PayeeCheckCard check={view.payeeCheck} />
+                <Observed subject={{kind: "payee", address: payee}} />
                 <FundingCard funding={view.funding} />
                 <SourceCard generatedAt={view.generatedAt} verifiedBy={view.verifiedBy} />
             </aside>
