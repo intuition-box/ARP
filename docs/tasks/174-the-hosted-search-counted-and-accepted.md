@@ -1,6 +1,6 @@
 # Task 174 — the hosted search is counted right, and accepts the names callers guess
 
-**Status:** in progress on `task/174-pulse-fixes`. Maxime's go, 2026-12-22.
+**Status:** complete 2026-12-22 on `task/174-pulse-fixes` (`2b5f4742`, `2bb3ca6f`); `task-verifier` PASS, post-mortem `.claude/learning/163-the-hosted-search-counted.md`. Maxime's go, 2026-12-22.
 **Evidence ladder:** skill column, observed tier. `GET /stats` is ARP's own observed record of its funnel, and until now it
 said that no hosted search had ever returned a skill. The fix lets that record be read. It does not move ARP up the ladder:
 it repairs the instrument, and it removes a refusal that kept searches from running at all.

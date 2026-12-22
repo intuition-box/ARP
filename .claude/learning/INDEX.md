@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-22 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-166 entries, one per completed task. Written by `task-verifier` on a pass.
+167 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -172,3 +172,4 @@
 | [160](160-a-sellers-own-wallets.md) | `docs/tasks/171-a-sellers-own-wallets.md` | PASS | a seller's own wallets, read against an endpoint's payers |
 | [161](161-coverage-by-activity.md) | `docs/tasks/172-coverage-by-activity.md` | PASS | coverage by activity: the paid calls and the money below the wallet floor |
 | [162](162-one-endpoint-read.md) | `docs/tasks/173-one-endpoint-read.md` | PASS | one endpoint's part of the x402 feed, for a check before a payment |
+| [163](163-the-hosted-search-counted.md) | `docs/tasks/174-the-hosted-search-counted-and-accepted.md` | PASS (second pass; the first failed on two code comments that overclaimed) | the hosted search is counted right, and accepts the names callers guess |

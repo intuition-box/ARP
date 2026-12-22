@@ -1,5 +1,6 @@
 # Project state
 
+**Updated** 2026-12-22 (task 174, the hosted search counted right). Before that
 **Updated** 2026-12-09 (task 165, Lumière PayCheck named in the notice and a docs section). Before that
 **Updated** 2026-12-05 (task 158, refused x402 attempts in the feed: ADR `0210`). Before that
 **Updated** 2026-12-05 (task 156, the x402 feed by payee: ADR `0208`). Before that
@@ -63,6 +64,7 @@ The user's decisions, 2026-11-03:
 
    | task | branch | where it stands | what is left |
    | ---- | ------ | --------------- | ------------ |
+   | 174 | `task/174-pulse-fixes` (2026-12-22) | verified, `learning/163`. The hosted search's `/stats` counted every search that found skills as `none` (`pulseOutcome` read a `results` field the answer never had); it reads `skills` now, and a -32602 refusal is `pulse.invalid`, apart from `failed`. `arp_pulse` reads its phrases from `queries`, `query`, `need`, `q`, `search`, `keywords`, `text`, `prompt` (`phrasesOf`). `funnel.ts` prints `invalid` and a `split_note`; the 30 kept days are not rewritten | the hosted MCP endpoint redeploys from `main`; rerun `funnel.ts` after a few days |
    | 173 | `task-173-endpoint-read` (2026-12-22) | verified, `learning/162`, ADR `0221`. `GET /x402/endpoint?u=` on the sponsor: one endpoint's part of the x402 feed (`arp.x402-endpoint/1`: its `by_endpoint` entry, the `by_payee` entries it paid, `too_few_wallets`), same store and instant as the feed, any origin, never cached, the URL not stored. For a check before a payment; the hook still reads the whole feed | on `main`, live; the doc's `curl` run 2026-12-22 |
    | 172 | `task-172-coverage-activity` (2026-12-22) | verified, `learning/161`, no ADR. The feed `coverage` also counts the paid calls (`records`, `records_too_few_wallets`) and the money (`volume[]`, per network and asset, never summed) at endpoints below the 3-wallet floor, after Phoenix's dev.to comment 3om35 (67.8% of his sellers, 0.43% of calls). Schema 7, display only, no web display | on `dev` |
    | 171 | `task-169-x402-followups` (2026-12-18) | verified, `learning/160`, ADR `0220`. Follow-up 2 of 167: each `by_endpoint` summary carries `declared`, the endpoint's counted payers and volume on the wallet list its seller publishes as its own, from ARP's dated copy `data/catalogue/x402-declared-wallets.json` (APIbase, 20 wallets, read 2026-12-18), or `null` where no list is known. Schema 7, display only; the sponsor reads the copy at start. Card on `/x402?u=`. `scripts/measure/declared-wallets.ts`: 4 of APIbase's 20 never sent USDC, 2 have no activity, 18 were active before their listed date | no APIbase endpoint in the feed yet, so every `declared` is `null`; a refreshed copy needs a sponsor redeploy |
