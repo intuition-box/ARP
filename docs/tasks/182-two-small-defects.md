@@ -1,6 +1,8 @@
 # Task 182 — two small known defects closed
 
-**Status:** in progress on `task/182-two-small-defects`. Maxime's « oui merge sur main et continue » after task 181; the
+**Status:** complete 2026-12-22 on `task/182-two-small-defects` (`f74042c1`, `9de46dc5`); `task-verifier` FAIL on the
+first round (an evidence-ladder sentence with no column), fixed, PASS on the second; post-mortem
+`.claude/learning/171-two-small-defects.md`. Maxime's « oui merge sur main et continue » after task 181; the
 two rows of `.claude/STATE.md`'s known defects that needed only a small change.
 **Evidence ladder:** agent column, declared tier. The ABI that reads the ERC-8004 identity registry, the declared
 tier's source for an agent, no longer names a function that reverts on the canonical registry, and `tsc -b` now covers

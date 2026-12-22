@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-22 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-174 entries, one per completed task. Written by `task-verifier` on a pass.
+175 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -180,3 +180,4 @@
 | [168](168-the-x402-pages-redrawn.md) | `docs/tasks/179-the-x402-pages-redrawn.md` | PASS (second round) | The x402 pages, redrawn |
 | [169](169-the-list-against-the-chain.md) | `docs/tasks/180-the-list-against-the-chain.md` | PASS (second round) | The x402 list against the chain |
 | [170](170-why-a-search-failed.md) | `docs/tasks/181-why-a-search-failed.md` | PASS | Why a hosted search failed |
+| [171](171-two-small-defects.md) | `docs/tasks/182-two-small-defects.md` | PASS (round 2) | two small known defects closed |
