@@ -23,6 +23,7 @@ import {
     type X402RefusedEntry,
     X402_NETWORK_NAMES,
 } from "../../services/x402-endpoint";
+import type {X402ObservedView} from "../../services/x402-observed";
 
 /**
  * The pieces the two x402 views share (task 154, task 156): one endpoint's records (`/x402?u=`) and one payee's
@@ -551,5 +552,115 @@ export function DeclaredCard({declared}: {declared: X402DeclaredState}) {
                 · read {formatDay(declared.readAt)}
             </p>
         </section>
+    );
+}
+
+/** What the page holds of the public record: the service's answer, still on its way, or not had. */
+export type X402ObservedState = {kind: "read"; view: X402ObservedView} | {kind: "reading"} | {kind: "unread"};
+
+const observedFigures = "mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 font-mono text-[length:var(--text-body-sm)] tabular-nums";
+const observedHead = `mt-4 border-t border-[color:var(--color-rule)] pt-3 ${label}`;
+
+/**
+ * What the public record says about the endpoint before any line (task 177, ADR `0222`, ADR `0223`): Coinbase's x402
+ * list, with its own figures, and the USDC transfers to the endpoint's payee on the chain they settle on. The two are
+ * kept apart and neither is a verdict. The page leaves it out when the service's answer carries no `observed`.
+ */
+export function ObservedCard({state}: {state: X402ObservedState}) {
+    return (
+        <section aria-label="On the public record" className={cardClass}>
+            <div className="flex items-center justify-between gap-2">
+                <h2 className={label}>On the public record</h2>
+                <Hint label="What the public record is" align="right">
+                    What others publish about this endpoint, before any line: Coinbase&rsquo;s x402 list, with its own figures,
+                    and the USDC transfers to its payee on the chain. A transfer to the payee is not proof of a call to this
+                    endpoint: a payee can serve several. Neither says the endpoint works.
+                </Hint>
+            </div>
+            {state.kind === "read" ? (
+                <>
+                    <ListedPart listed={state.view.listed} />
+                    <ChainPart chain={state.view.chain} />
+                </>
+            ) : (
+                <p className={`mt-3 font-mono text-[length:var(--text-body-sm)] ${steel}`}>
+                    {state.kind === "reading" ? "being read" : "not read · the service did not answer"}
+                </p>
+            )}
+        </section>
+    );
+}
+
+/** The list's name, from the address ARP read it at: Coinbase's for the one list read today, else its host. */
+function listName(source: string): string {
+    let host: string;
+    try {
+        host = new URL(source).host;
+    } catch {
+        return "The x402 list";
+    }
+    return host === "api.cdp.coinbase.com" ? "Coinbase’s x402 list" : host;
+}
+
+function ListedPart({listed}: {listed: X402ObservedView["listed"]}) {
+    return (
+        <>
+            <h3 className={observedHead}>{"unread" in listed ? "The x402 list" : listName(listed.source)} · 30 days</h3>
+            {"unread" in listed ? (
+                <p className={`mt-2 font-mono text-[length:var(--text-body-sm)] break-words ${steel}`}>not read · {listed.unread}</p>
+            ) : (
+                <>
+                    <dl className={observedFigures}>
+                        <FundingRow name="calls" value={String(listed.calls30d)} definition="Calls over 30 days, as the list counts them. How it counts is not stated on the list." />
+                        <FundingRow name="paying wallets" value={String(listed.payers30d)} definition="Distinct payers over 30 days, as the list counts them." />
+                    </dl>
+                    <p className={`mt-2 font-mono text-[length:var(--text-label)] uppercase tracking-[0.08em] ${steel}`}>
+                        {listed.updatedAt === null ? "" : `updated ${formatDay(listed.updatedAt.slice(0, 10))} · `}read {formatDay(listed.readAt.slice(0, 10))}
+                    </p>
+                </>
+            )}
+        </>
+    );
+}
+
+function ChainPart({chain}: {chain: X402ObservedView["chain"]}) {
+    if ("unread" in chain) {
+        return (
+            <>
+                <h3 className={observedHead}>On chain</h3>
+                <p className={`mt-2 font-mono text-[length:var(--text-body-sm)] break-words ${steel}`}>not read · {chain.unread}</p>
+            </>
+        );
+    }
+    const href = x402AddressHref(chain.network, chain.payTo);
+    const short = truncateMiddle(chain.payTo, 6, 4);
+    return (
+        <>
+            <h3 className={observedHead}>
+                On {X402_NETWORK_NAMES[chain.network] ?? chain.network} · {chain.windowDays} days
+            </h3>
+            <dl className={observedFigures}>
+                <FundingRow name="payments" value={String(chain.transfers)} definition="Transfers of the asset to the payee over the window, whoever they paid for." />
+                <FundingRow name="paying wallets" value={String(chain.distinctPayers)} definition="Distinct addresses that sent those transfers." />
+                <FundingRow name="came back" value={String(chain.payersMoreThanOnce)} definition="Paying wallets that sent more than one transfer." />
+                <FundingRow
+                    name="largest payer"
+                    value={chain.largestPayerShare === null ? "none paid" : percent(chain.largestPayerShare)}
+                    definition="The share of the transfers sent by the wallet that sent the most."
+                />
+                <FundingRow name="volume" value={x402Amount(chain.volume, chain.asset)} definition="The sum of those transfers." />
+            </dl>
+            <p className={`mt-2 font-mono text-[length:var(--text-label)] uppercase tracking-[0.08em] ${steel}`}>
+                to{" "}
+                {href === null ? (
+                    short
+                ) : (
+                    <a href={href} target="_blank" rel="noreferrer" className={linkClass} aria-label={`The payee ${chain.payTo} on the block explorer`}>
+                        {`${short} ↗`}
+                    </a>
+                )}{" "}
+                · read {formatDay(chain.readAt.slice(0, 10))}
+            </p>
+        </>
     );
 }

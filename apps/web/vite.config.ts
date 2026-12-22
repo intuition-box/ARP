@@ -114,6 +114,8 @@ export default defineConfig(({command, mode}) => {
         // The same path is proxied by `nginx.conf` in production (task 82).
         server: {
             proxy: {
+                // One x402 endpoint's read, as nginx.conf forwards it in production (task 177).
+                '/x402/endpoint': {target: 'https://sponsor.arp.intuition.box', changeOrigin: true},
                 '/skills-index/api/search': {
                     target: 'https://skills.sh',
                     changeOrigin: true,

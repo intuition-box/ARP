@@ -265,3 +265,56 @@ describe("x402-endpoint service", () => {
         expect(odd.counts?.records).toBe(0);
     });
 });
+
+describe("X402EndpointPage, the public record (task 177)", () => {
+    const PAYEE = "0x7284D41b5b852F2bd4c99bDf95043D84452d299C";
+    const LISTED = {source: "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources", read_at: "2026-12-22T15:00:00.000Z", resource: {calls_30d: 1200, payers_30d: 40, updated_at: "2026-12-21T08:00:00.000Z", payees: []}};
+    const CHAIN = {network: "eip155:8453", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", pay_to: PAYEE, window_days: 7, from_block: "1", to_block: "2", transfers: 27184, distinct_payers: 249, payers_more_than_once: 120, largest_payer_share: 0.25, volume: "27184000", read_at: "2026-12-22T15:05:00.000Z"};
+    function route(observed: unknown, status = 200) {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (input: RequestInfo | URL) =>
+                String(input).startsWith("/x402/endpoint")
+                    ? new Response(JSON.stringify(observed === undefined ? {summary: null} : {summary: null, observed}), {status})
+                    : new Response(JSON.stringify(FEED)),
+            ),
+        );
+    }
+
+    it("shows the list's figures and the chain's apart, each named, with its day", async () => {
+        route({note: "n", listed: LISTED, chain: CHAIN});
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        const card = await screen.findByRole("region", {name: "On the public record"});
+        await within(card).findByText("1200");
+        expect(card.textContent).toContain("Coinbase’s x402 list · 30 days");
+        expect(card.textContent).toContain("paying wallets?40");
+        expect(card.textContent).toContain("updated 21 Dec 2026 · read 22 Dec 2026");
+        expect(card.textContent).toContain("On Base · 7 days");
+        expect(card.textContent).toContain("payments?27184");
+        expect(card.textContent).toContain("came back?120");
+        expect(card.textContent).toContain("largest payer?25 %");
+        expect(card.textContent).toContain("volume?27.184 USDC");
+        expect(within(card).getByRole("link", {name: `The payee ${PAYEE} on the block explorer`}).getAttribute("href")).toBe(`https://basescan.org/address/${PAYEE}`);
+    });
+
+    it("says why a part is not read", async () => {
+        route({note: "n", listed: null, listed_unread: "not on the list", chain: null, chain_unread: "no payee"});
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        const card = await screen.findByRole("region", {name: "On the public record"});
+        await within(card).findByText(/not on the list/);
+        expect(card.textContent).toContain("The x402 list · 30 days");
+        expect(card.textContent).toContain("not read · no payee");
+    });
+
+    it("says the service did not answer, and shows nothing for a service with no public record", async () => {
+        route({}, 503);
+        const first = at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        const card = await screen.findByRole("region", {name: "On the public record"});
+        await within(card).findByText("not read · the service did not answer", {}, {timeout: 3000});
+        first.unmount();
+        route(undefined);
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        await screen.findByRole("region", {name: "Latest records"});
+        await vi.waitFor(() => expect(screen.queryByRole("region", {name: "On the public record"})).toBeNull());
+    });
+});

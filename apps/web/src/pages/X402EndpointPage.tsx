@@ -2,8 +2,9 @@ import {useSearchParams} from "react-router-dom";
 
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
-import {CountsCard, DeclaredCard, FeedUnread, FundingCard, NoRecord, OffersCard, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
+import {CountsCard, DeclaredCard, FeedUnread, FundingCard, NoRecord, ObservedCard, OffersCard, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
+import {useX402Observed} from "../hooks/use-x402-observed";
 import {x402CanonicalOf, x402EndpointView, x402PayeesOf, type X402EndpointView} from "../services/x402-endpoint";
 
 import {X402PayeePage} from "./X402PayeePage";
@@ -75,10 +76,20 @@ function Body({canonical}: {canonical: string}) {
                 />
                 <PayeeCheckCard check={view.payeeCheck} />
                 <OffersCard offers={view.offers} payees={x402PayeesOf(query.data)} />
+                <Observed canonical={canonical} />
                 <FundingCard funding={view.funding} />
                 <DeclaredCard declared={view.declared} />
                 <SourceCard generatedAt={view.generatedAt} verifiedBy={view.verifiedBy} />
             </aside>
         </div>
     );
+}
+
+/** The public record's card: absent when the service's answer carries none (before task 176). */
+function Observed({canonical}: {canonical: string}) {
+    const query = useX402Observed(canonical);
+    if (query.isPending) return <ObservedCard state={{kind: "reading"}} />;
+    if (query.isError) return <ObservedCard state={{kind: "unread"}} />;
+    if (query.data === null) return null;
+    return <ObservedCard state={{kind: "read", view: query.data}} />;
 }
