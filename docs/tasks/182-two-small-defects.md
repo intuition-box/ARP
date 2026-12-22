@@ -2,8 +2,9 @@
 
 **Status:** in progress on `task/182-two-small-defects`. Maxime's « oui merge sur main et continue » after task 181; the
 two rows of `.claude/STATE.md`'s known defects that needed only a small change.
-**Evidence ladder:** none of the three columns directly; it is hygiene under them. It keeps the gates honest about
-what they cover (`claims.md` check 4) and removes an ABI entry nothing calls. It moves ARP up no tier.
+**Evidence ladder:** agent column, declared tier. The ABI that reads the ERC-8004 identity registry, the declared
+tier's source for an agent, no longer names a function that reverts on the canonical registry, and `tsc -b` now covers
+`vitest.config.ts` (`claims.md` check 4). It moves ARP up no tier: nothing new is read or written.
 **Rules:** `code.md`, `ui.md` (gates), `claims.md`, `workflow.md`. Gates: `apps/web` `tsc -b`, lint, test,
 `check:tokens`.
 **Required skills:** `arp-contributing`.
