@@ -12,6 +12,10 @@ import {renderWithProviders} from "../../../test/render";
 const connect = vi.fn();
 let connectError: Error | null = null;
 
+// Opening the panel preloads the start page (`OnboardingPanel.tsx`). Its real module graph could finish loading after
+// a test's environment was torn down, which failed CI on 2026-12-22 with no test failing; a stub loads at once.
+vi.mock("../../../pages/StartPage", () => ({StartPage: () => null}));
+
 vi.mock("wagmi", async (importOriginal) => ({
     ...(await importOriginal<typeof import("wagmi")>()),
     useConnect: () => ({
