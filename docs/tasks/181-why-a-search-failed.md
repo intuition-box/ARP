@@ -1,6 +1,7 @@
 # Task 181 — why a hosted search failed
 
-**Status:** in progress on `task/181-why-a-search-failed`. Maxime's « oui merge sur main et continue » after task 180.
+**Status:** complete 2026-12-22 on `task/181-why-a-search-failed` (`b52131c4`); `task-verifier` PASS on the first round;
+post-mortem `.claude/learning/170-why-a-search-failed.md`. Maxime's « oui merge sur main et continue » after task 180.
 The hosted server's `/stats` showed 3 of 7 `arp_pulse` calls as `pulse.failed` on 2026-12-22, and four live searches
 the same day all returned skills, so the failure could not be reproduced.
 **Evidence ladder:** skill column, observed tier. It counts why a search failed, without reading any argument or text,

@@ -105,3 +105,10 @@ writes is counts per day under names of its own. It still logs no request, no bo
 - Related doc: `docs/02_ARCHITECTURE.md` (the storage principle), `apps/web/DEPLOY.md`
 - Related ADR: `.claude/choices/0155-words-to-the-tree-stay-local.md`, `.claude/choices/0161-a-hosted-read-only-mcp-endpoint.md`, `.claude/choices/0196-a-hosted-content-server-that-signs-receipts.md`
 - Post-mortem: `.claude/learning/137-the-funnel-is-counted.md`
+
+## Amendment, 2026-12-22 (task 181)
+
+The MCP endpoint's row above is out of date: since task 174 it also counts `pulse.invalid`, and since task 181
+`pulse.failed.unavailable`, `pulse.failed.error` and `pulse.failed.unreadable`, with `pulse.failed` their total. The
+list that is counted is `MCP_COUNT_NAMES` in `apps/mcp/src/stats.ts`; read it there. Each name is classified from the
+response's JSON shape and never from the query.
