@@ -1,6 +1,6 @@
 # Task 173 — one endpoint's part of the x402 feed, for a check before a payment
 
-**Status:** in progress on `task-173-endpoint-read`, Maxime's go, 2026-12-22. ADR `0221`.
+**Status:** complete 2026-12-22 on `task-173-endpoint-read` (`eca3cd83`); `task-verifier` PASS, post-mortem `.claude/learning/162-one-endpoint-read.md`. Maxime's go, 2026-12-22. ADR `0221`.
 **Evidence ladder:** hire column (paid x402 calls), corroborated tier. It makes the corroborated tier readable by a
 third-party check at the moment before a payment, one endpoint at a time. It does not add a fact and does not move ARP up
 the ladder. It widens who can read the tier.
