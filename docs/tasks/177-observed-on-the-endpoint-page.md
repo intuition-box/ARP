@@ -17,7 +17,9 @@ Task 176 put `observed` on `GET /x402/endpoint` at the sponsoring service. Nothi
 
 - `apps/web/src/services/x402-observed.ts`: reads the `observed` part field by field (a part not of the shape is
   unread, never guessed), whether a part is still being read, and the fetch through this site.
-- `apps/web/src/hooks/use-x402-observed.ts`: asks again every 5 s while a part says `being read`, then stops.
+- `apps/web/src/hooks/use-x402-observed.ts`: asks again every 5 s while a part says `being read`, at most 24 answers
+  in all (about two minutes), then stops.
+- `docs/30_THE_POSITIONING.md`: a dated amendment, the figures are served (task 176) and shown (task 177).
 - `apps/web/src/components/x402/X402Parts.tsx`: `ObservedCard`, « On the public record », two parts kept apart:
   the x402 list over 30 days, named from the address ARP read it at (Coinbase's today), (calls, paying wallets, its update day and the day ARP read it) and the chain over
   the service's window (payments, paying wallets, came back, largest payer, volume, the payee linked to the explorer).
@@ -29,7 +31,7 @@ Task 176 put `observed` on `GET /x402/endpoint` at the sponsoring service. Nothi
   development.
 - `ui-reviewer` PASS, three minor findings, all fixed: a docstring that described the page's null branch, a list name
   hardcoded while its source was parsed, no dev proxy.
-- Tests: 7 in `src/services/__tests__/x402-observed.test.ts`, 3 in `src/pages/X402EndpointPage.test.tsx`.
+- Tests: 7 in `src/services/__tests__/x402-observed.test.ts`, 4 in `src/pages/X402EndpointPage.test.tsx`.
 
 ## Privacy
 

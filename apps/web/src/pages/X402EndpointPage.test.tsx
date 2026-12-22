@@ -303,7 +303,18 @@ describe("X402EndpointPage, the public record (task 177)", () => {
         const card = await screen.findByRole("region", {name: "On the public record"});
         await within(card).findByText(/not on the list/);
         expect(card.textContent).toContain("The x402 list · 30 days");
+        expect(card.textContent).not.toContain("Coinbase");
         expect(card.textContent).toContain("not read · no payee");
+    });
+
+    it("names a list read at another address by its host, and an unreadable address plainly", async () => {
+        route({note: "n", listed: {...LISTED, source: "https://list.example.org/x402"}, chain: CHAIN});
+        const first = at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        expect((await screen.findByText(/list\.example\.org · 30 days/)).tagName).toBe("H3");
+        first.unmount();
+        route({note: "n", listed: {...LISTED, source: "not an address"}, chain: CHAIN});
+        at(`?u=${encodeURIComponent(ENDPOINT)}`);
+        expect((await screen.findByText("The x402 list · 30 days")).tagName).toBe("H3");
     });
 
     it("says the service did not answer, and shows nothing for a service with no public record", async () => {
