@@ -32,8 +32,8 @@ itself to read one endpoint's figures.
 ## Not done, on purpose
 
 The hook keeps reading the whole feed: the URL about to be paid stays on the machine (task 157). No web page calls the
-route. The `curl` in the doc runs against the live service only once `main` is deployed. Running it then, and saying what
-it printed, is the first step after the merge.
+route. The `curl` in the doc runs against the live service only once `main` is deployed. Run on 2026-12-22 at 09:59 UTC
+after the merge; the doc says what it printed.
 
 ## Do not do in this task
 

@@ -303,6 +303,8 @@ For a check that runs before a payment: `GET https://sponsor.arp.intuition.box/x
 curl -s "https://sponsor.arp.intuition.box/x402/endpoint?u=$(jq -rn --arg u "$ENDPOINT" '$u|@uri')" | jq '{too_few_wallets, summary, offers: .summary.offers}'
 ```
 
+Run on 2026-12-22 at 09:59 UTC with the OneSource URL above as `ENDPOINT`, against the service serving schema 7 with one record: `too_few_wallets` `true`, `summary.records` 1, `worked` 1, one entry in `offers`, and `payees` naming `0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea`.
+
 Nothing more than the feed: the same records, counted the same way. The URL asked about is sent to ARP's sponsoring service, which does not store it, though the host in front of it may log the request. A check that must not reveal what it is about to pay reads the whole feed instead, as ARP's own hook does.
 
 ## When a line becomes a record
