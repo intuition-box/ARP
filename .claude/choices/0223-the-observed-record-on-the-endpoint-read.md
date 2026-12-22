@@ -27,8 +27,11 @@ transfers a month, and where to serve the result.
 ## Consequences
 
 - The first answer about an endpoint has no chain figure. A checker that needs one asks again.
-- The service fetches about 166 MB from Coinbase a day (53 pages, their size on disk on 2026-12-22) and keeps an index of some 52,000 entries
+- The service fetches about 174 MB from Coinbase a day (53 pages, 173,528,254 bytes on disk on 2026-12-22) and keeps an index of some 52,000 entries
   in memory.
-- A payee busier than 40 calls of 50,000 blocks, each split while the RPC refuses it, is not counted. The busiest payees
-  of the list are those.
+- A read stops at 40 log calls, about 800,000 transfers at PublicNode's 20,000 results an answer, and a payee past that
+  is not counted. The limit is latent: on 2026-12-22 the list's busiest payee was read over 7 days within it (about
+  27,000 transfers, in under 9 s, a live run not committed).
+- "Only payees the list names" bounds what the route can be made to read, not who chooses them: anyone can list a
+  resource on Coinbase's list with any `payTo`. The queue and the list's size are the bound.
 - The service depends on two outside sources. Either failing leaves its half `null` with why; neither stops the read.

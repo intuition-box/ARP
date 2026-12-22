@@ -120,7 +120,8 @@ export function summariseTransfers(transfers: readonly {from: Address; value: bi
         counts.set(one.from, (counts.get(one.from) ?? 0) + 1);
         volume += one.value;
     }
-    const largest = Math.max(0, ...counts.values());
+    let largest = 0;
+    for (const n of counts.values()) if (n > largest) largest = n;
     return {
         transfers: transfers.length,
         distinct_payers: counts.size,
