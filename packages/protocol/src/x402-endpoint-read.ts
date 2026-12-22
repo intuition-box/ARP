@@ -2,6 +2,7 @@ import {normaliseToolUrl} from "./declare/tool-thing.js";
 import {redactEndpointUrl} from "./endpoint-redaction.js";
 import {WALLETS_TO_MOVE} from "./pulse-score.js";
 import {movesTheOrder, type X402Feed, type X402PayeeSummary} from "./x402-feed.js";
+import type {X402Observed} from "./x402-observed.js";
 
 /**
  * One endpoint's part of ARP's x402 outcomes feed (task 173), for a check that runs before a payment and should not
@@ -29,6 +30,8 @@ export type X402EndpointRead = {
     payees: Record<string, X402PayeeSummary>;
     verified_by: string[] | null;
     note: string;
+    /** What the public record already says (task 176, ADR `0222`), where the service reads it. Absent otherwise. */
+    observed?: X402Observed;
 };
 
 /** The URL as the feed keys it, values removed and normalised, or `null` when it has no such form. */

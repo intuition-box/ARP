@@ -45,6 +45,13 @@ import {
   X402_DEFAULT_NETWORKS,
   X402_PAYEE_NETWORK,
   x402FundingFrom,
+  FUNDING_BLOCK_SECONDS,
+  FUNDING_LOGS_RPC,
+  FUNDING_LOGS_SPAN,
+  X402_LISTED_SOURCE,
+  readX402ChainObserved,
+  readX402Listed,
+  x402FundingReads,
   x402NetworksFrom,
   refusedPlacement,
   x402Policy,
@@ -80,6 +87,7 @@ import { LineReceiptStore } from './line-receipts.ts';
 import { LineRequestStore } from './line-requests.ts';
 import { recordsOfFeedFile, X402FeedStore } from './x402-feed-store.ts';
 import { X402FundingCache } from './x402-funding-cache.ts';
+import { X402ObservedCache } from './x402-observed-cache.ts';
 import { X402OffersCache } from './x402-offers-cache.ts';
 import { liveOffers, liveTerms, probeTerms } from './x402-terms-read.ts';
 import { listenFrom, type Listen } from './listen.ts';
@@ -176,6 +184,40 @@ const x402Funding =
     : new X402FundingCache(FUNDING_READ, () => x402Feed.records().filter((record) => record.network === X402_PAYEE_NETWORK), (line) =>
         process.stderr.write(`${redactUrls(line)}\n`),
       );
+// Task 176, ADR `0222`: what the public record says about an endpoint, for GET /x402/endpoint only, off the request path.
+// The list once a day; a payee's transfers on Base over 7 days, read when first asked about and kept 6 h.
+const OBSERVED_ASSET = X402_DEFAULT_NETWORKS.get(X402_PAYEE_NETWORK)?.assets?.[0];
+const OBSERVED_RPC = process.env[`ARP_X402_LOGS_RPC_${X402_PAYEE_NETWORK.split(':')[1]}`]?.trim() || FUNDING_LOGS_RPC[X402_PAYEE_NETWORK];
+const x402Observed =
+  process.env.ARP_X402_OBSERVED?.trim() === 'off' || OBSERVED_ASSET === undefined || OBSERVED_RPC === undefined
+    ? null
+    : new X402ObservedCache({
+        readList: () =>
+          readX402Listed(async (offset, limit) => {
+            const response = await fetch(`${X402_LISTED_SOURCE}?limit=${limit}&offset=${offset}`, { signal: AbortSignal.timeout(60_000) });
+            if (!response.ok) throw new Error(`the list answered ${response.status}`);
+            return response.json();
+          }),
+        readChain: (payee) =>
+          readX402ChainObserved({
+            reads: x402FundingReads(OBSERVED_RPC),
+            network: payee.network,
+            asset: payee.asset,
+            payTo: payee.pay_to,
+            days: 7,
+            blockSeconds: FUNDING_BLOCK_SECONDS[X402_PAYEE_NETWORK] ?? 2,
+            span: FUNDING_LOGS_SPAN,
+            maxCalls: 40,
+            now: Date.now,
+          }),
+        network: X402_PAYEE_NETWORK,
+        asset: OBSERVED_ASSET,
+        now: Date.now,
+        chainTtlMs: 6 * 60 * 60 * 1000,
+        maxQueue: 50,
+        log: (line) => process.stderr.write(`${redactUrls(line)}\n`),
+      });
+const OBSERVED_LIST_REFRESH_MS = 24 * 60 * 60 * 1000;
 /** A payer's later transfers (a refund) and newly read history change the figures: they are read again this often. */
 const FUNDING_REFRESH_MS = 6 * 60 * 60 * 1000;
 
@@ -464,6 +506,7 @@ const service = createSponsor({
       verifiedBy: [...new Set([account.address, getAddress(deployments.arp.sponsorV1)])],
       funding: x402Funding,
       offers: x402Offers,
+      observed: x402Observed,
       declared: declaredWalletLists(declaredWallets),
     },
   },
@@ -546,6 +589,11 @@ export async function main(): Promise<void> {
   if (x402Offers !== null) {
     void x402Offers.refresh();
     setInterval(() => void x402Offers.refresh(), FUNDING_REFRESH_MS).unref();
+  }
+  process.stderr.write(`  observed   ${x402Observed === null ? 'off (ARP_X402_OBSERVED=off)' : 'the x402 list daily, a payee on Base when first asked, kept 6 h (ADR 0222)'}\n`);
+  if (x402Observed !== null) {
+    void x402Observed.refreshList();
+    setInterval(() => void x402Observed.refreshList(), OBSERVED_LIST_REFRESH_MS).unref();
   }
   process.stderr.write(`  stats      ${STATS} (GET /stats, ADR 0204)\n`);
   process.stderr.write(`  x402 terms ${PROBE_URL === '' ? 'live read only (no ARP_PROBE_URL)' : `probe ${PROBE_URL}, then a live read`}\n`);

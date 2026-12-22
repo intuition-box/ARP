@@ -307,6 +307,31 @@ Run on 2026-12-22 at 09:59 UTC with the OneSource URL above as `ENDPOINT`, again
 
 Nothing more than the feed: the same records, counted the same way. The URL asked about is sent to ARP's sponsoring service, which does not store it, though the host in front of it may log the request. A check that must not reveal what it is about to pay reads the whole feed instead, as ARP's own hook does.
 
+### What the public record already says
+
+Since task 176 (ADR `0222`) the same answer carries `observed`: what is on the record about the endpoint before anyone writes a line, from two sources kept apart and never summed, and never in the feed itself.
+
+```json
+"observed": {
+  "note": "…",
+  "listed": {
+    "source": "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources",
+    "read_at": "…",
+    "resource": {"calls_30d": 900, "payers_30d": 9, "updated_at": "…", "payees": [{"network": "eip155:8453", "asset": "0x8335…2913", "pay_to": "0x…"}]}
+  },
+  "chain": {
+    "network": "eip155:8453", "asset": "0x8335…2913", "pay_to": "0x…", "window_days": 7,
+    "from_block": "…", "to_block": "…", "transfers": 3, "distinct_payers": 2, "payers_more_than_once": 1,
+    "largest_payer_share": 0.667, "volume": "60000", "read_at": "…"
+  }
+}
+```
+
+- `listed` is Coinbase's x402 discovery list, read once a day, quoted as it states it. Those are Coinbase's figures, not ARP's, and the list does not say how it counts them. On 2026-12-22 they were 3.8 to 35 times the USDC transfers seen on Base for the ten most called payees (`scripts/measure/x402-observed.ts`). `null` with `listed_unread` when the list is not read yet, could not be read, or does not hold the endpoint.
+- `chain` is the USDC transfers on Base to the endpoint's payee over 7 days: the payee the list names, or else the one the endpoint's own `402` names in `summary.offers`. A transfer to a payee is not proof of a call to this endpoint: a payee can serve several endpoints, or take other USDC. It is read the first time the endpoint is asked about, off the request, and kept 6 hours, so the first answer says `chain_unread` `being read`. `null` with `chain_unread` when there is no payee on Base, when a payee takes more transfers than one read covers, or when the chain did not answer.
+
+Neither is a verdict, and no order reads either.
+
 ## When a line becomes a record
 
 All of these, checked by the sponsoring service before it writes the line, and again by the rebuild:

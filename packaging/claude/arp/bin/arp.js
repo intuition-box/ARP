@@ -27371,6 +27371,124 @@ var init_x402_endpoint_read = __esm(() => {
   init_x402_feed2();
 });
 
+// ../../packages/protocol/dist/x402-observed.js
+function x402ListedIndex(items) {
+  const index2 = {};
+  for (const raw of items) {
+    if (typeof raw !== "object" || raw === null)
+      continue;
+    const item = raw;
+    if (typeof item.resource !== "string")
+      continue;
+    const canonical = x402EndpointCanonical(item.resource);
+    if (canonical === null)
+      continue;
+    const quality = typeof item.quality === "object" && item.quality !== null ? item.quality : {};
+    const payees = [];
+    for (const accept of Array.isArray(item.accepts) ? item.accepts : []) {
+      if (typeof accept !== "object" || accept === null)
+        continue;
+      const { network, asset, payTo } = accept;
+      if (typeof network !== "string" || typeof asset !== "string" || typeof payTo !== "string")
+        continue;
+      try {
+        const payee = { network, asset: getAddress(asset), pay_to: getAddress(payTo) };
+        if (!payees.some((one) => one.network === payee.network && one.asset === payee.asset && one.pay_to === payee.pay_to))
+          payees.push(payee);
+      } catch {
+        continue;
+      }
+    }
+    const entry = index2[canonical];
+    const updated = typeof item.lastUpdated === "string" ? item.lastUpdated : null;
+    if (entry === undefined) {
+      index2[canonical] = { calls_30d: count(quality["l30DaysTotalCalls"]), payers_30d: count(quality["l30DaysUniquePayers"]), updated_at: updated, payees };
+      continue;
+    }
+    entry.calls_30d += count(quality["l30DaysTotalCalls"]);
+    entry.payers_30d += count(quality["l30DaysUniquePayers"]);
+    if (updated !== null && (entry.updated_at === null || updated > entry.updated_at))
+      entry.updated_at = updated;
+    for (const payee of payees) {
+      if (!entry.payees.some((one) => one.network === payee.network && one.asset === payee.asset && one.pay_to === payee.pay_to))
+        entry.payees.push(payee);
+    }
+  }
+  return index2;
+}
+async function readX402Listed(page, pageSize = 1000, maxPages = 200) {
+  const items = [];
+  for (let at = 0;at < maxPages; at += 1) {
+    const body = await page(at * pageSize, pageSize);
+    const got = Array.isArray(body?.items) ? body.items : [];
+    items.push(...got);
+    const total = typeof body?.pagination?.total === "number" ? body.pagination.total : 0;
+    if (got.length === 0 || (at + 1) * pageSize >= total)
+      break;
+  }
+  return x402ListedIndex(items);
+}
+function summariseTransfers(transfers) {
+  const counts = new Map;
+  let volume = 0n;
+  for (const one of transfers) {
+    counts.set(one.from, (counts.get(one.from) ?? 0) + 1);
+    volume += one.value;
+  }
+  const largest = Math.max(0, ...counts.values());
+  return {
+    transfers: transfers.length,
+    distinct_payers: counts.size,
+    payers_more_than_once: [...counts.values()].filter((n) => n > 1).length,
+    largest_payer_share: transfers.length === 0 ? null : Number((largest / transfers.length).toFixed(3)),
+    volume: volume.toString()
+  };
+}
+async function readX402ChainObserved(args) {
+  const head = await args.reads.getBlockNumber();
+  const back = BigInt(Math.round(args.days * 86400 / args.blockSeconds));
+  const from14 = head > back ? head - back : 0n;
+  let calls = 0;
+  const got = [];
+  const range = async (start, end) => {
+    calls += 1;
+    if (calls > args.maxCalls)
+      return false;
+    try {
+      const logs = await args.reads.getTransfers({ asset: args.asset, to: args.payTo, fromBlock: start, toBlock: end });
+      for (const log of logs)
+        got.push({ from: log.from, value: log.value });
+      return true;
+    } catch (error) {
+      if (end <= start || !TOO_MANY_RESULTS.test(String(error)))
+        throw error;
+      const middle = (start + end) / 2n;
+      return await range(start, middle) && await range(middle + 1n, end);
+    }
+  };
+  for (let start = from14;start <= head; start += args.span) {
+    const end = start + args.span - 1n > head ? head : start + args.span - 1n;
+    if (!await range(start, end))
+      return { unread: CHAIN_TOO_BUSY };
+  }
+  return {
+    network: args.network,
+    asset: args.asset,
+    pay_to: args.payTo,
+    window_days: args.days,
+    from_block: from14.toString(),
+    to_block: head.toString(),
+    ...summariseTransfers(got),
+    read_at: new Date(args.now()).toISOString()
+  };
+}
+var X402_LISTED_SOURCE = "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources", count = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0, TOO_MANY_RESULTS, CHAIN_TOO_BUSY = "more transfers than one read covers: the payee was not counted", X402_OBSERVED_NOTE = "What the public record says about this endpoint before anyone writes a line, from two sources kept apart: listed is a third party's list, quoted as it states it, and chain is the transfers to the endpoint's payee on the chain it settles on. A transfer to a payee is not proof of a call to this endpoint. Neither is a verdict, and no order reads either (ADR 0222).";
+var init_x402_observed = __esm(() => {
+  init__esm();
+  init_x402_endpoint_read();
+  TOO_MANY_RESULTS = /exceeds max results|more than \d+ results|query returned more than|block range|range is too (large|wide)|response size/i;
+});
+
 // ../../packages/protocol/dist/x402-funding.js
 function isRail(destinations) {
   return destinations >= RAIL_MIN_DESTINATIONS;
@@ -27790,7 +27908,7 @@ function buildSkillLinesFeed(input) {
     }
     if (lines.length === 0)
       continue;
-    const count = (values) => {
+    const count2 = (values) => {
       const out = {};
       for (const value of values)
         out[value] = (out[value] ?? 0) + 1;
@@ -27805,10 +27923,10 @@ function buildSkillLinesFeed(input) {
       atom_id: tool.atomId,
       wallets: writers.size,
       wallets_outside_arp: outside.size,
-      by_outcome: count(lines.flatMap((line) => line.outcome === null ? [] : [line.outcome])),
-      by_reason: count(lines.flatMap((line) => line.reasons)),
-      by_need: count(lines.flatMap((line) => line.needs)),
-      by_with: count(lines.flatMap((line) => line.with)),
+      by_outcome: count2(lines.flatMap((line) => line.outcome === null ? [] : [line.outcome])),
+      by_reason: count2(lines.flatMap((line) => line.reasons)),
+      by_need: count2(lines.flatMap((line) => line.needs)),
+      by_with: count2(lines.flatMap((line) => line.with)),
       lines
     });
   }
@@ -28401,13 +28519,13 @@ function decideTransition(state, history, options = {}) {
   };
 }
 function countLeading(verdicts, value) {
-  let count = 0;
+  let count2 = 0;
   for (const entry of verdicts) {
     if (entry !== value)
       break;
-    count += 1;
+    count2 += 1;
   }
-  return count;
+  return count2;
 }
 var DOWN_VERDICTS_TO_CONDEMN = 3;
 
@@ -31355,8 +31473,8 @@ async function readLineReceipts(line, config) {
     limit: config.limit ?? 5
   });
   const aggregate = readRecord(readRecord(data, "others") ?? {}, "aggregate");
-  const count = aggregate?.["count"];
-  const out = { receipts: [], unreadable: [], othersNotRead: typeof count === "number" ? count : 0 };
+  const count2 = aggregate?.["count"];
+  const out = { receipts: [], unreadable: [], othersNotRead: typeof count2 === "number" ? count2 : 0 };
   for (const row of rowsOf3(data)) {
     const subject = readRecord(row, "subject");
     const uri = subject === null ? null : readString(subject, "data");
@@ -31855,7 +31973,7 @@ function contentsLines(contents, perList = 6) {
     ...view.notRead.length === 0 ? [] : [`Not read: ${list(view.notRead.map((file) => `${file.path} (${file.why})`), false)}`]
   ];
 }
-var PAID_SERVICES, STATIC_HOSTS, STATIC_SHAPE, API_SHAPE, ASSET, plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+var PAID_SERVICES, STATIC_HOSTS, STATIC_SHAPE, API_SHAPE, ASSET, plural = (count2, one, many = `${one}s`) => `${count2} ${count2 === 1 ? one : many}`;
 var init_before_install = __esm(() => {
   PAID_SERVICES = [
     { name: "Anthropic", hosts: ["api.anthropic.com"], keyPrefixes: ["ANTHROPIC_"] },
@@ -32174,7 +32292,7 @@ ${read.source}: not read (ARP reads GitHub sources only)`;
   return lines.join(`
 `);
 }
-var MAX_SKILLS_READ = 3, ADD, RUNNERS, DLX, SKILLS, ENV_ASSIGNMENT, NAME, plural2 = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+var MAX_SKILLS_READ = 3, ADD, RUNNERS, DLX, SKILLS, ENV_ASSIGNMENT, NAME, plural2 = (count2, word) => `${count2} ${word}${count2 === 1 ? "" : "s"}`;
 var init_skill_install = __esm(() => {
   init_before_install();
   init_pulse();
@@ -32385,10 +32503,10 @@ function endpointFacts(file, url) {
 function summariseTrustIndex(rows, wanted) {
   const urls = {};
   const hosts = {};
-  let count = 0;
+  let count2 = 0;
   let malformed3 = 0;
   for (const row of rows) {
-    count += 1;
+    count2 += 1;
     if (typeof row.url !== "string" || typeof row.verdict !== "string" || !VERDICTS.has(row.verdict)) {
       malformed3 += 1;
       continue;
@@ -32429,9 +32547,9 @@ function summariseTrustIndex(rows, wanted) {
       };
     }
   }
-  return { urls, hosts, rows: count, malformed: malformed3 };
+  return { urls, hosts, rows: count2, malformed: malformed3 };
 }
-var TRUST_INDEX_CREDIT = "x402 Trust Index by x402 Doctor (fizzl.eu)", TRUST_INDEX_LICENCE = "CC BY 4.0", TRUST_INDEX_DATASET = "huggingface.co/datasets/x402Fizzl/x402-trust-index", TRUST_INDEX_LOOKUP = "https://x402-doctor.fizzl.eu/api/trust?url=", FAILURE_WORDS, RECENT_ISSUES = 5, keyOf = (label) => label.replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase(), plural3 = (count, one, many) => `${count} ${count === 1 ? one : many}`, VERDICTS;
+var TRUST_INDEX_CREDIT = "x402 Trust Index by x402 Doctor (fizzl.eu)", TRUST_INDEX_LICENCE = "CC BY 4.0", TRUST_INDEX_DATASET = "huggingface.co/datasets/x402Fizzl/x402-trust-index", TRUST_INDEX_LOOKUP = "https://x402-doctor.fizzl.eu/api/trust?url=", FAILURE_WORDS, RECENT_ISSUES = 5, keyOf = (label) => label.replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase(), plural3 = (count2, one, many) => `${count2} ${count2 === 1 ? one : many}`, VERDICTS;
 var init_outside_signals = __esm(() => {
   FAILURE_WORDS = ["error", "fail", "failed", "broken", "crash"];
   VERDICTS = new Set(["go", "caution", "no_go", "error"]);
@@ -34211,6 +34329,7 @@ __export(exports_dist, {
   x402OffersOf: () => x402OffersOf,
   x402NetworksFrom: () => x402NetworksFrom,
   x402NetworkOf: () => x402NetworkOf,
+  x402ListedIndex: () => x402ListedIndex,
   x402GrantKey: () => x402GrantKey,
   x402FundingReads: () => x402FundingReads,
   x402FundingFrom: () => x402FundingFrom,
@@ -34261,6 +34380,7 @@ __export(exports_dist, {
   termsForRefusedCall: () => termsForRefusedCall,
   termsForPaidCall: () => termsForPaidCall,
   summariseTrustIndex: () => summariseTrustIndex,
+  summariseTransfers: () => summariseTransfers,
   suggestedOutcome: () => suggestedOutcome,
   suggestNodes: () => suggestNodes,
   subjectTypeOf: () => subjectTypeOf,
@@ -34325,7 +34445,9 @@ __export(exports_dist, {
   receiptEvidenceLabel: () => receiptEvidenceLabel,
   readingDisagrees: () => readingDisagrees,
   readX402Offers: () => readX402Offers,
+  readX402Listed: () => readX402Listed,
   readX402Funding: () => readX402Funding,
+  readX402ChainObserved: () => readX402ChainObserved,
   readThingUrl: () => readThingUrl,
   readSkillInstall: () => readSkillInstall,
   readSkillFacts: () => readSkillFacts,
@@ -34583,6 +34705,8 @@ __export(exports_dist, {
   ZeroPositionError: () => ZeroPositionError,
   X402_PAYEE_NETWORK: () => X402_PAYEE_NETWORK,
   X402_PAID_OUTCOMES: () => X402_PAID_OUTCOMES,
+  X402_OBSERVED_NOTE: () => X402_OBSERVED_NOTE,
+  X402_LISTED_SOURCE: () => X402_LISTED_SOURCE,
   X402_FEED_SCHEMA: () => X402_FEED_SCHEMA,
   X402_FEED_NOTE: () => X402_FEED_NOTE,
   X402_FAILURE_REASONS: () => X402_FAILURE_REASONS,
@@ -34719,6 +34843,7 @@ __export(exports_dist, {
   CONTENT_RECEIPT_TYPES: () => CONTENT_RECEIPT_TYPES,
   CONTENT_RECEIPT_EVIDENCE_PREFIX: () => CONTENT_RECEIPT_EVIDENCE_PREFIX,
   CONTENTS_LIMITS: () => CONTENTS_LIMITS,
+  CHAIN_TOO_BUSY: () => CHAIN_TOO_BUSY,
   CATEGORY_REQUEST_TYPES: () => CATEGORY_REQUEST_TYPES,
   CATEGORY_REQUEST_MAX_REASON_LENGTH: () => CATEGORY_REQUEST_MAX_REASON_LENGTH,
   CATEGORY_REQUEST_MAX_LABEL_LENGTH: () => CATEGORY_REQUEST_MAX_LABEL_LENGTH,
@@ -34775,6 +34900,7 @@ var init_dist2 = __esm(() => {
   init_x402_local();
   init_x402_feed2();
   init_x402_endpoint_read();
+  init_x402_observed();
   init_x402_funding();
   init_skill_lines_feed();
   init_arp_usage();
@@ -52468,7 +52594,7 @@ function contentsLines2(contents, perList = 6) {
     ...view.notRead.length === 0 ? [] : [`Not read: ${list(view.notRead.map((file) => `${file.path} (${file.why})`), false)}`]
   ];
 }
-var PAID_SERVICES2, STATIC_HOSTS2, STATIC_SHAPE2, API_SHAPE2, ASSET2, plural5 = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+var PAID_SERVICES2, STATIC_HOSTS2, STATIC_SHAPE2, API_SHAPE2, ASSET2, plural5 = (count2, one, many = `${one}s`) => `${count2} ${count2 === 1 ? one : many}`;
 var init_before_install2 = __esm(() => {
   PAID_SERVICES2 = [
     { name: "Anthropic", hosts: ["api.anthropic.com"], keyPrefixes: ["ANTHROPIC_"] },
@@ -52653,7 +52779,7 @@ ${read2.source}: not read (ARP reads GitHub sources only)`;
   return lines.join(`
 `);
 }
-var MAX_SKILLS_READ2 = 3, ADD2, RUNNERS2, plural6 = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+var MAX_SKILLS_READ2 = 3, ADD2, RUNNERS2, plural6 = (count2, word) => `${count2} ${word}${count2 === 1 ? "" : "s"}`;
 var init_skill_install2 = __esm(() => {
   init_before_install2();
   init_pulse3();

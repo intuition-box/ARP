@@ -623,7 +623,10 @@ export function x402Endpoint(ctx: SponsorContext, url: URL): Response {
   if (canonical === null) {
     return publicRead(json({ error: 'u is the endpoint URL, http or https, with no credentials', rule: 'u' }, 400));
   }
-  return publicRead(json(x402EndpointRead(feed, canonical, X402_FEED_PATH)));
+  const read = x402EndpointRead(feed, canonical, X402_FEED_PATH);
+  const observed = ctx.options.lines?.feed?.observed;
+  if (observed === undefined || observed === null) return publicRead(json(read));
+  return publicRead(json({ ...read, observed: observed.observedFor(canonical, read.summary?.offers) }));
 }
 
 /** The feed as this service holds it now, or `null` when it keeps none. */

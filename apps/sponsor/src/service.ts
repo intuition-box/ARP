@@ -89,6 +89,7 @@ import type { LineReceiptStore } from './line-receipts.ts';
 import type { LineRequestStore } from './line-requests.ts';
 import type { X402FeedStore } from './x402-feed-store.ts';
 import type { X402FundingCache } from './x402-funding-cache.ts';
+import type { X402ObservedCache } from './x402-observed-cache.ts';
 import type { X402OffersCache } from './x402-offers-cache.ts';
 import { createContext, json, readBody, REGISTRY } from './routes/context.ts';
 import { deposit } from './routes/deposit.ts';
@@ -282,6 +283,11 @@ export type SponsorOptions = {
        * after each append. Absent, every endpoint's `offers` is `null`, not read.
        */
       offers?: X402OffersCache | null;
+      /**
+       * What the public record already says about an endpoint (task 176, ADR `0222`), read off the request path and
+       * served on `GET /x402/endpoint` only. Absent, that answer has no `observed`.
+       */
+      observed?: X402ObservedCache | null;
       /** Sellers' own wallet lists (task 171), read once at start from ARP's catalogue. Absent, `declared` is `null`. */
       declared?: readonly DeclaredWalletList[];
     } | null;
