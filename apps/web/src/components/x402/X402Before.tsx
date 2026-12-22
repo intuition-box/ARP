@@ -162,8 +162,8 @@ const payeeHint = (
 
 const throughHint = (
     <Hint label="What the calls through ARP count" align="left">
-        Paid calls an agent wrote a line about, its payment checked first; failed counts the endpoint&rsquo;s failures, a
-        failure on the buyer&rsquo;s side and a refused attempt, which no payment backs, apart.
+        Paid calls an agent wrote a line about after its payment was checked; failed counts only the endpoint&rsquo;s
+        failures, not the buyer&rsquo;s or a refused attempt.
     </Hint>
 );
 

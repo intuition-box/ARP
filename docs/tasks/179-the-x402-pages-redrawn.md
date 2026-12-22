@@ -2,7 +2,7 @@
 
 **Status:** in progress 2026-12-22 on `task/179-x402-pages-redesign`. `ui-reviewer` FAIL on the first round (a
 five-sentence `Hint`, a payee check attached to the wrong recipient, an inert wrap utility, an address in display type,
-the URL three times, two wordings for one empty state), all fixed. Maxime, 2026-12-22: « dans x402 endpoint faut
+the URL three times, two wordings for one empty state), all fixed; PASS on the second. Maxime, 2026-12-22: « dans x402 endpoint faut
 revoir tout le front pour que ce soit jolie ».
 **Evidence ladder:** hire column (paid x402 calls), observed and declared tiers. No figure changes; what a reader decides
 on before paying is now the first thing on the page. It moves ARP up in how readable the observed record is, and moves
