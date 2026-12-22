@@ -63,3 +63,25 @@ measurement has been read.
   known: the list does not say how it counts, a payee can take USDC that is not a call, and a resource that also
   accepts another network may have been paid there.
 - `docs/12` and `docs/30` carry a dated amendment pointing here. Nothing is removed from them.
+
+## Amendment, 2026-12-22 (task 180)
+
+The three candidate causes in Consequences were tested on the ten most called Base payees, one run at 18:57 UTC
+(`scripts/measure/x402-observed.ts`, `data/measurements/x402-observed-2026-12-22T1857.json`, blocks 72,582,102 to
+73,878,102):
+
+- **Batching is not it.** Every resource those ten payees are listed for accepts only the `exact` scheme, one transfer
+  per paid call. None accepts `batch-settlement` or `upto`.
+- **Another network is not it for nine of them.** Nine accept Base only; the tenth also accepts Solana.
+- **Other USDC would make the gap smaller, not larger**: it adds transfers on chain and none to the list.
+- **The transfers are the paid calls.** Two payees ask one price, 0.001 USDC, on every resource, and their mean transfer
+  is exactly 0.001 USDC; the list counts 5.7 and 7.6 calls per transfer for them.
+
+On that run the list counts 5.7 to 35.2 calls per transfer to the same payee, and 2.5 to 76.6 listed payers per wallet
+seen paying on chain (listed payers are summed over resources, so a wallet paying two resources counts twice there; even
+so, the payee with 2 resources shows 11.2). The list's « calls » and « payers » are therefore not settled payments on
+Base. What they count instead is not stated: Coinbase's documentation says only that the quality field « reports its
+call count and unique payer count over the last 30 days » (https://docs.cdp.coinbase.com/x402/bazaar, read
+2026-12-22), and no page read defines a call. ARP keeps quoting the list as it states it, beside the chain, and draws no
+cause from the gap.
+

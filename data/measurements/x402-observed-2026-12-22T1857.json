@@ -1,0 +1,327 @@
+{
+ "measured_at": "2026-12-22T18:57:57.226Z",
+ "script": "scripts/measure/x402-observed.ts",
+ "list": {
+  "source": "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources",
+  "figures_are": "Coinbase's quality figures as the list serves them, 30 days to the time each was updated; not re-derived",
+  "total_listed": 52483,
+  "read": 52481,
+  "called_in_30_days": 52452,
+  "calls_in_30_days": 6393592,
+  "distinct_hosts_called": 3801,
+  "by_calls": {
+   "1": {
+    "resources": 29512,
+    "calls": 29512
+   },
+   "1000+": {
+    "resources": 136,
+    "calls": 6132276
+   },
+   "100-999": {
+    "resources": 303,
+    "calls": 93677
+   },
+   "10-99": {
+    "resources": 2621,
+    "calls": 74677
+   },
+   "2-9": {
+    "resources": 19880,
+    "calls": 63450
+   }
+  },
+  "calls_equal_payers": 38243,
+  "with_3_payers_or_more": 6302,
+  "at_1000_calls_or_more": {
+   "resources": 136,
+   "calls": 6132276,
+   "over_100_calls_per_payer": 105
+  }
+ },
+ "on_chain": {
+  "network": "eip155:8453",
+  "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "rpc": "https://base-rpc.publicnode.com",
+  "blocks": {
+   "from": 72582102,
+   "to": 73878102
+  },
+  "days": 30,
+  "caveat": "a USDC transfer to a payee is not proof of a call to the listed resource: a payee can serve several resources or take other USDC",
+  "fields": "prices_asked and mean_transfer are in USDC base units (6 decimals); prices_asked counts resources by the amount they ask this payee; listed_payers is summed over resources, so a wallet paying two counts twice",
+  "payees": [
+   {
+    "payee": "0x7284D41b5b852F2bd4c99bDf95043D84452d299C",
+    "listed_calls": 3993926,
+    "listed_payers": 5560,
+    "listed_resources": 2,
+    "example_resource": "https://console.ax1.vc/api/dashboard/q-verdict/resource",
+    "transfers": 582857,
+    "distinct_payers": 496,
+    "payers_more_than_once": 481,
+    "largest_payer_share": 0.085,
+    "usdc_volume": "10745728101",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453"
+    ],
+    "prices_asked": {
+     "20000": 2
+    },
+    "mean_transfer": "18436",
+    "listed_calls_per_transfer": 6.9,
+    "listed_payers_per_chain_payer": 11.2
+   },
+   {
+    "payee": "0x589a2314a2E05F45e40C4823Da3Ba58D421dB3d8",
+    "listed_calls": 1062177,
+    "listed_payers": 2988,
+    "listed_resources": 18,
+    "example_resource": "https://www.api-xpay.com/x402/quote",
+    "transfers": 76272,
+    "distinct_payers": 39,
+    "payers_more_than_once": 27,
+    "largest_payer_share": 0.336,
+    "usdc_volume": "1740028884",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453"
+    ],
+    "prices_asked": {
+     "5000": 15,
+     "10000000": 3
+    },
+    "mean_transfer": "22813",
+    "listed_calls_per_transfer": 13.9,
+    "listed_payers_per_chain_payer": 76.6
+   },
+   {
+    "payee": "0x8b29DABD6fBb5A09DAcbC7978eaed66A8540721d",
+    "listed_calls": 215504,
+    "listed_payers": 823,
+    "listed_resources": 2,
+    "example_resource": "https://x402.clashofcoins.com/shop/x402/buy",
+    "transfers": 16595,
+    "distinct_payers": 328,
+    "payers_more_than_once": 291,
+    "largest_payer_share": 0.024,
+    "usdc_volume": "1083024491",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453"
+    ],
+    "prices_asked": {
+     "1000": 1,
+     "18000000": 1
+    },
+    "mean_transfer": "65262",
+    "listed_calls_per_transfer": 13,
+    "listed_payers_per_chain_payer": 2.5
+   },
+   {
+    "payee": "0x9fb365E4E9385E2a39FeBAd70368267e6f571d9A",
+    "listed_calls": 141689,
+    "listed_payers": 418,
+    "listed_resources": 135,
+    "example_resource": "https://win.oneshotagent.com/v1/tools/search",
+    "transfers": 17386,
+    "distinct_payers": 19,
+    "payers_more_than_once": 13,
+    "largest_payer_share": 0.969,
+    "usdc_volume": "296699877",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453"
+    ],
+    "prices_asked": {
+     "1000": 11,
+     "2000": 5,
+     "5000": 83,
+     "10000": 24,
+     "20000": 9,
+     "40000": 1,
+     "70000": 1,
+     "500000": 1
+    },
+    "mean_transfer": "17065",
+    "listed_calls_per_transfer": 8.1,
+    "listed_payers_per_chain_payer": 22
+   },
+   {
+    "payee": "0x7697D53c3B8aFa641794Ac4Cb56Ed375798a0502",
+    "listed_calls": 111805,
+    "listed_payers": 944,
+    "listed_resources": 6,
+    "example_resource": "https://api.mrscraper.com/v1/cdp/web-search",
+    "transfers": 19744,
+    "distinct_payers": 159,
+    "payers_more_than_once": 156,
+    "largest_payer_share": 0.008,
+    "usdc_volume": "19744000",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453"
+    ],
+    "prices_asked": {
+     "1000": 6
+    },
+    "mean_transfer": "1000",
+    "listed_calls_per_transfer": 5.7,
+    "listed_payers_per_chain_payer": 5.9
+   },
+   {
+    "payee": "0xF732ea490c5766071785a2310523f7fA2CEbB829",
+    "listed_calls": 105194,
+    "listed_payers": 523,
+    "listed_resources": 125,
+    "example_resource": "https://agent.pocket.network/v1/agentsearch-web-search-v1",
+    "transfers": 11660,
+    "distinct_payers": 74,
+    "payers_more_than_once": 57,
+    "largest_payer_share": 0.076,
+    "usdc_volume": "58980000",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453"
+    ],
+    "prices_asked": {
+     "5000": 121,
+     "25000": 4
+    },
+    "mean_transfer": "5058",
+    "listed_calls_per_transfer": 9,
+    "listed_payers_per_chain_payer": 7.1
+   },
+   {
+    "payee": "0x44adC7d3199486730d6346F2dC2424De97124700",
+    "listed_calls": 99823,
+    "listed_payers": 12,
+    "listed_resources": 7,
+    "example_resource": "https://stormstation247.com/api/weather",
+    "transfers": 2839,
+    "distinct_payers": 1,
+    "payers_more_than_once": 1,
+    "largest_payer_share": 1,
+    "usdc_volume": "4000000",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453"
+    ],
+    "prices_asked": {
+     "1000": 6,
+     "10000": 1
+    },
+    "mean_transfer": "1408",
+    "listed_calls_per_transfer": 35.2,
+    "listed_payers_per_chain_payer": 12
+   },
+   {
+    "payee": "0x29A57013BbF3fDBE2cCD6D3612FD45fd7ef27984",
+    "listed_calls": 75750,
+    "listed_payers": 513,
+    "listed_resources": 9,
+    "example_resource": "https://api.vapinetwork.ai/shim/lifi/token",
+    "transfers": 10030,
+    "distinct_payers": 141,
+    "payers_more_than_once": 114,
+    "largest_payer_share": 0.203,
+    "usdc_volume": "10030000",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453"
+    ],
+    "prices_asked": {
+     "1000": 9
+    },
+    "mean_transfer": "1000",
+    "listed_calls_per_transfer": 7.6,
+    "listed_payers_per_chain_payer": 3.6
+   },
+   {
+    "payee": "0xe9030014F5DAe217d0A152f02A043567b16c1aBf",
+    "listed_calls": 69221,
+    "listed_payers": 673,
+    "listed_resources": 97,
+    "example_resource": "https://blockrun.ai/api/v1/chat/completions",
+    "transfers": 7369,
+    "distinct_payers": 100,
+    "payers_more_than_once": 62,
+    "largest_payer_share": 0.337,
+    "usdc_volume": "74988358",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453"
+    ],
+    "prices_asked": {
+     "1019": 1,
+     "2000": 65,
+     "3000": 4,
+     "5000": 5,
+     "6000": 10,
+     "11000": 5,
+     "21000": 1,
+     "41000": 2,
+     "51000": 1,
+     "81000": 1,
+     "200000": 1,
+     "402000": 1
+    },
+    "mean_transfer": "10176",
+    "listed_calls_per_transfer": 9.4,
+    "listed_payers_per_chain_payer": 6.7
+   },
+   {
+    "payee": "0x325bdF6F7efAB24a2210c48c1b64cAb2eAe1d430",
+    "listed_calls": 41840,
+    "listed_payers": 299,
+    "listed_resources": 17,
+    "example_resource": "https://stableenrich.dev/api/fullenrich/people-search",
+    "transfers": 4417,
+    "distinct_payers": 49,
+    "payers_more_than_once": 30,
+    "largest_payer_share": 0.574,
+    "usdc_volume": "85615800",
+    "schemes": [
+     "exact"
+    ],
+    "networks": [
+     "eip155:8453",
+     "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+    ],
+    "prices_asked": {
+     "2000": 2,
+     "10000": 3,
+     "20000": 3,
+     "25200": 1,
+     "50000": 1,
+     "60000": 1,
+     "80000": 1,
+     "150000": 3,
+     "280000": 2
+    },
+    "mean_transfer": "19383",
+    "listed_calls_per_transfer": 9.5,
+    "listed_payers_per_chain_payer": 6.1
+   }
+  ]
+ }
+}

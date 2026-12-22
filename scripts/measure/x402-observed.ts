@@ -35,7 +35,7 @@ const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a
 /** Base produces a block every 2 seconds. */
 const BLOCK_SECONDS = 2;
 
-type Accept = { network?: string; asset?: string; payTo?: string };
+type Accept = { network?: string; asset?: string; payTo?: string; scheme?: string; amount?: string };
 type Resource = { resource?: string; accepts?: Accept[]; quality?: { l30DaysTotalCalls?: number; l30DaysUniquePayers?: number } };
 
 // 1. The list, every page.
@@ -89,7 +89,9 @@ const list = {
 };
 
 // 2. The top Base payees by those calls, read on chain.
-const payees = new Map<string, { calls: number; payers_listed: number; resources: string[] }>();
+// Task 180: what each payee's resources accept (schemes, networks) and the price they ask it, to test whether
+// batching, another network or another price explains the list's figures against the transfers.
+const payees = new Map<string, { calls: number; payers_listed: number; resources: string[]; schemes: Set<string>; networks: Set<string>; prices: Map<string, number> }>();
 for (const one of called) {
   const seen = new Set<string>();
   for (const accept of one.accepts ?? []) {
@@ -102,10 +104,15 @@ for (const one of called) {
     }
     if (seen.has(payee)) continue;
     seen.add(payee);
-    const entry = payees.get(payee) ?? { calls: 0, payers_listed: 0, resources: [] };
+    const entry = payees.get(payee) ?? { calls: 0, payers_listed: 0, resources: [], schemes: new Set<string>(), networks: new Set<string>(), prices: new Map<string, number>() };
     entry.calls += callsOf(one);
     entry.payers_listed += payersOf(one);
     entry.resources.push(one.resource ?? '');
+    for (const any of one.accepts ?? []) {
+      entry.schemes.add(any.scheme ?? 'none');
+      entry.networks.add(any.network ?? 'none');
+    }
+    if (accept.amount !== undefined) entry.prices.set(accept.amount, (entry.prices.get(accept.amount) ?? 0) + 1);
     payees.set(payee, entry);
   }
 }
@@ -155,6 +162,12 @@ for (const [payee, listed] of top) {
     payers_more_than_once: [...counts.values()].filter((n) => n > 1).length,
     largest_payer_share: transfers === 0 ? null : Number((largest / transfers).toFixed(3)),
     usdc_volume: volume.toString(),
+    schemes: [...listed.schemes].sort(),
+    networks: [...listed.networks].sort(),
+    prices_asked: Object.fromEntries([...listed.prices.entries()].sort((a, b) => b[1] - a[1])),
+    mean_transfer: transfers === 0 ? null : (volume / BigInt(transfers)).toString(),
+    listed_calls_per_transfer: transfers === 0 ? null : Number((listed.calls / transfers).toFixed(1)),
+    listed_payers_per_chain_payer: counts.size === 0 ? null : Number((listed.payers_listed / counts.size).toFixed(1)),
   });
 }
 
@@ -170,6 +183,7 @@ const result = {
     blocks: { from: Number(from), to: Number(head) },
     days: DAYS,
     caveat: 'a USDC transfer to a payee is not proof of a call to the listed resource: a payee can serve several resources or take other USDC',
+    fields: 'prices_asked and mean_transfer are in USDC base units (6 decimals); prices_asked counts resources by the amount they ask this payee; listed_payers is summed over resources, so a wallet paying two counts twice',
     payees: onChain,
   },
 };
