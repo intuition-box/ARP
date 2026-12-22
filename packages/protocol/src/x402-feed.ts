@@ -1140,7 +1140,7 @@ export const FUNDING_NOT_READ = "not read by this build";
  * `by_endpoint` counts (a payee a reading named; a buyer-side failure is not the endpoint's), per outcome, so a `worked`
  * and a `failed` do not add up, as in ADR `0143`.
  */
-function movesTheOrder(records: readonly X402FeedRecord[]): boolean {
+export function movesTheOrder(records: readonly X402FeedRecord[]): boolean {
     const wallets = {worked: new Set<string>(), failed: new Set<string>()};
     for (const record of records) {
         if (record.payee_check === "unchecked" || buyerSide(record)) continue;

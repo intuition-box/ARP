@@ -27336,6 +27336,41 @@ var init_x402_feed2 = __esm(() => {
   X402_FEED_NOTE = "Each record is one payer's word about one paid call, tied to a payment ARP read on its own chain when this file was built. " + "It proves the payment and who made it, not what the endpoint delivered. by_endpoint and by_payee count a record only when a reading of the endpoint's own 402 named its payee and price (payee_check); the others are counted as unchecked. A failure on the buyer's side (timed-out, proof-only) is counted in buyer_side, never in failed (ADR 0205). A refused attempt (payment-refused) is in refused_records and counted in refused, never in failed: it is the agent's word only, no payment backs it, and it proves nothing about the endpoint (ADR 0210). ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every record and leaves the counting to the reader. coverage counts the endpoints and payees below that floor, and the paid calls and money at those endpoints: too few wallets to move the order, which says nothing of trust. funding says where the payers' money came from, one hop back on the paying chain, for display only: no score reads it (ADR 0218). offers lists, under each endpoint, what a reading of its 402 names to be paid through, by network, asset and recipient, and what the counted records paid there; keyed is false where no record in this feed paid that recipient (ADR 0219). declared counts the payers on the wallet list the endpoint's seller publishes as its own, from ARP's dated copy, and is null where ARP knows no such list.";
 });
 
+// ../../packages/protocol/dist/x402-endpoint-read.js
+function x402EndpointCanonical(url) {
+  if (url.trim().length === 0)
+    return null;
+  try {
+    return normaliseToolUrl(redactEndpointUrl(url.trim()));
+  } catch {
+    return null;
+  }
+}
+function x402EndpointRead(feed, canonical, feedPath) {
+  const records = feed.records.filter((record) => record.endpoint_canonical === canonical);
+  const payees = Object.fromEntries(Object.entries(feed.by_payee).filter(([, summary]) => summary.endpoints.includes(canonical)));
+  return {
+    schema: X402_ENDPOINT_READ_SCHEMA,
+    generated_at: feed.generated_at,
+    feed: { path: feedPath, schema: feed.schema },
+    endpoint_canonical: canonical,
+    wallets_to_move: WALLETS_TO_MOVE,
+    too_few_wallets: !movesTheOrder(records),
+    summary: feed.by_endpoint[canonical] ?? null,
+    by_payee_network: feed.by_payee_network,
+    payees,
+    verified_by: feed.verified_by,
+    note: X402_ENDPOINT_READ_NOTE
+  };
+}
+var X402_ENDPOINT_READ_SCHEMA = "arp.x402-endpoint/1", X402_ENDPOINT_READ_NOTE = "One endpoint's summary from ARP's x402 outcomes feed, as the feed counts it. too_few_wallets says no outcome is said by enough distinct paying wallets to move an order, which says nothing of trust. summary is null when the feed holds no record of this endpoint.";
+var init_x402_endpoint_read = __esm(() => {
+  init_tool_thing();
+  init_endpoint_redaction();
+  init_pulse_score();
+  init_x402_feed2();
+});
+
 // ../../packages/protocol/dist/x402-funding.js
 function isRail(destinations) {
   return destinations >= RAIL_MIN_DESTINATIONS;
@@ -34181,7 +34216,9 @@ __export(exports_dist, {
   x402FundingFrom: () => x402FundingFrom,
   x402FeedRecordOf: () => x402FeedRecordOf,
   x402EndpointSummaries: () => x402EndpointSummaries,
+  x402EndpointRead: () => x402EndpointRead,
   x402EndpointOffers: () => x402EndpointOffers,
+  x402EndpointCanonical: () => x402EndpointCanonical,
   x402Coverage: () => x402Coverage,
   x402CallKey: () => x402CallKey,
   x402AnswersIn: () => x402AnswersIn,
@@ -34549,6 +34586,8 @@ __export(exports_dist, {
   X402_FEED_SCHEMA: () => X402_FEED_SCHEMA,
   X402_FEED_NOTE: () => X402_FEED_NOTE,
   X402_FAILURE_REASONS: () => X402_FAILURE_REASONS,
+  X402_ENDPOINT_READ_SCHEMA: () => X402_ENDPOINT_READ_SCHEMA,
+  X402_ENDPOINT_READ_NOTE: () => X402_ENDPOINT_READ_NOTE,
   X402_DEFAULT_NETWORKS: () => X402_DEFAULT_NETWORKS,
   X402_CALL_OUTCOMES: () => X402_CALL_OUTCOMES,
   WITH_LABEL: () => WITH_LABEL,
@@ -34735,6 +34774,7 @@ var init_dist2 = __esm(() => {
   init_tool_url_values();
   init_x402_local();
   init_x402_feed2();
+  init_x402_endpoint_read();
   init_x402_funding();
   init_skill_lines_feed();
   init_arp_usage();

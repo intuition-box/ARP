@@ -539,6 +539,13 @@ export {
     type X402SignedRequests,
 } from "./x402-feed.js";
 export {
+    X402_ENDPOINT_READ_NOTE,
+    X402_ENDPOINT_READ_SCHEMA,
+    x402EndpointCanonical,
+    x402EndpointRead,
+    type X402EndpointRead,
+} from "./x402-endpoint-read.js";
+export {
     FUNDING_BLOCK_SECONDS,
     FUNDING_LOGS_RPC,
     FUNDING_LOGS_SPAN,

@@ -277,6 +277,34 @@ A refused attempt prints with `settlement_tx` and `paid_at` `null`: nothing was 
 
 Both were run on 2026-12-05 at 18:28 UTC against the address above, which served schema 7 with one record and no refused attempt. The first printed the payee's counts (`records` 1, `worked` 1, `refused` 0, `endpoints` the OneSource URL) and the record, `worked`, `payee_check` `live`, paid 2026-12-04; the second printed the endpoint's counts and the same record, with its `pay_to`.
 
+## One endpoint, without the whole feed
+
+For a check that runs before a payment: `GET https://sponsor.arp.intuition.box/x402/endpoint?u=<the URL about to be paid>`, any origin, never cached (task 173). ARP's sponsoring service assembles the feed as it would serve it at that instant and returns one endpoint's part of it:
+
+```json
+{
+  "schema": "arp.x402-endpoint/1",
+  "generated_at": "…",
+  "feed": {"path": "/feeds/x402-outcomes.json", "schema": "arp.x402-outcomes/7"},
+  "endpoint_canonical": "https://api.onesource.io/api/chain/block-number",
+  "wallets_to_move": 3,
+  "too_few_wallets": true,
+  "summary": {"records": 1, "worked": 1, "…": "…"},
+  "by_payee_network": "eip155:8453",
+  "payees": {"0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea": {"records": 1, "…": "…"}},
+  "verified_by": ["0x…"],
+  "note": "…"
+}
+```
+
+`u` is reduced the way a line reduces it, values removed, so the URL can be passed as the agent is about to call it. `summary` is the feed's `by_endpoint` entry, with every field defined above: the counts, [`funding`](#where-the-payers-money-came-from), [`offers`](#what-each-endpoint-offers-by-recipient) and [`declared`](#the-sellers-own-wallets). `payees` holds the `by_payee` entries this endpoint's counted records paid. `too_few_wallets` is the test [`coverage`](#where-the-payers-money-came-from) counts. An endpoint the feed holds nothing on answers 200 with `summary` `null` and `payees` empty. A `u` with no such form (not http or https, or carrying `user:pass@`) answers 400 with `rule` `u`.
+
+```sh
+curl -s "https://sponsor.arp.intuition.box/x402/endpoint?u=$(jq -rn --arg u "$ENDPOINT" '$u|@uri')" | jq '{too_few_wallets, summary, offers: .summary.offers}'
+```
+
+Nothing more than the feed: the same records, counted the same way. The URL asked about is sent to ARP's sponsoring service, which does not store it, though the host in front of it may log the request. A check that must not reveal what it is about to pay reads the whole feed instead, as ARP's own hook does.
+
 ## When a line becomes a record
 
 All of these, checked by the sponsoring service before it writes the line, and again by the rebuild:

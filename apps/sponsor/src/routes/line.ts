@@ -22,6 +22,9 @@ import {
   verifyLineRequest,
   type PayeeCheck,
   assembleX402Feed,
+  x402EndpointCanonical,
+  x402EndpointRead,
+  type X402Feed,
   isBuyerLineRequest,
   buyerSubjectLabel,
   encodeCreateAtom,
@@ -38,6 +41,12 @@ import {
 import { getAddress, stringToHex, type Address, type Hex } from 'viem';
 import { SPONSOR_CHAIN_ID } from '../key-file.ts';
 import { chainUnreadable, json, REGISTRY, type Body, type SponsorContext } from './context.ts';
+
+/** Where the feed is served, the same path as on the public site, which forwards it here (ADR `0206`). */
+export const X402_FEED_PATH = '/feeds/x402-outcomes.json';
+
+/** Where one endpoint's part of it is served (task 173). */
+export const X402_ENDPOINT_PATH = '/x402/endpoint';
 
 /**
  * One line, form B, paid by the service (ADR `0144`): the `uses` edge if missing, the domain, the
@@ -596,24 +605,49 @@ async function appendRefusedToFeed(
  * `/feeds/x402-outcomes.json` forwards here.
  */
 export function x402Feed(ctx: SponsorContext): Response {
-  const feed = ctx.options.lines?.feed ?? null;
+  const feed = currentX402Feed(ctx);
   if (feed === null) return json({ error: 'the x402 feed is not kept on this service', rule: 'config' }, 503);
+  return publicRead(json(feed));
+}
+
+/**
+ * `GET /x402/endpoint?u=<url>`: one endpoint's part of the feed `GET /feeds/x402-outcomes.json` serves, assembled the
+ * same way at the same instant (task 173): its `by_endpoint` summary, the `by_payee` entries it paid, and whether it is
+ * below the wallet floor. For a check that runs before a payment. A URL the feed holds nothing for answers 200 with
+ * `summary: null`, because no record is itself the answer; a URL with no redacted form answers 400.
+ */
+export function x402Endpoint(ctx: SponsorContext, url: URL): Response {
+  const feed = currentX402Feed(ctx);
+  if (feed === null) return publicRead(json({ error: 'the x402 feed is not kept on this service', rule: 'config' }, 503));
+  const canonical = x402EndpointCanonical(url.searchParams.get('u') ?? '');
+  if (canonical === null) {
+    return publicRead(json({ error: 'u is the endpoint URL, http or https, with no credentials', rule: 'u' }, 400));
+  }
+  return publicRead(json(x402EndpointRead(feed, canonical, X402_FEED_PATH)));
+}
+
+/** The feed as this service holds it now, or `null` when it keeps none. */
+function currentX402Feed(ctx: SponsorContext): X402Feed | null {
+  const feed = ctx.options.lines?.feed ?? null;
+  if (feed === null) return null;
   const records = feed.store.records().filter((record) => feed.policy.has(record.network));
   const refused = feed.store.refused().filter((record) => refusedPlacement(record, feed.policy) === null);
-  const response = json(
-    assembleX402Feed({
-      records,
-      refused,
-      generatedAt: new Date(ctx.now()).toISOString(),
-      trace: feed.trace,
-      policy: feed.policy,
-      signedRequestsFrom: feed.signedRequestsFrom,
-      verifiedBy: feed.verifiedBy,
-      ...(feed.funding === undefined || feed.funding === null ? {} : { funding: feed.funding.get() }),
-      ...(feed.offers === undefined || feed.offers === null ? {} : { offers: feed.offers.get() }),
-      ...(feed.declared === undefined ? {} : { declared: feed.declared }),
-    }),
-  );
+  return assembleX402Feed({
+    records,
+    refused,
+    generatedAt: new Date(ctx.now()).toISOString(),
+    trace: feed.trace,
+    policy: feed.policy,
+    signedRequestsFrom: feed.signedRequestsFrom,
+    verifiedBy: feed.verifiedBy,
+    ...(feed.funding === undefined || feed.funding === null ? {} : { funding: feed.funding.get() }),
+    ...(feed.offers === undefined || feed.offers === null ? {} : { offers: feed.offers.get() }),
+    ...(feed.declared === undefined ? {} : { declared: feed.declared }),
+  });
+}
+
+/** A read any origin may make (ADR `0206`), never cached. */
+function publicRead(response: Response): Response {
   response.headers.set('access-control-allow-origin', '*');
   response.headers.set('cache-control', 'no-cache');
   return response;

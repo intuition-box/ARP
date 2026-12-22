@@ -2953,6 +2953,43 @@ describe('POST /line', () => {
         });
       });
 
+      test('serves one endpoint\'s part of the feed to any origin, keyed as the feed keys it (task 173)', async () => {
+        const store = new X402FeedStore(null);
+        const service = feeding(seeded(), store);
+        expect((await post(service, { request: await withPayment() })).status).toBe(200);
+        const read = async (u: string | null) => {
+          const query = u === null ? '' : `?u=${encodeURIComponent(u)}`;
+          const response = await service.fetch(new Request(`http://sponsor/x402/endpoint${query}`, { headers: { host: 'sponsor', origin: 'https://checker.example' } }));
+          return { response, body: (await response.json()) as Record<string, unknown> };
+        };
+        const { body: feed } = await getFeed(service);
+        // The URL as an agent would call it, values in: the read removes them as the feed does.
+        const { response, body } = await read('https://seller.example/x402/weather?a=1&b=2');
+        expect(response.status).toBe(200);
+        expect(response.headers.get('access-control-allow-origin')).toBe('*');
+        expect(body).toMatchObject({
+          schema: 'arp.x402-endpoint/1',
+          feed: { path: '/feeds/x402-outcomes.json', schema: 'arp.x402-outcomes/7' },
+          endpoint_canonical: 'https://seller.example/x402/weather?a=&b=',
+          wallets_to_move: 3,
+          too_few_wallets: true,
+          by_payee_network: 'eip155:8453',
+        });
+        expect(body['summary']).toEqual((feed['by_endpoint'] as Record<string, unknown>)['https://seller.example/x402/weather?a=&b=']);
+        expect(body['payees']).toEqual(feed['by_payee']);
+        const unseen = await read('https://never.example/x402');
+        expect(unseen.response.status).toBe(200);
+        expect(unseen.body).toMatchObject({ summary: null, payees: {}, too_few_wallets: true });
+        for (const bad of [null, 'ftp://seller.example', 'https://u:p@seller.example/x402']) {
+          const refused = await read(bad);
+          expect(refused.response.status).toBe(400);
+          expect(refused.body).toMatchObject({ rule: 'u' });
+        }
+        const none = await sponsor(seeded()).fetch(new Request('http://sponsor/x402/endpoint?u=https://seller.example', { headers: { host: 'sponsor' } }));
+        expect(none.status).toBe(503);
+        expect(none.headers.get('access-control-allow-origin')).toBe('*');
+      });
+
       test('reads the new payer\'s funding after the append, off the request path, and serves it (task 167, ADR 0218)', async () => {
         const store = new X402FeedStore(null);
         const reads: number[] = [];
