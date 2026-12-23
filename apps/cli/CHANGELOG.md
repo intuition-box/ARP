@@ -9,12 +9,12 @@
   `ARP_TARGET=mainnet` and `ARP_SPONSOR` naming the 1155 sponsoring service, the line is about this machine's key as an
   account: no agent is minted and the key signs nothing on chain. No domain and no x402 line there yet; the line's page
   is Intuition's portal. Every default still writes on testnet, and no 1155 service answers yet.
-
-## 0.0.15 — published 2026-12-23
-
 - **`arp_find_tools` leaves out the sources JFrog listed for LeaderboardCoup** (task 196), as `arp_pulse` does since
   0.0.13: a result on one of the 523 sources is not listed, and the answer counts them under `withdrawn`, with the
   reason and the report's address. Before, a search for `docker` returned two skills from `buruviqis88/agent-skills-kit`.
+
+## 0.0.15 — published 2026-12-23
+
 - Nothing changes for `arp` yet. ARP's sponsoring service can now run on mainnet 1155, where it lists skills
   and sends nothing until the first send is confirmed (task 192, ADR `0230`).
 - **skills.sh's security audits, before you install** (task 193, ADR `0231`). Before `npx skills add`, in `arp check`,
