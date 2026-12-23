@@ -30,7 +30,11 @@
  * the sharing question  while sharing is undecided, asked here, at the first install, rather than after a result
  * ```
  *
- * `ARP_FAILURE_LINES=off` sends nothing to the index; `ARP_SHARE_AUTO=off` keeps the question out.
+ * Since task 193 (ADR `0231`), skills.sh's security audits of each skill, every partner's verdict dated and linked:
+ * the `owner/repo/skill` the command already names is sent to skills.sh, within 3 s; a read that fails says so.
+ *
+ * `ARP_FAILURE_LINES=off` sends nothing to the index; `ARP_SHARE_AUTO=off` keeps the question out;
+ * `ARP_SKILL_AUDITS=off` sends nothing to skills.sh.
  *
  * Imports are by path, never the core package's index: the index pulls viem, and the hook ships
  * without it (task 84).
@@ -46,6 +50,7 @@ import {
   withoutTests,
 } from '../../../packages/protocol/src/failure-lines.ts';
 import { githubPulseSource } from '../../../packages/protocol/src/pulse.ts';
+import { auditsSentence, readSkillAudits } from '../../../packages/protocol/src/skill-audits.ts';
 import {
   type InstallRead,
   MAX_SKILLS_READ,
@@ -126,6 +131,28 @@ export async function indexLinesFor(
   }
 }
 
+/**
+ * skills.sh's audits of these skills, one block each, or `null` when switched off or there is no skill to ask about.
+ * A read that fails or runs past `budgetMs` says so in its block.
+ */
+export async function auditLinesFor(
+  repo: string,
+  skills: readonly string[],
+  env: Record<string, string | undefined>,
+  fetcher?: typeof fetch,
+  budgetMs: number = INDEX_BUDGET_MS,
+): Promise<string | null> {
+  if (env['ARP_SKILL_AUDITS'] === 'off' || skills.length === 0) return null;
+  const reads = await Promise.all(
+    skills.map((skill) =>
+      readSkillAudits(repo, skill, { timeoutMs: budgetMs, ...(fetcher === undefined ? {} : { fetch: fetcher }) }).then(
+        (read) => auditsSentence(read, `${repo}/${skill}`),
+      ),
+    ),
+  );
+  return reads.join('\n');
+}
+
 /** The skills an install names, as many as GitHub is read for, or those it read when it takes them all. */
 function skillsOf(install: Extract<SkillInstall, { kind: 'github' }>, read: InstallRead): string[] {
   if (install.skills !== 'all') return install.skills.slice(0, MAX_SKILLS_READ);
@@ -170,7 +197,14 @@ function capped(text: string): string {
  */
 export async function preToolUse(
   raw: unknown,
-  options: { env?: NodeJS.ProcessEnv; fetch?: typeof fetch; budgetMs?: number; indexFetch?: FetchLike } = {},
+  options: {
+    env?: NodeJS.ProcessEnv;
+    fetch?: typeof fetch;
+    budgetMs?: number;
+    indexFetch?: FetchLike;
+    /** skills.sh, for the audits; GitHub's `fetch` when not given, the global one when neither is. */
+    auditFetch?: typeof fetch;
+  } = {},
 ): Promise<string | null> {
   const call = toolCallOf(raw);
   if (call === null || call.tool !== 'Bash') return null;
@@ -208,13 +242,26 @@ export async function preToolUse(
     install.kind === 'github' && install.skills !== 'all'
       ? indexLinesFor(install.repo, install.skills.slice(0, MAX_SKILLS_READ), env, options.indexFetch)
       : null;
+  const auditFetch = options.auditFetch ?? options.fetch;
+  // Within the install's own budget, so a silent skills.sh never holds the answer past it.
+  const auditMs = Math.min(INDEX_BUDGET_MS, budgetMs);
+  const namedAudits =
+    install.kind === 'github' && install.skills !== 'all'
+      ? auditLinesFor(install.repo, install.skills.slice(0, MAX_SKILLS_READ), env, auditFetch, auditMs)
+      : null;
   const read = await readSkillInstall(install, source, deadline, directoryBy);
   const skills = install.kind === 'github' ? skillsOf(install, read) : [];
-  const lines =
+  // After a listing, the index and skills.sh are asked side by side.
+  const [lines, audits] =
     install.kind === 'github'
-      ? await (named ?? indexLinesFor(install.repo, skills, env, options.indexFetch))
-      : null;
-  const report = capped(lines === null ? skillInstallReport(read) : `${skillInstallReport(read)}\n${lines}`);
+      ? await Promise.all([
+          named ?? indexLinesFor(install.repo, skills, env, options.indexFetch),
+          namedAudits ?? auditLinesFor(install.repo, skills, env, auditFetch, auditMs),
+        ])
+      : [null, null];
+  const report = capped(
+    [skillInstallReport(read), lines, audits].filter((part): part is string => part !== null).join('\n'),
+  );
   const [first, ...more] = skills;
   const asks =
     install.kind === 'github' &&

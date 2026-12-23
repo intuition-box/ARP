@@ -345,6 +345,36 @@ group('the loop a new agent walks', () => {
       expect(pages[0]).toContain(`Install thumbs into ${join(skillsDir, 'thumbs')}`);
     });
 
+    it("shows skills.sh's audits in the question and returns them, when asked for (task 193)", async () => {
+      const agent = fakeAgent([]);
+      const skillsDir = join(dir, 'project', '.claude', 'skills');
+      const inner = services(agent.address).fake;
+      const asked: string[] = [];
+      // skills.sh's audit route beside the content server's fake: one Snyk failure.
+      const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        if (!url.startsWith('https://skills.sh/')) return inner(input, init);
+        asked.push(url);
+        return Response.json({ audits: [{ provider: 'Snyk', slug: 'snyk', status: 'fail', riskLevel: 'CRITICAL', auditedAt: '2026-12-22T20:25:47Z' }] });
+      }) as typeof fetch; // the two call shapes the loop makes
+      const pages: string[] = [];
+      const skill = await getSkill(
+        base(agent.address, skillsDir, {
+          fetch: fetcher,
+          auditsMs: 1_000,
+          ask: async (prompt) => {
+            pages.push(prompt.message);
+            return 'declined';
+          },
+        }),
+        agent,
+        ATOM,
+      );
+      expect(asked).toEqual(['https://skills.sh/api/v1/skills/audit/acme/skills/thumbs']);
+      expect(pages[0]).toContain('Snyk: fail, CRITICAL (2026-12-22) https://skills.sh/acme/skills/thumbs/security/snyk');
+      expect(skill.audits?.kind).toBe('read');
+    });
+
     it('installs nothing when the person declines', async () => {
       const agent = fakeAgent([]);
       const skillsDir = join(dir, 'project', '.claude', 'skills');

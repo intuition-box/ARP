@@ -59,6 +59,9 @@ import {
   isWithdrawnUrl,
   withdrawnNotice,
   withdrawnSet,
+  auditsSentence,
+  readSkillAudits,
+  type SkillAuditRead,
 } from '@arp-protocol/core';
 
 import withdrawnSources from '../../../../data/catalogue/withdrawn-sources.json';
@@ -108,6 +111,11 @@ export type LoopConfig = {
   indexerWaitMs?: number;
   sleep?: (ms: number) => Promise<void>;
   fetch?: typeof fetch;
+  /**
+   * Set, skills.sh's security audits of the skill are read within this many ms, shown in the install question and
+   * returned (task 193, ADR `0231`). Unset, skills.sh is not asked.
+   */
+  auditsMs?: number;
 };
 
 type AgentState = { agentId: string; identityAtom?: Hex };
@@ -127,6 +135,8 @@ export type ServedSkill = {
   installedAt?: string;
   /** Not installed: what the client answered instead of an accept. */
   notInstalled?: Exclude<GateAnswer, 'accepted'>;
+  /** skills.sh's security audits of it, when they were asked for. */
+  audits?: SkillAuditRead;
 };
 
 type ReceiptLine = { atom: Hex; url: string; skill: string | null; receipt: SignedContentReceipt };
@@ -265,20 +275,34 @@ export async function getSkill(config: LoopConfig, agent: AgentSender, atom: Hex
   if (skillMd === undefined) throw new Error('the skill came without its SKILL.md');
 
   const ref = skillRefFromUrl(signed.receipt.url);
+  const audits =
+    config.auditsMs === undefined || ref === null
+      ? undefined
+      : await readSkillAudits(ref.repo, ref.skill, { timeoutMs: config.auditsMs, ...(config.fetch === undefined ? {} : { fetch: config.fetch }) });
   mkdirSync(config.stateDir, { recursive: true, mode: 0o700 });
   const line: ReceiptLine = { atom: signed.receipt.atom, url: signed.receipt.url, skill: ref?.skill ?? null, receipt: signed };
   appendFileSync(join(config.stateDir, 'receipts.jsonl'), `${JSON.stringify(line)}\n`);
   const contains = contentsLines(readSkillContents(files.map((file) => contentsFileOf(file.path, file.bytes))));
-  const served = { atom: signed.receipt.atom, url: signed.receipt.url, name: ref?.skill ?? signed.receipt.url, text: new TextDecoder().decode(skillMd.bytes), contains };
+  const served = {
+    atom: signed.receipt.atom,
+    url: signed.receipt.url,
+    name: ref?.skill ?? signed.receipt.url,
+    text: new TextDecoder().decode(skillMd.bytes),
+    contains,
+    ...(audits === undefined ? {} : { audits }),
+  };
   if (config.skillsDir === undefined || ref === null || !SAFE_SKILL_NAME.test(ref.skill)) return served;
 
   // The question is always asked (task 61): an absent `ask` is the same as nobody to ask.
-  const prompt = installPrompt(
+  const asked = installPrompt(
     signed,
     files,
     join(config.skillsDir, ref.skill),
     config.reviewContext?.(signed.receipt.url) ?? { committedAt: null, thirdParty: [] },
   );
+  // The audits, in the dialog itself, where the person reads them before saying yes.
+  const prompt =
+    audits === undefined ? asked : { ...asked, message: `${asked.message}\n\n${auditsSentence(audits, `${ref.repo}/${ref.skill}`)}` };
   const answer = config.ask === undefined ? 'unavailable' : await config.ask(prompt);
   // Nothing written, nothing kept: a refusal is not parked for later (user decision 2026-11-03).
   if (answer !== 'accepted') return { ...served, notInstalled: answer, files: files.length };

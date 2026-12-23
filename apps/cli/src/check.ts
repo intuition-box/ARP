@@ -12,7 +12,9 @@
  *    variable's value is only compared with the empty string, never printed or returned.
  *
  * What leaves the machine: the repository and skill name, to GitHub (the requests an install makes),
- * with `GITHUB_TOKEN` (or `GH_TOKEN`) when set, sent to GitHub only, as the hook does; and the skill's atom URI and four vocabulary words, to Intuition's index. Nothing about the machine:
+ * with `GITHUB_TOKEN` (or `GH_TOKEN`) when set, sent to GitHub only, as the hook does; the skill's atom URI and four vocabulary words, to Intuition's index;
+ * and `owner/repo/skill`, to skills.sh, for its partners' security audits (task 193, ADR `0231`; `ARP_SKILL_AUDITS=off`
+ * sends nothing there). Nothing about the machine:
  * the `PATH` and environment checks are local and their answers are only printed.
  *
  * Imports are by path, as in the hook: `failure-lines.ts` exports a `skillUrlOf` that the core index
@@ -25,6 +27,7 @@ import { delimiter, join } from 'node:path';
 import { linesSentence, readSkillLines, skillAtom } from '../../../packages/protocol/src/failure-lines.ts';
 import { KEY_NAME, PROGRAM_NAME } from '../../../packages/protocol/src/declare/line-need.ts';
 import { githubPulseSource } from '../../../packages/protocol/src/pulse.ts';
+import { auditsSentence, readSkillAudits } from '../../../packages/protocol/src/skill-audits.ts';
 import type { PulseUsage } from '../../../packages/protocol/src/pulse-usage.ts';
 import {
   readSkillInstall,
@@ -175,8 +178,17 @@ export async function checkSkill(ref: SkillRef, deps: CheckDeps): Promise<string
     () => ({ ok: false as const }),
   );
 
-  const [read, lines] = await Promise.all([contents, usage]);
+  const audits =
+    deps.env['ARP_SKILL_AUDITS'] === 'off'
+      ? Promise.resolve(null)
+      : readSkillAudits(ref.repo, ref.skill, {
+          timeoutMs: budgetMs,
+          ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
+        }).then((answer) => auditsSentence(answer, `${ref.repo}/${ref.skill}`));
+
+  const [read, lines, audited] = await Promise.all([contents, usage, audits]);
   const blocks = [skillInstallReport(read)];
+  if (audited !== null) blocks.push(audited);
   blocks.push(
     lines.ok
       ? (linesSentence(lines.read, label, WHERE) ?? `Lines: no agent wrote an outcome on ${label} (${WHERE}).`)

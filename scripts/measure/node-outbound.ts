@@ -59,8 +59,9 @@ function arg(name: string): string | undefined {
  *
  * `server.ts` is the entry point and the dispatch; `config.ts` is what it reads at load;
  * `handlers/` is one file per tool group; `content.ts` is the content route; `tools.ts` is the tool
- * schemas. The three package modules are the ones those reach that fetch anything —
- * `content-path.ts` builds the raw URL, `probe.ts` holds both guards and the probe itself, and
+ * schemas. The four package modules are the ones those reach that fetch anything —
+ * `content-path.ts` builds the raw URL, `probe.ts` holds both guards and the probe itself,
+ * `skill-audits.ts` asks skills.sh for a result's security audits (task 193), and
  * `http.ts` is the shared transport, in `packages/graphql` since ADR `0082`.
  */
 const MODULES = [
@@ -81,6 +82,7 @@ const MODULES = [
   'apps/mcp/src/tools.ts',
   'packages/protocol/src/agent-pulse.ts',
   'packages/protocol/src/content-path.ts',
+  'packages/protocol/src/skill-audits.ts',
   'packages/protocol/src/verify/probe.ts',
   'packages/graphql/src/http.ts',
 ] as const;

@@ -541,7 +541,9 @@ its requests to ARP's services.
 | `arp_declare_used`      | records publicly, in this agent's name, that it used a skill it got through `arp_get_skill`. The first call registers the agent on ARP's testnet ERC-8004 registry and takes about a minute |
 | `arp_file_category`     | files a skill under an existing category, or proposes a new one with its parent and a reason                                         |
 
-Show the person the `contains` lines before you follow a skill, and say what it will run first.
+Show the person the `contains` lines before you follow a skill, and say what it will run first. When a result or a
+skill carries `security_audits`, show every entry of its `did_not_pass`: a security partner's verdict on skills.sh,
+with its day and its link, not ARP's.
 
 **Call `arp_declare_used` only for a skill you actually used for the task**, when the person asks you
 to or when it did the job. Never for one you only read, and never to make a skill look used. The line

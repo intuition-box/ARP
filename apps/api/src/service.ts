@@ -6,6 +6,9 @@
  *                  nohumans.directory's last purchase of one x402 endpoint, read on demand and
  *                  cached six hours when listed, about 100 a day (`purchases.ts`, task 120, ADR `0187`).
  *                  Off unless ARP_X402_LAST_PURCHASE=on: then a 404, and no outbound call (ADR `0200`)
+ *  GET  /skill-audits?id=<owner>/<repo>/<skill>
+ *                  skills.sh's security audits of one skill, read on demand and cached six hours
+ *                  (`audits.ts`, task 193, ADR `0231`)
  *  GET  /healthz   the refresh cycle's state
  *  POST /refresh   one slice now (`?all=1`: until the cycle ends). Off unless REFRESH_SECRET is set
  *  schedule        one slice every ten minutes while a cycle runs (`server.ts`)
@@ -24,6 +27,7 @@
  *  **It holds no key that moves value.** `GITHUB_TOKEN` is a classic token with no scopes: public
  *  read and nothing else.
  */
+import { auditRefOf, skillAudits } from './audits.ts';
 import { endpointOf, lastPurchase, lastPurchaseAnswer } from './purchases.ts';
 import { readDocuments, readState, runSlice, type Documents, type Store } from './refresh.ts';
 import type { Fetch } from './sources.ts';
@@ -154,6 +158,14 @@ export async function handle(
     });
   }
 
+  if (request.method === 'GET' && url.pathname === '/skill-audits') {
+    const ref = auditRefOf(url.searchParams.get('id'));
+    if (ref === null) return json({ error: 'id must be owner/repo/skill' }, 400);
+    const read = await skillAudits(ref, env.FACTS, fetcher, Date.now());
+    if (read.kind === 'failed') return json({ id: ref.id, source: 'skills.sh', error: read.detail }, 502);
+    return json({ id: ref.id, source: 'skills.sh', ...read }, 200, { 'cache-control': 'public, max-age=300' });
+  }
+
   if (request.method === 'POST' && url.pathname === '/refresh') {
     const secret = env.REFRESH_SECRET?.trim();
     if (!secret) return json({ error: 'refresh is disabled: REFRESH_SECRET is not set' }, 404);
@@ -181,5 +193,5 @@ export async function handle(
     return json(result);
   }
 
-  return json({ error: 'GET /facts, GET /healthz, or POST /refresh' }, 404);
+  return json({ error: 'GET /facts, GET /skill-audits, GET /healthz, or POST /refresh' }, 404);
 }

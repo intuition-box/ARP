@@ -4,7 +4,7 @@
  * The key is created the first time one of them is called, not when the server starts, so a user
  * who only searches never gets one.
  */
-import { readDomainTree, resolveDomain, signCategoryRequest, skillRefFromUrl } from '@arp-protocol/core';
+import { auditsFact, readDomainTree, resolveDomain, signCategoryRequest, skillRefFromUrl } from '@arp-protocol/core';
 import { arpHome } from '@arp-protocol/core/node';
 import { getAddress, keccak256, stringToBytes, type Hex } from 'viem';
 
@@ -24,6 +24,9 @@ import { declareUsed, ensureAgent, getSkill, registryRef, type LoopConfig } from
 let agent: AgentSender | undefined;
 
 // The shape of a committed file `scripts/build/build-skill-facts.ts` generates.
+/** skills.sh's audits of a fetched skill: their whole budget, under the request's own. */
+const AUDITS_MS = 3_000;
+
 const INSTALLS = new Map(
   Object.entries(skillFacts.facts as Record<string, { installs: number | null }>).map(([label, fact]) => [keyOf(label), fact.installs]),
 );
@@ -46,6 +49,8 @@ export function loopConfig(): LoopConfig {
   const registry = record.arp?.identityRegistry;
   if (typeof registry !== 'string') throw new Error('this chain has no ARP identity registry');
   return { contentUrl: CONTENT_URL, sponsorUrl: SPONSOR_URL, registry: getAddress(registry), multiVault: getAddress(MULTI_VAULT), stateDir: arpHome(),
+    // skills.sh's audits, unless the person turned them off (task 193): the skill's `owner/repo/skill` is all it is sent.
+    ...(process.env['ARP_SKILL_AUDITS'] === 'off' ? {} : { auditsMs: AUDITS_MS }),
     ...(SKILLS_DIR === undefined
       ? {}
       : {
@@ -130,6 +135,7 @@ export async function desktopTool(id: JsonRpcId, name: string, args: Record<stri
         name: skill.name,
         source: skill.url,
         contains: skill.contains,
+        ...(skill.audits === undefined ? {} : { security_audits: auditsFact(skill.audits) }),
         show_the_person_first:
           'Show the person the `contains` lines above as they are before you follow the skill or install it: facts from its files, not a verdict.',
         skill_md: skill.text,

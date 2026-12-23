@@ -7,6 +7,10 @@
 
 - Nothing changes for `arp` yet. ARP's sponsoring service can now run on mainnet 1155, where it lists skills only
   and sends nothing until the first send is confirmed (task 192, ADR `0230`).
+- **skills.sh's security audits, before you install** (task 193, ADR `0231`). Before `npx skills add`, in `arp check`,
+  in `arp_pulse` and in `arp_get_skill`, ARP shows what Gen Agent Trust Hub, Socket, Snyk, Runlayer and ZeroLeaks said
+  about the skill: every verdict that is not `pass`, with its risk, its day and the link to its analysis, then how many
+  passed. Their verdicts, not ARP's; nothing is blocked. `ARP_SKILL_AUDITS=off` sends nothing to skills.sh.
 
 ## 0.0.14 — published 2026-12-23
 
