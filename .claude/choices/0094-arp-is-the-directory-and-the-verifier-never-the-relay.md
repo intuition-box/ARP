@@ -124,7 +124,7 @@ deposits that carry a valid proof. It never relays a request, and it never sees 
 
 ### 4. Revenue: x402 in USDC, paid by the agents that consult ARP
 
-- The index, the MCP tools and the cron's off-chain facts sit behind x402. The standard is used:
+- The index, the MCP tools and the cron's off-chain facts sit behind x402. _Amended: free on testnet (ADR `0102`), and the content route free on mainnet 1155 for a period (ADR `0234`)._ The standard is used:
   HTTP 402, a signed USDC authorisation, and a facilitator that settles it (Coinbase's, on Base;
   Base Sepolia while on testnet). No account is needed.
 - Tools never pay.
