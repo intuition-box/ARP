@@ -35,7 +35,7 @@ export function fakeReads(state: FakeState = {}): MultiVaultReads {
         previewRedeem: async (_t: Hex, _c: bigint, shares: bigint) => ({assetsAfterFees: shares / 2n, sharesUsed: shares}),
         minDeposit: async () => 100n,
         previewAtomCreate: async (_t: Hex, assets: bigint) => ({shares: assets, assetsAfterFixedFees: assets, assetsAfterFees: assets}),
-        previewTripleCreate: async (_t: Hex, assets: bigint) => ({shares: assets, assetsAfterFixedFees: assets, assetsAfterFees: assets}),
+        previewTripleCreate: async (_s: Hex, _p: Hex, _o: Hex, assets: bigint) => ({shares: assets, assetsAfterFixedFees: assets, assetsAfterFees: assets}),
         previewDeposit: async (_t: Hex, _c: bigint, assets: bigint) => ({shares: assets, assetsAfterFees: assets}),
     };
 }

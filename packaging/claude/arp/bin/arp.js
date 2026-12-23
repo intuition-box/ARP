@@ -22617,12 +22617,12 @@ function multiVaultReads(config) {
       });
       return { shares, assetsAfterFixedFees, assetsAfterFees };
     },
-    async previewTripleCreate(termId, assets) {
+    async previewTripleCreate(subjectId, predicateId, objectId, assets) {
       await ensureChain();
       const [shares, assetsAfterFixedFees, assetsAfterFees] = await client.readContract({
         ...contract,
         functionName: "previewTripleCreate",
-        args: [termId, assets]
+        args: [subjectId, predicateId, objectId, assets]
       });
       return { shares, assetsAfterFixedFees, assetsAfterFees };
     },
@@ -22816,7 +22816,9 @@ var init_multivault = __esm(() => {
       stateMutability: "view",
       name: "previewTripleCreate",
       inputs: [
-        { name: "termId", type: "bytes32" },
+        { name: "subjectId", type: "bytes32" },
+        { name: "predicateId", type: "bytes32" },
+        { name: "objectId", type: "bytes32" },
         { name: "assets", type: "uint256" }
       ],
       outputs: [
@@ -24887,7 +24889,7 @@ async function prepareDeclareUsed(params) {
       existingTerms.push(tripleId);
     } else {
       const assets = await tripleCost() + await birthDeposit();
-      const preview = await params.reads.previewTripleCreate(tripleId, assets);
+      const preview = await params.reads.previewTripleCreate(params.subject, predicate, atomId, assets);
       if (preview.shares === 0n && params.birthDeposit !== 0n) {
         throw new ZeroPositionError("edge", tripleId, assets);
       }
@@ -25091,13 +25093,14 @@ async function prepareIdentityAtom(params) {
   const birthDeposit = params.birthDeposit ?? minDeposit;
   const atomAssets = atomCost + birthDeposit;
   const tripleAssets = tripleCost + birthDeposit;
-  const preview = async (what, termId, assets) => {
-    const read = what === "atom" ? await params.reads.previewAtomCreate(termId, assets) : await params.reads.previewTripleCreate(termId, assets);
+  const positioned = (what, termId, assets, read) => {
     if (read.shares === 0n && params.birthDeposit !== 0n) {
       throw new IdentityTermHasNoPositionError(what, termId, assets);
     }
     return { shares: read.shares, assetsAfterFees: read.assetsAfterFees };
   };
+  const preview = async (what, termId, assets) => positioned(what, termId, assets, await params.reads.previewAtomCreate(termId, assets));
+  const previewTriple = async (termId, [subject, predicate, object], assets) => positioned("triple", termId, assets, await params.reads.previewTripleCreate(subject, predicate, object, assets));
   const chainId_ = params.reads.chainId;
   const calls = [];
   if (!identityExists) {
@@ -25130,7 +25133,7 @@ async function prepareIdentityAtom(params) {
       value: tripleAssets,
       data: encodeCreateTriple(identityAtom, SAME_AS, caipAtom, tripleAssets),
       why: "identity --same as--> CAIP-19 identifier, the link resolution reads",
-      preview: await preview("triple", tripleId, tripleAssets)
+      preview: await previewTriple(tripleId, [identityAtom, SAME_AS, caipAtom], tripleAssets)
     });
   }
   if (!typeExists) {
@@ -25141,7 +25144,7 @@ async function prepareIdentityAtom(params) {
       value: tripleAssets,
       data: encodeCreateTriple(identityAtom, HAS_TYPE, AI_AGENT, tripleAssets),
       why: "identity --has type--> AIAgent, Intuition's stated minimum",
-      preview: await preview("triple", typeTripleId, tripleAssets)
+      preview: await previewTriple(typeTripleId, [identityAtom, HAS_TYPE, AI_AGENT], tripleAssets)
     });
   }
   if (!implementExists) {
@@ -25152,7 +25155,7 @@ async function prepareIdentityAtom(params) {
       value: tripleAssets,
       data: encodeCreateTriple(identityAtom, IMPLEMENT, ERC8004, tripleAssets),
       why: "identity --implement--> ERC-8004, which is what COHORT_QUERY filters on",
-      preview: await preview("triple", implementTripleId, tripleAssets)
+      preview: await previewTriple(implementTripleId, [identityAtom, IMPLEMENT, ERC8004], tripleAssets)
     });
   }
   return {

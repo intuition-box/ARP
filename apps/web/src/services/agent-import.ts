@@ -481,7 +481,7 @@ export async function planOperatorLink(
         const [shares] = await publicClient.readContract({
             ...vault,
             functionName: "previewTripleCreate",
-            args: [tripleId, tripleAssets],
+            args: [imported.agentAtomId, predicateId, chosen.atomId, tripleAssets],
         });
         if (shares === 0n) {
             throw new ImportGuardError(

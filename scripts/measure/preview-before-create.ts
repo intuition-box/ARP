@@ -64,7 +64,8 @@ const abi = parseAbi([
   'function getTripleCost() view returns (uint256)',
   'function getGeneralConfig() view returns ((address admin, address protocolMultisig, uint256 feeDenominator, address trustBonding, uint256 minDeposit, uint256 minShare, uint256 atomDataMaxLength, uint256 feeThreshold))',
   'function previewAtomCreate(bytes32 termId, uint256 assets) view returns (uint256 shares, uint256 assetsAfterFixedFees, uint256 assetsAfterFees)',
-  'function previewTripleCreate(bytes32 termId, uint256 assets) view returns (uint256 shares, uint256 assetsAfterFixedFees, uint256 assetsAfterFees)',
+  // MultiVault v1.1.0 takes the triple's parts (task 190); the one-argument form is gone from both chains.
+  'function previewTripleCreate(bytes32 subjectId, bytes32 predicateId, bytes32 objectId, uint256 assets) view returns (uint256 shares, uint256 assetsAfterFixedFees, uint256 assetsAfterFees)',
   'function previewDeposit(bytes32 termId, uint256 curveId, uint256 assets) view returns (uint256 shares, uint256 assetsAfterFees)',
 ]);
 
@@ -86,6 +87,7 @@ const { minDeposit, minShare } = config;
 
 console.log(`${target.label} — ${new Date().toISOString().slice(0, 10)}`);
 console.log(`  probe atom   ${atomId}`);
+console.log(`  probe triple ${tripleId}`);
 console.log(`  exists       ${await read('isTermCreated', [atomId])}`);
 console.log(
   `  atomCost ${formatEther(atomCost)}  tripleCost ${formatEther(tripleCost)}  ` +
@@ -93,9 +95,9 @@ console.log(
 );
 console.log('');
 
-for (const [what, id, cost] of [
-  ['previewAtomCreate', atomId, atomCost],
-  ['previewTripleCreate', tripleId, tripleCost],
+for (const [what, ids, cost] of [
+  ['previewAtomCreate', [atomId], atomCost],
+  ['previewTripleCreate', [atomId, USES, SAME_AS], tripleCost],
 ] as const) {
   for (const [how, assets] of [
     ['the fee alone', cost],
@@ -103,7 +105,7 @@ for (const [what, id, cost] of [
     ['fee + 10×minDeposit', cost + minDeposit * 10n],
   ] as const) {
     try {
-      const r = (await read(what, [id, assets])) as readonly [bigint, bigint, bigint];
+      const r = (await read(what, [...ids, assets])) as readonly [bigint, bigint, bigint];
       const verdict = r[0] === 0n ? 'ZERO POSITIONS' : 'a position';
       console.log(
         `  ${what}(${how.padEnd(19)}) = ${formatEther(assets).padStart(16)}  ` +

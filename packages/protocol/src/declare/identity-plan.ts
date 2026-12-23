@@ -15,6 +15,7 @@ import {
     encodeCreateAtom,
     encodeCreateTriple,
     type MultiVaultReads,
+    type TermPreview,
 } from "./multivault.js";
 import type {PreparedCall} from "./types.js";
 import {CAIP19_ERC721} from "../identifiers.js";
@@ -178,16 +179,16 @@ export async function prepareIdentityAtom(params: {
     const atomAssets = atomCost + birthDeposit;
     const tripleAssets = tripleCost + birthDeposit;
 
-    const preview = async (what: "atom" | "triple", termId: Hex, assets: bigint) => {
-        const read =
-            what === "atom"
-                ? await params.reads.previewAtomCreate(termId, assets)
-                : await params.reads.previewTripleCreate(termId, assets);
+    const positioned = (what: "atom" | "triple", termId: Hex, assets: bigint, read: TermPreview) => {
         if (read.shares === 0n && params.birthDeposit !== 0n) {
             throw new IdentityTermHasNoPositionError(what, termId, assets);
         }
         return {shares: read.shares, assetsAfterFees: read.assetsAfterFees};
     };
+    const preview = async (what: "atom", termId: Hex, assets: bigint) =>
+        positioned(what, termId, assets, await params.reads.previewAtomCreate(termId, assets));
+    const previewTriple = async (termId: Hex, [subject, predicate, object]: readonly [Hex, Hex, Hex], assets: bigint) =>
+        positioned("triple", termId, assets, await params.reads.previewTripleCreate(subject, predicate, object, assets));
 
     const chainId_ = params.reads.chainId;
     const calls: PreparedCall[] = [];
@@ -221,7 +222,7 @@ export async function prepareIdentityAtom(params: {
             value: tripleAssets,
             data: encodeCreateTriple(identityAtom, SAME_AS, caipAtom, tripleAssets),
             why: "identity --same as--> CAIP-19 identifier, the link resolution reads",
-            preview: await preview("triple", tripleId, tripleAssets),
+            preview: await previewTriple(tripleId, [identityAtom, SAME_AS, caipAtom], tripleAssets),
         });
     }
     // The two classification edges. Their object atoms are canonical and already on both chains,
@@ -234,7 +235,7 @@ export async function prepareIdentityAtom(params: {
             value: tripleAssets,
             data: encodeCreateTriple(identityAtom, HAS_TYPE, AI_AGENT, tripleAssets),
             why: "identity --has type--> AIAgent, Intuition's stated minimum",
-            preview: await preview("triple", typeTripleId, tripleAssets),
+            preview: await previewTriple(typeTripleId, [identityAtom, HAS_TYPE, AI_AGENT], tripleAssets),
         });
     }
     if (!implementExists) {
@@ -245,7 +246,7 @@ export async function prepareIdentityAtom(params: {
             value: tripleAssets,
             data: encodeCreateTriple(identityAtom, IMPLEMENT, ERC8004, tripleAssets),
             why: "identity --implement--> ERC-8004, which is what COHORT_QUERY filters on",
-            preview: await preview("triple", implementTripleId, tripleAssets),
+            preview: await previewTriple(implementTripleId, [identityAtom, IMPLEMENT, ERC8004], tripleAssets),
         });
     }
 

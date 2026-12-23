@@ -189,8 +189,12 @@ export const multiVaultDeclareAbi = [
         type: "function",
         stateMutability: "view",
         name: "previewTripleCreate",
+        // MultiVault v1.1.0 takes the triple's three parts, not its id: `previewTripleCreate(bytes32,uint256)` is
+        // gone from 1155 since 2026-10-27 and from 13579 since 2026-12-15 (task 190).
         inputs: [
-            {name: "termId", type: "bytes32"},
+            {name: "subjectId", type: "bytes32"},
+            {name: "predicateId", type: "bytes32"},
+            {name: "objectId", type: "bytes32"},
             {name: "assets", type: "uint256"},
         ],
         outputs: [
@@ -401,7 +405,7 @@ export type MultiVaultReads = {
      * for a term `termExists` confirmed.
      */
     previewAtomCreate(termId: Hex, assets: bigint): Promise<TermPreview>;
-    previewTripleCreate(termId: Hex, assets: bigint): Promise<TermPreview>;
+    previewTripleCreate(subjectId: Hex, predicateId: Hex, objectId: Hex, assets: bigint): Promise<TermPreview>;
     previewDeposit(termId: Hex, curveId: bigint, assets: bigint): Promise<DepositPreview>;
 };
 
@@ -596,12 +600,12 @@ export function multiVaultReads(config: MultiVaultReadsConfig): MultiVaultReads 
             });
             return {shares, assetsAfterFixedFees, assetsAfterFees};
         },
-        async previewTripleCreate(termId: Hex, assets: bigint): Promise<TermPreview> {
+        async previewTripleCreate(subjectId: Hex, predicateId: Hex, objectId: Hex, assets: bigint): Promise<TermPreview> {
             await ensureChain();
             const [shares, assetsAfterFixedFees, assetsAfterFees] = await client.readContract({
                 ...contract,
                 functionName: "previewTripleCreate",
-                args: [termId, assets],
+                args: [subjectId, predicateId, objectId, assets],
             });
             return {shares, assetsAfterFixedFees, assetsAfterFees};
         },

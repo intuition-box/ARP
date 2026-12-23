@@ -1,4 +1,4 @@
-import {decodeFunctionData, parseEther} from "viem";
+import {decodeFunctionData, parseEther, toFunctionSelector} from "viem";
 import type {Hex} from "viem";
 import {describe, expect, it} from "vitest";
 
@@ -16,6 +16,7 @@ import {
     type ToolAtomCandidate,
     type ToolAtomLookup,
 } from "../src/declare/index.js";
+import {multiVaultDeclareAbi} from "../src/declare/multivault.js";
 import {USE, USES} from "../src/sources/intuition/terms.js";
 
 import {
@@ -118,6 +119,20 @@ describe("prepareDeclareUsed", () => {
         expect(subjects).toEqual([SUBJECT]);
         expect(objects).toEqual([atomIdFor(TOOL_URI)]);
         expect(predicates).toEqual([USES]);
+    });
+
+    it("previews the triple by the same three parts it creates, as MultiVault v1.1.0 asks (task 190)", async () => {
+        const tripleParts: [Hex, Hex, Hex][] = [];
+        const plan = await prepareDeclareUsed({subject: SUBJECT, tools: [TOOL_URI], reads: fakeReads({tripleParts})});
+        const [subjects, predicates, objects] = decodeCreateTriples(plan.calls.find((c) => c.kind === "create-triple")!.data).args;
+        expect(tripleParts).toEqual([[subjects[0], predicates[0], objects[0]]]);
+    });
+
+    it("asks the live contract's signature: the one-argument previewTripleCreate is gone from both chains (task 190)", () => {
+        const fragment = multiVaultDeclareAbi.find((f) => f.type === "function" && f.name === "previewTripleCreate");
+        if (fragment === undefined) throw new Error("no previewTripleCreate in the ABI");
+        // Read from the deployed implementation 0x07bf05d7… (1155) and 0x54a30d64… (13579), 2026-12-23.
+        expect(toFunctionSelector(fragment)).toBe(toFunctionSelector("previewTripleCreate(bytes32,bytes32,bytes32,uint256)"));
     });
 
     it("uses the frozen canonical `uses`, not a predicate ARP minted", async () => {

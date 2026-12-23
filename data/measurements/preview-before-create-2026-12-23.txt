@@ -1,0 +1,30 @@
+Intuition testnet 13579 — 2026-12-23
+  probe atom   0xa1b0795d61df3801a4685e3f75db9e75bf74ec8f37f8c48d33e516d4a16894e4
+  probe triple 0x6314521d4ce06fad6b8b818e47e8a75d7e37dbf2a009ca6e3eebc29a3191f535
+  exists       false
+  atomCost 0.100000000001  tripleCost 0.100000000002  minDeposit 0.01  minShare 1000000
+
+  previewAtomCreate(the fee alone      ) =   0.100000000001  shares                  0  afterFees                  0  ZERO POSITIONS
+  previewAtomCreate(fee + minDeposit   ) =   0.110000000001  shares   9825000000000000  afterFees   9825000000000000  a position
+  previewAtomCreate(fee + 10×minDeposit) =   0.200000000001  shares  98250000000000000  afterFees  98250000000000000  a position
+
+  previewTripleCreate(the fee alone      ) =   0.100000000002  shares                  0  afterFees                  0  ZERO POSITIONS
+  previewTripleCreate(fee + minDeposit   ) =   0.110000000002  shares   9875000000000000  afterFees   9875000000000000  a position
+  previewTripleCreate(fee + 10×minDeposit) =   0.200000000002  shares  98750000000000000  afterFees  98750000000000000  a position
+
+  previewDeposit on a term that does not exist REVERTS — The contract function "previewDeposit" reverted with the following signature:
+Intuition mainnet 1155 — 2026-12-23
+  probe atom   0xa1b0795d61df3801a4685e3f75db9e75bf74ec8f37f8c48d33e516d4a16894e4
+  probe triple 0x6314521d4ce06fad6b8b818e47e8a75d7e37dbf2a009ca6e3eebc29a3191f535
+  exists       false
+  atomCost 0.100000000001  tripleCost 0.100000000002  minDeposit 0.01  minShare 1000000
+
+  previewAtomCreate(the fee alone      ) =   0.100000000001  shares                  0  afterFees                  0  ZERO POSITIONS
+  previewAtomCreate(fee + minDeposit   ) =   0.110000000001  shares   9825000000000000  afterFees   9825000000000000  a position
+  previewAtomCreate(fee + 10×minDeposit) =   0.200000000001  shares  98250000000000000  afterFees  98250000000000000  a position
+
+  previewTripleCreate(the fee alone      ) =   0.100000000002  shares                  0  afterFees                  0  ZERO POSITIONS
+  previewTripleCreate(fee + minDeposit   ) =   0.110000000002  shares   9875000000000000  afterFees   9875000000000000  a position
+  previewTripleCreate(fee + 10×minDeposit) =   0.200000000002  shares  98750000000000000  afterFees  98750000000000000  a position
+
+  previewDeposit on a term that does not exist REVERTS — The contract function "previewDeposit" reverted with the following signature:

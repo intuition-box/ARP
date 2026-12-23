@@ -244,8 +244,12 @@ export const multiVaultAbi = [
         type: "function",
         stateMutability: "view",
         name: "previewTripleCreate",
+        // MultiVault v1.1.0 takes the triple's three parts, not its id: `previewTripleCreate(bytes32,uint256)` is
+        // gone from 1155 since 2026-10-27 and from 13579 since 2026-12-15 (task 190).
         inputs: [
-            {name: "termId", type: "bytes32"},
+            {name: "subjectId", type: "bytes32"},
+            {name: "predicateId", type: "bytes32"},
+            {name: "objectId", type: "bytes32"},
             {name: "assets", type: "uint256"},
         ],
         outputs: [

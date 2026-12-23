@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **A declaration that creates a new triple is planned again** (task 190). Intuition's MultiVault update changed how a
+  new triple is previewed (2026-10-27 on mainnet, 2026-12-15 on testnet), and every plan that created one stopped
+  before anything was sent. ARP now asks the contract the way it expects.
 - **A withdrawn source is named at install, in `arp check` and in `arp_get_skill`** (task 189, ADR `0227`). Before
   `npx skills add`, the hook says the source is listed in JFrog's LeaderboardCoup report and reads nothing of it;
   nothing is blocked. `arp check` says the same and reads nothing; `arp_get_skill` hands over and installs nothing.

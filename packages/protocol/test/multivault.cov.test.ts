@@ -148,7 +148,7 @@ describe("multiVaultReads — every read decodes the contract's answer", () => {
             assetsAfterFixedFees: 8n,
             assetsAfterFees: 9n,
         });
-        expect(await reads.previewTripleCreate(TERM, 100n)).toEqual({
+        expect(await reads.previewTripleCreate(TERM, TERM, TERM, 100n)).toEqual({
             shares: 7n,
             assetsAfterFixedFees: 8n,
             assetsAfterFees: 9n,

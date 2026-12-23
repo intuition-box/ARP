@@ -162,7 +162,7 @@ const ethCallReturns: Record<string, Hex> = {
         [980n, 1000n, 980n],
     ),
     [selector(
-        "function previewTripleCreate(bytes32,uint256) view returns (uint256,uint256,uint256)",
+        "function previewTripleCreate(bytes32,bytes32,bytes32,uint256) view returns (uint256,uint256,uint256)",
     )]: encodeAbiParameters(
         [{type: "uint256"}, {type: "uint256"}, {type: "uint256"}],
         [990n, 1000n, 990n],

@@ -189,6 +189,8 @@ export function fakeReads(
         existing?: ReadonlySet<string>;
         atomCost?: bigint;
         tripleCost?: bigint;
+        /** Collects the parts each `previewTripleCreate` was asked about, when given. */
+        tripleParts?: [Hex, Hex, Hex][];
         curveId?: bigint;
         chainId?: number;
         minDeposit?: bigint;
@@ -288,8 +290,9 @@ export function fakeReads(
             reads.push("previewAtomCreate");
             return afterFees(assets - (state.atomCost ?? parseEther("0.01")));
         },
-        async previewTripleCreate(_termId: Hex, assets: bigint) {
+        async previewTripleCreate(subjectId: Hex, predicateId: Hex, objectId: Hex, assets: bigint) {
             reads.push("previewTripleCreate");
+            state.tripleParts?.push([subjectId, predicateId, objectId]);
             return afterFees(assets - (state.tripleCost ?? parseEther("0.1")));
         },
         /** Reverts on a term that does not exist, as the real one does. */

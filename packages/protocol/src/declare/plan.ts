@@ -403,7 +403,7 @@ export async function prepareDeclareUsed(params: {
             existingTerms.push(tripleId);
         } else {
             const assets = (await tripleCost()) + (await birthDeposit());
-            const preview = await params.reads.previewTripleCreate(tripleId, assets);
+            const preview = await params.reads.previewTripleCreate(params.subject, predicate, atomId, assets);
             if (preview.shares === 0n && params.birthDeposit !== 0n) {
                 throw new ZeroPositionError("edge", tripleId, assets);
             }

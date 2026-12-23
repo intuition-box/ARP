@@ -215,7 +215,7 @@ export async function deposit(ctx: SponsorContext, body: Body): Promise<Response
       }
       const assets = tripleCost + minDeposit;
       // ADR `0053`, as `identity-plan.ts` enforces it: a term is born with a position or not at all.
-      const born = await reads.previewTripleCreate(request.termId, assets);
+      const born = await reads.previewTripleCreate(subject, options.usesPredicate, object, assets);
       if (born.shares === 0n) {
         return json({ error: `creating ${request.termId} would buy 0 shares` }, 400);
       }

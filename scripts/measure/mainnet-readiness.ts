@@ -11,8 +11,10 @@ import type { GraphqlReply } from '../helpers/shapes.js';
  *  The figures behind `docs/27_THE_PASSAGE_TO_MAINNET.md`. Read-only: GraphQL queries and `eth_call`s.
  *  The one simulated write, `createTriples` on 1155, is an `eth_call`, so nothing is signed or sent.
  *
- *  `previewTripleCreate` is asked about an invented term id on purpose: the question is whether a
- *  term that does not exist yet can be previewed, because that is what planning a declaration does.
+ *  `previewTripleCreate` is asked about three invented atom ids on purpose: the question is whether a
+ *  triple that does not exist yet can be previewed, because that is what planning a declaration does.
+ *  Since MultiVault v1.1.0 it takes the triple's parts, not its id (task 190); the run of 2026-11-04 asked
+ *  the one-argument form, which that version no longer has, and that is why it read `reverts` on 1155.
  */
 const USES: Hex = '0x5c0bde1cc696456c0268248c4656acdf9621fdb39e605bc99b0a83dc8ff6e800';
 /** Agent 8453:1380 and the `github.com` atom, both on 1155. Their triple did not exist on 2026-11-04. */
@@ -22,7 +24,7 @@ const SIM_OBJECT: Hex = '0x74bdd56f336fe37b5d2f5e772a3ac6c6f09665a78943e7202ce91
 const abi = parseAbi([
   'function getAtomCost() view returns (uint256)',
   'function getTripleCost() view returns (uint256)',
-  'function previewTripleCreate(bytes32 termId, uint256 assets) view returns (uint256, uint256, uint256)',
+  'function previewTripleCreate(bytes32 subjectId, bytes32 predicateId, bytes32 objectId, uint256 assets) view returns (uint256, uint256, uint256)',
   'function createTriples(bytes32[] subjectIds, bytes32[] predicateIds, bytes32[] objectIds, uint256[] assets) payable returns (bytes32[])',
 ]);
 
@@ -129,9 +131,9 @@ async function measureChain(deployment: Deployment) {
     client.readContract({ address, abi, functionName: 'getAtomCost' }),
     client.readContract({ address, abi, functionName: 'getTripleCost' }),
   ]);
-  const inventedTerm = `0x${randomBytes(32).toString('hex')}` as Hex; // 32 random bytes, hex encoded.
+  const invented = () => `0x${randomBytes(32).toString('hex')}` as Hex; // 32 random bytes, hex encoded.
   const previewNewTerm = await client
-    .readContract({ address, abi, functionName: 'previewTripleCreate', args: [inventedTerm, tripleCost * 2n] })
+    .readContract({ address, abi, functionName: 'previewTripleCreate', args: [invented(), invented(), invented(), tripleCost * 2n] })
     .then(() => 'answers')
     .catch(() => 'reverts');
 

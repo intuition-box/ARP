@@ -82,7 +82,7 @@ function fakeReads(
         async previewAtomCreate(_termId: Hex, assets: bigint) {
             return afterFees(assets - atomCost);
         },
-        async previewTripleCreate(_termId: Hex, assets: bigint) {
+        async previewTripleCreate(_s: Hex, _p: Hex, _o: Hex, assets: bigint) {
             return afterFees(assets - tripleCost);
         },
         async previewDeposit() {
