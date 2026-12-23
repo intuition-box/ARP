@@ -141,10 +141,22 @@ describe("readRequires, a login", () => {
             ["description: no api key here"],
             ["intro", "  Set your API_KEY before use.  ", "log in again"],
         );
-        expect(readRequires(markdown).login).toEqual({
-            line: 5,
-            text: "Set your API_KEY before use.",
-        });
+        expect(readRequires(markdown).login).toEqual({line: 6, text: "log in again"});
+    });
+
+    it("does not read a key as a login (task 187): the line that only reads ELEVENLABS_API_KEY", () => {
+        const markdown = doc(
+            [],
+            [
+                "```python",
+                '    headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"]},',
+                "```",
+                "Pass your API key or an access token.",
+            ],
+        );
+        expect(readRequires(markdown).login).toBeNull();
+        expect(readRequires(doc([], ["Run `gh auth login` first."])).login?.text).toBe("Run `gh auth login` first.");
+        expect(readRequires(doc([], ["Sign up at the site."])).login?.line).toBe(3);
     });
 
     it("cuts a long line at 160 characters, and finds none when nothing mentions one", () => {

@@ -12,8 +12,10 @@
  *   lines in inline code; other inline code is too often prose or a subcommand (`auth`, `render`,
  *   `film` when it was counted). A reading of the text, so a reader is told "runs", never that it
  *   is missing or required.
- * - **`login`**: the first body line that **mentions** a login, a key or a sign-up, quoted with
- *   its line number. A keyword match, so a reader is told "mentions", never "requires".
+ * - **`login`**: the first body line that **mentions** a login or a sign-up, quoted with its line
+ *   number. A keyword match, so a reader is told "mentions", never "requires". A key is not a login:
+ *   until task 187 `api key` and `access token` matched too, so a line that only read
+ *   `ELEVENLABS_API_KEY` answered `no_login`. Keys are their own reading (`skill-needs.ts`).
  * - **`description`**: the frontmatter's, for a skill listed after skills.sh was read (ADR `0132`).
  *
  * No YAML library: the repo has none, and these two fields have two shapes each. Anything else in
@@ -26,7 +28,7 @@ export type SkillRequires = {
     description: string | null;
 };
 
-const LOGIN = /\b(auth login|log ?in|sign ?up|api[ _-]?key|access token)\b/i;
+const LOGIN = /\b(auth login|log ?in|sign ?up)\b/i;
 
 function frontmatter(markdown: string): {lines: string[]; bodyStart: number} {
     const lines = markdown.split("\n");

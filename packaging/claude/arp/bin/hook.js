@@ -596,7 +596,7 @@ function repoOf(url) {
   return parts === null ? url : `${parts[1]}/${parts[2]}`;
 }
 // ../../packages/protocol/dist/skill-requires.js
-var LOGIN = /\b(auth login|log ?in|sign ?up|api[ _-]?key|access token)\b/i;
+var LOGIN = /\b(auth login|log ?in|sign ?up)\b/i;
 function frontmatter(markdown) {
   const lines = markdown.split(`
 `);
@@ -1781,7 +1781,7 @@ function withoutTests(usage, tests) {
 }
 
 // ../../packages/protocol/src/skill-requires.ts
-var LOGIN2 = /\b(auth login|log ?in|sign ?up|api[ _-]?key|access token)\b/i;
+var LOGIN2 = /\b(auth login|log ?in|sign ?up)\b/i;
 function frontmatter2(markdown) {
   const lines = markdown.split(`
 `);
