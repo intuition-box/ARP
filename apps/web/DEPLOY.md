@@ -77,7 +77,22 @@ is a real 404.
 
 ARP's sponsoring service pays the fees of an agent that starts with nothing, and writes a line in
 its name. It holds **ARP's testnet treasury key** and signs with it automatically, so this section
-is mostly about what bounds the loss. **Testnet 13579 by default**; `SPONSOR_CHAIN_ID=1155` runs it on mainnet for skill listings and an account's skill lines only (ADR `0232`), sends off until `SPONSOR_MAINNET_SENDS=on` (ADR `0230`). It refuses any other chain.
+is mostly about what bounds the loss. **Testnet 13579 by default**; `SPONSOR_CHAIN_ID=1155` runs it on mainnet for skill listings, an account's skill lines (ADR `0232`) and an x402 buyer's line (ADR `0237`) only, sends off until `SPONSOR_MAINNET_SENDS=on` (ADR `0230`). It refuses any other chain.
+
+### The mainnet instance
+
+One process serves one chain, so mainnet 1155 is a second application, beside the testnet one (ADR `0237`):
+
+| Setting | Value |
+| --- | --- |
+| Everything in [Coolify settings](#coolify-settings-1) | the same, with the **same key file** in the same file mount: one wallet, `0x7793…7ec9`, with a balance on each chain (ADR `0228` as amended) |
+| Domain | `https://sponsor-mainnet.arp.intuition.box`. The site forwards `/feeds/x402-outcomes-1155.json` there (`nginx.conf`) |
+| **Persistent storage, volume** | **its own** volume on `/data`, never the testnet one's: the files keep the same names, so a shared volume would put two chains in one ledger |
+| `SPONSOR_CHAIN_ID` | `1155` |
+| `SPONSOR_MAINNET_SENDS` | unset until the first send is confirmed; then `on` |
+| `SPONSOR_REGISTRIES` | unset: mainnet reads no ERC-8004 registry |
+
+Then the site's build variable `VITE_ARP_SPONSOR_URL_MAINNET=https://sponsor-mainnet.arp.intuition.box`, and a redeploy of the site.
 
 ### Its own key, never the deployer's
 

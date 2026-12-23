@@ -4,7 +4,7 @@ import {Hint} from "../components/brand/Hint";
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
 import {PayeeBefore, X402Head} from "../components/x402/X402Before";
-import {FeedNotOnChain, FeedUnread, FundingCard, NoRecord, Observed, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
+import {FeedUnread, FundingCard, NoRecord, Observed, PayeeCheckCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {linkClass} from "../lib/control-class";
 import {
@@ -44,7 +44,6 @@ export function X402PayeePage({given}: {given: string | null}) {
 
 function Body({payee}: {payee: string}) {
     const query = useX402Feed();
-    if (!query.onChain) return <FeedNotOnChain />;
     if (query.isPending) {
         return <PageLoading label="Reading the x402 feed">reading the x402 outcomes feed…</PageLoading>;
     }

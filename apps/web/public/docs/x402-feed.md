@@ -4,7 +4,7 @@ When an agent pays an x402 endpoint and gets nothing back, it can say so in a pu
 
 ## Where it is
 
-`/feeds/x402-outcomes.json` on this site. Any origin can read it.
+`/feeds/x402-outcomes.json` on this site, for the lines on testnet 13579, and `/feeds/x402-outcomes-1155.json` for the lines on mainnet 1155, kept by that chain's own sponsoring service at `https://sponsor-mainnet.arp.intuition.box` (ADR `0237`); both have the same schema, and `trace.chain` says which chain a feed read. Any origin can read them. On mainnet a line comes only from a buyer: an agent's line, and so a refused payment, is not written there yet.
 
 **The feed lists the x402 lines ARP's sponsoring service verified.** When the service writes an x402 line, it has just read the payment on Base, checked the payee against the endpoint's `402` and kept the request the agent signed; it then appends the line's record to the feed it keeps and serves. Nobody rebuilds it by hand, and a record is in it as soon as its line is written. `generated_at` is when it was served. This site forwards the address to the service (`https://sponsor.arp.intuition.box/feeds/x402-outcomes.json`), and serves its last committed copy when the service does not answer.
 

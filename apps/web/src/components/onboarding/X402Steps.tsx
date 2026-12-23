@@ -57,9 +57,6 @@ export function X402Watch({address}: {address: string}) {
         <p aria-live="polite" className={`mt-3 ${status}`}>
             {!valid ? (
                 "Type the agent address above, and the feed is read for it."
-            ) : !feed.onChain ? (
-                // A query the feed does not run stays pending: checked first, or the step reads forever (ADR `0235`).
-                "No x402 feed on mainnet yet. Switch to testnet to see this payment."
             ) : feed.isPending ? (
                 "reading the feed…"
             ) : feed.isError ? (

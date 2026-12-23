@@ -22,14 +22,15 @@ import {getAddress, isAddress} from "viem";
  */
 export const X402_FEED_PATH = "/feeds/x402-outcomes.json";
 
+/** Mainnet 1155's feed (ADR `0237`): its own service's lines, never testnet's records under a mainnet label. */
+export const X402_MAINNET_FEED_PATH = "/feeds/x402-outcomes-1155.json";
+
 /**
- * Where the feed for an Intuition chain is served, or `null` where there is none. The feed reads the
- * lines on testnet 13579 (`scripts/build/build-x402-feed.ts`); on mainnet 1155 the sponsoring service
- * writes no line that names a payment (ADR `0232`), so no feed is built there and a page says so
- * rather than showing testnet's records under a mainnet label (ADR `0235`).
+ * Where the feed of an Intuition chain is served. Each chain's sponsoring service keeps its own, and this site forwards
+ * each address to it (`nginx.conf`), with a snapshot built from that chain (`build-x402-feed.ts`, `--mainnet` for 1155).
  */
-export function x402FeedPathFor(chainId: number): string | null {
-    return chainId === 13579 ? X402_FEED_PATH : null;
+export function x402FeedPathFor(chainId: number): string {
+    return chainId === 1155 ? X402_MAINNET_FEED_PATH : X402_FEED_PATH;
 }
 
 export type X402EndpointCounts = {
@@ -512,8 +513,8 @@ export function x402Amount(amount: string, asset: string): string {
 }
 
 /** The feed, from this site. Throws on a failed read. */
-export async function fetchX402Feed(fetcher: typeof fetch = fetch): Promise<unknown> {
-    const response = await fetcher(X402_FEED_PATH, {headers: {accept: "application/json"}});
+export async function fetchX402Feed(path: string = X402_FEED_PATH, fetcher: typeof fetch = fetch): Promise<unknown> {
+    const response = await fetcher(path, {headers: {accept: "application/json"}});
     if (!response.ok) throw new Error(`the feed answered ${response.status}`);
     // Widening only: the body is narrowed by x402EndpointsOf and latestPaidBy, never trusted as a shape.
     return (await response.json()) as unknown;

@@ -4,6 +4,7 @@ import {Link} from "react-router-dom";
 import {Hint} from "../brand/Hint";
 import {formatDay} from "../../lib/atom-page";
 import {controlClass, linkClass} from "../../lib/control-class";
+import {useChainChoice} from "../../lib/chain-choice";
 import {cardClass} from "../../lib/surface-class";
 import {truncateMiddle} from "../../services/trust-format";
 import {
@@ -12,7 +13,7 @@ import {
     x402EndpointPath,
     x402PayeeOf,
     x402PayeePath,
-    X402_FEED_PATH,
+    x402FeedPathFor,
     type X402DeclaredState,
     type X402EndpointRecord,
     type X402FundingFigures,
@@ -42,18 +43,6 @@ export function FeedUnread({onRetry}: {onRetry: () => void}) {
             <button type="button" onClick={onRetry} className={`mt-4 h-9 ${controlClass}`}>
                 Try again
             </button>
-        </div>
-    );
-}
-
-/** Mainnet has no x402 feed yet (ADR `0235`): said, not shown as an empty or unread one. */
-export function FeedNotOnChain() {
-    return (
-        <div>
-            <h2 className="font-medium">No x402 feed on mainnet yet</h2>
-            <p className={`mt-3 max-w-[64ch] ${steel}`}>
-                The x402 records are lines written on testnet. Switch to testnet to read them.
-            </p>
         </div>
     );
 }
@@ -243,11 +232,12 @@ export function PayeeCheckCard({check}: {check: {source: "probe" | "live"; at: s
 }
 
 export function SourceCard({generatedAt, verifiedBy}: {generatedAt: string; verifiedBy: readonly string[] | null}) {
+    const {chainId} = useChainChoice();
     return (
         <section aria-label="Source" className={`${cardClass} font-mono text-[length:var(--text-body-sm)]`}>
             <h2 className={label}>Source</h2>
             <p className="mt-3">
-                <a href={X402_FEED_PATH} className={linkClass}>
+                <a href={x402FeedPathFor(chainId)} className={linkClass}>
                     x402 outcomes feed
                 </a>
                 <span className={steel}> · {formatDay(generatedAt.slice(0, 10))}</span>

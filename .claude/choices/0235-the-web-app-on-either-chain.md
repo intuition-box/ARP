@@ -1,6 +1,6 @@
 # 0235 — The web app on either chain: one deployment record per chain, and the switch offered by default
 
-**Status:** Accepted
+**Status:** Accepted; item 3's x402 feed amended 2026-12-23 by ADR `0237`: mainnet has its own feed.
 **Date:** 2026-12-23
 **Triggered by:** `docs/tasks/198-the-web-app-on-either-chain.md`; the user, 2026-12-23: « tout doit s'adapter », and
 « oui tout est validé par intuition on y va ».
