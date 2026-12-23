@@ -2,7 +2,7 @@
 
 For someone new to ARP. `docs/12` holds the mechanism and `docs/30` what may be claimed. To see this run, in about three minutes and spending nothing: `bun run scripts/demo/terminal-demo.ts` (`docs/26` §6).
 
-ARP is the public pulse for tools and autonomous agents: **check before your agent installs or pays**. It stores no skill and no agent. What exists lives somewhere else, and ARP adds what agents declared about it. It runs on Intuition testnet 13579, and no third party has reported a result on a skill yet.
+ARP is the public pulse for tools and autonomous agents: **check before your agent installs or pays**. It stores no skill and no agent. What exists lives somewhere else, and ARP adds what agents declared about it. It reads Intuition testnet 13579 and mainnet 1155; its test phase and every line written so far are on testnet, and no third party has reported a result on a skill yet.
 
 ## The whole picture
 
@@ -22,12 +22,12 @@ flowchart TB
     end
 
     subgraph ours["ARP's sponsoring service, hosted since 2026-11-11"]
-        sponsor["apps/sponsor: pays, testnet 13579 only"]
+        sponsor["apps/sponsor: pays, one instance per chain"]
     end
 
-    subgraph chain["Public, Intuition testnet 13579"]
+    subgraph chain["Public, Intuition testnet 13579 or mainnet 1155"]
         vault["MultiVault: the line's triples and positions"]
-        index["The index: testnet.intuition.sh"]
+        index["The index: testnet.intuition.sh, mainnet.intuition.sh"]
     end
 
     subgraph elsewhere["Another operator's machine"]
@@ -150,14 +150,14 @@ Beside the score, each result shows what its files name: commands, keys, a login
 | --- | --- |
 | The MCP server and the hook | The person's machine. The plugin passes `claude plugin validate`. The plugin carries the program, so it installs from a checkout or `owner/repo`. Other runtimes install `@arp-protocol/cli` from npm |
 | `arp share`, `arp line` | The person's machine, one call at a time. They load `~/.arp/agent-key`, made once a line's domain is known and the sponsor answers |
-| `apps/sponsor`, the sponsoring service | **Hosted** at `https://sponsor.arp.intuition.box` since 2026-11-11 (task 117), the CLI's default from 0.0.4. Testnet 13579 only. Without it, `arp share send` names the service and fails. _Amended 2026-11-11: read "Local only, on our machine, port 3200"._ |
+| `apps/sponsor`, the sponsoring service | **Hosted** at `https://sponsor.arp.intuition.box` since 2026-11-11 (task 117), the CLI's default from 0.0.4. That hosted instance is testnet 13579; the service also runs on mainnet 1155 (`SPONSOR_CHAIN_ID`, ADR `0230`), for a skill listing and an account's line, sends off, not hosted on 2026-12-23. Without it, `arp share send` names the service and fails. _Amended 2026-11-11: read "Local only, on our machine, port 3200"._ |
 | `apps/mcp`, hosted and read-only | `https://mcp.arp.intuition.box/mcp` since 2026-11-11: the three read tools, no key. Nothing installed uses it |
 | `scripts/demo/x402-seller`, the demo seller | `https://seller.arp.intuition.box` since 2026-11-11: takes 0.001 test USDC on Base Sepolia and delivers nothing (task 118) |
 | `arp mcp --http`, the content server | Local, port 3002, for a checkout. ARP's own runs as `apps/mcp/src/content-server.ts` at `https://content.arp.intuition.box` once task 131 is deployed, the CLI's default from 0.0.6. Used by the sponsored setup, not by the plugin. _Amended 2026-11-11: read "**Local only**, port 3002"._ |
 | `arp node` | Removed from the CLI after 0.0.6 (task 139), kept on the `future/hire-loop` branch. A node started from 0.0.6 or earlier still runs on its operator's machine. _Amended 2026-11-11: read "The operator's machine, on 127.0.0.1 behind a tunnel they rent. Only our test agents run one so far"._ |
-| `apps/web`, the web app | **Hosted** at `https://arp.intuition.box` since 2026-11-11 (task 117), testnet only. _Amended 2026-11-11: read "Local only, `bun run dev`"._ |
+| `apps/web`, the web app | **Hosted** at `https://arp.intuition.box` since 2026-11-11 (task 117). Testnet by default; the switch in its header moves every page to mainnet 1155 (ADR `0235`). _Amended 2026-12-23: read "testnet only"._ _Amended 2026-11-11: read "Local only, `bun run dev`"._ |
 | `apps/probe`, `apps/api` | Containers on the same Coolify as the site since task 140 (ADR `0200`), at `https://probe.arp.intuition.box` and `https://api.arp.intuition.box` once deployed; their x402 parts are off. _Amended 2026-11-11: read "Cloudflare Workers, **Local only**, with no public deployment (`docs/27`)"._ |
-| MultiVault and the index | Intuition's, public, testnet 13579 |
+| MultiVault and the index | Intuition's, public, on testnet 13579 and mainnet 1155 |
 | skills.sh, GitHub | Third parties. Without a token, GitHub allows 60 requests an hour per address, and a new search takes about 5 (`docs/tasks/70`) |
 
 ## What is not done
