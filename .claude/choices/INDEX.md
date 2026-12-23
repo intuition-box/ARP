@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-223 decisions. Newest last. `choices/README.md` says when to write one.
+224 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -30,6 +30,7 @@ Read these before relying on them.
 - **0099** (Deferred (mainnet)) — Sponsorship is a match on the agent's own deposit, paid after it has been held
 - **0100** (Proposed) — `/account` revokes through a one-shot delegation, keeps a list, and holds no key
 - **0101** (Proposed; the v2 receipt itself is the user's decision (2026-10-30), the shape is this task's) — The hire receipt v2 names the one verifier it is for, and the hirer chooses it
+- **0102** (Accepted; the content route on mainnet amended 2026-12-23 by ADR `0234` (below)) — x402 is for mainnet; on testnet consulting ARP is free
 - **0113** (Deferred (mainnet port). The user's decision, 2026-11-02: « intéressant mais inutile en) — Who may speak for an agent's identity: trusted writers, the market, then ambiguity
 - **0137** (Accepted. Its design is open.) — ARP will compute a score
 - **0138** (Accepted. Amended by ADR `0159`, 2026-11-09: a fifth reason, `no-delivery`. Amended by ADR `0205`, 2026-12-04: a sixth and a seventh, `timed-out` and `proof-only`, which weigh nothing in the score.) — A line is written in form B, has a closed reason, and money does not weigh in the score
@@ -51,6 +52,7 @@ Read these before relying on them.
 - **0217** (Accepted. Amended by ADR `0225`, 2026-12-23: with no `node` on `PATH` either, the server makes the request `skills find` makes itself.) — The bundled search starts with a `node` on `PATH` where the host refuses its own runtime
 - **0228** (Accepted; item 1 amended 2026-12-23 (below)) — On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day
 - **0230** (Accepted; item 2 amended 2026-12-23 by ADR `0232` (below)) — The sponsoring service runs on mainnet, skill listings first, sends off until confirmed
+- **0233** (Accepted; Consequences amended 2026-12-23 by ADR `0234` (below)) — A client writes a mainnet line as its key's account, opted into, through a named sponsor
 
 ## All
 
@@ -155,7 +157,7 @@ Read these before relying on them.
 | [0099](0099-sponsorship-is-a-match-paid-after-holding.md) | 2026-10-30 | Deferred (mainnet) | Sponsorship is a match on the agent's own deposit, paid after it has been held |
 | [0100](0100-account-page-revokes-through-a-one-shot-delegation.md) | 2026-11-02 | Proposed | `/account` revokes through a one-shot delegation, keeps a list, and holds no key |
 | [0101](0101-the-hire-receipt-v2-names-the-one-verifier-it-is-for.md) | 2026-11-02 | Proposed; the v2 receipt itself is the user's decision (2026-10-30), the shape is this task's | The hire receipt v2 names the one verifier it is for, and the hirer chooses it |
-| [0102](0102-x402-is-for-mainnet-testnet-is-free.md) | 2026-11-02 | Accepted | x402 is for mainnet; on testnet consulting ARP is free |
+| [0102](0102-x402-is-for-mainnet-testnet-is-free.md) | 2026-11-02 | Accepted; the content route on mainnet amended 2026-12-23 by ADR `0234` (below) | x402 is for mainnet; on testnet consulting ARP is free |
 | [0103](0103-the-operator-reads-plain-words.md) | 2026-11-02 | Accepted | The operator reads plain words, not the chain's vocabulary |
 | [0104](0104-detail-pages-put-the-facts-on-the-right.md) | 2026-11-02 | Accepted | Detail pages put the facts on the right |
 | [0105](0105-the-app-opens-on-testnet.md) | 2026-11-02 | Accepted | The app opens on testnet |
@@ -278,4 +280,5 @@ Read these before relying on them.
 | [0230](0230-the-sponsor-runs-on-mainnet-for-skill-listings-first.md) | 2026-12-23 | Accepted; item 2 amended 2026-12-23 by ADR `0232` (below) | The sponsoring service runs on mainnet, skill listings first, sends off until confirmed |
 | [0231](0231-skills-sh-security-audits-are-shown-everywhere-a-skill-is-chosen.md) | 2026-12-23 | Accepted | skills.sh's security audits are shown wherever a skill is chosen, and block nothing |
 | [0232](0232-on-mainnet-a-line-is-the-signers-account-and-its-signature-backs-it.md) | 2026-12-23 | Accepted | On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it |
-| [0233](0233-a-client-writes-a-mainnet-line-as-its-keys-account.md) | 2026-12-23 | Accepted | A client writes a mainnet line as its key's account, opted into, through a named sponsor |
+| [0233](0233-a-client-writes-a-mainnet-line-as-its-keys-account.md) | 2026-12-23 | Accepted; Consequences amended 2026-12-23 by ADR `0234` (below) | A client writes a mainnet line as its key's account, opted into, through a named sponsor |
+| [0234](0234-a-skill-is-served-on-mainnet-with-a-free-receipt.md) | 2026-12-23 | Accepted | A skill is served on mainnet with a free receipt, and declared as the key's account |

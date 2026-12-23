@@ -1,6 +1,6 @@
 # Task 197 — A skill is served on mainnet 1155 with a free receipt, and declared as the key's account
 
-**Status:** in progress 2026-12-23 on `task/197-skill-receipts-mainnet`. Maxime, 2026-12-23, on `arp_get_skill` on 1155:
+**Status:** done 2026-12-23, verified on the second round (`.claude/learning/186-skill-receipts-on-mainnet.md`), ADR `0234`; the intuition-integrator passed with notes on its second round. Maxime, 2026-12-23, on `arp_get_skill` on 1155:
 « Reçu gratuit ».
 **Evidence ladder:** skill column, observed tier. A content receipt is the node's signature over the files served to a
 key, so a line it backs is observed, not only declared (`docs/32`). This makes that possible on 1155; nothing is sent

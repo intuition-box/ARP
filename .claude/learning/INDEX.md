@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-189 entries, one per completed task. Written by `task-verifier` on a pass.
+190 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -195,3 +195,4 @@
 | [183](183-line-on-mainnet.md) | `docs/tasks/194-line-on-mainnet.md` | PASS (round 2; round 1 failed on two doc sites, below) | `/line` opens on mainnet 1155: a line about the signer's account, backed by its signature |
 | [184](184-clients-on-mainnet.md) | `docs/tasks/195-clients-on-mainnet.md` | PASS (second round; the first returned five items, all fixed in the amended commit) | The clients write a line on mainnet 1155, opted into |
 | [185](185-find-tools-withdrawn.md) | `docs/tasks/196-find-tools-withdrawn.md` | PASS | `arp_find_tools` leaves out the withdrawn sources |
+| [186](186-skill-receipts-on-mainnet.md) | `docs/tasks/197-skill-receipts-on-mainnet.md` | PASS (second pass; the first failed on `docs/27:21`, claims | A skill is served on mainnet 1155 with a free receipt, and declared as the key's account |
