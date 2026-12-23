@@ -46,6 +46,18 @@ export function FeedUnread({onRetry}: {onRetry: () => void}) {
     );
 }
 
+/** Mainnet has no x402 feed yet (ADR `0235`): said, not shown as an empty or unread one. */
+export function FeedNotOnChain() {
+    return (
+        <div>
+            <h2 className="font-medium">No x402 feed on mainnet yet</h2>
+            <p className={`mt-3 max-w-[64ch] ${steel}`}>
+                The x402 records are lines written on testnet. Switch to testnet to read them.
+            </p>
+        </div>
+    );
+}
+
 /** What would make a record appear (`ui.md`: an empty state says how to fill it). */
 export function NoRecord({what}: {what: "endpoint" | "address"}) {
     return (

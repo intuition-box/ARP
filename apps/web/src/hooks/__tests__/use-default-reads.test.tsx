@@ -115,12 +115,13 @@ describe("useToolCatalog", () => {
 });
 
 describe("useSponsorAddress and useReadsSignals", () => {
-    it("have a sponsor on testnet and none on mainnet", () => {
+    it("have each chain's own recorded sponsor (ADR 0235)", () => {
         const useBoth = () => ({sponsor: useSponsorAddress(), reads: useReadsSignals()});
         const testnet = renderHook(useBoth, {wrapper: hookProviders().wrapper}).result.current;
         const mainnet = renderHook(useBoth, {wrapper: hookProviders({isMainnet: true}).wrapper}).result.current;
         expect(testnet.sponsor).toMatch(/^0x[0-9a-fA-F]{40}$/);
         expect(testnet.reads).toBe(true);
-        expect(mainnet).toEqual({sponsor: null, reads: false});
+        // `data/deployments/1155.json`: one key with two balances for now (ADR `0228` as amended).
+        expect(mainnet).toEqual({sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9", reads: true});
     });
 });

@@ -22,6 +22,16 @@ import {getAddress, isAddress} from "viem";
  */
 export const X402_FEED_PATH = "/feeds/x402-outcomes.json";
 
+/**
+ * Where the feed for an Intuition chain is served, or `null` where there is none. The feed reads the
+ * lines on testnet 13579 (`scripts/build/build-x402-feed.ts`); on mainnet 1155 the sponsoring service
+ * writes no line that names a payment (ADR `0232`), so no feed is built there and a page says so
+ * rather than showing testnet's records under a mainnet label (ADR `0235`).
+ */
+export function x402FeedPathFor(chainId: number): string | null {
+    return chainId === 13579 ? X402_FEED_PATH : null;
+}
+
 export type X402EndpointCounts = {
     records: number;
     worked: number;

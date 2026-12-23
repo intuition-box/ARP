@@ -2,7 +2,7 @@ import {useQuery} from "@tanstack/react-query";
 import {getAgentLines} from "@arp-protocol/core";
 
 import {useChainChoice} from "../lib/chain-choice";
-import {LINE_VOCABULARY} from "../lib/line-vocabulary";
+import {lineVocabularyFor} from "../lib/line-vocabulary";
 import {loadAgentLines, type AgentLinesReads} from "../services/agent-lines";
 import {readVocabularyIds} from "../services/landing-field";
 import {hiddenAtomIds} from "../services/test-identities";
@@ -17,7 +17,7 @@ export function useAgentLines(atomId: string | null, reads: AgentLinesReads = RE
         queryFn: () => {
             // `enabled` keeps this from running without an atom.
             if (atomId === null) throw new Error("no atom to read");
-            return loadAgentLines(atomId, chain, LINE_VOCABULARY, reads);
+            return loadAgentLines(atomId, chain, lineVocabularyFor(chain.deployment), reads);
         },
         enabled: atomId !== null,
         staleTime: 120_000,

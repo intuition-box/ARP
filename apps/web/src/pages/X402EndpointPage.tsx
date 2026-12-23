@@ -3,7 +3,7 @@ import {useSearchParams} from "react-router-dom";
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
 import {EndpointBefore, X402Head} from "../components/x402/X402Before";
-import {DeclaredCard, FeedUnread, FundingCard, NoRecord, Observed, OffersCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
+import {DeclaredCard, FeedNotOnChain, FeedUnread, FundingCard, NoRecord, Observed, OffersCard, Records, RefusedRecords, SourceCard, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {x402CanonicalOf, x402EndpointParts, x402EndpointView, x402PayeesOf, type X402EndpointView} from "../services/x402-endpoint";
 
@@ -53,6 +53,7 @@ function EndpointPage({given}: {given: string | null}) {
 
 function Body({canonical}: {canonical: string}) {
     const query = useX402Feed();
+    if (!query.onChain) return <FeedNotOnChain />;
     if (query.isPending) {
         return <PageLoading label="Reading the x402 feed">reading the x402 outcomes feed…</PageLoading>;
     }

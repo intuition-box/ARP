@@ -5,24 +5,31 @@ import {
     type CategoryRequest,
     type ProposeCategoryResult,
 } from "../services/propose-category";
-import {SPONSOR_URL} from "../services/sponsor-url";
+import {useChainChoice} from "../lib/chain-choice";
+import {sponsorUrlFor} from "../services/sponsor-url";
 
-/** File a tool under an existing category and hold the answer (task 59, ADR `0146`). */
+/**
+ * File a tool under an existing category and hold the answer (task 59, ADR `0146`). Testnet 13579
+ * only: the mainnet service does not open its category route yet (`MAINNET_ROUTES`), so on 1155 it
+ * is not offered (ADR `0235`).
+ */
 export function useProposeCategory(): {
     available: boolean;
     submit: (request: CategoryRequest) => void;
     pending: boolean;
     result: ProposeCategoryResult | null;
 } {
+    const {isMainnet} = useChainChoice();
+    const endpoint = isMainnet ? undefined : sponsorUrlFor(13579);
     const mutation = useMutation({
         mutationFn: (request: CategoryRequest) =>
             proposeCategory(request, {
-                endpoint: SPONSOR_URL,
+                endpoint,
                 fetch: globalThis.fetch.bind(globalThis),
             }),
     });
     return {
-        available: SPONSOR_URL !== undefined,
+        available: endpoint !== undefined,
         submit: (request) => {
             // A new submit clears the last answer, so a repeated outcome is announced again.
             mutation.reset();

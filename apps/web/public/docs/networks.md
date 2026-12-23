@@ -13,7 +13,7 @@ ARP runs on Intuition, a public network with two chains: a testnet, 13579, where
 | Index (GraphQL) | `https://testnet.intuition.sh/v1/graphql` | `https://mainnet.intuition.sh/v1/graphql` |
 | Intuition MultiVault | `0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91` | `0x6E35cF57A41fA15eA0EaE9C33e751b01A784Fe7e` |
 
-The sponsoring service, `arp line` and `arp share` work on testnet 13579. The web app reads testnet by default; a toggle switches Intuition reads and support to mainnet 1155, while ARP's own contracts stay on 13579. The MCP server reads and plans for one chain at a time, chosen with `ARP_TARGET` (`testnet` or `mainnet`). Nothing ARP sponsors is ever paid on mainnet.
+The sponsoring service, `arp line` and `arp share` work on testnet 13579. The web app reads testnet by default; the switch in its header moves every page to mainnet 1155: the graph, support, Pulse, the lines and the sponsoring service's address are each read from that chain's own record. ARP's own contracts stay on 13579, and where mainnet has nothing yet (the x402 feed, the agent import) the page says so. The MCP server reads and plans for one chain at a time, chosen with `ARP_TARGET` (`testnet` or `mainnet`). Nothing ARP sponsors is ever paid on mainnet.
 
 ## How the pieces sit on the chains
 

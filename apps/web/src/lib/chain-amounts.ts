@@ -1,7 +1,8 @@
 import {formatEther, type Hex} from "viem";
 
-import {deployments} from "./deployments";
-import {INTUITION_MAINNET_EXPLORER, intuitionMainnet} from "./intuition-mainnet";
+import {deploymentFor} from "./deployments";
+import {intuitionMainnet} from "./intuition-mainnet";
+import {intuitionTestnet} from "./chains";
 
 /**
  * An amount and a transaction link for a chain known only by its id — an event from the agent's
@@ -19,9 +20,7 @@ export function amountOf(wei: string, chainId: number): string {
 }
 
 export function explorerTxUrl(chainId: number, hash: Hex): string {
-    const base =
-        chainId === intuitionMainnet.id
-            ? INTUITION_MAINNET_EXPLORER
-            : deployments.chain.explorerUrl;
-    return `${base}/tx/${hash}`;
+    // An unknown chain reads as testnet, as `symbolFor` does: the activity log's entries before `chainId` was kept.
+    const record = deploymentFor(chainId) ?? deploymentFor(intuitionTestnet.id);
+    return `${record?.explorerUrl ?? ""}/tx/${hash}`;
 }

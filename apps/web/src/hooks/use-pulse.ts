@@ -1,6 +1,6 @@
 import {useQuery} from "@tanstack/react-query";
 
-import {deployments} from "../lib/deployments";
+import {useChainChoice} from "../lib/chain-choice";
 import {loadPulse, pulseContentsEntry, type PulseView} from "../services/pulse";
 import {isWithdrawn} from "../services/withdrawn";
 import type {SkillContentsRead} from "./use-skill-contents";
@@ -13,21 +13,21 @@ export type PulseRead =
     /** `contents` is `null` when no file was read; dated by when this page read it. */
     | {status: "ok"; view: PulseView; contents: SkillContentsRead | null};
 
-/** Testnet 13579, like the rest of ARP's own reads (`rules/portability.md`). Cached: GitHub allows 60 an hour. */
+/** On the chain the reader chose (ADR `0235`), its id in the key. Cached: GitHub allows 60 an hour. */
 export function usePulse(source: string, skill: string): PulseRead {
     const withdrawn = isWithdrawn(source);
+    const {chainId, deployment} = useChainChoice();
     const query = useQuery({
         enabled: !withdrawn,
-        queryKey: ["pulse", source, skill],
+        queryKey: ["pulse", chainId, source, skill],
         queryFn: () =>
             loadPulse(source, skill, {
-                chainId: deployments.chain.chainId,
-                multiVault: deployments.intuition.multiVault,
-                rpcUrl: deployments.chain.rpcUrl,
-                graphqlUrl: deployments.chain.graphqlUrl,
-                inContextOf: deployments.arp.endpointBinding.inContextOf,
-                // The deployer sent for the sponsor until it was hosted with its own key (ADR `0149`).
-                linePayers: [...new Set([deployments.arp.deployer, deployments.arp.sponsor])],
+                chainId: deployment.chainId,
+                multiVault: deployment.multiVault,
+                rpcUrl: deployment.rpcUrl,
+                graphqlUrl: deployment.graphqlUrl,
+                inContextOf: deployment.inContextOf,
+                linePayers: deployment.linePayers,
             }),
         staleTime: 15 * 60 * 1000,
         retry: 1,

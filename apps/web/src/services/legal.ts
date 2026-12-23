@@ -84,7 +84,7 @@ export function legalDocs(details: LegalDetails): Record<LegalSlug, LegalDoc> {
                     heading: "Source code",
                     blocks: [
                         `The code of this site and of ARP is public, under the MIT licence: ${REPO}.`,
-                        "This site is a test, on a test network: see the terms of use.",
+                        "This site reads and writes on Intuition's main network and its test network: see the terms of use.",
                     ],
                 },
             ],
@@ -115,7 +115,7 @@ export function legalDocs(details: LegalDetails): Record<LegalSlug, LegalDoc> {
                     blocks: [
                         "To show the pages, your browser talks directly to third-party services, which see your IP address and the time of the request:",
                         [
-                            "Intuition, to read the graph and the test network (testnet.intuition.sh, testnet.rpc.intuition.systems);",
+                            "Intuition, to read the graph of the network you chose (mainnet.intuition.sh and rpc.intuition.systems, or testnet.intuition.sh and testnet.rpc.intuition.systems);",
                             "GitHub (api.github.com, raw.githubusercontent.com), to read a skill's file on its page;",
                             "the IPFS gateway ipfs.io, and the image addresses agents declare themselves, for their images;",
                             "the public Base, BNB Chain and Ethereum networks, only if you import an agent registered there.",
@@ -179,9 +179,9 @@ export function legalDocs(details: LegalDetails): Record<LegalSlug, LegalDoc> {
             title: "Terms of use",
             sections: [
                 {
-                    heading: "A test",
+                    heading: "Two networks",
                     blocks: [
-                        "This site is a test version of ARP. It runs only on Intuition's test network (testnet, chain 13579). That network's token, tTRUST, has no value: it cannot be bought or sold.",
+                        "This site runs on Intuition's main network (mainnet, chain 1155) and its test network (testnet, chain 13579); the control in the navigation says which one you are on. On mainnet the token, TRUST, has value: what you deposit or pay there is real money, signed in your own wallet, and a fee does not come back. On testnet the token, tTRUST, has no value: it cannot be bought or sold.",
                         "What you read here can change, disappear or be wrong. The test network's data can be erased by those who run it.",
                     ],
                 },

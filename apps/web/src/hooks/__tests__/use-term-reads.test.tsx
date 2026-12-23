@@ -224,11 +224,15 @@ describe("useFindAgents", () => {
 });
 
 describe("useToolWallets", () => {
-    it("reads nothing on mainnet, where ARP has no sponsoring account", () => {
+    it("reads mainnet's graph with mainnet's recorded sponsor (ADR 0235)", async () => {
+        core.getToolWallets.mockResolvedValue([]);
         const {wrapper} = hookProviders({isMainnet: true});
         const {result} = renderHook(() => useToolWallets(TERM), {wrapper});
-        expect(result.current.fetchStatus).toBe("idle");
-        expect(core.getToolWallets).not.toHaveBeenCalled();
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        expect(core.getToolWallets).toHaveBeenCalledWith(TERM, {
+            graphqlUrl: MAINNET_GRAPHQL,
+            sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+        });
     });
 
     it("lists the wallets the sponsor deposited for, minus ARP's own test wallets", async () => {

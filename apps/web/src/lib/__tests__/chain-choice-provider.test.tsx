@@ -28,7 +28,7 @@ afterEach(() => {
 
 describe("ChainChoiceProvider", () => {
     it("opens on testnet and ignores a stored mainnet where mainnet is not allowed", () => {
-        vi.stubEnv("VITE_ALLOW_MAINNET", "");
+        vi.stubEnv("VITE_ALLOW_MAINNET", "0");
         localStorage.setItem(CHAIN_STORAGE_KEY, "mainnet");
         const {result} = renderHook(useBoth, {wrapper});
         expect(result.current.choice.chainId).toBe(13579);

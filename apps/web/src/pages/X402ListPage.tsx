@@ -3,7 +3,7 @@ import {Link} from "react-router-dom";
 import {PageLoading} from "../components/brand/PageLoading";
 import {useNavTrail} from "../components/brand/nav-trail";
 import {X402Head} from "../components/x402/X402Before";
-import {FeedUnread, steel} from "../components/x402/X402Parts";
+import {FeedNotOnChain, FeedUnread, steel} from "../components/x402/X402Parts";
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {linkClass} from "../lib/control-class";
 import {x402EndpointList, x402EndpointParts, x402EndpointPath, type X402EndpointCounts, type X402EndpointList} from "../services/x402-endpoint";
@@ -37,7 +37,9 @@ export function X402ListPage() {
         <article className="mt-8">
             <X402Head tag="x402" title="Endpoints" />
             <div className="mt-8">
-                {query.isPending ? (
+                {!query.onChain ? (
+                    <FeedNotOnChain />
+                ) : query.isPending ? (
                     <PageLoading label="Reading the x402 feed">reading the x402 outcomes feed…</PageLoading>
                 ) : list === null ? (
                     <FeedUnread onRetry={() => void query.refetch()} />

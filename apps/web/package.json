@@ -11,6 +11,7 @@
     "test": "bun run --cwd ../../packages/protocol build && vitest run --coverage",
     "test:watch": "bun run --cwd ../../packages/protocol build && vitest",
     "check:tokens": "bun run check-css-tokens.ts",
+        "check:chain-binding": "bun run check-chain-binding.ts",
     "check:contrast": "bun run check-contrast.ts"
   },
   "dependencies": {

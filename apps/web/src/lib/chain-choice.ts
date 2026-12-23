@@ -3,7 +3,7 @@ import type {Address, Chain, PublicClient} from "viem";
 
 import {intuitionTestnet} from "./chains";
 import {publicClientFor} from "./clients";
-import {deployments} from "./deployments";
+import {deploymentFor, type ChainDeployment} from "./deployments";
 import {
     INTUITION_MAINNET_EXPLORER,
     INTUITION_MAINNET_MULTIVAULT,
@@ -34,9 +34,9 @@ import {
  * of target.
  *
  * **What this cannot move: ARP's own contracts.** The `IdentityRegistry` and the agent and
- * delegation flows that depend on it are on 13579 and nowhere else (11 `chain: intuitionTestnet`
- * sites in five services, measured 2026-10-27). They are addressed from `lib/deployments.ts` at
- * module load, deliberately. The line is whose contract it is, not which module imports it —
+ * delegation flows that depend on it are on 13579 and nowhere else; `check-chain-binding.ts` lists
+ * every file allowed to bind to testnet, with its reason. Everything else of ARP's deployment —
+ * the sponsor, the line words, the payers — is per chain, on `deployment` (ADR `0235`). The line is whose contract it is, not which module imports it —
  * `rules/portability.md` has the table.
  *
  * ## The trap, named because it is invisible
@@ -70,7 +70,16 @@ export type ChainChoice = {
     isMainnet: boolean;
     /** A read-only client for this chain, shared by every caller on it. */
     client: PublicClient;
+    /** This chain's deployment record: its sponsor, its line words, ARP's registry if any. */
+    deployment: ChainDeployment;
 };
+
+function recordFor(chainId: number): ChainDeployment {
+    const record = deploymentFor(chainId);
+    // Both records are checked in; a chain this app builds a choice for without one is a build error.
+    if (record === null) throw new Error(`no deployment record for chain ${chainId}`);
+    return record;
+}
 
 const MAINNET_GRAPHQL = "https://mainnet.intuition.sh/v1/graphql";
 const TESTNET_GRAPHQL = "https://testnet.intuition.sh/v1/graphql";
@@ -85,18 +94,20 @@ const MAINNET_CHOICE: ChainChoice = {
     symbol: "TRUST",
     isMainnet: true,
     client: publicClientFor(intuitionMainnet),
+    deployment: recordFor(intuitionMainnet.id),
 };
 
 const TESTNET_CHOICE: ChainChoice = {
     chain: intuitionTestnet,
     chainId: intuitionTestnet.id,
     graphqlUrl: TESTNET_GRAPHQL,
-    multiVault: deployments.intuition.multiVault,
-    explorerUrl: deployments.chain.explorerUrl,
+    multiVault: recordFor(intuitionTestnet.id).multiVault,
+    explorerUrl: recordFor(intuitionTestnet.id).explorerUrl,
     label: "Testnet",
     symbol: "tTRUST",
     isMainnet: false,
     client: publicClientFor(intuitionTestnet),
+    deployment: recordFor(intuitionTestnet.id),
 };
 
 /** One object per chain for the life of the page, so its client and its identity are stable. */

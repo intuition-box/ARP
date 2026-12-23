@@ -171,6 +171,9 @@ type SkillRow = {
  */
 function useSkillRows(group: GroupView | null): SkillRow[] {
     const {factFor, catalogueFor} = useSkillFacts();
+    // ARP's domain tags are written on testnet 13579 (`data/catalogue/skills-13579.json`): on mainnet
+    // they are not that chain's record, so no tag is shown there (ADR `0235`).
+    const {isMainnet} = useChainChoice();
     const catalogue = useToolCatalog("conviction", TOOL_CURVES[0]?.id ?? 1);
     const usage = new Map(
         (catalogue.data?.rows ?? []).map((row) => [row.key.toLowerCase(), row] as const),
@@ -182,7 +185,7 @@ function useSkillRows(group: GroupView | null): SkillRow[] {
             name: row.name,
             label: row.label,
             description: factFor(row.label)?.description ?? null,
-            domain: catalogueFor(row.label)?.domain ?? null,
+            domain: isMainnet ? null : (catalogueFor(row.label)?.domain ?? null),
             installs: factFor(row.label)?.installs ?? null,
             declarations: used?.declarations ?? 0,
             behind: used === undefined || used.declarations === 0 ? null : used.supportTrust,

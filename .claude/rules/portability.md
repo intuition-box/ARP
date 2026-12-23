@@ -6,14 +6,14 @@ Load when writing anything that touches a chain. The goal is mainnet; testnet is
 
 **New protocol logic goes in `packages/protocol/`, not in `apps/web/`.**
 
-Measured 2026-10-19:
+Measured 2026-10-19; the `apps/web` rows updated 2026-12-23 (ADR `0235`):
 
 | where                                | what it binds                                                                                                          |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `packages/protocol/src` (not `arp/`) | **zero** chain bindings. Config takes `graphqlUrl` and `rpcUrls` keyed by `chainId`; a plan carries its `chainId`.     |
 | `packages/protocol/src/arp`          | **names both chains, on purpose** — `defineChain` for 13579 and 1155, plus `TESTNET_DEPLOYMENT` as a visible fallback  |
-| `apps/web/src/lib/deployments.ts:1`       | `import deploymentsJson from "../../../../data/deployments/13579.json"` — ARP's **own** deployment, still bound at module load |
-| `apps/web/src`                            | **11** sites hardcode `chain: intuitionTestnet`, all of them ARP's own contracts — re-measured 2026-10-27              |
+| `apps/web/src/lib/deployments.ts`         | both records since ADR `0235`: `deploymentFor(chainId)`, carried on `ChainChoice.deployment` |
+| `apps/web/src`                            | a testnet binding only in the files `check-chain-binding.ts` lists, each with its reason (ADR `0235`) |
 
 The package's chain references are confined to `src/arp/`, the namespace for ARP's own contracts,
 and that is the reason the namespace exists (ADR `0041`). **The rest of the package has none** — that
