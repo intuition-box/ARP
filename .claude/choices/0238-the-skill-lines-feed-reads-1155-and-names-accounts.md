@@ -1,6 +1,6 @@
 # 0238 — The skill lines feed reads 1155 too, and a wallet's account line is the wallet's
 
-**Status:** Accepted; its first alternative taken by ADR `0244`
+**Status:** Accepted; its first alternative taken by ADR `0244`; the 1155 file committed by ADR `0246`
 **Date:** 2026-12-23
 **Triggered by:** `docs/tasks/201-skill-lines-mainnet.md`; `docs/27` §3 row 7 (the feed for aggregators)
 
@@ -56,6 +56,6 @@ did not pass that rule.
 - An account line in the feed is backed by the service's word that the address signed, not by a check in the feed.
 
 **Neutral (worth knowing):**
-- Built from 1155 on 2026-12-23: 0 skills, 0 lines, 0 skipped. Nothing has been sent on 1155. No file was committed,
-  and nothing serves `/feeds/skill-lines-1155.json` yet.
+- Built from 1155 on 2026-12-23: 0 skills, 0 lines, 0 skipped. Nothing has been sent on 1155. ~~No file was committed,
+  and nothing serves `/feeds/skill-lines-1155.json` yet.~~ Committed by ADR `0246` (task 216), served once `main` is deployed.
 - Nothing in `apps/web/src` fetches either file; nginx serves them as static files under `/feeds/`.
