@@ -1,6 +1,6 @@
 # Networks and contracts
 
-ARP runs on Intuition, a public network with two chains: a testnet, 13579, where everything in ARP works today, and a mainnet, 1155, where real value is at stake and part of ARP works.
+ARP runs on Intuition, a public network with two chains: a mainnet, 1155, where real value is at stake and where ARP's clients write since 0.0.17, and a testnet, 13579, which holds ARP's own contracts and the lines written before.
 
 ## The two chains
 
@@ -13,7 +13,7 @@ ARP runs on Intuition, a public network with two chains: a testnet, 13579, where
 | Index (GraphQL) | `https://testnet.intuition.sh/v1/graphql` | `https://mainnet.intuition.sh/v1/graphql` |
 | Intuition MultiVault | `0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91` | `0x6E35cF57A41fA15eA0EaE9C33e751b01A784Fe7e` |
 
-The sponsoring service runs one instance per chain. On testnet 13579 every route is open. On mainnet 1155 only listing a skill, a line about the signer's own account and an x402 buyer's line about the payer's account are open, within 5 TRUST a day, and its sends stay off until ARP turns them on: none had been sent on 2026-12-23. `arp line` and `arp share send` write on testnet, or on mainnet when `ARP_TARGET=mainnet` and `ARP_SPONSOR` are set. The web app reads testnet by default; the switch in its header moves every page to mainnet 1155: the graph, support, Pulse, the lines and the sponsoring service's address are each read from that chain's own record. ARP's own contracts stay on 13579, each chain has its own x402 feed, and where mainnet has nothing yet (the agent import) the page says so. The MCP server reads and plans for one chain at a time, chosen with `ARP_TARGET` (`testnet` or `mainnet`).
+The sponsoring service runs one chain per instance. ARP hosts one, `https://sponsor.arp.intuition.box`, and since 2026-12-23 it serves mainnet 1155 alone, its sends on, read at 15:06 UTC that day, within 5 TRUST a UTC day. On 1155 it opens listing a skill, a line about the signer's own account and an x402 buyer's line about the payer's account; every other `POST` route answers `403` there. On testnet 13579 every route is open, and no instance is hosted any more. Since 0.0.17, `arp line`, `arp share send`, the hook and `arp check` read and write mainnet 1155 when `ARP_TARGET` is unset; with `ARP_TARGET=testnet` they read testnet, and a write there needs `ARP_SPONSOR` naming a 13579 service. An install made by `arp init` before 0.0.17 keeps `ARP_TARGET=testnet` until `arp init` runs again. The web app reads testnet by default; the switch in its header moves every page to mainnet 1155: the graph, support, Pulse, the lines and the sponsoring service's address are each read from that chain's own record. ARP's own contracts stay on 13579, each chain has its own x402 feed, and where mainnet has nothing yet (the agent import) the page says so. The MCP server reads and plans for one chain at a time, chosen with `ARP_TARGET` (`testnet` or `mainnet`). ARP's hosted read-only endpoint, `https://mcp.arp.intuition.box/mcp`, reads testnet only.
 
 ## How the pieces sit on the chains
 
@@ -26,13 +26,15 @@ flowchart LR
         ts["Sponsoring service's address"]
     end
     subgraph m["Mainnet 1155"]
-        mv["MultiVault"]
+        mv["MultiVault: lines, listings"]
         me["TrustStakeCapEnforcer, no redemption as of 2026-10-27"]
+        ms["Sponsoring service's address"]
     end
     subgraph b["Base 8453"]
         br["ERC-8004 IdentityRegistry"]
     end
-    ts -- "pays for writes" --> tv
+    ts -- "paid for writes until 2026-12-23" --> tv
+    ms -- "pays for writes" --> mv
     tr -- "agent identities" --> tv
     br -. "identities, read only" .-> mv
 ```
@@ -48,7 +50,7 @@ flowchart LR
 | `ModuleRegistry` | `0xc9a2f66775828017e984E8be077fA2d17e0A41F4` | Retired: its source was removed |
 | `ModuleRegistry`, first version | `0x777C28eCb4688D647B535098d11fB87A9746334f` | Retired |
 
-The sponsoring service sends from `0xE596096F4176b682E300d73963e7B04B383C1AA1`, which is an account, not a contract. A write whose transaction comes from this address was paid by ARP; a line it pays for is in the agent's name. The same address is also ARP's deployer and one of its domain attestors, so some of its writes are ARP's own.
+The sponsoring service sends from `0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9`, which is an account, not a contract, and for now the same key on both chains (`sponsor` in both records). A write whose transaction comes from this address was paid by ARP. On testnet a line it paid for is in the agent's name; on mainnet the line is about the signer's account and the positions are the service's own. Before 2026-11-09 the service sent from `0xE596096F4176b682E300d73963e7B04B383C1AA1`, which is also ARP's deployer and one of its domain attestors, so some of that address's writes are ARP's own.
 
 `ReceiptEnforcer`, which checked a node's signed receipt on chain, was never deployed; it is kept on the `future/hire-loop` branch.
 

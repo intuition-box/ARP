@@ -1,6 +1,6 @@
 # Install
 
-Every way to install ARP, and the state of each on 2026-11-11. This page is the one list: other pages point here instead of repeating it. Every install plans against Intuition mainnet 1155 since 0.0.17, testnet 13579 before (the skill file reads either chain), and checking a skill needs no wallet, no key and no account.
+Every way to install ARP, and the state of each on 2026-11-11. This page is the one list: other pages point here instead of repeating it. The plugin, the extension and `arp init` write on Intuition mainnet 1155 since 0.0.17, testnet 13579 before; the hosted connector and the MCP Registry's 0.0.7 entry read testnet, and the skill file reads either chain. Checking a skill needs no wallet, no key and no account.
 
 | where your agent runs | route | state, 2026-11-11 | what you get |
 | --- | --- | --- | --- |
@@ -9,7 +9,7 @@ Every way to install ARP, and the state of each on 2026-11-11. This page is the 
 | Claude Desktop, claude.ai | [a custom connector to ARP's hosted endpoint](#claude-desktop-and-claude-ai-a-hosted-connector) | live at `https://mcp.arp.intuition.box/mcp`; not yet added as a connector in Claude | three read tools, no hook, your words reach ARP's server |
 | Claude Desktop | [the extension, one `.mcpb` file](#claude-desktop-the-extension) | published, 0.0.17; 0.0.16 tested on Windows, 0.0.17 not yet tried, neither on macOS | sponsored tools, nothing to sign |
 | Cursor, Gemini CLI, Codex, Copilot, Grok Build | [`arp init`](#other-runtimes-arp-init) | works | the full tool set; the hook in Claude Code and Grok Build only |
-| the runtimes `arp init` finds, sponsored | [`arp init --sponsored`](#arp-init---sponsored) | works from 0.0.6, with ARP's hosted sponsor and content server | tools that sign nothing for you |
+| the runtimes `arp init` finds, sponsored | [`arp init --sponsored`](#arp-init---sponsored) | works from 0.0.6, checked on testnet up to 0.0.7, with ARP's hosted sponsor and content server; 0.0.17 writes on mainnet 1155 | tools that sign nothing for you |
 | any MCP client | [the npm package and the MCP Registry](#the-npm-package-and-the-mcp-registry) | published, 0.0.7 on npm (2026-11-12) | what the client's entry starts |
 | nothing installed | [the skill file](#nothing-installed-the-skill-file) | works | the procedure, as public reads and calls you sign |
 | a throwaway machine | [a Docker container](#an-isolated-test-in-docker) | works | the plugin, away from your own files |
@@ -47,7 +47,7 @@ What you get, the full feature set of this round:
 - before a call that names a URL, what ARP's x402 feed holds on that endpoint, and on its own line Lumière PayCheck's grade of it. The notice, given once at install or at the first session after the update: "ARP now also shows grades from Lumière PayCheck (lumierepaycheck.org) before an x402 payment. Only a 3-character prefix of a hash of the URL is sent to it. Turn it off with ARP_PAYCHECK=off." ([Lumière PayCheck grades](/docs/x402-feed#lumiere-paycheck-grades));
 - after a paid x402 call, the line about it, proposed with what would be public and the wallet that paid, and sent under the same sharing choice ([Try x402](/docs/try-x402));
 - one question, once: at the first skills install, the first skill use or the first paid x402 call, the agent asks whether to share results, with three answers, "yes, this once", "always" and "no". Nothing is shared before you answer. "Always" sends every result from the choice onward in the background when its session ends, nothing kept before; after a send, the next session starts by telling you the page where your line is public ([Sharing](/docs/local-memory#sharing));
-- five commands you type yourself: `/arp:share`, `/arp:share-on`, `/arp:share-off`, `/arp:share-send`, `/arp:line`. The last two need a sponsoring service: ARP's is hosted at `https://sponsor.arp.intuition.box`, the default from 0.0.4. 0.0.5 and earlier cannot write a line through it: it checks line request v6 (task 127), which they do not sign, so update to 0.0.6. Since 0.0.5 the plugin asks once whether to share. The send after "always" or "yes, this once" goes through the same service; when it fails, why is written down in `~/.arp/share-log.jsonl`, not shown.
+- five commands you type yourself: `/arp:share`, `/arp:share-on`, `/arp:share-off`, `/arp:share-send`, `/arp:line`. The last two need a sponsoring service: ARP's is hosted at `https://sponsor.arp.intuition.box`, the default from 0.0.4. Since 2026-12-23 it serves mainnet 1155 alone, where the plugin writes from 0.0.17: 0.0.16 and earlier write on testnet and are refused there, so update. Since 0.0.5 the plugin asks once whether to share. The send after "always" or "yes, this once" goes through the same service; when it fails, why is written down in `~/.arp/share-log.jsonl`, not shown.
 
 Checked on 2026-11-12 in a clean `node:22-bookworm` container with Claude Code 2.1.322: both install commands succeeded, `claude plugin list` showed `arp@arp`, version 0.0.7, enabled, both update commands succeeded and `claude plugin update arp@arp` answered `arp is already at the latest version (0.0.7)`, and `claude mcp list` showed `plugin:arp:arp … ✔ Connected`.
 
@@ -74,7 +74,7 @@ Add ARP under `mcpServers` (merge it with any servers already there), then quit 
 }
 ```
 
-Node.js 22 or later must be installed: Desktop starts `npx` itself. Both variables matter. Without `ARP_TARGET=testnet` the server plans against mainnet 1155; without `ARP_TOOLS=read` it serves the full tool set, planners included.
+Node.js 22 or later must be installed: Desktop starts `npx` itself. Both variables matter. `ARP_TARGET=testnet` reads testnet 13579, where this entry was checked; without it the server reads mainnet 1155, where the other installs write since 0.0.17. Without `ARP_TOOLS=read` it serves the full tool set, planners included.
 
 What you get: the plugin's three read tools. **Claude Desktop runs no hooks**, so nothing of the hook happens there: no record of what failed on your machine (`failed_on_this_machine` stays empty), no check before an install, no answer when a skill fails, no question whether a skill worked, so no worked line to share, and no question whether to share.
 
@@ -88,7 +88,7 @@ ARP runs its MCP server read-only as a hosted endpoint, with nothing installed o
 https://mcp.arp.intuition.box/mcp
 ```
 
-Streamable HTTP, no sign-in, testnet 13579. Add it as a custom connector (untested in Claude, see below), or point any MCP client that takes a URL at it. It is also the `remotes` entry of the MCP Registry listing from 0.0.4 (see [the npm package and the MCP Registry](#the-npm-package-and-the-mcp-registry)).
+Streamable HTTP, no sign-in. It reads testnet 13579 only, while the installs on this page write on mainnet 1155 since 0.0.17. Add it as a custom connector (untested in Claude, see below), or point any MCP client that takes a URL at it. It is also the `remotes` entry of the MCP Registry listing from 0.0.4 (see [the npm package and the MCP Registry](#the-npm-package-and-the-mcp-registry)).
 
 State: live since 2026-11-11. That day `tools/list` answered `arp_pulse, arp_tool_reputation, arp_agent_endpoints` and a search came back, both by `curl`. It has not yet been added as a connector in Claude Desktop or claude.ai.
 
@@ -110,7 +110,7 @@ npx -y @arp-protocol/cli init             # asks first, backs up every file it e
 npx -y @arp-protocol/cli doctor           # entries present, hook in place, the server answers
 ```
 
-`init` finds Claude Code, Grok Build, Cursor, Gemini CLI, Codex and Copilot (VS Code and CLI) on the machine and adds the MCP server to each, with `ARP_TARGET=testnet`. The hook goes to Claude Code, and to Grok Build, which reads Claude Code's files. **Cursor, Gemini CLI, Codex and Copilot get no hook**: nothing that fails is recorded there.
+`init` finds Claude Code, Grok Build, Cursor, Gemini CLI, Codex and Copilot (VS Code and CLI) on the machine and adds the MCP server to each, with `ARP_TARGET=mainnet` since 0.0.17 (`testnet` before; an install made earlier keeps it until `init` runs again). The hook goes to Claude Code, and to Grok Build, which reads Claude Code's files. **Cursor, Gemini CLI, Codex and Copilot get no hook**: nothing that fails is recorded there.
 
 This install serves the full tool set: the reads, plus planners that return unsigned calls you sign yourself ([MCP tools](/docs/mcp-tools)). `--print` prints the entry for any other MCP client and writes nothing; the other options are in [CLI](/docs/cli).
 
@@ -124,11 +124,11 @@ npx -y @arp-protocol/cli init --sponsored
 
 `arp_get_skill` and `arp_declare_used` fetch a skill through ARP's content server, which signs the receipt the sponsor pays against. From 0.0.6 that is ARP's hosted one, `https://content.arp.intuition.box` (task 131); up to 0.0.5 they looked for one on your own machine (`http://127.0.0.1:3002`) and failed unless you ran one.
 
-The same install with `ARP_TOOLS=sponsored`: tools that walk the loop with nothing for you to sign, because ARP's sponsoring service pays, plus `arp_get_skill`, which installs a skill you accept into the project's `.claude/skills/`. It holds a local agent key, on testnet. From 0.0.4 the calls that send something reach ARP's hosted sponsoring service, `https://sponsor.arp.intuition.box`, testnet 13579. 0.0.5 and earlier cannot write a line through it: it checks line request v6 (task 127). When it does not answer, they fail and name it. Checked on 2026-11-12 in a clean `node:22-bookworm` container with 0.0.7, `ARP_TOOLS=sponsored` and `ARP_TARGET=testnet` and nothing else: `arp_pulse` searched with the copy of `skills` the release carries (`"search": "skills find (skills@1.7.6, bundled)"`, 100 results), then `arp_get_skill` and `arp_declare_used` on the `pdf` skill, then `arp line --tool "https://github.com/anthropics/skills?skill=pdf" --outcome worked`, all answered. On 2026-11-11 the same with 0.0.6 started from `init --sponsored`.
+The same install with `ARP_TOOLS=sponsored`: tools that walk the loop with nothing for you to sign, because ARP's sponsoring service pays, plus `arp_get_skill`, which installs a skill you accept into the project's `.claude/skills/`. It holds a local agent key. The calls that send something reach ARP's hosted sponsoring service, `https://sponsor.arp.intuition.box`: since 0.0.17 on mainnet 1155, where the record is about this machine's own ARP address, nothing is minted and the service holds the positions; from 0.0.4 to 0.0.16 on testnet 13579, where the key registered an ERC-8004 agent, and which the hosted service no longer serves. When it does not answer, they fail and name it. Checked on 2026-11-12 in a clean `node:22-bookworm` container with 0.0.7, `ARP_TOOLS=sponsored` and `ARP_TARGET=testnet` and nothing else: `arp_pulse` searched with the copy of `skills` the release carries (`"search": "skills find (skills@1.7.6, bundled)"`, 100 results), then `arp_get_skill` and `arp_declare_used` on the `pdf` skill, then `arp line --tool "https://github.com/anthropics/skills?skill=pdf" --outcome worked`, all answered. On 2026-11-11 the same with 0.0.6 started from `init --sponsored`.
 
 ## The npm package and the MCP Registry
 
-The CLI is on npm as [`@arp-protocol/cli`](https://www.npmjs.com/package/@arp-protocol/cli), and in the official MCP Registry as `io.github.Wieedze/arp`. A client that installs from the registry gets `npx @arp-protocol/cli mcp` with `ARP_TARGET=testnet` and `ARP_TOOLS=read`, the plugin's three read tools, and no hook.
+The CLI is on npm as [`@arp-protocol/cli`](https://www.npmjs.com/package/@arp-protocol/cli), and in the official MCP Registry as `io.github.Wieedze/arp`. A client that installs from the registry gets `npx @arp-protocol/cli mcp` with `ARP_TOOLS=read`, the plugin's three read tools, and no hook; the 0.0.7 entry sets `ARP_TARGET=testnet`, and from 0.0.17 the entry defaults to `ARP_TARGET=mainnet`.
 
 Check both yourself:
 

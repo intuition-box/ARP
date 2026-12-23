@@ -291,6 +291,19 @@ function matchesTerms(payment: ReadPayment, terms: LineTerms): boolean {
   );
 }
 
+/**
+ * A buyer's line is the payer's own (ADR `0243`): one transfer from `address` that pays the signed terms, as the 1155
+ * service requires of the signer. `null` when it holds one, else why not.
+ */
+export function buyerPaymentProblem(payment: ReadPayment, terms: LineTerms | undefined, address: string): string | null {
+  const own = payment.transfers.filter((transfer) => transfer.payer.toLowerCase() === address.toLowerCase());
+  if (own.length === 0) return `on mainnet a paid line is the payer's own: no transfer in ${payment.txHash} is from this key's address ${address}`;
+  if (terms !== undefined && !matchesTerms({ ...payment, transfers: own }, terms)) {
+    return `no transfer from ${address} in ${payment.txHash} pays ${terms.payTo} at least ${terms.price} of ${terms.asset}`;
+  }
+  return null;
+}
+
 /** What the payment's transaction holds, read before anything is signed. Amounts are decimal strings, so it prints as JSON. */
 export type ReadPayment = {
   network: string;
@@ -407,9 +420,8 @@ export async function writeLineHere(input: LineInput): Promise<WrittenLine & { p
       input,
     );
     const agent = agentFor();
-    if (payment !== null && !payment.transfers.some((transfer) => transfer.payer.toLowerCase() === agent.address.toLowerCase())) {
-      throw new Error(`on mainnet a paid line is the payer's own: no transfer in ${payment.txHash} is from this key's address ${agent.address}`);
-    }
+    const problem = payment === null ? null : buyerPaymentProblem(payment, line.terms, agent.address);
+    if (problem !== null) throw new Error(problem);
     const written = await writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agent, line);
     return payment === null ? written : { ...written, payment };
   }

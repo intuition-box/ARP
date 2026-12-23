@@ -23,7 +23,7 @@ import {afterEach, describe, expect, it} from "vitest";
 
 import type {AgentSender} from "../src/desktop/agent-key.js";
 import {writeAccountLine, writeLine, type LoopConfig} from "../src/desktop/loop.js";
-import {lineFromArgs, writeLineChecked, x402LineInput} from "../src/line.js";
+import {buyerPaymentProblem, lineFromArgs, writeLineChecked, x402LineInput} from "../src/line.js";
 import {TOOLS} from "../src/tools.js";
 
 const ATOM = `0x${"77".repeat(32)}` as Hex;
@@ -807,5 +807,28 @@ describe("writeAccountLine, on mainnet 1155 (task 195, ADR 0232)", () => {
         await expect(writeAccountLine(at, agent, INPUT)).rejects.toThrow(/refused the line \(403\): not open/);
         const unlisted = setup(() => answered, undefined, {status: 422, body: {error: "no", rule: "not-a-tool"}});
         await expect(writeAccountLine({...at, fetch: unlisted.config.fetch}, unlisted.agent, INPUT)).rejects.toThrow(/would not list .*not-a-tool/);
+    });
+});
+
+describe("buyerPaymentProblem, a paid line on mainnet 1155 (ADR 0243)", () => {
+    const KEY = "0x1111111111111111111111111111111111111111";
+    const OTHER = "0x2222222222222222222222222222222222222222";
+    const PAY_TO = "0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea";
+    const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+    const tx = `0x${"ab".repeat(32)}` as Hex;
+    const paid = (payer: string, amount: string, payTo = PAY_TO) => ({network: "eip155:8453", txHash: tx, transfers: [{asset: USDC, payer, payTo, amount}]}) as Parameters<typeof buyerPaymentProblem>[0];
+    const terms = {payTo: PAY_TO, asset: USDC, price: "1000", receivedAt: 1};
+
+    it("takes a transfer from the key that pays the terms", () => {
+        expect(buyerPaymentProblem(paid(KEY.toUpperCase().replace("0X", "0x"), "1000"), terms, KEY)).toBeNull();
+    });
+
+    it("refuses a payment no transfer of the key made", () => {
+        expect(buyerPaymentProblem(paid(OTHER, "1000"), terms, KEY)).toMatch(/payer's own: no transfer .* from this key's address/);
+    });
+
+    it("refuses when the key's own transfer does not pay the terms, even if another one does", () => {
+        const mixed = {...paid(KEY, "1"), transfers: [...paid(KEY, "1").transfers, ...paid(OTHER, "5000").transfers]};
+        expect(buyerPaymentProblem(mixed, terms, KEY)).toMatch(/no transfer from .* pays/);
     });
 });

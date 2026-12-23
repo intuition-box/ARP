@@ -64,7 +64,8 @@ export const X402_PAYEE_PATH = '/x402/payee';
  * Unpaid, its signed request is kept under the line's outcome level and served at `GET /line-request?line=`, since the
  * signature is what stands behind it. Since task 200 (ADR `0237`) a buyer's paid x402 line is taken there too, checked
  * as on testnet, about the payer's account on the network it paid on and kept by its payment. An agent's line answers
- * 403 `chain`; a refused payment names an agent, so its request does not verify there.
+ * 403 `chain`; a refused payment is refused there too: without an agent its request does not verify, with one it
+ * answers 403 `chain`.
  *
  * **An x402 line** (task 89, ADR `0159`) names its payment, and adds `(outcome, paid with, payment)`.
  * The service reads that transaction on its own network, read-only, before it spends anything: one

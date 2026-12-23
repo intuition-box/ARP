@@ -25,10 +25,15 @@ Since task 205 (ADR `0241`) the clients write on mainnet 1155 by default, and th
 2. **The checks that need no key run first, shared with testnet** (`checkedPayment`, `apps/mcp/src/line.ts`): the exact
    URL, the transaction on its own network, and a transfer that pays the signed terms. On 1155 the networks are read
    through `x402FeedNetworks('main')`, so a test network refuses here, as the service would.
-3. **The key must be the wallet that paid.** A buyer's line is the payer's own, and the service checks that the signer
-   paid. So the client refuses a payment with no transfer from its key's address before it asks the service.
-4. **A refused payment stays refused on 1155.** Its request names an agent, and 1155 reads none (ADR `0237`).
-5. **The hook reads the feed of the chain `ARP_TARGET` names**: `x402-outcomes-1155.json` on mainnet, the default, and
+3. **The key must be the wallet that paid.** A buyer's line is the payer's own, and the service requires one transfer
+   from the signer that pays the terms. So the client refuses a payment with no such transfer from its key's address
+   before it asks the service (`buyerPaymentProblem`).
+4. **`arp share send` writes them too.** It writes a session's x402 calls through the same `writeLineHere`, so with
+   sharing on, a paid call on 1155 is now sent as a buyer's line at SessionEnd, paid from the hosted service's daily
+   budget, where it failed before. The share choice covers it (ADR `0206`), and `security.md` names `arp share send` as
+   a signer on 1155.
+5. **A refused payment stays refused on 1155.** Without an agent its request does not verify, and 1155 takes no agent's line (ADR `0237`).
+6. **The hook reads the feed of the chain `ARP_TARGET` names**: `x402-outcomes-1155.json` on mainnet, the default, and
    `x402-outcomes.json` with `ARP_TARGET=testnet`. A name it cannot read reads no feed, as the hook's other reads say
    nothing then. `ARP_X402_FEED` still overrides both.
 
@@ -46,10 +51,11 @@ Since task 205 (ADR `0241`) the clients write on mainnet 1155 by default, and th
   client writes on.
 
 **Negative:**
-- The `writeLineHere` branch on 1155 is not covered by a test. It reads the chain from the module's constant, so a
-  test would need the module loaded for 1155. `writeAccountLine` and `checkedPayment`'s checks are covered on their
-  own.
-- An agent that paid from a wallet other than this machine's key cannot write a paid line on 1155 from the CLI.
+- The `writeLineHere` branch on 1155 is not covered by a test: it reads the chain from the module's constant. What it
+  calls is, on its own: `checkedPayment`, `buyerPaymentProblem` and `writeAccountLine`.
+- An agent that paid from a wallet other than this machine's key cannot write a paid line on 1155 from the CLI. With
+  sharing on, such a call is retried at every SessionEnd: one read on Base, then the same refusal in `share-log.jsonl`,
+  because `share.ts` records only what it sent.
 
 **Neutral (worth knowing):**
 - The site's docs pages `try-x402.md`, `cli.md` and `lines.md` belong to task 210, which updates them after this task.

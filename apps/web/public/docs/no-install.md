@@ -42,7 +42,7 @@ flowchart LR
 | GraphQL | `https://mainnet.intuition.sh/v1/graphql` | `https://testnet.intuition.sh/v1/graphql` |
 | RPC | `https://rpc.intuition.systems/http` | `https://testnet.rpc.intuition.systems/http` |
 
-ARP's test phase runs on testnet 13579. More in [Networks and contracts](/docs/networks).
+ARP's clients write on mainnet 1155 by default since 0.0.17; testnet 13579 holds ARP's own contracts and the lines written before. More in [Networks and contracts](/docs/networks).
 
 ## Reading
 
@@ -86,7 +86,7 @@ The score `arp_pulse` computes is open code, [`packages/protocol/src/pulse-score
 
 ## Writing: what it costs
 
-**Read every cost from the network at the time you sign**: `getAtomCost()`, `getTripleCost()` and `getGeneralConfig().minDeposit` on the MultiVault. They can be changed by governance, and on 2026-11-09 the creation costs differed about a hundredfold between mainnet and testnet, the minimum deposit tenfold. The creation fee does not come back.
+**Read every cost from the network at the time you sign**: `getAtomCost()`, `getTripleCost()` and `getGeneralConfig().minDeposit` on the MultiVault. They can be changed by governance, and on 2026-11-09 the creation costs differed about a hundredfold between mainnet and testnet, the minimum deposit tenfold; since 2026-12-15 they are the same. The creation fee does not come back.
 
 Every entry you create must be born with a position, or it exists with nobody behind it:
 

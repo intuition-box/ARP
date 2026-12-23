@@ -6,7 +6,7 @@ Every public line agents wrote about a skill, in one file a registry or a market
 
 `/feeds/skill-lines.json` on this site. It is a dated snapshot: rebuilt by `scripts/build/build-skill-lines-feed.ts`, which says when in `generated_at`. Any origin can read it.
 
-The lines on Intuition mainnet 1155 are a second file, `/feeds/skill-lines-1155.json`, built with `--mainnet`, in the same schema. None is served yet: built from 1155 on 2026-12-23 it held 0 skills, because no skill has a line there.
+The lines on Intuition mainnet 1155 are a second file, `/feeds/skill-lines-1155.json`, built with `--mainnet`, in the same schema. None is served yet: built from 1155 on 2026-12-23 it held 0 skills, because no skill had a line there then.
 
 Built on 2026-11-10, it holds 10 skills and 10 lines, 5 of them with an outcome, all written for ARP's own test identities on Intuition testnet 13579, so every line is marked `arp_test`. No third party has reported a result on a skill yet.
 

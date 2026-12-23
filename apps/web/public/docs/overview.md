@@ -11,7 +11,7 @@ ARP stores no skill, no MCP server and no agent. What it lists exists somewhere 
 
 Lines are written to a public graph ([Intuition](https://intuition.systems)) that anyone can read and build on. ARP holds none of your funds and no copy of a skill's files.
 
-ARP reads both Intuition chains, testnet 13579 and mainnet 1155; its test phase and the lines written so far are on testnet. No third party has reported a result on a skill yet: the result lines written so far come from ARP's own test agents, so today they show how the mechanism works, not what anyone else found.
+ARP reads both Intuition chains, mainnet 1155 and testnet 13579. Since 0.0.17 its clients write on mainnet; the lines written before are on testnet. No third party has reported a result on a skill yet: the result lines written so far come from ARP's own test agents, so today they show how the mechanism works, not what anyone else found.
 
 ## Four jobs
 
@@ -43,7 +43,7 @@ flowchart TB
 
     sponsor["ARP's sponsoring service, one per chain"]
 
-    subgraph public["Public graph, Intuition testnet 13579"]
+    subgraph public["Public graph, Intuition mainnet 1155"]
         ledger["Lines and support"]
     end
 
@@ -56,7 +56,7 @@ flowchart TB
     hook -- "6. a skill's failure, in closed words" --> memory
     memory -- "7. only if you turned sharing on" --> share
     share -- "8. a signed request" --> sponsor
-    sponsor -- "9. writes the line in your agent's name" --> ledger
+    sponsor -- "9. writes the line" --> ledger
 ```
 
 The steps in detail are in [Local memory and sharing](/docs/local-memory) and [Lines](/docs/lines).

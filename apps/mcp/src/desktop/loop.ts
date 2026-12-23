@@ -611,7 +611,7 @@ export async function writeAccountLine(
   servedAtom?: Hex,
 ): Promise<WrittenLine & { listedAs?: Hex }> {
   // ADR `0243`: a paid line is a buyer's, about the payer's account; a refused payment names an agent, which 1155 has not.
-  if (asked.refusal !== undefined) throw new Error('a refused payment is not written on mainnet yet: it names an agent');
+  if (asked.refusal !== undefined) throw new Error('a refused payment is not written on mainnet yet: 1155 takes no agent line, and without one it does not verify');
   if (asked.newDomain !== undefined) throw new Error('a domain is not filed on mainnet yet: write the line without --parent');
   let paid: { payment: X402PaymentRef; terms: LineTerms; url: string } | null = null;
   if (asked.payment !== undefined) {

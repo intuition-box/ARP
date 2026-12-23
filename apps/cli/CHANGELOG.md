@@ -7,7 +7,8 @@
 
 - **A paid x402 line on mainnet 1155** (task 212, ADR `0243`). `arp line --payment-tx …` no longer refuses on mainnet: it
   reads the payment on Base first, as on testnet, and sends a buyer's line, about this key's own `caip10:` account on
-  the network it paid on, so the key must be the wallet that paid. A refused payment is still not written on mainnet.
+  the network it paid on, so the key must be the wallet that paid. `arp share send` sends a session's paid calls the
+  same way. A refused payment is still not written on mainnet.
 - **The hook reads the chain's x402 feed at pay time** (task 212). Mainnet's `/feeds/x402-outcomes-1155.json` by
   default, testnet's committed copy with `ARP_TARGET=testnet`; it read testnet's copy whatever the chain before.
 
