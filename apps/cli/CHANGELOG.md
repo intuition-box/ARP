@@ -3,16 +3,19 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 by default.
 
+## Unreleased
+
+- **`arp_get_skill` and `arp_declare_used` on mainnet 1155, opted into the same way** (task 197, ADR `0234`). The skill
+  comes with a receipt ARP's content server signs for 1155, free; the declaration is the account line above, backed by
+  that receipt when it covers the skill's directory. Nothing is minted, and categories stay on testnet. ARP's hosted
+  content server signs for 1155 once it is redeployed.
+
 ## 0.0.16 — published 2026-12-23
 
 - **`arp line` and `arp share send` can write on mainnet 1155, opted into** (task 195, ADR `0233`). With
   `ARP_TARGET=mainnet` and `ARP_SPONSOR` naming the 1155 sponsoring service, the line is about this machine's key as an
   account: no agent is minted and the key signs nothing on chain. No domain and no x402 line there yet; the line's page
   is Intuition's portal. Every default still writes on testnet, and no 1155 service answers yet.
-- **`arp_get_skill` and `arp_declare_used` on mainnet 1155, opted into the same way** (task 197, ADR `0234`). The skill
-  comes with a receipt ARP's content server signs for 1155, free; the declaration is the account line above, backed by
-  that receipt when it covers the skill's directory. Nothing is minted, and categories stay on testnet. ARP's hosted
-  content server signs for 1155 once it is redeployed.
 - **`arp_find_tools` leaves out the sources JFrog listed for LeaderboardCoup** (task 196), as `arp_pulse` does since
   0.0.13: a result on one of the 523 sources is not listed, and the answer counts them under `withdrawn`, with the
   reason and the report's address. Before, a search for `docker` returned two skills from `buruviqis88/agent-skills-kit`.
