@@ -40,4 +40,6 @@ Nothing else changes: `in_registry: false` and `declarations: 0` stay, because t
 
 **Neutral (worth knowing):**
 - A skill outside the catalogue still has no id on 1155, and `arp_get_skill` would refuse it anyway.
+- The fallback runs on testnet 13579 too, where it changes nothing: every catalogued row's atom exists there, so a
+  result missing one is a read that failed, and the id it then gets is the atom's own.
 - In read mode the id reaches only `arp_tool_reputation`, which finds nothing on 1155 for an atom that does not exist.
