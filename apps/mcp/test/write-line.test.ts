@@ -816,6 +816,7 @@ describe("buyerPaymentProblem, a paid line on mainnet 1155 (ADR 0243)", () => {
     const PAY_TO = "0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea";
     const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
     const tx = `0x${"ab".repeat(32)}` as Hex;
+    // Plain strings for the addresses: the function compares them case-insensitively, as JSON gives them.
     const paid = (payer: string, amount: string, payTo = PAY_TO) => ({network: "eip155:8453", txHash: tx, transfers: [{asset: USDC, payer, payTo, amount}]}) as Parameters<typeof buyerPaymentProblem>[0];
     const terms = {payTo: PAY_TO, asset: USDC, price: "1000", receivedAt: 1};
 

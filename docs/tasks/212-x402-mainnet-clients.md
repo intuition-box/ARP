@@ -1,6 +1,6 @@
 # Task 212 — the clients' x402 paths on mainnet 1155
 
-**Status:** in progress. Maxime, 2026-12-23: « oui fais les trois corrections », the three code findings of task 211.
+**Status:** done 2026-12-23, `1b4cc78e`, verified, post-mortem `.claude/learning/201-x402-mainnet-clients.md`. Maxime, 2026-12-23: « oui fais les trois corrections », the three code findings of task 211.
 ADR `0243`.
 **Evidence ladder:** hire column, observed tier. A paid call on mainnet can now be written from the CLI as the payer's
 line, checked against a payment on Base, and the hook reads that chain's feed at pay time. Nothing is written until a

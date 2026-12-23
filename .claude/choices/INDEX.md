@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-232 decisions. Newest last. `choices/README.md` says when to write one.
+233 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -293,3 +293,4 @@ Read these before relying on them.
 | [0240](0240-domains-on-mainnet-on-demand.md) | 2026-12-23 | Accepted | On mainnet a line's domain is written on demand, its path copied from ARP's testnet tree |
 | [0241](0241-mainnet-is-the-clients-default.md) | 2026-12-23 | Accepted | Mainnet 1155 is the clients' default, and the hosted sponsor serves 1155 alone |
 | [0242](0242-the-hook-reads-account-lines-without-a-checksum.md) | 2026-12-23 | Accepted | The hook reads a wallet's account line as that wallet's, with no checksum check |
+| [0243](0243-a-paid-line-from-the-client-on-mainnet.md) | 2026-12-23 | Accepted | A paid x402 line from the client on mainnet 1155 is a buyer's, and the hook reads the chain's feed |
