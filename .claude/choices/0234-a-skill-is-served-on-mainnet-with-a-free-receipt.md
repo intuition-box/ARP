@@ -90,6 +90,12 @@ receipt for one chain does not verify as one for the other.
 - Until the content server is redeployed with this build, the hosted one ignores `chain=1155`, checks the request's
   signature as 13579's and refuses it: `arp_get_skill` fails on 1155 until then, and nothing is signed.
 
+- A 1155 listing of a GitHub skill now reads 13579's indexer too: when that read fails, `/list-tool` answers 503 rather
+  than fall back to GitHub's spelling (`apps/sponsor/src/routes/list-tool.ts`). It fails closed, and it ties 1155
+  listings to testnet's indexer being up.
+- The 150 rows on redirected forks have one id on 13579 and another on 1155, so a reader joining the chains by id does
+  not match them.
+
 **Neutral (worth knowing):**
 
 - The content server still starts only with `ARP_TARGET=testnet`: it is the process's own setting, and the chain is now
