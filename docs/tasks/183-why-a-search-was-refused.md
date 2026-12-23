@@ -1,6 +1,7 @@
 # Task 183 — why a hosted search was refused
 
-**Status:** in progress on `task/183-why-a-search-was-refused`. Maxime's « oui merge sur main et continue » after
+**Status:** complete 2026-12-23 on `task/183-why-a-search-was-refused` (`03d3f408`); `task-verifier` PASS on the first
+round; post-mortem `.claude/learning/172-why-a-search-was-refused.md`. Maxime's « oui merge sur main et continue » after
 task 182. The hosted server's `/stats`, read 2026-12-23: of 18 `arp_pulse` calls over 2026-12-22 and 2026-12-23, 6
 were `pulse.invalid` (2 then 4), refused with -32602 because no phrase was found under any of the eight names
 `phrasesOf` reads (`apps/mcp/src/handlers/pulse.ts`) and no `search_output` was given.
