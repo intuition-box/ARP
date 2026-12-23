@@ -60,12 +60,18 @@ On 2026-12-15 at 23:42 UTC (block 9,974,186), testnet 13579 took mainnet's figur
 - `.claude/rules/portability.md` point 3, "costs are 100× apart", was measured 2026-10-19 and is no longer true: the two
   chains now charge the same.
 
-  The same figure is written at: `.claude/STATE.md:455`, `.claude/rules/00-INDEX.md:14`, `docs/15_ROADMAP.md:60`,
-  `skills/arp/SKILL.md:236`, `apps/web/public/docs/networks.md:83` (dated, still true of its date),
-  `apps/web/src/services/agent-identity-atom.ts:46` and `:79`, `apps/web/src/services/agent-import.ts:371`,
-  `apps/web/src/services/tool-register.ts:54`, `scripts/seed/seed-domain-tree.ts:52`,
-  `scripts/seed/seed-tool-catalogue.ts:28` (`git grep -n -e "100× apart" -e "100x apart" -e "100 times"`, 2026-12-23).
-  They are left for the sweep that follows Maxime's decision, which rewrites a rule and so needs an ADR.
+  The same figure, or testnet's old 0.001, is written at every hit of this command, run 2026-12-23 at `20c414e8`
+  (append-only records, closed task files, generated `packaging/` and `data/` left out):
+
+  ```
+  git grep -n -e "100× apart" -e "100x apart" -e "100 times" -e "against 0.001" -e "0.001 on 13579" -e "0.001 on testnet" -- ':!.claude/choices' ':!.claude/learning' ':!docs/tasks' ':!packaging' ':!data'
+  ```
+
+  It returns 27 lines in 20 files. One is not about costs, `docs/34_ARP_AS_A_SIGNAL_GENERATOR.md:460` ("100 times
+  that score"). One is dated and still true of its date, `apps/web/public/docs/networks.md:83`. One is **live**:
+  `apps/mcp/src/tools.ts:504`, a tool description an agent reads today. It says testnet's `minDeposit` is 0.001, when it
+  has been 0.01 since block 9,974,186. It is bundled into `packaging/claude/arp/bin/arp.js`. The other 24 are comments,
+  rules and docs. They are left for the sweep that follows Maxime's decision, which rewrites a rule and so needs an ADR.
 - The two callers on `future/hire-loop` (`declare/endpoint-binding-plan.ts`, `delegation/register.ts`) still use the
   one-argument form. Latent: that branch is not deployed.
 
