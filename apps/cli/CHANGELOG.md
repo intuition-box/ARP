@@ -12,7 +12,7 @@
 - **The hook reads the chain's x402 feed at pay time** (task 212). Mainnet's `/feeds/x402-outcomes-1155.json` by
   default, testnet's committed copy with `ARP_TARGET=testnet`; it read testnet's copy whatever the chain before.
 
-## 0.0.17 — not yet published
+## 0.0.17 — GitHub release only (v0.0.17), never on npm or the MCP Registry: 0.0.18 is the first there since 0.0.16
 
 - **Mainnet 1155 is the default** (task 205, ADR `0241`). `arp init`, the plugin and the Desktop extension write
   `ARP_TARGET=mainnet`; `arp line`, `arp share send`, the hook and `arp check` read and write 1155 when it is unset, and
