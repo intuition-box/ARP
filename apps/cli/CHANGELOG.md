@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 by default.
 
-## Unreleased
+## 0.0.16 — not yet published
 
 - **`arp line` and `arp share send` can write on mainnet 1155, opted into** (task 195, ADR `0233`). With
   `ARP_TARGET=mainnet` and `ARP_SPONSOR` naming the 1155 sponsoring service, the line is about this machine's key as an
