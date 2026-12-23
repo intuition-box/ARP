@@ -17,6 +17,8 @@
 
 # The data files it reads at start. The x402 feed's snapshot seeds the feed it keeps, once (ADR `0206`).
 !data/deployments/13579.json
+# Task 192 (ADR `0230`): `chain-config.ts` imports the mainnet record too, whichever chain runs.
+!data/deployments/1155.json
 !data/catalogue/domains.proposal.json
 !data/catalogue/x402-declared-wallets.json
 !apps/web/public/feeds/x402-outcomes.json
