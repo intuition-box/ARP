@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-234 decisions. Newest last. `choices/README.md` says when to write one.
+235 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -296,3 +296,4 @@ Read these before relying on them.
 | [0242](0242-the-hook-reads-account-lines-without-a-checksum.md) | 2026-12-23 | Accepted | The hook reads a wallet's account line as that wallet's, with no checksum check |
 | [0243](0243-a-paid-line-from-the-client-on-mainnet.md) | 2026-12-23 | Accepted | A paid x402 line from the client on mainnet 1155 is a buyer's, and the hook reads the chain's feed |
 | [0244](0244-the-skill-lines-feed-carries-each-account-lines-signed-request.md) | 2026-12-23 | Accepted | The skill lines feed carries each account line's signed request, and lists none without it |
+| [0245](0245-a-skill-with-no-atom-on-1155-gets-its-served-id.md) | 2026-12-23 | Accepted | On 1155 a skill with no atom gets the id the served catalogue records |
