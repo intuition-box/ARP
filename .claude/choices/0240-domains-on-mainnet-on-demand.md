@@ -24,7 +24,9 @@ no domain cannot be placed by a search. Skills already get their atom on 1155 on
    domain's own atom is the line's plan's, as on testnet. The path calls go **after** the line's own calls, so the
    domain's atom exists before its edge, and the call indices the x402 feed reads stay the line's.
 3. **An edge that exists with no position of the service's is backed** with one deposit, because the index reads
-   positions, not creators (ADR `0124`).
+   positions, not creators (ADR `0124`). Two differences from `planCategory`'s `backing`, both deliberate: only the
+   service's own position is asked, since on 1155 no other attestor holds any; and the deposit is the line route's
+   `depositAmount`, which its ledger already counts, not `minDeposit`.
 4. **Everything counts against the same ledger**: the line's value includes the path and its deposits, within 5 TRUST
    per UTC day (ADR `0228`), and sends stay off until the user turns them on.
 5. **The clients send the domain on 1155** (`writeAccountLine`). On `unknown_domain` they write the line without it and

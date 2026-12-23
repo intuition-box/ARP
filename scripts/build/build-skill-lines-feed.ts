@@ -11,8 +11,8 @@
  *
  *  A line the sponsoring service wrote about a wallet's own `caip10:` account, after that wallet signed it, is the
  *  wallet's, as `arp_pulse` reads it (ADR `0215`, `0232`): its `writer` is the address and `account` the label. On
- *  1155 every line from ARP's clients is one (ADR `0233`). 1155 has no domain tree of ARP's yet, so a domain there is
- *  written `null` and counted.
+ *  1155 every line from ARP's clients is one (ADR `0233`). On 1155 ARP's tree holds the domains lines have named, each
+ *  written there on demand (ADR `0240`); a domain outside it is written `null` and counted.
  *
  *  The file is a dated snapshot (ADR `0154`): rerun it to refresh. A failed read writes nothing.
  */

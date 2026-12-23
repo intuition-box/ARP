@@ -2545,6 +2545,13 @@ describe('POST /line', () => {
         expect(invalidated()).toBe(0);
       });
 
+      test('places a domain written with capitals or spaces as the node it normalises to', async () => {
+        const w = seeded();
+        const answer = await post(withTrees(w).service, { request: await accountLine({ domain: ' Presentation Authoring' }) });
+        expect(answer.status).toBe(200);
+        expect(w.sent.some((c) => c.why === '"presentation authoring" is a sub-domain of "office productivity"')).toBe(true);
+      });
+
       test('refuses a domain the testnet tree does not place, spending nothing', async () => {
         const w = seeded();
         const answer = await post(withTrees(w).service, { request: await accountLine({ domain: 'slides deck' }) });

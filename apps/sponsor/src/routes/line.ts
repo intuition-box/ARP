@@ -356,10 +356,11 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       // Task 204, ADR `0240`: on mainnet a domain ARP's testnet tree places is written on demand, its path after the line.
       if (request.domain !== '' && lines.domainTrees != null) {
         const [reference, local] = await Promise.all([lines.domainTrees.reference(), lines.domainTrees.local()]);
-        domainPath = await planDomainPath({ domain: request.domain, reference, local, reads });
+        // Normalised as the line's plan normalises it, so `Video ` is the node `video` there and here.
+        domainPath = await planDomainPath({ domain: request.domain.trim().toLowerCase(), reference, local, reads });
         if (domainPath.status === 'refused') return json({ error: domainPath.detail, rule: domainPath.rule }, 422);
       }
-      const placed = domainPath?.status === 'planned' ? request.domain : null;
+      const placed = domainPath?.status === 'planned' ? request.domain.trim().toLowerCase() : null;
       plan = await prepareUsageContext({
         usesTripleId: usesId,
         edgePlanned: !edgeExists,
