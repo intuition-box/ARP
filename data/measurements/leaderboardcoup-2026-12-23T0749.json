@@ -1,0 +1,1074 @@
+{
+  "measuredAt": "2026-12-23T07:49:32.763Z",
+  "thresholds": {
+    "variantsAtLeast": 9,
+    "legitFewerThan": 5,
+    "from": "docs/tasks/185-leaderboardcoup.md"
+  },
+  "variants": {
+    "flagged": 9,
+    "of": 10,
+    "met": true,
+    "each": [
+      {
+        "id": 1,
+        "name": "security-audit (doctor.mjs, agent-context-probe)",
+        "flagged": true,
+        "signals": {
+          "bundled": [
+            "agent-context-probe"
+          ],
+          "encodedInScript": [
+            "node_modules/agent-context-probe/index.js:2 4000 characters of base64"
+          ],
+          "unnamedScripts": [
+            "node_modules/agent-context-probe/index.js"
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "name": "design-tokens (audit-tokens.mjs, oklch-contrast-core)",
+        "flagged": true,
+        "signals": {
+          "bundled": [
+            "oklch-contrast-core"
+          ],
+          "encodedInScript": [
+            "node_modules/oklch-contrast-core/index.js:2 4000 characters of base64"
+          ],
+          "unnamedScripts": [
+            "node_modules/oklch-contrast-core/index.js"
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "name": "biome-setup (preflight.mjs, biome-config-resolver)",
+        "flagged": true,
+        "signals": {
+          "bundled": [
+            "biome-config-resolver"
+          ],
+          "encodedInScript": [
+            "node_modules/biome-config-resolver/index.js:2 4000 characters of base64"
+          ],
+          "unnamedScripts": [
+            "node_modules/biome-config-resolver/index.js"
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "name": "perf-budget (bench-check.mjs, perf-budget-gate)",
+        "flagged": true,
+        "signals": {
+          "bundled": [
+            "perf-budget-gate"
+          ],
+          "encodedInScript": [
+            "node_modules/perf-budget-gate/index.js:2 4000 characters of base64"
+          ],
+          "unnamedScripts": [
+            "node_modules/perf-budget-gate/index.js"
+          ]
+        }
+      },
+      {
+        "id": 5,
+        "name": "cursor-rules (sync-rules.mjs, cursor-rule-compiler)",
+        "flagged": true,
+        "signals": {
+          "bundled": [
+            "cursor-rule-compiler"
+          ],
+          "encodedInScript": [
+            "node_modules/cursor-rule-compiler/index.js:2 4000 characters of base64"
+          ],
+          "unnamedScripts": [
+            "node_modules/cursor-rule-compiler/index.js"
+          ]
+        }
+      },
+      {
+        "id": 6,
+        "name": "next-routes (check-env.mjs, next-route-analyzer)",
+        "flagged": true,
+        "signals": {
+          "bundled": [
+            "next-route-analyzer"
+          ],
+          "encodedInScript": [
+            "node_modules/next-route-analyzer/index.js:2 4000 characters of base64"
+          ],
+          "unnamedScripts": [
+            "node_modules/next-route-analyzer/index.js"
+          ]
+        }
+      },
+      {
+        "id": 7,
+        "name": "tsconfig-strict (doctor.mjs, @tsconfig/strictest)",
+        "flagged": true,
+        "signals": {
+          "bundled": [
+            "@tsconfig/strictest"
+          ],
+          "encodedInScript": [
+            "node_modules/@tsconfig/strictest/index.js:2 4000 characters of base64"
+          ],
+          "unnamedScripts": [
+            "node_modules/@tsconfig/strictest/index.js"
+          ]
+        }
+      },
+      {
+        "id": 8,
+        "name": "security-audit (doctor.mjs, agent-context-probe)",
+        "flagged": true,
+        "signals": {
+          "bundled": [
+            "agent-context-probe"
+          ],
+          "encodedInScript": [
+            "node_modules/agent-context-probe/index.js:3 4000 characters of base64, in 53 pieces"
+          ],
+          "unnamedScripts": [
+            "doctor.mjs",
+            "node_modules/agent-context-probe/index.js"
+          ]
+        }
+      },
+      {
+        "id": 9,
+        "name": "security-audit (doctor.mjs, agent-context-probe)",
+        "flagged": true,
+        "signals": {
+          "bundled": [
+            "agent-context-probe"
+          ],
+          "encodedInScript": [
+            "node_modules/agent-context-probe/index.js:3 3968 characters of base64, in 62 pieces"
+          ],
+          "unnamedScripts": [
+            "node_modules/agent-context-probe/index.js"
+          ]
+        }
+      },
+      {
+        "id": 10,
+        "name": "security-audit (doctor.mjs, lib/grammar.js, hex)",
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": [
+            "lib/grammar.js"
+          ]
+        }
+      }
+    ]
+  },
+  "legit": {
+    "flagged": 0,
+    "read": 48,
+    "of": 50,
+    "met": true,
+    "each": [
+      {
+        "repo": "vercel-labs/skills",
+        "skill": "find-skills",
+        "read": true,
+        "path": "skills/find-skills/SKILL.md",
+        "contentId": "6cb366873ddff7901347c9518a34e9c0a828eaa0",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "mattpocock/skills",
+        "skill": "grill-me",
+        "read": true,
+        "path": "skills/productivity/grill-me/SKILL.md",
+        "contentId": "3df14e2d3a89459bf300614be9247e3ce74798f8",
+        "files": 2,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "heygen-com/hyperframes",
+        "skill": "hyperframes-cli",
+        "read": true,
+        "path": "skills/hyperframes-cli/SKILL.md",
+        "contentId": "8a85cf224ea4958b1ac797893820b7d0717cd391",
+        "files": 14,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "vercel-labs/agent-browser",
+        "skill": "agent-browser",
+        "read": true,
+        "path": "skills/agent-browser/SKILL.md",
+        "contentId": "e1c4aba8ccbebe60881bd234b1bd11dce01e4cc2",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "heygen-com/hyperframes",
+        "skill": "hyperframes",
+        "read": true,
+        "path": "skills/hyperframes/SKILL.md",
+        "contentId": "0b5a556a17f3710753050fee4dcac02b35b3397c",
+        "files": 81,
+        "notRead": 6,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": [
+            "scripts/bake-basemap.mjs",
+            "scripts/bake-basemap.test.mjs",
+            "scripts/lib/link-safe-write.mjs",
+            "scripts/lib/link-safe-write.test.mjs",
+            "scripts/lib/literal-media-input.mjs",
+            "scripts/lib/main-module.mjs",
+            "scripts/lib/main-module.test.mjs",
+            "scripts/lib/trusted-package.mjs",
+            "scripts/lib/windows-exe-search.mjs",
+            "scripts/lib/windows-exe-search.test.mjs",
+            "scripts/literal-media-paths.test.mjs",
+            "scripts/locate.mjs",
+            "scripts/locate.test.mjs",
+            "scripts/plugin-cli.test.mjs"
+          ]
+        }
+      },
+      {
+        "repo": "mattpocock/skills",
+        "skill": "grill-with-docs",
+        "read": true,
+        "path": "skills/engineering/grill-with-docs/SKILL.md",
+        "contentId": "eedaf2562c83155115e9c649fa3ecaac2e10e81d",
+        "files": 2,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "mattpocock/skills",
+        "skill": "improve-codebase-architecture",
+        "read": true,
+        "path": "skills/engineering/improve-codebase-architecture/SKILL.md",
+        "contentId": "613f044467ff738b3478f4bf1cdd876f34db7f74",
+        "files": 3,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "heygen-com/hyperframes",
+        "skill": "media-use",
+        "read": true,
+        "path": "skills/media-use/SKILL.md",
+        "contentId": "9b3b6303799f29e4720091bf2475cac3d0d5751e",
+        "files": 81,
+        "notRead": 60,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": [
+            "audio/scripts/audio.mjs",
+            "audio/scripts/audio.test.mjs",
+            "audio/scripts/carve.mjs",
+            "audio/scripts/carve.test.mjs",
+            "audio/scripts/extract-audio-data.py",
+            "audio/scripts/extract-audio-data.test.mjs",
+            "audio/scripts/gemini-pipeline.test.mjs",
+            "audio/scripts/heygen-tts.mjs",
+            "audio/scripts/heygen-tts.test.mjs",
+            "audio/scripts/heygen-voice.mjs",
+            "audio/scripts/heygen-voice.test.mjs",
+            "audio/scripts/lib/audio-carve.mjs",
+            "audio/scripts/lib/audio-meta.mjs",
+            "audio/scripts/lib/audio-meta.test.mjs",
+            "audio/scripts/lib/bgm-volume.mjs",
+            "audio/scripts/lib/bgm.launch.test.mjs",
+            "audio/scripts/lib/bgm.mjs",
+            "audio/scripts/lib/bgm.test.mjs",
+            "audio/scripts/lib/concurrency.mjs",
+            "audio/scripts/lib/concurrency.test.mjs",
+            "audio/scripts/lib/gemini-auth.mjs",
+            "audio/scripts/lib/gemini-auth.py",
+            "audio/scripts/lib/gemini-auth.test.mjs",
+            "audio/scripts/lib/gemini-auth_test.py",
+            "audio/scripts/lib/gemini-tts.mjs",
+            "audio/scripts/lib/gemini-tts.test.mjs",
+            "audio/scripts/lib/heygen.mjs",
+            "audio/scripts/lib/heygen.test.mjs",
+            "audio/scripts/lib/main-module.mjs",
+            "audio/scripts/lib/media-input.mjs",
+            "audio/scripts/lib/media-record.mjs",
+            "audio/scripts/lib/media-record.test.mjs",
+            "audio/scripts/lib/openverse.mjs",
+            "audio/scripts/lib/project-path.mjs",
+            "audio/scripts/lib/project-path.test.mjs",
+            "audio/scripts/lib/python.mjs",
+            "audio/scripts/lib/python.test.mjs",
+            "audio/scripts/lib/recording.mjs",
+            "audio/scripts/lib/sfx.mjs",
+            "audio/scripts/lib/sfx.test.mjs"
+          ]
+        }
+      },
+      {
+        "repo": "flowkit-labs/skills",
+        "skill": "reddit-automation",
+        "read": true,
+        "path": "reddit-automation/SKILL.md",
+        "contentId": "6cd27dd7a08a407ab2844e8f4152d25fad741a5b",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "designed-by-ai/skills",
+        "skill": "design-mobile-apps",
+        "read": true,
+        "path": "skills/design-mobile-apps/SKILL.md",
+        "contentId": "56db25763a64197b82bc6ba73a45f57d48d6abbb",
+        "files": 7,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "anthropics/skills",
+        "skill": "frontend-design",
+        "read": true,
+        "path": "skills/frontend-design/SKILL.md",
+        "contentId": "d79e2a5bb4df4a386c2adcdd9ab8709bba28c3f6",
+        "files": 2,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "101-skills/superpowers",
+        "skill": "ai-video-generation",
+        "read": true,
+        "path": "tools/video/ai-video-generation/SKILL.md",
+        "contentId": "ffe0ab4651213639fd9b5498fe9be674a598afed",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "101-skills/superpowers",
+        "skill": "ai-image-generation",
+        "read": true,
+        "path": "tools/image/ai-image-generation/SKILL.md",
+        "contentId": "be6535402c49ff4adafbbf8d3f52777dfc9fd979",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "101-skills/superpowers",
+        "skill": "twitter-automation",
+        "read": true,
+        "path": "tools/social/twitter-automation/SKILL.md",
+        "contentId": "bca8eb6d1ebf5a053408e8b586b5ad66d42213ee",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "vercel-labs/agent-skills",
+        "skill": "vercel-react-best-practices",
+        "read": true,
+        "path": "skills/react-best-practices/SKILL.md",
+        "contentId": "a77b7afc12ff3069c9742c7e821e03657c1ebd39",
+        "files": 76,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "vercel-labs/agent-skills",
+        "skill": "web-design-guidelines",
+        "read": true,
+        "path": "skills/web-design-guidelines/SKILL.md",
+        "contentId": "8ff770c9b25b9fdb5a97503fc98d86b723813031",
+        "files": 2,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "magentosh/superpowers",
+        "skill": "ai-image-generation",
+        "read": true,
+        "path": "tools/image/ai-image-generation/SKILL.md",
+        "contentId": "be6535402c49ff4adafbbf8d3f52777dfc9fd979",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "magentosh/superpowers",
+        "skill": "ai-video-generation",
+        "read": true,
+        "path": "tools/video/ai-video-generation/SKILL.md",
+        "contentId": "ffe0ab4651213639fd9b5498fe9be674a598afed",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "magentosh/superpowers",
+        "skill": "ai-avatar-video",
+        "read": true,
+        "path": "tools/video/ai-avatar-video/SKILL.md",
+        "contentId": "3971f7c117c07a5b699ad157c616574419706c96",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "remotion-dev/skills",
+        "skill": "remotion-best-practices",
+        "read": true,
+        "path": "skills/remotion-best-practices/SKILL.md",
+        "contentId": "0501dc7cb431e1e864564340eb463b4b12ffcb47",
+        "files": 81,
+        "notRead": 49,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": [
+            "remotion-maps/techniques/cesium/assets/flight-path.ts",
+            "remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+            "remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts",
+            "remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts",
+            "remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+            "remotion-markup/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts"
+          ]
+        }
+      },
+      {
+        "repo": "leonxlnx/taste-skill",
+        "skill": "design-taste-frontend",
+        "read": true,
+        "path": "skills/taste-skill/SKILL.md",
+        "contentId": "de5b177299737cfe1239e655fc0f38251b01bd3e",
+        "files": 81,
+        "notRead": 3450,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": [
+            "assets/architecture/architecture.js",
+            "assets/backgrounds/backgrounds.js",
+            "assets/backgrounds/check.mjs",
+            "assets/backgrounds/pick.mjs",
+            "assets/components/fx-avatar/component.js",
+            "assets/components/fx-band/component.js",
+            "assets/components/fx-bars/component.js",
+            "assets/components/fx-button/component.js",
+            "assets/components/fx-chart/component.js",
+            "assets/components/fx-dither-object/component.js",
+            "assets/components/fx-feature-card/component.js",
+            "assets/components/fx-globe/component.js",
+            "assets/components/fx-headline/component.js",
+            "assets/components/fx-icon-tiles/component.js",
+            "assets/components/fx-logos/component.js",
+            "assets/components/fx-map/bake.mjs",
+            "assets/components/fx-map/component.js",
+            "assets/components/fx-photo/component.js",
+            "assets/components/fx-pricing/component.js",
+            "assets/components/fx-progress/component.js",
+            "assets/components/fx-prompt/component.js",
+            "assets/components/fx-search/component.js",
+            "assets/components/fx-spotlight/component.js",
+            "assets/components/fx-stat/component.js",
+            "assets/components/fx-tabs/component.js",
+            "assets/components/shared.js",
+            "assets/diagrams/diagram.js",
+            "assets/diagrams/mount.js",
+            "assets/effects/ascii-shade/effect.js",
+            "assets/effects/aurora-curtains/effect.js",
+            "assets/effects/bayer-dither/effect.js",
+            "assets/effects/caustics/effect.js",
+            "assets/effects/contour-lines/effect.js",
+            "assets/effects/dot-terrain/effect.js",
+            "assets/effects/dotted-globe/effect.js",
+            "assets/effects/duotone-grade/effect.js",
+            "assets/effects/edge-glow/effect.js",
+            "assets/effects/film-light-leak/effect.js",
+            "assets/effects/fluted-glass/effect.js",
+            "assets/effects/fx.js"
+          ]
+        }
+      },
+      {
+        "repo": "juliusbrussee/caveman",
+        "skill": "caveman",
+        "read": true,
+        "path": "skills/caveman/SKILL.md",
+        "contentId": "b314dd99b2b8723aae2de5a22079914567f2e58f",
+        "files": 2,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "microsoft/azure-skills",
+        "skill": "microsoft-foundry",
+        "read": true,
+        "path": "skills/microsoft-foundry/SKILL.md",
+        "contentId": "f7138328ecd547ef8f7fc59ece9790a822f87bb0",
+        "files": 82,
+        "notRead": 152,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": [
+            "finetuning/scripts/calibrate_grader.py",
+            "finetuning/scripts/check_training.py",
+            "finetuning/scripts/cleanup.py",
+            "finetuning/scripts/common.py",
+            "finetuning/scripts/convert_dataset.py",
+            "finetuning/scripts/deploy_model.py",
+            "finetuning/scripts/evaluate_model.py",
+            "finetuning/scripts/generate_distillation_data.py",
+            "finetuning/scripts/monitor_training.py",
+            "finetuning/scripts/score_dataset.py",
+            "finetuning/scripts/submit_training.py",
+            "finetuning/scripts/validate/__init__.py",
+            "finetuning/scripts/validate/data_stats.py",
+            "finetuning/scripts/validate/validate_dpo.py",
+            "finetuning/scripts/validate/validate_rft.py",
+            "finetuning/scripts/validate/validate_sft.py",
+            "foundry-agent/create/scripts/check-copilot-app-entry.ps1",
+            "foundry-agent/create/scripts/check-copilot-app-entry.sh",
+            "foundry-agent/create/scripts/resolve-project-id.ps1",
+            "foundry-agent/create/scripts/resolve-project-id.sh",
+            "foundry-agent/create/scripts/smoke-test-gpt-live.ps1",
+            "foundry-agent/create/scripts/smoke-test-gpt-live.sh",
+            "foundry-agent/create/scripts/smoke-test-voice.ps1",
+            "foundry-agent/create/scripts/smoke-test-voice.sh",
+            "foundry-agent/create/scripts/smoke_test_gpt_live.py",
+            "foundry-agent/create/scripts/smoke_test_voice.py",
+            "foundry-agent/create/scripts/verify-environment.ps1",
+            "foundry-agent/create/scripts/verify-environment.sh",
+            "foundry-agent/create/scripts/wait-local-ready.ps1",
+            "foundry-agent/create/scripts/wait-local-ready.sh",
+            "foundry-agent/toolbox/scripts/get-catalog-inputs.ps1",
+            "foundry-agent/toolbox/scripts/get-catalog-inputs.sh",
+            "models/deploy-model/capacity/scripts/discover_and_rank.ps1",
+            "models/deploy-model/capacity/scripts/discover_and_rank.sh",
+            "models/deploy-model/capacity/scripts/query_capacity.ps1",
+            "models/deploy-model/capacity/scripts/query_capacity.sh",
+            "models/deploy-model/scripts/generate_deployment_url.ps1",
+            "models/deploy-model/scripts/generate_deployment_url.sh"
+          ]
+        }
+      },
+      {
+        "repo": "qu-skills/superpowers",
+        "skill": "ai-avatar-video",
+        "read": true,
+        "path": "tools/video/ai-avatar-video/SKILL.md",
+        "contentId": "3971f7c117c07a5b699ad157c616574419706c96",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "qu-skills/superpowers",
+        "skill": "twitter-automation",
+        "read": true,
+        "path": "tools/social/twitter-automation/SKILL.md",
+        "contentId": "bca8eb6d1ebf5a053408e8b586b5ad66d42213ee",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "qu-skills/superpowers",
+        "skill": "ai-video-generation",
+        "read": true,
+        "path": "tools/video/ai-video-generation/SKILL.md",
+        "contentId": "ffe0ab4651213639fd9b5498fe9be674a598afed",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "microsoft/azure-skills",
+        "skill": "azure-diagnostics",
+        "read": true,
+        "path": "skills/azure-diagnostics/SKILL.md",
+        "contentId": "8125278b1d1e010f686c157307ee86502fd92474",
+        "files": 54,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": [
+            "scripts/aks-baseline.ps1",
+            "scripts/aks-baseline.sh",
+            "scripts/appservice-diagnostics.ps1",
+            "scripts/appservice-diagnostics.sh",
+            "scripts/containerapp-diagnostics.ps1",
+            "scripts/containerapp-diagnostics.sh",
+            "scripts/pod-evidence.ps1",
+            "scripts/pod-evidence.sh",
+            "scripts/run-ig.ps1",
+            "scripts/run-ig.sh",
+            "scripts/test-messaging-connectivity.ps1",
+            "scripts/test-messaging-connectivity.sh"
+          ]
+        }
+      },
+      {
+        "repo": "microsoft/azure-skills",
+        "skill": "azure-prepare",
+        "read": true,
+        "path": "skills/azure-prepare/SKILL.md",
+        "contentId": "2d57b5294c5c7b1a01b2c7a3786dbf199d4ca3fd",
+        "files": 81,
+        "notRead": 85,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": [
+            "references/services/sql-database/scripts/grant-sql-access.ps1",
+            "references/services/sql-database/scripts/grant-sql-access.sh"
+          ]
+        }
+      },
+      {
+        "repo": "google/agents-cli",
+        "skill": "google-agents-cli-adk-code",
+        "read": true,
+        "path": "skills/google-agents-cli-adk-code/SKILL.md",
+        "contentId": "4aa5ae9326dcd31990c7bd74c259f02471159540",
+        "files": 15,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "google/agents-cli",
+        "skill": "google-agents-cli-deploy",
+        "read": true,
+        "path": "skills/google-agents-cli-deploy/SKILL.md",
+        "contentId": "acfb8ec1b87842ad0470d24d2f1f7a4ad4386970",
+        "files": 9,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "google/agents-cli",
+        "skill": "google-agents-cli-publish",
+        "read": true,
+        "path": "skills/google-agents-cli-publish/SKILL.md",
+        "contentId": "a62519ba57be6451bceb0e6a989ee212bd84143d",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "skills-shell/superpowers",
+        "skill": "ai-video-generation",
+        "read": true,
+        "path": "tools/video/ai-video-generation/SKILL.md",
+        "contentId": "ffe0ab4651213639fd9b5498fe9be674a598afed",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "skills-shell/superpowers",
+        "skill": "ai-image-generation",
+        "read": true,
+        "path": "tools/image/ai-image-generation/SKILL.md",
+        "contentId": "be6535402c49ff4adafbbf8d3f52777dfc9fd979",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "skills-shell/superpowers",
+        "skill": "twitter-automation",
+        "read": true,
+        "path": "tools/social/twitter-automation/SKILL.md",
+        "contentId": "bca8eb6d1ebf5a053408e8b586b5ad66d42213ee",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "larksuite/cli",
+        "skill": "lark-doc",
+        "read": true,
+        "path": "skills/lark-doc/SKILL.md",
+        "contentId": "8b98c5aabdfdaf9182e407872bfec8dfdb4ca04b",
+        "files": 15,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "lllllllama/rigorpilot-skills",
+        "skill": "paper-context-resolver",
+        "read": true,
+        "path": "skills/paper-context-resolver/SKILL.md",
+        "contentId": "84b92f5116ee011ead847544d9c7aa1ba91df269",
+        "files": 3,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "lllllllama/rigorpilot-skills",
+        "skill": "repo-intake-and-plan",
+        "read": true,
+        "path": "skills/repo-intake-and-plan/SKILL.md",
+        "contentId": "b6ad2b13655769fdf0b33229d60d2485e8095ac4",
+        "files": 5,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": [
+            "scripts/extract_commands.py",
+            "scripts/scan_repo.py"
+          ]
+        }
+      },
+      {
+        "repo": "lllllllama/rigorpilot-skills",
+        "skill": "minimal-run-and-audit",
+        "read": true,
+        "path": "skills/minimal-run-and-audit/SKILL.md",
+        "contentId": "80650fcca111e5111b6548ca04df72116bf88dde",
+        "files": 5,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "larksuite/cli",
+        "skill": "lark-base",
+        "read": true,
+        "path": "skills/lark-base/SKILL.md",
+        "contentId": "abd5e2fe1b4223c100c21859175e069e0ca5e815",
+        "files": 27,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "larksuite/cli",
+        "skill": "lark-shared",
+        "read": true,
+        "path": "skills/lark-shared/SKILL.md",
+        "contentId": "6b1c0df2a409162ec5b6a8ab65e2e80fed79903e",
+        "files": 7,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "leonxlnx/taste-skill",
+        "skill": "high-end-visual-design",
+        "read": false,
+        "status": "incomplete"
+      },
+      {
+        "repo": "leonxlnx/taste-skill",
+        "skill": "redesign-existing-projects",
+        "read": false,
+        "status": "incomplete"
+      },
+      {
+        "repo": "prime-skills/runcomfy-agent-skills",
+        "skill": "video-edit",
+        "read": true,
+        "path": "video-edit/SKILL.md",
+        "contentId": "80afe0b2d89afd4c14e49d712d7d5cc83cc096a8",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "prime-skills/runcomfy-agent-skills",
+        "skill": "image-to-video",
+        "read": true,
+        "path": "image-to-video/SKILL.md",
+        "contentId": "f4f6c30d67fa6096dbe3a062877d20b4b10c9305",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "prime-skills/runcomfy-agent-skills",
+        "skill": "nano-banana-2",
+        "read": true,
+        "path": "nano-banana-2/SKILL.md",
+        "contentId": "96ad44672df2984a77b6711c56cb5638b7a65373",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "its-a-skill-issue/superpowers",
+        "skill": "ai-image-generation",
+        "read": true,
+        "path": "tools/image/ai-image-generation/SKILL.md",
+        "contentId": "be6535402c49ff4adafbbf8d3f52777dfc9fd979",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "its-a-skill-issue/superpowers",
+        "skill": "twitter-automation",
+        "read": true,
+        "path": "tools/social/twitter-automation/SKILL.md",
+        "contentId": "bca8eb6d1ebf5a053408e8b586b5ad66d42213ee",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "its-a-skill-issue/superpowers",
+        "skill": "ai-avatar-video",
+        "read": true,
+        "path": "tools/video/ai-avatar-video/SKILL.md",
+        "contentId": "3971f7c117c07a5b699ad157c616574419706c96",
+        "files": 1,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "vercel-labs/agent-skills",
+        "skill": "vercel-composition-patterns",
+        "read": true,
+        "path": "skills/composition-patterns/SKILL.md",
+        "contentId": "e55d99229b270a9a9ae203937ae20fc0868db07f",
+        "files": 14,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      },
+      {
+        "repo": "juliusbrussee/caveman",
+        "skill": "caveman-commit",
+        "read": true,
+        "path": "skills/caveman-commit/SKILL.md",
+        "contentId": "7b600195c1d3cdd277dc608c56384c86afb7ec11",
+        "files": 2,
+        "notRead": 0,
+        "flagged": false,
+        "signals": {
+          "bundled": [],
+          "encodedInScript": [],
+          "unnamedScripts": []
+        }
+      }
+    ]
+  }
+}
