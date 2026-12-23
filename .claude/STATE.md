@@ -1,5 +1,6 @@
 # Project state
 
+**Updated** 2026-12-23 (Pulse and x402 in the nav; `/x402` lists the feed's endpoints; deployed from `main` `bd8f5eb0`). Before that
 **Updated** 2026-12-23 (task 193, skills.sh's security audits wherever a skill is chosen, ADR `0231`). Before that
 **Updated** 2026-12-23 (task 192, the sponsoring service on either chain: 1155 opens skill listings only, sends off, 5 TRUST a ceiling, ADR `0230`). Before that
 **Updated** 2026-12-23 (task 191, testnet charges mainnet's figures: the sponsor's floor and budget and every text follow, ADR `0229`). Before that
@@ -570,6 +571,7 @@ Ethereum, IPFS, Claude, Obsidian and Bitcoin.
 
 | what | where | severity |
 | --- | --- | --- |
+| A build with the chain toggle (`VITE_ALLOW_MAINNET=1`) overruns the nav's end column with a wallet connected: six tabs since 2026-12-23, by up to 78px below about 1070px wide (measured in Chromium). The hosted site sets no toggle, so it holds there: tabs tighter below 1200px leave 13px or more down to the fold. Fold earlier when that build ships (`index.css`, the `@container (max-width: 1199px)` comment) | `39e2461e` | latent: no hosted build shows the toggle |
 | `apps/sponsor/package.json` description still says "testnet 13579 only"; the service runs on 1155 for skill listings since task 192. Left during the 0.0.14 release; fix with the next version bump | task 192 | cosmetic |
 | The hosted sponsor still runs `SPONSOR_DEPOSIT_WEI` 0.001 and an explicit `SPONSOR_DAILY_BUDGET_WEI` of 1 tTRUST: every sponsored deposit would be refused below `minDeposit` 0.01 (13579 took mainnet's figures at block 9,974,186) | task 190, task 191, ADR `0229` | **hosted config, latent** (none attempted; sponsor nonce unmoved). Maxime sets `10000000000000000` and `10000000000000000000` on Coolify and redeploys; the wallet held 9.26 tTRUST on 2026-12-23, under one day's budget |
 | **Delegations signed against the v1 `TrustStakeCapEnforcer` on 13579 (`0x7BB5…0F8E`) still run v1 and can still be griefed** — its state was keyed by `delegationHash` alone | ADR `0118`, `data/deployments/13579.json` `trustStakeCapEnforcerV1` | live for each such delegation until its operator re-signs against `0x19e0…79Bc` |
@@ -595,6 +597,7 @@ Ethereum, IPFS, Claude, Obsidian and Bitcoin.
 
 One line each; the ADR or the commit holds the story.
 
+- `/pulse` and `/x402` were reached only by URL — closed 2026-12-23, `c7b7bf88` and `39e2461e`, live on arp.intuition.box from `main` `bd8f5eb0`. The nav reads Tools, Pulse, x402, Activity, Search, Docs; `?u=` and `?payee=` keep x402 lit. Bare `/x402` lists every endpoint in the feed's `by_endpoint`, most paid calls first, each linked to `/x402?u=`; `?u=` with no value still says what it takes. No task file, no ADR.
 - Three stale rows left the defects table — 2026-11-10, task 107. `Landing.tsx` is 584 lines (`wc -l`) and task 53 is done; the sponsor's `/list-tool` was a merge note, not a defect; `@arp-protocol/cli` is on npm (`npm view @arp-protocol/cli versions`: `0.0.1`) and `/start/agent` runs `npx -y @arp-protocol/cli` (`apps/web/src/services/start-steps.ts:41`).
 - Two sponsor ledgers (`~/.arp` and the repo's `.arp/`) — merged into `~/.arp/sponsor-ledger.jsonl` on 2026-11-05, the user's call: 31 deposit keys, none in both files. Copies beside it, `.bak-before-merge-2026-11-05` and `repo-copy-2026-11-05`. Rows are concatenated, not sorted; `SponsorLedger` indexes by key.
 - `/tools` did not move under testnet writes — closed 2026-11-05, ADR `0143`: **Signals** counts only what the sponsor deposited for an agent, proof or not (ADR `0144`), with **Wallets** beside it; it is the page's order (**Most signals**) and Declared is gone; a repository missing from `repo-facts.json` no longer sinks; mainnet offers installs or stars until it has a sponsor. `VITE_ARP_SPONSOR_ADDRESS` goes in `apps/web/.env`, not committed.
