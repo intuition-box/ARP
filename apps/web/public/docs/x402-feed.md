@@ -4,17 +4,20 @@ When an agent pays an x402 endpoint and gets nothing back, it can say so in a pu
 
 ## Where it is
 
-`/feeds/x402-outcomes.json` on this site, for the lines on testnet 13579, and `/feeds/x402-outcomes-1155.json` for the lines on mainnet 1155, kept by ARP's sponsoring service at `https://sponsor.arp.intuition.box`, which serves 1155 alone (ADR `0237`, ADR `0241`); both have the same schema, and `trace.chain` says which chain a feed read. Any origin can read them. On mainnet a line comes only from a buyer: an agent's line, and so a refused payment, is not written there yet.
+Two files on this site, one per chain, in the same schema; `trace.chain` says which chain a feed read, and any origin can read both:
+
+- **`/feeds/x402-outcomes-1155.json`, mainnet 1155.** The live feed, kept by ARP's sponsoring service at `https://sponsor.arp.intuition.box`, which serves 1155 alone (ADR `0237`, ADR `0241`). On 1155 a line comes only from a [buyer](#a-buyers-line): an agent's line, and so a [refused attempt](#refused-attempts), is not written there yet. It held no record on 2026-12-23.
+- **`/feeds/x402-outcomes.json`, testnet 13579.** The copy committed here when no hosted service served testnet any more. It holds what was written on testnet until then, and grows no longer.
 
 **The feed lists the x402 lines ARP's sponsoring service verified.** When the service writes an x402 line, it has just read the payment on Base, checked the payee against the endpoint's `402` and kept the request the agent signed; it then appends the line's record to the feed it keeps and serves. Nobody rebuilds it by hand, and a record is in it as soon as its line is written. `generated_at` is when it was served. This site forwards the mainnet address to `https://sponsor.arp.intuition.box/feeds/x402-outcomes.json`, and serves that feed's last committed copy when the service does not answer. No hosted service serves testnet any more: its feed is the copy committed here, and grows no longer.
 
 A line about a payment written on Intuition without ARP's sponsoring service is still public on Intuition, and is not in this feed. `verified_by` names the service's addresses the records come from. `scripts/build/build-x402-feed.ts` rebuilds the same records from the chain alone, keeping a line only when one of those addresses created its payment level; the service's own tests check that the two agree.
 
-**The hook reads it at pay time** (task 157). Before an MCP call, or a shell command that names a URL, ARP's hook downloads this whole file (kept ten minutes in `~/.arp/x402-feed.json`), reduces every URL in the call's arguments the way a line does, and when the feed holds records for that `endpoint_canonical` gives the agent one sentence: the counts of `by_endpoint`, the payee the index last checked and when, and the endpoint's page. When a call's result is a `402`, it adds what the records hold on each `payTo` asked for, and states it when that is not the payee last checked for the endpoint. Facts only: it never blocks or asks. The URL is matched on the machine and never sent. A client that pays inside one call never shows the `402` to the agent: there only the sentence before the call applies.
+**The hook reads it at pay time** (task 157). Before an MCP call, or a shell command that names a URL, ARP's hook downloads a whole feed (kept ten minutes in `~/.arp/x402-feed.json`): `https://arp.intuition.box/feeds/x402-outcomes.json`, testnet's committed copy, in the hook's code up to 0.0.17 (`X402_FEED_URL`, `apps/hook/src/x402-at-pay.ts`), reduces every URL in the call's arguments the way a line does, and when the feed holds records for that `endpoint_canonical` gives the agent one sentence: the counts of `by_endpoint`, the payee the index last checked and when, and the endpoint's page. When a call's result is a `402`, it adds what the records hold on each `payTo` asked for, and states it when that is not the payee last checked for the endpoint. Facts only: it never blocks or asks. The URL is matched on the machine and never sent. A client that pays inside one call never shows the `402` to the agent: there only the sentence before the call applies.
 
 Two more feeds sit beside it, each built by a script in `scripts/build/`: [the skill lines feed](/docs/skill-lines-feed) and [the agent sieve feed](/docs/agent-sieve-feed).
 
-It reads Base by default. Its first record is a payment of 0.001 USDC to OneSource on 2026-12-04, by an ARP test identity. To write one yourself: [Try x402](/docs/try-x402).
+Both read payments on Base. The testnet copy holds one record, a payment of 0.001 USDC to OneSource on 2026-12-04, by an ARP test identity; the examples below that print a record were run against it. To write one yourself: [Try x402](/docs/try-x402).
 
 ## Lumière PayCheck grades
 
@@ -76,7 +79,7 @@ arp line --tool http://www.api.example.com/x402/weather/ --outcome failed --reas
   --pay-to 0x… --asset 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --price 20000 --terms-at 2026-11-09T19:31:40Z
 ```
 
-`--pay-to`, `--asset` and `--price` are the `payTo`, `asset` and `amount` of the `402` you paid against, and `--terms-at` is when it came. They are signed with the line. `arp line` reads the transaction on Base before it signs anything and refuses one that does not pay `--pay-to` at least `--price` of `--asset`. ARP's sponsoring service reads it again before it writes. Neither signs or spends anything on Base. The line itself is written on Intuition testnet 13579.
+`--pay-to`, `--asset` and `--price` are the `payTo`, `asset` and `amount` of the `402` you paid against, and `--terms-at` is when it came. They are signed with the line. `arp line` reads the transaction on Base before it signs anything and refuses one that does not pay `--pay-to` at least `--price` of `--asset`. ARP's sponsoring service reads it again before it writes. Neither signs or spends anything on Base. `arp line` writes such a line on testnet 13579 only (`ARP_TARGET=testnet`, with `ARP_SPONSOR` naming a service that serves testnet: none is hosted). On mainnet, the default from 0.0.17, it refuses a payment, "an x402 line is not written on mainnet yet": a paid line on 1155 is a [buyer's line](#a-buyers-line), signed and sent without it.
 
 ## The payment went to the endpoint, for its price
 
@@ -108,14 +111,14 @@ ARP's probe reads only the endpoints in its own catalogue, and is not hosted yet
   "pay_to": "0x…",
   "amount": "20000",
   "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-  "paid_at": "2026-11-09T19:32:02.000Z",
+  "paid_at": "…",
   "writer": "0x…",
-  "backed_by": "position",
+  "backed_by": "signature",
   "line_id": "0x…",
-  "written_at": "2026-11-09T20:00:00.000Z",
+  "written_at": "…",
   "signed_request": {
     "typed_data": {
-      "domain": {"name": "ARP Line Request", "version": "5", "chainId": 13579},
+      "domain": {"name": "ARP Line Request", "version": "6", "chainId": 1155},
       "types": {"LineRequest": [{"name": "agent", "type": "address"}, "…"]},
       "primaryType": "LineRequest",
       "message": {"agent": "0x…", "payment": "eip155:8453/tx/0x…", "outcome": "failed", "payTo": "0x…", "price": "20000", "…": "…"}
@@ -125,11 +128,11 @@ ARP's probe reads only the endpoints in its own catalogue, and is not hosted yet
   "signed_by_payer": true,
   "price": "20000",
   "payee_check": "live",
-  "payee_checked_at": "2026-11-09T20:00:00.000Z"
+  "payee_checked_at": "…"
 }
 ```
 
-`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on Intuition testnet 13579. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `by_payee` and `by_payee_network` ([below](#by-payee)), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `refused` in each summary, and `refused_records`, are the [refused attempts](#refused-attempts): in none of the other counts. `signed_request` and `signed_by_payer` are below. `backed_by` says what stands behind the line: `position`, the writer holds shares on every level; `signature`, a [buyer's line](#a-buyers-line), whose buyer held no agent: ARP's sponsoring service holds the positions, and `signed_by_payer` is always `true`.
+`endpoint` is the URL the payer called, with its values removed. A line written before 2026-11-10 did not name it, so its `endpoint` is `null`: unknown, not guessed. `endpoint_canonical` is always there, also without values, so two calls that differ only in what they asked count under one key. The feed removes values again as it reads, whatever a line wrote: no value reaches the file, and a line whose URLs no longer agree once reduced, or that carries credentials, is counted in `skipped`. `amount` is in the asset's smallest unit: 20000 is 0.02 USDC. `line_id` is T5's id on the chain the feed reads, `trace.chain`; the request's `chainId` is that chain too. `price` is the `402`'s amount the payer signed it paid against, or `null` when no signed request with terms is kept for the payment. `payee_check` says which reading named the signed terms as the endpoint's when the line was written: `probe`, `live`, or `unchecked`, and `payee_checked_at` when that reading was made (`null` when unchecked). Beside the records: `by_endpoint` (records, worked, failed, no-delivery, buyer-side failures (`buyer_side`, not in `failed`) and distinct payers per `endpoint_canonical`, counted over records whose `payee_check` is not `unchecked`, with `unchecked` beside them), `by_payee` and `by_payee_network` ([below](#by-payee)), `skipped` (lines left out, by why), `truncated`, and `verified_by` (above). `refused` in each summary, and `refused_records`, are the [refused attempts](#refused-attempts): in none of the other counts. `signed_request` and `signed_by_payer` are below. `backed_by` says what stands behind the line: `position`, the writer holds shares on every level; `signature`, a [buyer's line](#a-buyers-line), whose buyer held no agent: ARP's sponsoring service holds the positions, and `signed_by_payer` is always `true`.
 
 The schema is `arp.x402-outcomes/7`. `funding` and `funding_unread` in each summary, and the top-level `coverage`, were added on 2026-12-15 (its `records`, `records_too_few_wallets` and `volume` on 2026-12-22) to version 7 without a new version: fields only, none changed meaning, and the hook CLI 0.0.11 and 0.0.12 installed read versions 5 to 7 only ([below](#where-the-payers-money-came-from)). `backed_by` was added on 2026-12-06 to version 7 without a new version: one more field, and `writer` is the payer's wallet in a buyer's line as well. Version 7 (2026-12-05) added `refused_records` and `refused` in `by_endpoint` and `by_payee`; no other field changed and no record moved, so a reader of version 6 reads the rest unchanged. Version 6 (2026-12-05) added `by_payee` and `by_payee_network`; no other field changed, so a reader of version 5 reads the rest unchanged. `verified_by` was added on 2026-12-05 to version 5 without a new version: it is one more top-level field. Version 5 (2026-12-04) added `buyer_side` to `by_endpoint` and took those records out of `failed`. Version 4 (2026-11-11) added `price`, `payee_check` and `payee_checked_at`, and changed what `by_endpoint` counts: a record whose payee no reading confirmed is counted in `unchecked` only. Version 3 had `signed_request`, `signed_by_payer` and the top-level `signed_requests_from`, added on 2026-11-11 without changing any other field. Version 2 published both URLs with their values, and version 1 had no `endpoint_canonical` and put the canonical URL in `endpoint`.
 
@@ -257,7 +260,7 @@ Display only: no score reads it. `by_payee` carries no `declared`.
 What the feed holds about one payee: its counts, then each record paid to it on `by_payee_network`, then each [refused attempt](#refused-attempts) that signed it as `payTo` there.
 
 ```sh
-FEED=https://arp.intuition.box/feeds/x402-outcomes.json
+FEED=https://arp.intuition.box/feeds/x402-outcomes-1155.json   # testnet's copy: /feeds/x402-outcomes.json
 PAYEE=0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea
 curl -s "$FEED" | jq -c --arg p "$PAYEE" '. as $f | $f.by_payee[$p], ($f.records[], $f.refused_records[]
   | select(.network == $f.by_payee_network and ((.pay_to // "") | ascii_downcase) == ($p | ascii_downcase))
@@ -275,11 +278,11 @@ curl -s "$FEED" | jq -c --arg e "$ENDPOINT" '.by_endpoint[$e], ((.records[], .re
 
 A refused attempt prints with `settlement_tx` and `paid_at` `null`: nothing was paid. An endpoint or a payee the feed holds nothing on prints `null` and no record.
 
-Both were run on 2026-12-05 at 18:28 UTC against the address above, which served schema 7 with one record and no refused attempt. The first printed the payee's counts (`records` 1, `worked` 1, `refused` 0, `endpoints` the OneSource URL) and the record, `worked`, `payee_check` `live`, paid 2026-12-04; the second printed the endpoint's counts and the same record, with its `pay_to`.
+Both were run on 2026-12-05 at 18:28 UTC against the testnet feed, then served at `/feeds/x402-outcomes.json` and now the committed copy, with schema 7, one record and no refused attempt. The first printed the payee's counts (`records` 1, `worked` 1, `refused` 0, `endpoints` the OneSource URL) and the record, `worked`, `payee_check` `live`, paid 2026-12-04; the second printed the endpoint's counts and the same record, with its `pay_to`.
 
 ## One endpoint, without the whole feed
 
-For a check that runs before a payment: `GET https://sponsor.arp.intuition.box/x402/endpoint?u=<the URL about to be paid>`, any origin, never cached (task 173). ARP's sponsoring service assembles the feed as it would serve it at that instant and returns one endpoint's part of it:
+For a check that runs before a payment: `GET https://sponsor.arp.intuition.box/x402/endpoint?u=<the URL about to be paid>`, any origin, never cached (task 173). ARP's sponsoring service assembles the feed as it would serve it at that instant and returns one endpoint's part of it. Since ADR `0241` that service serves 1155 alone, so the answer is mainnet's feed; `feed.path` is the path on the service itself, which this site serves as `/feeds/x402-outcomes-1155.json`:
 
 ```json
 {
@@ -303,7 +306,7 @@ For a check that runs before a payment: `GET https://sponsor.arp.intuition.box/x
 curl -s "https://sponsor.arp.intuition.box/x402/endpoint?u=$(jq -rn --arg u "$ENDPOINT" '$u|@uri')" | jq '{too_few_wallets, summary, offers: .summary.offers}'
 ```
 
-Run on 2026-12-22 at 09:59 UTC with the OneSource URL above as `ENDPOINT`, against the service serving schema 7 with one record: `too_few_wallets` `true`, `summary.records` 1, `worked` 1, one entry in `offers`, and `payees` naming `0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea`.
+Run on 2026-12-22 at 09:59 UTC with the OneSource URL above as `ENDPOINT`, when the service still served testnet, with schema 7 and one record: `too_few_wallets` `true`, `summary.records` 1, `worked` 1, one entry in `offers`, and `payees` naming `0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea`.
 
 Nothing more than the feed: the same records, counted the same way. The URL asked about is sent to ARP's sponsoring service, which does not store it, though the host in front of it may log the request. A check that must not reveal what it is about to pay reads the whole feed instead, as ARP's own hook does.
 
@@ -340,7 +343,7 @@ All of these, checked by the sponsoring service before it writes the line, and a
 
 - ARP's sponsoring service created the payment level, T5, and holds the position it opened on it (`verified_by`);
 - the transaction exists on its network and succeeded;
-- it holds exactly one transfer of an accepted asset (USDC on Base today) from the line's writer, or from the `agentWallet` of an ERC-8004 agent that writer holds. The payer is read from the token's `Transfer` log, never from the transaction's sender, which for x402 is the facilitator;
+- it holds exactly one transfer of an accepted asset (USDC on Base today) from the line's writer, or from the `agentWallet` of an ERC-8004 agent that writer holds (testnet only: on 1155 no line names an agent). The payer is read from the token's `Transfer` log, never from the transaction's sender, which for x402 is the facilitator;
 - the transfer pays someone other than the payer, and more than nothing;
 - when the payer signed the terms it paid against, the transfer pays that `payTo`, in that asset, at least that price;
 - the exact URL, when the line names one, reduces to the tool's URL, before and after values are removed;
@@ -354,23 +357,24 @@ A record's `reason` is the one the agent signed, when the service kept its reque
 
 ## Every line ARP's sponsor verified, without this feed
 
-The service's address is public, and so is what it created. This lists every payment level it created on Intuition testnet 13579, newest first, from Intuition's own index: the service's address read from the service, the `paid with` predicate's id as `docs/34_ARP_AS_A_SIGNAL_GENERATOR.md` lists it in the repository. It needs `curl` and `jq`, and nothing from ARP but the address.
+The service's address is public, and so is what it created. This lists every payment level it created on one chain, newest first, mainnet's index by default (testnet's: `GRAPHQL=https://testnet.intuition.sh/v1/graphql`), from Intuition's own index: the service's address read from the service, the `paid with` predicate's id as `docs/34_ARP_AS_A_SIGNAL_GENERATOR.md` lists it in the repository. It needs `curl` and `jq`, and nothing from ARP but the address.
 
 ```sh
 SPONSOR=$(curl -s https://sponsor.arp.intuition.box/ | jq -r .sponsor)
+GRAPHQL=${GRAPHQL:-https://mainnet.intuition.sh/v1/graphql}
 PAID_WITH=0x555e6e0864ceabc0edae2b5607c00daa866259ed0f2c9ceb6a2bc20da67cf238
 jq -n --arg sponsor "$SPONSOR" --arg paidWith "$PAID_WITH" '{
   query: "query($sponsor: String!, $paidWith: String!) { triples(where: {predicate_id: {_eq: $paidWith}, creator_id: {_eq: $sponsor}}, order_by: {created_at: desc}) { term_id created_at object { label } positions(where: {account_id: {_eq: $sponsor}}) { account_id } } }",
   variables: {sponsor: $sponsor, paidWith: $paidWith}
-}' | curl -s https://testnet.intuition.sh/v1/graphql -H 'content-type: application/json' --data @- \
+}' | curl -s "$GRAPHQL" -H 'content-type: application/json' --data @- \
   | jq -c '.data.triples[] | {line_id: .term_id, written_at: .created_at, payment: .object.label, sponsor_holds_it: (.positions | length > 0)}'
 ```
 
-Run on 2026-12-05, it printed two levels: the 2026-12-04 payment on Base (`eip155:8453`), which is the feed's record, and a 2026-11-11 payment on Base Sepolia (`eip155:84532`), which the main feed does not read (it is in [the test feed](#the-test-feed)). Each `line_id` is a record's `line_id`. The address is the service's today; `data/deployments/13579.json` names it as `arp.sponsor`, and an earlier one, `arp.sponsorV1`, which wrote two lines on 2026-11-10, both paid on Base Sepolia, and is in `verified_by` too: run the same query with it.
+On mainnet it prints nothing until the service writes its first paid line there: `paid with` is not yet an atom on 1155, and will have the same id once created. Run on 2026-12-05 against testnet, it printed two levels: the 2026-12-04 payment on Base (`eip155:8453`), which is the feed's record, and a 2026-11-11 payment on Base Sepolia (`eip155:84532`), which the main feed does not read (it is in [the test feed](#the-test-feed)). Each `line_id` is a record's `line_id`. The address is the service's on both chains; `data/deployments/1155.json` and `13579.json` name it as `arp.sponsor`. Testnet's record also names an earlier one, `arp.sponsorV1`, which wrote two lines there on 2026-11-10, both paid on Base Sepolia, and is in the testnet copy's `verified_by`: run the same query with it.
 
 ## Refused attempts
 
-An agent whose payment was refused or failed before it settled (insufficient funds, a payment the facilitator rejected, a settlement that answered `success: false`) has no transaction to attach. It can still say so, in a line with the closed reason `payment-refused` and **no payment**: the URL it called, with its values removed, and the `402`'s terms when it saw them. The feed lists those lines apart, in `refused_records`, and counts them in `refused`, never in `records`, `failed`, `no_delivery`, `buyer_side` or `payers`.
+**Testnet 13579 only**: a refused attempt names an agent, and on 1155 no line does. An agent whose payment was refused or failed before it settled (insufficient funds, a payment the facilitator rejected, a settlement that answered `success: false`) has no transaction to attach. It can still say so, in a line with the closed reason `payment-refused` and **no payment**: the URL it called, with its values removed, and the `402`'s terms when it saw them. The feed lists those lines apart, in `refused_records`, and counts them in `refused`, never in `records`, `failed`, `no_delivery`, `buyer_side` or `payers`.
 
 ```json
 {
@@ -397,7 +401,7 @@ An agent whose payment was refused or failed before it settled (insufficient fun
 
 - **`payment` is always `null`.** Nothing settled, so there is nothing to read on Base.
 - **`network`, `pay_to`, `asset`, `price` and `terms_at`** are the `402`'s terms the agent signed it was refused against, the network from `payTo`'s CAIP-10 prefix (`eip155:8453:0x…`). All five are `null` when the agent saw no terms. The terms are checked like a payment's, against the probe's reading before `terms_at` or a live read of the URL, and the result is `payee_check`.
-- **`line_id`** is the reason level, `(outcome, because, payment-refused)`, on Intuition testnet 13579.
+- **`line_id`** is the reason level, `(outcome, because, payment-refused)`, on testnet 13579.
 - **`signed_by_writer`** is `true` when the kept request's signature recovers to `writer` and its words are the record's. There is no payer to compare with.
 
 **How it is recognised on chain.** The reason level `(T3, because, payment-refused)`, created by ARP's sponsoring service (`verified_by`), with a wallet other than ARP's own behind every level of the line. The chain holds one such level per agent, endpoint and domain: a second refusal by the same agent about the same endpoint adds no record. The service keeps the signed request under the level's id, served at `GET /line-request?line=<line_id>`.
@@ -456,7 +460,7 @@ const same = m.payment === `${record.network}/tx/${record.settlement_tx.toLowerC
 
 `signed_by_payer` is `false`, and the reason is in the record:
 
-- **when `signed_request` is `null`**: the sponsoring service kept no request for this payment, because it wrote the line before it kept requests (task 121), as for every record in the feeds today, or because the line was written without it; or the feed was built without reading the service (`signed_requests_from` is `null`);
+- **when `signed_request` is `null`**: the sponsoring service kept no request for this payment, because it wrote the line before it kept requests (task 121), or because the line was written without it; or the feed was built without reading the service (`signed_requests_from` is `null`);
 - **when a word differs**: the kept request names another outcome, reason, domain or URL than the line on chain;
 - **when the agent's `agentWallet` paid and the address that holds the agent signed.** `payer` and `writer` differ, the signature recovers to `writer`, and the payer signed nothing. That is the honest answer, not a fault: the line is still the holder's word about a payment its agent's wallet made.
 
@@ -473,10 +477,10 @@ curl -s https://mainnet.base.org -X POST -H 'content-type: application/json' \
 
 In `logs`, the entry whose first topic is `0xddf252ad…3ef` (`Transfer`) is the payment: its `address` is the asset, the second topic ends with the payer, the third with `pay_to`, and `data` is the amount.
 
-The line, on Intuition testnet 13579 (replace the id):
+The line, on the chain the feed reads (replace the id; for testnet's copy, `https://testnet.intuition.sh/v1/graphql`):
 
 ```
-curl -s https://testnet.intuition.sh/v1/graphql -H 'content-type: application/json' \
+curl -s https://mainnet.intuition.sh/v1/graphql -H 'content-type: application/json' \
   -d '{"query":"query($id:String!){triples(where:{term_id:{_eq:$id}}){subject_id creator_id created_at object{data} positions(where:{shares:{_gt:\"0\"}}){account_id}}}","variables":{"id":"<line_id>"}}'
 ```
 
@@ -488,7 +492,7 @@ A wallet that paid an x402 endpoint can write its line with nothing of ARP's ins
 (task 163, ADR `0214`, `0215`). It signs one message, the same `LineRequest` an agent signs, with `agentRegistry` and
 `agentId` both empty, and sends it to `POST https://sponsor.arp.intuition.box/line`. The sponsoring service checks
 the payment on its own chain, the payer being the signer, and the terms against the endpoint's `402`, as for any x402
-line. Then it writes the line on Intuition testnet 13579 about the wallet's own account atom,
+line. Then it writes the line on the chain it serves, mainnet 1155 since ADR `0241` (the request's `chainId` is 1155), about the wallet's own account atom,
 `caip10:<network paid on>:<address, checksummed>`, creating that atom if it is missing. No agent is created. The
 answer names the atom (`subject.atomId`, `subject.label`).
 
