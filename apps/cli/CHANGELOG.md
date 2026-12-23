@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition mainnet 1155 by default since the release after 0.0.16, on testnet 13579 before.
 
-## Unreleased
+## 0.0.18 — not yet published
 
 - **A paid x402 line on mainnet 1155** (task 212, ADR `0243`). `arp line --payment-tx …` no longer refuses on mainnet: it
   reads the payment on Base first, as on testnet, and sends a buyer's line, about this key's own `caip10:` account on
