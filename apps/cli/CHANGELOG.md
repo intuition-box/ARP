@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition mainnet 1155 by default since the release after 0.0.16, on testnet 13579 before.
 
-## Unreleased
+## 0.0.17 — not yet published
 
 - **Mainnet 1155 is the default** (task 205, ADR `0241`). `arp init`, the plugin and the Desktop extension write
   `ARP_TARGET=mainnet`; `arp line`, `arp share send`, the hook and `arp check` read and write 1155 when it is unset, and
