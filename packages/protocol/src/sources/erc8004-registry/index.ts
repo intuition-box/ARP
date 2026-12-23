@@ -85,9 +85,6 @@ const provenance = provenanceFor(ERC8004_REGISTRY_SOURCE_ID);
  * `atob` gives latin-1, so the bytes go back through `TextDecoder` to survive UTF-8: one real
  * agent's name is "\u{1F99E} Clawnch \u{1F99E}" and `atob` alone renders it as mojibake.
  */
-/** The one member of Node's `Buffer` this file calls. */
-type NodeBufferGlobal = {Buffer: {from(data: string, encoding: "base64"): {toString(encoding: "binary"): string}}};
-
 function decodeBase64(payload: string): string {
     const binary =
         typeof atob === "function"
@@ -97,6 +94,9 @@ function decodeBase64(payload: string): string {
     const bytes = Uint8Array.from(binary, (char: string) => char.charCodeAt(0));
     return new TextDecoder().decode(bytes);
 }
+
+/** The one member of Node's `Buffer` this file calls. */
+type NodeBufferGlobal = {Buffer: {from(data: string, encoding: "base64"): {toString(encoding: "binary"): string}}};
 
 /**
  * `name`, `description` and `image` out of an **inline** registration file.
