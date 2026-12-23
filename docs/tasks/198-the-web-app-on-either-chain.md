@@ -1,6 +1,6 @@
 # Task 198 — The web app on either chain, and everything follows the switch
 
-**Status:** in progress. Maxime, 2026-12-23: « dans la web app on doit pouvoir swich mainenet et test net et tout doit
+**Status:** done 2026-12-23, verified on the second round (`.claude/learning/187-the-web-app-on-either-chain.md`), ADR `0235`. Maxime, 2026-12-23: « dans la web app on doit pouvoir swich mainenet et test net et tout doit
 s'adapter », then « oui tout est validé par intuition on y va ». ADR `0235`.
 **Evidence ladder:** skill and agent columns, declared tier. The site reads what was declared on mainnet 1155, where
 the cohort is, as well as on testnet. It writes nothing new, so it moves ARP up no tier by itself; it is what lets a

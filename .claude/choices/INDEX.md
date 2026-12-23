@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-223 decisions. Newest last. `choices/README.md` says when to write one.
+224 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -279,3 +279,4 @@ Read these before relying on them.
 | [0231](0231-skills-sh-security-audits-are-shown-everywhere-a-skill-is-chosen.md) | 2026-12-23 | Accepted | skills.sh's security audits are shown wherever a skill is chosen, and block nothing |
 | [0232](0232-on-mainnet-a-line-is-the-signers-account-and-its-signature-backs-it.md) | 2026-12-23 | Accepted | On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it |
 | [0233](0233-a-client-writes-a-mainnet-line-as-its-keys-account.md) | 2026-12-23 | Accepted | A client writes a mainnet line as its key's account, opted into, through a named sponsor |
+| [0235](0235-the-web-app-on-either-chain.md) | 2026-12-23 | Accepted | The web app on either chain: one deployment record per chain, and the switch offered by default |
