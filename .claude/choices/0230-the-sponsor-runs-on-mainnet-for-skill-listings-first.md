@@ -27,8 +27,9 @@ repository, `source`) needs nothing that is not on 1155. A line needs an agent, 
 3. **Sends are off on 1155 until `SPONSOR_MAINNET_SENDS=on`.** Unset or `off`, `/list-tool` answers 503 with
    `rule: "mainnet-off"`. The user sets it after confirming the first send in session (ADR `0228` item 6).
 4. **The budget's default is the chain's**: 10 tTRUST on 13579 (ADR `0229`), 5 TRUST on 1155 (ADR `0228`).
-   `SPONSOR_DAILY_BUDGET_WEI` still overrides it; nothing in the service stops an override above 5 TRUST on 1155, so
-   that variable is part of what the user sets and checks.
+   `SPONSOR_DAILY_BUDGET_WEI` overrides it on 13579. On 1155 it may lower the cap, never raise it: above 5 TRUST the
+   service refuses to start (`dailyBudgetFor`), because ADR `0228` moves its cap only by an amendment, never by an
+   environment variable.
 5. **The pings of ADR `0228` item 5 are a `POST` to `SPONSOR_ALERT_URL`**, once per UTC day per event: `cap-reached`
    and `balance-low`. The body names the event, the chain, the wallet, its balance and the time, and nothing about a
    user. No URL, no ping; a failed ping is logged and never fails a request. On both chains.

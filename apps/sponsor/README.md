@@ -47,7 +47,7 @@ prints it. To host it, with its own key, see `apps/web/DEPLOY.md`, "The sponsor"
 | `SPONSOR_MINT_GAS_WEI`      | `/mint-gas`, for agents that start with nothing |
 | `INTUITION_PIN_API_KEY`     | `/identity`                                   |
 | `SPONSOR_CONTENT_SIGNERS`   | which content servers' receipts unlock a deposit |
-| `SPONSOR_DAILY_BUDGET_WEI`  | the global daily budget; default 10 tTRUST on 13579, 5 TRUST on 1155 |
+| `SPONSOR_DAILY_BUDGET_WEI`  | the global daily budget; default 10 tTRUST on 13579, 5 TRUST on 1155, where it can only be lowered |
 | `SPONSOR_CHAIN_ID=1155`     | mainnet: skill listings (`POST /list-tool`) only, every other spending route 403 (ADR `0230`) |
 | `SPONSOR_MAINNET_SENDS=on`  | lets the 1155 service send; unset, `/list-tool` answers 503 there. Only after the first send is confirmed (ADR `0228`) |
 | `INTUITION_MAINNET_RPC_URL` | the 1155 RPC (`INTUITION_TESTNET_RPC_URL` for 13579) |

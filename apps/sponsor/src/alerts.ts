@@ -75,7 +75,7 @@ export function createAlerter(deps: AlertDeps): Alerter {
 /** Whether a route's answer is the daily-budget refusal (`checkXLimits`' reason, `packages/protocol/src/sponsor/limits.ts`). */
 export function isBudgetRefusal(status: number, body: unknown): boolean {
   if (status !== 429 || typeof body !== 'object' || body === null) return false;
-  const error = (body as { error?: unknown }).error; // narrowed by the typeof check below
+  const error = (body as { error?: unknown }).error; // body is a non-null object, checked above
   return typeof error === 'string' && /daily budget/.test(error);
 }
 

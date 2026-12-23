@@ -71,11 +71,25 @@ export function sponsorChainFrom(env: Record<string, string | undefined>): Spons
       graphqlUrl: mainnetDeployment.chain.graphqlUrl,
       inContextOf: mainnetDeployment.arp.lines.inContextOf as Hex, // 32 bytes of hex in the record
       formerSponsors: [],
-      defaultDailyBudget: 5n * TRUST,
+      defaultDailyBudget: MAINNET_BUDGET_CEILING,
       sendsOn: sends === 'on',
     };
   }
   throw new Error(`SPONSOR_CHAIN_ID is ${TESTNET_CHAIN_ID} or ${MAINNET_CHAIN_ID}, not "${named}"`);
+}
+
+/** The daily budget on 1155 may lower ADR `0228`'s 5 TRUST, never raise it: only an amendment to that ADR can. */
+export const MAINNET_BUDGET_CEILING = 5n * TRUST;
+
+/** `override` (from `SPONSOR_DAILY_BUDGET_WEI`) or the chain's default; on mainnet, an error above the ceiling. */
+export function dailyBudgetFor(config: SponsorChain, override: bigint | null): bigint {
+  const budget = override ?? config.defaultDailyBudget;
+  if (config.isMainnet && budget > MAINNET_BUDGET_CEILING) {
+    throw new Error(
+      `SPONSOR_DAILY_BUDGET_WEI is ${budget} on mainnet ${config.chainId}; ADR 0228 caps it at ${MAINNET_BUDGET_CEILING}`,
+    );
+  }
+  return budget;
 }
 
 /** Refuse an RPC on another chain than the one configured, whatever it answers. */

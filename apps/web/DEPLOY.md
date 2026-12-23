@@ -128,7 +128,7 @@ by the image.
 | `SPONSOR_APPROVAL_GAS_WEI` | **yes** | the gas sent for an agent's approval, in wei. No default |
 | `SPONSOR_REGISTRIES` | **yes** on 13579 | the ERC-8004 registries it accepts, `eip155:13579:0x…`, comma-separated |
 | `SPONSOR_ALLOWED_ORIGINS` | yes, for the site | the site's origin, `https://example.org`, so its forms can call `/list-tool` and `/propose-category` |
-| `SPONSOR_DAILY_BUDGET_WEI` | no | everything it pays in a UTC day; default 10 tTRUST (`10^19`, ADR `0229`) on 13579, 5 TRUST (`5·10^18`, ADR `0228`) on 1155 |
+| `SPONSOR_DAILY_BUDGET_WEI` | no | everything it pays in a UTC day; default 10 tTRUST (`10^19`, ADR `0229`) on 13579, 5 TRUST (`5·10^18`, ADR `0228`) on 1155, where it may lower the cap but not raise it: above 5 TRUST the service does not start |
 | `SPONSOR_CHAIN_ID` | no | `13579` (the default) or `1155`. On 1155 only `POST /list-tool` is open, every other spending route answers 403, and `SPONSOR_REGISTRIES` is optional (task 192, ADR `0230`) |
 | `SPONSOR_MAINNET_SENDS` | no; **leave it unset** | `on` lets the 1155 service send. Unset or `off`, `/list-tool` answers 503 there. Set only after the first send is confirmed (ADR `0228` item 6) |
 | `INTUITION_MAINNET_RPC_URL` | no | the 1155 RPC; default the one in `data/deployments/1155.json`. `INTUITION_TESTNET_RPC_URL` is the same for 13579 |

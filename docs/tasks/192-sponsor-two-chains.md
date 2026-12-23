@@ -14,7 +14,7 @@ test; `packages/protocol` lint and test; `check:scripts`; `apps/cli` test, `chec
 
 1. `apps/sponsor/src/chain-config.ts`: `SPONSOR_CHAIN_ID` (13579 or 1155), each chain read from its own deployment
    record; `assertSponsorChain(expected, actual)`; `chainRefusal`, which opens only `POST /list-tool` on 1155 and
-   answers 503 there until `SPONSOR_MAINNET_SENDS=on`.
+   answers 503 there until `SPONSOR_MAINNET_SENDS=on`; `dailyBudgetFor`, which refuses a 1155 budget above 5 TRUST.
 2. `apps/sponsor/src/alerts.ts`: `createAlerter` and `withAlerts`, the pings of ADR `0228` item 5 to
    `SPONSOR_ALERT_URL`.
 3. `apps/sponsor/src/main.ts` reads every chain value from the config; registries are optional on 1155; the budget
@@ -38,7 +38,8 @@ cd apps/sponsor && bun run lint && bun run test
 A local run with a throwaway key, `SPONSOR_CHAIN_ID=1155` and sends unset, 2026-12-23: the service starts and prints
 `chain 1155, mainnet: /list-tool only, sends off`; `POST /line` and `POST /deposit` answer 403 `rule: "chain"`,
 `POST /list-tool` answers 503 `rule: "mainnet-off"`, `GET /` answers chain 1155 and the mainnet note. With no
-`SPONSOR_CHAIN_ID` it starts on 13579 with a budget of `10^19`.
+`SPONSOR_CHAIN_ID` it starts on 13579 with a budget of `10^19`. With `SPONSOR_CHAIN_ID=1155` and
+`SPONSOR_DAILY_BUDGET_WEI=6000000000000000000` it does not start: "ADR 0228 caps it at 5000000000000000000".
 
 `in context of` on 1155:
 

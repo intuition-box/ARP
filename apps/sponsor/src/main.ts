@@ -11,10 +11,11 @@
  *  `0215`); `SPONSOR_CONTENT_SIGNERS` lists the content servers whose receipts
  *  unlock a deposit (ADR `0109`).
  *
- *  **It holds ARP's treasury key and signs with ARP's own funds, automatically.** That is the row
- *  ADR `0092` added to `security.md`'s signing table — testnet 13579 only, within its limits — and
- *  ADR `0094` §3 extends it from publications to deposits. So this process refuses to start on any
- *  other chain, reads the key from a 0600 file and never from the environment, and never prints it.
+ *  **It holds ARP's treasury key and signs with ARP's own funds, automatically.** On testnet 13579
+ *  that is the row ADR `0092` added to `security.md`'s signing table, within its limits, and ADR `0094`
+ *  §3 extends it from publications to deposits; on mainnet 1155 it is ADR `0228`'s exception, 5 TRUST
+ *  a day at most, for `/list-tool` only and with sends off until confirmed (ADR `0230`). So this
+ *  process refuses any other chain and an RPC on another chain than the one named, reads the key from a 0600 file and never from the environment, and never prints it.
  *
  *  **Two values the user has not set have no default** and the service refuses to start without
  *  them: the amount of one sponsored deposit, and the gas sent for the agent's `approve`.
@@ -35,7 +36,6 @@
 import { fileURLToPath } from 'node:url';
 
 import {
-  ADR_0092_LIMITS,
   ARP_DOMAIN_ATTESTORS,
   declaredWalletLists,
   INTUITION_USES_TERM_ID,
@@ -77,7 +77,7 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 
 import declaredWallets from '../../../data/catalogue/x402-declared-wallets.json';
-import { assertSponsorChain, chainRefusal, MAINNET_ROUTES, sponsorChainFrom, type SponsorChain } from './chain-config.ts';
+import { assertSponsorChain, chainRefusal, dailyBudgetFor, MAINNET_ROUTES, sponsorChainFrom, type SponsorChain } from './chain-config.ts';
 import { createAlerter, withAlerts } from './alerts.ts';
 import { readKeyFile } from './key-file.ts';
 import { nullOnRevert } from './routes/context.ts';
@@ -123,6 +123,16 @@ function wei(name: string, fallback?: bigint): bigint {
   }
   if (!/^[1-9][0-9]*$/.test(raw.trim())) fail(`${name} must be a positive decimal wei amount`);
   return BigInt(raw.trim());
+}
+
+/** ADR `0228`: on 1155 the budget may be lowered, never raised above 5 TRUST. */
+function budgetOrFail(): bigint {
+  const raw = (process.env['SPONSOR_DAILY_BUDGET_WEI'] ?? '').trim();
+  try {
+    return dailyBudgetFor(CHAIN, raw === '' ? null : wei('SPONSOR_DAILY_BUDGET_WEI'));
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
 }
 
 function count(name: string, fallback: number): number {
@@ -300,7 +310,7 @@ const limits: SponsorLimits = {
   // ADR `0144`: a line asks no proof of use, so these and the budget are what bound it.
   linesPerAgentPerDay: count('SPONSOR_LINES_PER_AGENT_PER_DAY', 5),
   linesPerDay: count('SPONSOR_LINES_PER_DAY', 30),
-  dailyBudget: wei('SPONSOR_DAILY_BUDGET_WEI', CHAIN.isMainnet ? CHAIN.defaultDailyBudget : ADR_0092_LIMITS.dailyBudget),
+  dailyBudget: budgetOrFail(),
   // Off unless set (ADR `0129`): on testnet the daily budget is the bound.
   depositsPerAgentPerDay:
     (process.env.SPONSOR_DEPOSITS_PER_AGENT_PER_DAY ?? '').trim() === ''

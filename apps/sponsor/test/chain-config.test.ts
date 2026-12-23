@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import mainnetDeployment from '../../../data/deployments/1155.json';
 import testnetDeployment from '../../../data/deployments/13579.json';
-import { assertSponsorChain, chainRefusal, sponsorChainFrom } from '../src/chain-config.ts';
+import { assertSponsorChain, chainRefusal, dailyBudgetFor, MAINNET_BUDGET_CEILING, sponsorChainFrom } from '../src/chain-config.ts';
 
 describe('sponsorChainFrom', () => {
   test('defaults to testnet 13579, every route open and sends on', () => {
@@ -67,4 +67,15 @@ describe('chainRefusal', () => {
     expect(refused?.status).toBe(503);
     expect(await refused?.json()).toMatchObject({ rule: 'mainnet-off' });
   });
+});
+
+test('dailyBudgetFor: the chain default, an override, and never above 5 TRUST on mainnet', () => {
+  const testnet = sponsorChainFrom({});
+  const mainnet = sponsorChainFrom({ SPONSOR_CHAIN_ID: '1155' });
+  expect(dailyBudgetFor(testnet, null)).toBe(10n * 10n ** 18n);
+  expect(dailyBudgetFor(testnet, 50n * 10n ** 18n)).toBe(50n * 10n ** 18n);
+  expect(dailyBudgetFor(mainnet, null)).toBe(MAINNET_BUDGET_CEILING);
+  expect(dailyBudgetFor(mainnet, 10n ** 18n)).toBe(10n ** 18n);
+  expect(dailyBudgetFor(mainnet, MAINNET_BUDGET_CEILING)).toBe(MAINNET_BUDGET_CEILING);
+  expect(() => dailyBudgetFor(mainnet, MAINNET_BUDGET_CEILING + 1n)).toThrow(/ADR 0228 caps it/);
 });
