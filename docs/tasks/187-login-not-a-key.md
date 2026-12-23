@@ -1,6 +1,6 @@
 # Task 187 — a key is not a login
 
-**Status:** open, on `task/187-login-not-a-key` from `origin/dev` (`487de3ba`). Maxime's Claude Desktop run on Windows,
+**Status:** complete 2026-12-23 on `task/187-login-not-a-key` from `origin/dev` (`487de3ba`); `task-verifier` PASS, post-mortem `.claude/learning/176-login-not-a-key.md`. The two readings compared have identical `skillMdSha` and `contentId` for all 515 skills, so the difference is the reader's. Maxime's Claude Desktop run on Windows,
 2026-12-23: `arp_pulse` « video editing » showed a login for `affaan-m/ecc`'s `video-editing` at line 203, a line that
 only reads `ELEVENLABS_API_KEY` (`"xi-api-key": os.environ["ELEVENLABS_API_KEY"]`, `skills/video-editing/SKILL.md`
 at `HEAD`, read 2026-12-23).
