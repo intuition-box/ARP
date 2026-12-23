@@ -291,9 +291,9 @@ export async function getPulseUsage(
             : await transport.request(PULSE_VERSIONED_USES_QUERY, {tools: [...toolAtomIds], uses: USES, version: config.version, limit}),
     );
     /**
-     * `speaksFor`: the account a payer wrote this edge for, when its subject is a `caip10:` account atom (ADR `0215`,
-     * ADR `0232`). The sponsoring service writes on such a subject only after that account signed the line, so its
-     * positions there are the account's word, not the payer's.
+     * `speaksFor`: the account a payer's rows on this edge stand for, when its subject is a `caip10:` account atom (ADR
+     * `0215`, ADR `0232`). The sponsoring service writes on such a subject only after that account signed the line, so its
+     * positions there are the account's word, not the payer's, whoever created the edge. Another wallet's rows stay its own.
      */
     type Edge = {tool: string; declarers: Map<string, PulseDeclaration>; speaksFor: string | null};
     const payers = new Set(config.payers.map(key));
@@ -335,7 +335,9 @@ export async function getPulseUsage(
             const wallet = readString(holder, "account_id");
             if (wallet !== null && !declarers.has(key(wallet))) declarers.set(key(wallet), declaration(wallet, null));
         }
-        const speaksFor = payers.has(key(writer)) ? (config.accountOf?.(readString(subject, "label")) ?? null) : null;
+        // On the subject, not on who created the edge: a stranger who creates `(account, uses, skill)` first must not
+        // make the payer's rows there, written after the account signed, count for nobody (ADR `0232`, task 202).
+        const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
         edges.set(key(tripleId), {tool: key(tool), declarers, speaksFor});
     }
 

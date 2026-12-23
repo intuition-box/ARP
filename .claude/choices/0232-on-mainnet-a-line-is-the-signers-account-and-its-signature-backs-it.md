@@ -1,6 +1,6 @@
 # 0232 — On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it
 
-**Status:** Accepted
+**Status:** Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge)
 **Date:** 2026-12-23
 **Triggered by:** task 194. The user, 2026-12-23: « oui go pour la 192, caip10 et reçus gratuits », « le coté a mettre
 en avant cest surtout les skills aujourdhui », « le x402 update viendras apres », then, asked whether to pre-publish a
@@ -69,11 +69,12 @@ plus the 0.01 minimum deposit.
 - **The account atom is a `caip10:` string atom**, the spelling most of 1155's 16,200 `Caip10` atoms use. 1155 also
   holds about 20,000 `Account` atoms whose data is the bare address: a reader starting from one of those does not reach
   ARP's lines. Not a defect; a join for later.
-- **A third party can make one account's line on one skill count for nobody**: by creating `(caip10:…:V, uses, skill)`
+- ~~**A third party can make one account's line on one skill count for nobody**: by creating `(caip10:…:V, uses, skill)`
   itself, before the service does. The edge's creator is then not a payer, and Intuition deletes nothing. It costs the
   attacker the triple (0.11) and ARP the levels written after it. Not a forgery: the attacker's edge counts as its own.
   Reading `speaksFor` from the kept signed request instead of the edge's creator would close it; left for when the
-  readers are ported.
+  readers are ported.~~ **Closed 2026-12-23 by ADR `0239`** (task 203): `speaksFor` comes from the subject, not the
+  edge's creator, so the payer's rows on a pre-created edge are the account's and the stranger keeps only its own.
 - `accountOf` reads the subject's `label`, which an IPFS atom can set to anything. It holds because the service only
   writes on a subject whose id is the label's `stringToHex`; a reader that checks the id as well would not need that.
 - **Nothing reads 1155 yet**: `apps/mcp` and `apps/web` read 13579, so "the pulse counts a mainnet line" is true of the

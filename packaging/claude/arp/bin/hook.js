@@ -1484,7 +1484,7 @@ async function getPulseUsage2(toolAtomIds, config) {
       if (wallet !== null && !declarers.has(key(wallet)))
         declarers.set(key(wallet), declaration(wallet, null));
     }
-    const speaksFor = payers.has(key(writer)) ? config.accountOf?.(readString(subject, "label")) ?? null : null;
+    const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
     edges.set(key(tripleId), { tool: key(tool), declarers, speaksFor });
   }
   const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];

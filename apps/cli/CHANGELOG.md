@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **An account's line counts even when someone else created its edge first** (task 203, ADR `0239`). A stranger who
+  wrote `(caip10 account, uses, skill)` before ARP's sponsoring service no longer makes that account's line count for
+  nobody in `arp_pulse`; the stranger's own row stays its own.
 - **`arp_get_skill` and `arp_declare_used` on mainnet 1155, opted into the same way** (task 197, ADR `0234`). The skill
   comes with a receipt ARP's content server signs for 1155, free; the declaration is the account line of task 195 (0.0.16), backed by
   that receipt when it covers the skill's directory. Nothing is minted, and categories stay on testnet. ARP's hosted

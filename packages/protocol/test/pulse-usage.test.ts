@@ -286,6 +286,15 @@ describe("a line the paying wallet wrote for a caip10 account (ADR 0215, ADR 023
         }
     });
 
+    it("is still the account's when a stranger created the edge first: the stranger keeps only its own row", async () => {
+        const edge = {...accountEdge(`caip10:eip155:1155:${ACCOUNT}`, "0xStranger"), positions: [{account_id: "0xStranger"}, {account_id: "0xTreasury"}]};
+        const usage = (await read(edge, [qualifier("0x1", OUTCOME, "worked", "0xTreasury")])).get(TOOL);
+        expect(usage?.declarations.map((row) => row.writer)).toEqual(["0xStranger", ACCOUNT]);
+        expect(usage?.declarations.find((row) => row.writer === ACCOUNT)?.lines).toEqual([{domain: null, outcome: "worked", reasons: [], form: "sibling"}]);
+        expect(usage?.declarations.find((row) => row.writer === "0xStranger")?.lines).toEqual([]);
+        expect(usage?.byOutcome).toEqual({worked: 1});
+    });
+
     it("leaves a line somebody else wrote about an account to its writer", async () => {
         const usage = (
             await read(accountEdge(`caip10:eip155:1155:${ACCOUNT}`, "0xStranger"), [qualifier("0x1", OUTCOME, "failed", "0xStranger")])
