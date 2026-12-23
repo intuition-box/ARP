@@ -5,6 +5,9 @@
 
 ## 0.0.15 — not yet published
 
+- **`arp_find_tools` leaves out the sources JFrog listed for LeaderboardCoup** (task 196), as `arp_pulse` does since
+  0.0.13: a result on one of the 523 sources is not listed, and the answer counts them under `withdrawn`, with the
+  reason and the report's address. Before, a search for `docker` returned two skills from `buruviqis88/agent-skills-kit`.
 - Nothing changes for `arp` yet. ARP's sponsoring service can now run on mainnet 1155, where it lists skills
   and sends nothing until the first send is confirmed (task 192, ADR `0230`).
 - **skills.sh's security audits, before you install** (task 193, ADR `0231`). Before `npx skills add`, in `arp check`,

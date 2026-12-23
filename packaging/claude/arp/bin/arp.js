@@ -49944,6 +49944,17 @@ function seedFor(label) {
   const hit = label === null ? undefined : CATALOGUE.get(keyOf2(label));
   return { title: hit?.title ?? null, purpose: hit?.purpose ?? null };
 }
+function sourceOf2(url) {
+  try {
+    const parsed = new URL(url.includes("://") ? url : `https://${url}`);
+    const host = parsed.hostname.replace(/^www\./, "");
+    if (host !== "github.com")
+      return host;
+    return parsed.pathname.split("/").filter((part) => part !== "").slice(0, 2).join("/");
+  } catch {
+    return url;
+  }
+}
 async function findTools(id, args) {
   const orderRaw = args["order"] ?? "priced-edges";
   if (orderRaw !== "priced-edges" && orderRaw !== "conviction" && orderRaw !== "declarations") {
@@ -49991,12 +50002,12 @@ async function findTools(id, args) {
     const normalised = domainRaw.trim().toLowerCase();
     domainTree = await readDomainTree(walk3);
     const { domains, tools } = await toolsInDomain(walk3, normalised, { tree: domainTree });
-    const kept2 = tools.filter((tool) => tool.attestorBacked);
+    const kept3 = tools.filter((tool) => tool.attestorBacked);
     domainScope = {
       domains,
-      atomIds: new Set(kept2.map((tool) => tool.atomId.toLowerCase())),
+      atomIds: new Set(kept3.map((tool) => tool.atomId.toLowerCase())),
       backed: new Set(tools.filter((tool) => tool.attestorBacked).map((tool) => tool.atomId.toLowerCase())),
-      othersHidden: tools.length - kept2.length
+      othersHidden: tools.length - kept3.length
     };
   }
   const listingKey = {
@@ -50075,7 +50086,15 @@ async function findTools(id, args) {
     },
     leads: (entry) => entry.missed === 0 && (entry.row.declarations ?? 0) > 0
   });
-  const listed = detailRaw === "full" ? searched.map((entry) => ({ ...entry, copies: 1 })) : collapseCopies(searched, (entry) => entry.row.declarations ?? 0);
+  const withdrawn = [];
+  const kept2 = searched.filter((entry) => {
+    const at = entry.row.hosted_at ?? entry.row.label;
+    if (at === null || !isWithdrawnUrl(at, WITHDRAWN2))
+      return true;
+    withdrawn.push(entry);
+    return false;
+  });
+  const listed = detailRaw === "full" ? kept2.map((entry) => ({ ...entry, copies: 1 })) : collapseCopies(kept2, (entry) => entry.row.declarations ?? 0);
   const { rows: pageRows, total, nextOffset } = pageOf(listed, offsetRaw, limitRaw);
   const domainsAvailable = domainTree !== null && total === 0 && domainRaw !== undefined ? domainTree.subtree(DOMAIN_ROOT).filter((name) => name !== DOMAIN_ROOT).sort() : null;
   const truncated = page.truncated || registered.truncated;
@@ -50084,7 +50103,15 @@ async function findTools(id, args) {
     offset: offsetRaw,
     next_offset: nextOffset,
     ...query === null ? {} : { query },
-    ...index2?.status === "unavailable" ? { skills_index: "unavailable" } : {}
+    ...index2?.status === "unavailable" ? { skills_index: "unavailable" } : {},
+    ...withdrawn.length === 0 ? {} : {
+      withdrawn: {
+        count: withdrawn.length,
+        sources: [...new Set(withdrawn.map((entry) => sourceOf2(entry.row.hosted_at ?? entry.row.label ?? "")))].slice(0, 10),
+        because: withdrawn_sources_default.reason,
+        see: withdrawn_sources_default.post
+      }
+    }
   };
   if (detailRaw === "short") {
     return text(id, {
@@ -50131,12 +50158,13 @@ async function findTools(id, args) {
     }))
   });
 }
-var CATALOGUE, ABOUT, SKILLS2, GONE, REQUIRES, READ, NOT_FETCHABLE, SKILL_REPOSITORIES, LISTINGS_TTL_MS = 60000, readListings, readIndex;
+var CATALOGUE, ABOUT, SKILLS2, GONE, REQUIRES, READ, NOT_FETCHABLE, SKILL_REPOSITORIES, LISTINGS_TTL_MS = 60000, readListings, WITHDRAWN2, readIndex;
 var init_find_tools = __esm(() => {
   init_tools2();
   init_skill_facts();
   init_skill_gone();
   init_skill_requires2();
+  init_withdrawn_sources();
   init_dist2();
   init_config();
   init_outside();
@@ -50166,6 +50194,7 @@ var init_find_tools = __esm(() => {
       listRegisteredTools({ graphqlUrl: GRAPHQL, ...curve })
     ]);
   });
+  WITHDRAWN2 = withdrawnSet(withdrawn_sources_default.sources);
   readIndex = cachedFor(LISTINGS_TTL_MS, (query) => searchSkillsIndex(query, { limit: 20, baseUrl: SKILLS_INDEX ?? undefined }));
 });
 
@@ -50997,7 +51026,7 @@ async function answer(id, args, budget2, cancelled) {
   }
   const failedPart = phrasesFailed.length === 0 ? {} : { phrases_failed: phrasesFailed };
   const fused = fuseSearches(lists);
-  const { kept: searched, withdrawn } = splitWithdrawn(fused, WITHDRAWN2);
+  const { kept: searched, withdrawn } = splitWithdrawn(fused, WITHDRAWN3);
   if (typeof given !== "string" && fused.length === 0) {
     trouble = await searchServiceTrouble(fetch, PROBE_MS);
   }
@@ -51194,7 +51223,7 @@ async function answer(id, args, budget2, cancelled) {
     ...agents
   });
 }
-var DEFAULT_LIMIT3 = 5, MAX_LIMIT = 20, MAX_PHRASES = 4, SKILLS_CLI = "skills@1.7.6", PULSE_BUDGET, AUDITS_MS2 = 3000, PROBE_MS = 3000, VENDORED, NO_NODE_RUNNER = "this app runs ARP in a runtime that cannot start the search package, and no Node.js was found on PATH: install Node.js 22 or later and restart the app", WITHDRAWN2, ownRefused = false, searchGate, CONTAINS_PER_LIST = 4, bounded2 = (words) => words.slice(0, 30).map((word) => word.slice(0, 80)), PHRASE_ARGUMENTS;
+var DEFAULT_LIMIT3 = 5, MAX_LIMIT = 20, MAX_PHRASES = 4, SKILLS_CLI = "skills@1.7.6", PULSE_BUDGET, AUDITS_MS2 = 3000, PROBE_MS = 3000, VENDORED, NO_NODE_RUNNER = "this app runs ARP in a runtime that cannot start the search package, and no Node.js was found on PATH: install Node.js 22 or later and restart the app", WITHDRAWN3, ownRefused = false, searchGate, CONTAINS_PER_LIST = 4, bounded2 = (words) => words.slice(0, 30).map((word) => word.slice(0, 80)), PHRASE_ARGUMENTS;
 var init_pulse2 = __esm(() => {
   init_dist2();
   init_node2();
@@ -51218,7 +51247,7 @@ var init_pulse2 = __esm(() => {
     filesMs: 1e4
   };
   VENDORED = vendoredSearchCli(process.argv[1]);
-  WITHDRAWN2 = withdrawnSet(withdrawn_sources_default.sources);
+  WITHDRAWN3 = withdrawnSet(withdrawn_sources_default.sources);
   searchGate = createSearchGate({
     maxRunning: positiveSetting(process.env["ARP_SEARCH_CONCURRENCY"], 4),
     maxWaiting: positiveSetting(process.env["ARP_SEARCH_QUEUE"], 64)
@@ -55041,7 +55070,7 @@ function hereLines(needed, named, machine) {
   return lines;
 }
 async function checkSkill(ref, deps) {
-  if (isWithdrawnSource2(ref.repo, WITHDRAWN3))
+  if (isWithdrawnSource2(ref.repo, WITHDRAWN4))
     return `${withdrawnNotice2(ref.repo, withdrawn_sources_default)}
 `;
   const budgetMs = deps.budgetMs ?? CHECK_BUDGET_MS;
@@ -55079,7 +55108,7 @@ async function checkSkill(ref, deps) {
 `)}
 `;
 }
-var CHECK_BUDGET_MS = 8000, WHERE = "Intuition testnet 13579", IN_CONTEXT_OF2, PAYERS, WITHDRAWN3, stateOf = (name, machine) => {
+var CHECK_BUDGET_MS = 8000, WHERE = "Intuition testnet 13579", IN_CONTEXT_OF2, PAYERS, WITHDRAWN4, stateOf = (name, machine) => {
   if (KEY_NAME4.test(name))
     return machine.hasVariable(name) ? "set" : "not set";
   if (PROGRAM_NAME3.test(name))
@@ -55096,7 +55125,7 @@ var init_check = __esm(() => {
   init_withdrawn_sources();
   IN_CONTEXT_OF2 = _13579_default.arp.endpointBinding.inContextOf;
   PAYERS = [_13579_default.arp.deployer, _13579_default.arp.sponsor];
-  WITHDRAWN3 = withdrawnSet2(withdrawn_sources_default.sources);
+  WITHDRAWN4 = withdrawnSet2(withdrawn_sources_default.sources);
 });
 
 // ../hook/src/classify.ts
