@@ -1,6 +1,6 @@
 # Task 195 — The clients write and read a line on mainnet 1155, opted into
 
-**Status:** in progress 2026-12-23 on `task/195-clients-on-mainnet`. Maxime, 2026-12-23: « ok go pour la 195 ».
+**Status:** done 2026-12-23, verified on the second round (`.claude/learning/184-clients-on-mainnet.md`), ADR `0233`. Maxime, 2026-12-23: « ok go pour la 195 ».
 **Evidence ladder:** skill column, declared tier. A line is a writer's declared word about a skill; this lets a client
 write that word on mainnet. Nothing is sent, so it moves ARP up no tier today.
 **Rules:** `code.md`, `portability.md`, `security.md`, `claims.md`, `workflow.md`. Gates: `apps/mcp` lint and test;
