@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
-## Unreleased
+## 0.0.14 — not yet published
 
 - **Testnet's figures are mainnet's** (task 191, ADR `0229`). Intuition testnet has charged the same as mainnet since
   2026-12-15: 0.1 tTRUST to create an atom or a triple, and a minimum deposit of 0.01. `arp`'s tool descriptions and
