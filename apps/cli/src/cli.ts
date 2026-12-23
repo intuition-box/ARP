@@ -159,10 +159,18 @@ async function shareCommand(rest: readonly string[]): Promise<number> {
         const input = x402LineInput(row, {}, answer);
         if (input instanceof Error) throw input;
         const written = await writeLineHere(input);
-        return { agentId: written.agentId, toolUrl: written.toolUrl, outcome: input.outcome };
+        return { agentId: written.agentId, toolUrl: written.toolUrl, outcome: input.outcome, ...(written.page === undefined ? {} : { page: written.page }) };
       };
       done = await share.withSendLock(env, () =>
-        share.sendShared(env, async (line) => ({ agentId: (await writeLineHere(line)).agentId }), !auto, writeX402),
+        share.sendShared(
+          env,
+          async (line) => {
+            const written = await writeLineHere(line);
+            return { agentId: written.agentId, ...(written.page === undefined ? {} : { page: written.page }) };
+          },
+          !auto,
+          writeX402,
+        ),
       );
     } catch (error) {
       if (!auto) throw error;
@@ -300,7 +308,7 @@ async function run(argv: readonly string[]): Promise<number> {
           const { homedir } = await import('node:os');
           const { recordPublished } = await import('./share.ts');
           const env = { arpHome: arpHome(process.env, homedir()), home: homedir(), cwd: process.cwd() };
-          page = recordPublished(env, { toolUrl: written.toolUrl, outcome: input.outcome }, written.agentId, true).url;
+          page = recordPublished(env, { toolUrl: written.toolUrl, outcome: input.outcome }, written.agentId, true, new Date(), written.page).url;
         } catch {
           // The line is written; a log that could not be kept does not undo it.
         }

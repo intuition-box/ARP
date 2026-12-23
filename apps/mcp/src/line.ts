@@ -40,7 +40,7 @@ import { chainId, domainWalk } from './config.js';
 import { domainWords } from './domain-words.js';
 import { agentKeyPath, loadOrCreateAgentKey, type AgentSender } from './desktop/agent-key.js';
 import { agentFor, loopConfig } from './desktop/handlers.js';
-import { sponsorApproval, writeLine, type LineInput, type LineTerms, type LoopConfig, type WrittenLine } from './desktop/loop.js';
+import { sponsorApproval, writeAccountLine, writeLine, type LineInput, type LineTerms, type LoopConfig, type WrittenLine } from './desktop/loop.js';
 
 /** Base by default, plus what `ARP_X402_NETWORKS` adds (task 91, ADR `0160`). Throws on a malformed setting. */
 export function lineNetworks(env: Readonly<Record<string, string | undefined>> = process.env): X402NetworkTable {
@@ -381,9 +381,18 @@ export async function writeLineChecked(
   return payment === null ? written : { ...written, payment };
 }
 
-/** Testnet 13579 only (ADR `0135`, `0144`). An x402 payment is read on its own network, never signed there. */
+/**
+ * On testnet 13579 as the agent ARP minted (ADR `0135`, `0144`); on mainnet 1155 about this key's own account, through
+ * the 1155 sponsoring service named by `ARP_SPONSOR` (task 195, ADR `0233`). An x402 payment is read on its own
+ * network, never signed there.
+ */
 export async function writeLineHere(input: LineInput): Promise<WrittenLine & { payment?: ReadPayment }> {
-  if (chainId !== 13579) throw new Error('a line is written on testnet 13579 only for now');
+  if (chainId === 1155) {
+    const sponsorUrl = (process.env['ARP_SPONSOR'] ?? '').trim();
+    if (sponsorUrl === '') throw new Error('a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL');
+    return writeAccountLine({ sponsorUrl, chainId }, agentFor(), input);
+  }
+  if (chainId !== 13579) throw new Error('a line is written on testnet 13579 or mainnet 1155');
   return writeLineChecked(
     {
       config: loopConfig(),

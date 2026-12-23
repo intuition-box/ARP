@@ -243,7 +243,10 @@ export function logSend(env: ShareEnv, result: { sent: number; failed: number; f
   appendFileSync(join(env.arpHome, 'share-log.jsonl'), `${JSON.stringify(row)}\n`);
 }
 
-/** A line is written on testnet 13579 only for now (`writeLineHere`), so its page is on that chain. */
+/**
+ * The chain of the site's agent page. A line on testnet 13579 is read there; a line on mainnet 1155 names its own page,
+ * Intuition's portal, since the site reads testnet (task 195, ADR `0233`).
+ */
 export const LINE_CHAIN_ID = 13579;
 
 /**
@@ -256,13 +259,14 @@ export function recordPublished(
   agentId: string,
   shown: boolean,
   now: Date = new Date(),
+  page?: string,
 ): PublishedRow {
   const row: PublishedRow = {
     at: now.toISOString(),
     skill: toolNameOf(line.toolUrl),
     toolUrl: line.toolUrl,
     outcome: line.outcome,
-    url: linePageUrl(LINE_CHAIN_ID, agentId),
+    url: page ?? linePageUrl(LINE_CHAIN_ID, agentId),
     shown,
   };
   mkdirSync(env.arpHome, { recursive: true });
@@ -279,9 +283,9 @@ export type Sent = { sent: number; failed: number; firstError: string | null; pu
  */
 export async function sendShared(
   env: ShareEnv,
-  write: (line: SharedLine) => Promise<{ agentId: string } | void>,
+  write: (line: SharedLine) => Promise<{ agentId: string; page?: string } | void>,
   shown = false,
-  writeX402?: (pending: X402Pending) => Promise<{ agentId: string; toolUrl: string; outcome: 'worked' | 'failed' }>,
+  writeX402?: (pending: X402Pending) => Promise<{ agentId: string; toolUrl: string; outcome: 'worked' | 'failed'; page?: string }>,
 ): Promise<Sent> {
   const { on, once, lines, x402 } = decide(env);
   if (!on && !once) return { sent: 0, failed: 0, firstError: null, published: [] };
@@ -293,7 +297,7 @@ export async function sendShared(
     try {
       const written = await write(line);
       appendFileSync(join(env.arpHome, 'shared-failures.jsonl'), `${JSON.stringify(line)}\n`);
-      if (written !== undefined) published.push(recordPublished(env, line, written.agentId, shown));
+      if (written !== undefined) published.push(recordPublished(env, line, written.agentId, shown, new Date(), written.page));
       sent += 1;
     } catch (error) {
       failed += 1;
@@ -307,7 +311,7 @@ export async function sendShared(
       const written = await writeX402(pending);
       const tx = pending.answer.tx;
       appendFileSync(join(env.arpHome, 'shared-x402.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), tx })}\n`);
-      published.push(recordPublished(env, written, written.agentId, shown));
+      published.push(recordPublished(env, written, written.agentId, shown, new Date(), written.page));
       sent += 1;
     } catch (error) {
       failed += 1;

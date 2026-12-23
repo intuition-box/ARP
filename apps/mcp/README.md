@@ -47,6 +47,15 @@ Reading needs nothing: no wallet, no key, no account.
 nothing. That key can send exactly two zero-value transactions, the agent's registration and one
 approval. The fees are paid by the [sponsoring service](../sponsor).
 
+## A line on mainnet 1155 (not open yet)
+
+`ARP_TARGET=mainnet` with `ARP_SPONSOR` set to the 1155 sponsoring service writes `arp line` and `arp share send` on
+mainnet (task 195, ADR `0233`). The line is about this machine's key as an account, `caip10:eip155:1155:<address>`:
+no agent is minted, nothing is approved, and the key signs two requests and nothing on chain. The 1155 service pays
+and holds the line's positions (ADR `0232`). No x402 line and no domain there yet: a domain is dropped and the answer
+says `domainDropped`. The line's page is Intuition's portal. Nothing answers until ARP hosts the 1155 service and the
+user turns its sends on (ADR `0228`).
+
 ## Safety
 
 - It executes no skill it fetches. A skill comes back as plain text.

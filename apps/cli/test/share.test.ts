@@ -297,6 +297,16 @@ test('arp share send, run by hand, keeps its pages as shown; a writer that names
   expect((await sendShared(env, async () => {})).published).toEqual([]);
 });
 
+test('a mainnet line keeps the page its writer names, not the site\'s testnet page (task 195)', async () => {
+  setSharing(env, true);
+  const portal = `https://portal.intuition.systems/explore/triple/0x${'cd'.repeat(32)}`;
+  const result = await sendShared(env, async () => ({ agentId: 'caip10:eip155:1155:0x0000000000000000000000000000000000000001', page: portal }));
+  expect(result.published.map((row) => row.url)).toEqual([portal]);
+  expect(decide(env).published.map((row) => row.url)).toEqual([portal]);
+  const row = recordPublished(env, { toolUrl: 'https://github.com/a/b', outcome: 'worked' }, 'caip10:x', false, new Date('2026-12-23T10:00:00.000Z'), portal);
+  expect(row.url).toBe(portal);
+});
+
 const TX = `0x${'ab'.repeat(32)}`;
 const paidRow = (tx: string, session = 'S1') => ({
   at: '2026-12-05T10:00:00.000Z',

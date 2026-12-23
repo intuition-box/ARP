@@ -108,7 +108,10 @@ describe("what it reads", () => {
         expect(new Set(config.LINE_PAYERS).size).toBe(config.LINE_PAYERS.length);
         expect(config.IN_CONTEXT_OF).toMatch(/^0x[0-9a-f]{64}$/);
         expect(config.domainWalk()).toMatchObject({root: "tool", graphqlUrl: config.GRAPHQL, attestor: config.DOMAIN_ATTESTORS});
-        expect((await load({ARP_TARGET: "mainnet"})).IN_CONTEXT_OF).toBe(`0x${"0".repeat(64)}`);
+        // Since task 192 the 1155 record names its own `in context of`, and since task 195 its sponsor (ADR 0232).
+        const mainnet = await load({ARP_TARGET: "mainnet"});
+        expect(mainnet.IN_CONTEXT_OF).toBe("0x892054b01d389bfe566166120470f572a56e3d4cd88c599b52c4708949625390");
+        expect(mainnet.LINE_PAYERS).toEqual(["0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9"]);
     });
 
     it("serves hosted with no receipt key at all", async () => {

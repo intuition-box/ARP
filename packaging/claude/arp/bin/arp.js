@@ -35386,13 +35386,13 @@ function logSend(env, result, now = new Date) {
   appendFileSync2(join3(env.arpHome, "share-log.jsonl"), `${JSON.stringify(row)}
 `);
 }
-function recordPublished(env, line, agentId, shown, now = new Date) {
+function recordPublished(env, line, agentId, shown, now = new Date, page) {
   const row = {
     at: now.toISOString(),
     skill: toolNameOf(line.toolUrl),
     toolUrl: line.toolUrl,
     outcome: line.outcome,
-    url: linePageUrl(LINE_CHAIN_ID, agentId),
+    url: page ?? linePageUrl(LINE_CHAIN_ID, agentId),
     shown
   };
   mkdirSync3(env.arpHome, { recursive: true });
@@ -35413,7 +35413,7 @@ async function sendShared(env, write, shown = false, writeX402) {
       appendFileSync2(join3(env.arpHome, "shared-failures.jsonl"), `${JSON.stringify(line)}
 `);
       if (written !== undefined)
-        published.push(recordPublished(env, line, written.agentId, shown));
+        published.push(recordPublished(env, line, written.agentId, shown, new Date, written.page));
       sent += 1;
     } catch (error) {
       failed += 1;
@@ -35428,7 +35428,7 @@ async function sendShared(env, write, shown = false, writeX402) {
       const tx = pending.answer.tx;
       appendFileSync2(join3(env.arpHome, "shared-x402.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), tx })}
 `);
-      published.push(recordPublished(env, written, written.agentId, shown));
+      published.push(recordPublished(env, written, written.agentId, shown, new Date, written.page));
       sent += 1;
     } catch (error) {
       failed += 1;
@@ -35555,7 +35555,9 @@ var init_1155 = __esm(() => {
       lines: {
         _note: "Task 192, ADR 0230. The `in context of` atom a line's domain is written with on 1155, read from mainnet's graph (scripts/measure/nested-triples.ts); it differs from 13579's, so never copy it across chains.",
         inContextOf: "0x892054b01d389bfe566166120470f572a56e3d4cd88c599b52c4708949625390"
-      }
+      },
+      sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+      _sponsorNote: "The sponsoring service's wallet on 1155: for now the testnet sponsor's own key, one key with two balances (ADR 0228 item 1 as amended, 2026-12-23). Readers count it among the line payers (ADR 0232)."
     },
     deployedBy: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
     deployedAt: "2026-09-16",
@@ -42404,7 +42406,7 @@ var init_config = __esm(() => {
   });
   IN_CONTEXT_OF = (() => {
     const arp = record.arp;
-    const id = arp?.endpointBinding?.inContextOf;
+    const id = arp?.endpointBinding?.inContextOf ?? arp?.lines?.inContextOf;
     return typeof id === "string" && id.startsWith("0x") ? id : `0x${"0".repeat(64)}`;
   })();
   LINE_PAYERS = (() => {
@@ -43797,6 +43799,72 @@ async function writeLine(config, agent, asked) {
     throw new Error(`the sponsor refused the line (${answer.status}): ${error}`);
   }
 }
+async function writeAccountLine(config, agent, input) {
+  if (input.payment !== undefined || input.refusal !== undefined)
+    throw new Error("an x402 line is not written on mainnet yet");
+  if (input.newDomain !== undefined)
+    throw new Error("a domain is not filed on mainnet yet: write the line without --parent");
+  const expiresAt = () => Math.floor(Date.now() / 1000) + 600;
+  const listing2 = await signListToolRequest({ address: agent.address, url: input.toolUrl, nonce: keccak256(stringToBytes(`list-${input.toolUrl}-${Date.now()}`)), expiresAt: expiresAt() }, config.chainId, agent.account);
+  const listed = await post(config, "/list-tool", { url: input.toolUrl, request: listing2 });
+  if (listed.status !== 200 || typeof listed.body["atomId"] !== "string") {
+    const rule = typeof listed.body["rule"] === "string" ? `, ${listed.body["rule"]}` : "";
+    throw new Error(`the sponsor would not list ${input.toolUrl} (${listed.status}${rule}): ${String(listed.body["error"] ?? "")}`);
+  }
+  const tool = listed.body["atomId"];
+  const wait2 = config.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
+  const deadline = Date.now() + (config.indexerWaitMs ?? 120000);
+  let version5 = input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
+  for (;; ) {
+    const request = await signLineRequest({
+      agent: agent.address,
+      agentRegistry: "",
+      agentId: "",
+      tool,
+      domain: "",
+      outcome: input.outcome,
+      reason: input.reason ?? "",
+      payment: "",
+      endpoint: "",
+      need: input.need ?? "",
+      payTo: "",
+      asset: "",
+      price: "",
+      termsAt: 0,
+      version: version5,
+      evidence: "",
+      nonce: keccak256(stringToBytes(`line-${tool}-${Date.now()}`)),
+      expiresAt: expiresAt()
+    }, config.chainId, agent.account);
+    const answer = await post(config, "/line", { request });
+    if (answer.status === 200) {
+      const subject = answer.body["subject"];
+      const termId = answer.body["termId"];
+      return {
+        agentId: typeof subject?.label === "string" ? subject.label : `caip10:eip155:${config.chainId}:${agent.address}`,
+        page: `https://portal.intuition.systems/explore/triple/${termId}`,
+        toolUrl: String(listed.body["url"]),
+        termId,
+        levels: answer.body["levels"],
+        created: answer.body["created"] === true,
+        transactions: answer.body["transactions"],
+        version: version5 === "" ? null : version5,
+        backed: false,
+        ...input.domain === undefined || input.domain === "" ? {} : { domainDropped: input.domain }
+      };
+    }
+    if (answer.status === 422 && answer.body["rule"] === "version" && version5 !== "") {
+      version5 = "";
+      continue;
+    }
+    const retry = (answer.status === 422 || answer.status === 503) && answer.body["retry"] === true;
+    if (retry && Date.now() < deadline) {
+      await wait2(5000);
+      continue;
+    }
+    throw new Error(`the sponsor refused the line (${answer.status}): ${String(answer.body["error"] ?? "")}`);
+  }
+}
 async function declareUsed(config, agent, atom) {
   const served = receiptFor(config, atom);
   if (served === null)
@@ -44249,8 +44317,14 @@ async function writeLineChecked(steps, input) {
   return payment === null ? written : { ...written, payment };
 }
 async function writeLineHere(input) {
+  if (chainId === 1155) {
+    const sponsorUrl = (process.env["ARP_SPONSOR"] ?? "").trim();
+    if (sponsorUrl === "")
+      throw new Error("a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL");
+    return writeAccountLine({ sponsorUrl, chainId }, agentFor(), input);
+  }
   if (chainId !== 13579)
-    throw new Error("a line is written on testnet 13579 only for now");
+    throw new Error("a line is written on testnet 13579 or mainnet 1155");
   return writeLineChecked({
     config: loopConfig(),
     isCategory: async (label) => isCategoryIn(await readDomainTree(domainWalk()))(label),
@@ -57286,9 +57360,12 @@ async function shareCommand(rest) {
         if (input instanceof Error)
           throw input;
         const written = await writeLineHere2(input);
-        return { agentId: written.agentId, toolUrl: written.toolUrl, outcome: input.outcome };
+        return { agentId: written.agentId, toolUrl: written.toolUrl, outcome: input.outcome, ...written.page === undefined ? {} : { page: written.page } };
       };
-      done = await share.withSendLock(env, () => share.sendShared(env, async (line) => ({ agentId: (await writeLineHere2(line)).agentId }), !auto, writeX402));
+      done = await share.withSendLock(env, () => share.sendShared(env, async (line) => {
+        const written = await writeLineHere2(line);
+        return { agentId: written.agentId, ...written.page === undefined ? {} : { page: written.page } };
+      }, !auto, writeX402));
     } catch (error) {
       if (!auto)
         throw error;
@@ -57432,7 +57509,7 @@ async function run(argv) {
           const { homedir: homedir8 } = await import("node:os");
           const { recordPublished: recordPublished2 } = await Promise.resolve().then(() => (init_share(), exports_share));
           const env = { arpHome: arpHome3(process.env, homedir8()), home: homedir8(), cwd: process.cwd() };
-          page = recordPublished2(env, { toolUrl: written.toolUrl, outcome: input.outcome }, written.agentId, true).url;
+          page = recordPublished2(env, { toolUrl: written.toolUrl, outcome: input.outcome }, written.agentId, true, new Date, written.page).url;
         } catch {}
         process.stdout.write(`${JSON.stringify({ ...written, ...page === null ? {} : { page } })}
 `);

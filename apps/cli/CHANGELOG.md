@@ -17,6 +17,10 @@
 - **A buyer's x402 line now counts in a search** (task 194, ADR `0232`). A line ARP's sponsoring service wrote for a
   wallet's own account, after that wallet signed it, is read as that wallet's, with its outcome. On mainnet such a
   line, with no payment, is the one kind the service writes, and it sends nothing there yet.
+- **`arp line` and `arp share send` can write on mainnet 1155, opted into** (task 195, ADR `0233`). With
+  `ARP_TARGET=mainnet` and `ARP_SPONSOR` naming the 1155 sponsoring service, the line is about this machine's key as an
+  account: no agent is minted and the key signs nothing on chain. No domain and no x402 line there yet; the line's page
+  is Intuition's portal. Every default still writes on testnet, and no 1155 service answers yet.
 
 ## 0.0.14 — published 2026-12-23
 

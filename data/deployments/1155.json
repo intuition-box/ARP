@@ -42,7 +42,9 @@
     "lines": {
       "_note": "Task 192, ADR 0230. The `in context of` atom a line's domain is written with on 1155, read from mainnet's graph (scripts/measure/nested-triples.ts); it differs from 13579's, so never copy it across chains.",
       "inContextOf": "0x892054b01d389bfe566166120470f572a56e3d4cd88c599b52c4708949625390"
-    }
+    },
+    "sponsor": "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+    "_sponsorNote": "The sponsoring service's wallet on 1155: for now the testnet sponsor's own key, one key with two balances (ADR 0228 item 1 as amended, 2026-12-23). Readers count it among the line payers (ADR 0232)."
   },
   "deployedBy": "0xE596096F4176b682E300d73963e7B04B383C1AA1",
   "deployedAt": "2026-09-16",

@@ -328,8 +328,9 @@ export const directory = createErc8004Client({
  * id where the record has none, which no triple carries, so a qualifier read finds nothing.
  */
 export const IN_CONTEXT_OF: Hex = (() => {
-  const arp = (record as { arp?: { endpointBinding?: { inContextOf?: string } } }).arp; // a JSON record, read optionally
-  const id = arp?.endpointBinding?.inContextOf;
+  // A JSON record, read optionally: `endpointBinding` on 13579, `lines` on 1155 (task 192).
+  const arp = (record as { arp?: { endpointBinding?: { inContextOf?: string }; lines?: { inContextOf?: string } } }).arp;
+  const id = arp?.endpointBinding?.inContextOf ?? arp?.lines?.inContextOf;
   return (typeof id === 'string' && id.startsWith('0x') ? id : `0x${'0'.repeat(64)}`) as Hex; // 0x-prefixed by the check
 })();
 

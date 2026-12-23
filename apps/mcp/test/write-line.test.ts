@@ -22,7 +22,7 @@ import {privateKeyToAccount} from "viem/accounts";
 import {afterEach, describe, expect, it} from "vitest";
 
 import type {AgentSender} from "../src/desktop/agent-key.js";
-import {writeLine, type LoopConfig} from "../src/desktop/loop.js";
+import {writeAccountLine, writeLine, type LoopConfig} from "../src/desktop/loop.js";
 import {lineFromArgs, writeLineChecked, x402LineInput} from "../src/line.js";
 import {TOOLS} from "../src/tools.js";
 
@@ -671,5 +671,53 @@ describe("arp_declare_used's reasons", () => {
         const tool = TOOLS.find((one) => one.name === "arp_declare_used");
         const reason = (tool?.inputSchema.properties as Record<string, {enum?: readonly string[]}> | undefined)?.["reason"]; // the schema is a literal
         expect(reason?.enum).toEqual([...USAGE_REASONS]);
+    });
+});
+
+describe("writeAccountLine, on mainnet 1155 (task 195, ADR 0232)", () => {
+    const ACCOUNT = `caip10:eip155:1155:${account.address}`;
+    const answered = {status: 200, body: {termId: ATOM, levels: [ATOM], created: true, transactions: [], subject: {atomId: ATOM, label: ACCOUNT}}};
+
+    it("lists the tool and signs an account's line for 1155: no agent, no identity, no approval, no domain", async () => {
+        let signed: SignedLineRequest | undefined;
+        const {config, agent, asked, sent} = setup((body) => {
+            signed = body.request;
+            return answered;
+        });
+        const written = await writeAccountLine({sponsorUrl: config.sponsorUrl, fetch: config.fetch, chainId: 1155}, agent, {...INPUT, domain: "video"});
+        expect(asked).toEqual(["/list-tool", "/line"]);
+        expect(sent).toEqual([]);
+        expect(signed?.chainId).toBe(1155);
+        expect(signed?.request).toMatchObject({agentRegistry: "", agentId: "", domain: "", payment: "", outcome: "failed", reason: "missing-key"});
+        expect(await verifyLineRequest(signed, Math.floor(Date.now() / 1000), {unpaidAccount: true})).toEqual({status: "valid", address: account.address});
+        expect(written).toMatchObject({
+            agentId: ACCOUNT,
+            page: `https://portal.intuition.systems/explore/triple/${ATOM}`,
+            domainDropped: "video",
+            backed: false,
+        });
+    });
+
+    it("drops a version the sponsor does not publish, and waits for the index", async () => {
+        const versions: string[] = [];
+        const {config, agent} = setup((body, calls) => {
+            versions.push(body.request.request.version);
+            if (calls === 1) return {status: 422, body: {rule: "version"}};
+            if (calls === 2) return {status: 422, body: {retry: true}};
+            return answered;
+        });
+        const digest = `0x${"ab".repeat(32)}`;
+        await writeAccountLine({sponsorUrl: config.sponsorUrl, fetch: config.fetch, sleep: async () => undefined, chainId: 1155}, agent, {...INPUT, version: digest});
+        expect(versions).toEqual([digest, "", ""]);
+    });
+
+    it("refuses an x402 line, a new domain, and says why the sponsor refused or would not list", async () => {
+        const {config, agent} = setup(() => ({status: 403, body: {error: "not open", rule: "chain"}}));
+        const at = {sponsorUrl: config.sponsorUrl, fetch: config.fetch, chainId: 1155};
+        await expect(writeAccountLine(at, agent, {...INPUT, refusal: {}} as never)).rejects.toThrow(/x402 line is not written on mainnet/);
+        await expect(writeAccountLine(at, agent, {...INPUT, domain: "x", newDomain: {parent: "tool", why: "w"}})).rejects.toThrow(/not filed on mainnet/);
+        await expect(writeAccountLine(at, agent, INPUT)).rejects.toThrow(/refused the line \(403\): not open/);
+        const unlisted = setup(() => answered, undefined, {status: 422, body: {error: "no", rule: "not-a-tool"}});
+        await expect(writeAccountLine({...at, fetch: unlisted.config.fetch}, unlisted.agent, INPUT)).rejects.toThrow(/would not list .*not-a-tool/);
     });
 });

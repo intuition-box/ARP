@@ -156,7 +156,7 @@ async function json(response: Response): Promise<Record<string, unknown>> {
 const SERVICE_TIMEOUT_MS = 150_000;
 
 type Service = { name: string; url: string; setting: string };
-const sponsoring = (config: LoopConfig): Service => ({
+const sponsoring = (config: Pick<LoopConfig, 'sponsorUrl'>): Service => ({
   name: "ARP's sponsoring service",
   url: config.sponsorUrl,
   setting: 'ARP_SPONSOR',
@@ -168,7 +168,7 @@ const content = (config: LoopConfig): Service => ({
 });
 
 /** A service that is down names itself and its setting, because the error reaches a person through an agent. */
-async function reach(config: LoopConfig, service: Service, url: string, init: RequestInit): Promise<Response> {
+async function reach(config: Pick<LoopConfig, 'fetch'>, service: Service, url: string, init: RequestInit): Promise<Response> {
   try {
     return await (config.fetch ?? fetch)(url, init);
   } catch (error) {
@@ -183,7 +183,7 @@ async function reach(config: LoopConfig, service: Service, url: string, init: Re
   }
 }
 
-async function post(config: LoopConfig, path: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
+async function post(config: Pick<LoopConfig, 'sponsorUrl' | 'fetch'>, path: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
   const response = await reach(config, sponsoring(config), `${config.sponsorUrl}${path}`, {
     method: 'POST',
     signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
@@ -432,7 +432,12 @@ export type LineInput = {
  * the agent's token id on ARP's registry: its page lists the line (`linePageUrl`, task 147).
  */
 export type WrittenLine = {
+  /** The agent's id on 13579; on mainnet 1155, the account the line is about, `caip10:eip155:1155:0x…` (ADR `0232`). */
   agentId: string;
+  /** Where the line can be read, when it is not the site's agent page: Intuition's portal on mainnet. */
+  page?: string;
+  /** A domain the line was asked with and written without: none is filed on 1155 yet (ADR `0232` item 6). */
+  domainDropped?: string;
   toolUrl: string;
   termId: Hex;
   levels: Hex[];
@@ -570,6 +575,88 @@ export async function writeLine(config: LoopConfig, agent: AgentSender, asked: L
       continue;
     }
     throw new Error(`the sponsor refused the line (${answer.status}): ${error}`);
+  }
+}
+
+/** What a line on mainnet needs: the 1155 sponsoring service and nothing of an agent (ADR `0232`). */
+export type AccountLineConfig = Pick<LoopConfig, 'sponsorUrl' | 'fetch' | 'sleep' | 'indexerWaitMs'> & { chainId: number };
+
+/**
+ * Writes one line on mainnet 1155 (task 195, ADR `0233`): about this key's own account, `caip10:eip155:1155:<address>`,
+ * with no agent, no identity and no approval. The key signs two requests, the listing's and the line's, and nothing
+ * on chain; ARP's sponsoring service pays and holds the line's positions. No payment, no new domain and no domain:
+ * x402 lines come later, and 1155 has no domain tree yet, so a domain is dropped and said so.
+ */
+export async function writeAccountLine(config: AccountLineConfig, agent: AgentSender, input: LineInput): Promise<WrittenLine> {
+  if (input.payment !== undefined || input.refusal !== undefined) throw new Error('an x402 line is not written on mainnet yet');
+  if (input.newDomain !== undefined) throw new Error('a domain is not filed on mainnet yet: write the line without --parent');
+  const expiresAt = () => Math.floor(Date.now() / 1000) + 600;
+  const listing = await signListToolRequest(
+    { address: agent.address, url: input.toolUrl, nonce: keccak256(stringToBytes(`list-${input.toolUrl}-${Date.now()}`)), expiresAt: expiresAt() },
+    config.chainId,
+    agent.account,
+  );
+  const listed = await post(config, '/list-tool', { url: input.toolUrl, request: listing });
+  if (listed.status !== 200 || typeof listed.body['atomId'] !== 'string') {
+    const rule = typeof listed.body['rule'] === 'string' ? `, ${listed.body['rule']}` : '';
+    throw new Error(`the sponsor would not list ${input.toolUrl} (${listed.status}${rule}): ${String(listed.body['error'] ?? '')}`);
+  }
+  const tool = listed.body['atomId'] as Hex; // a string, checked on the line above
+  const wait = config.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const deadline = Date.now() + (config.indexerWaitMs ?? 120_000);
+  let version = input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
+  for (;;) {
+    const request = await signLineRequest(
+      {
+        agent: agent.address,
+        agentRegistry: '',
+        agentId: '',
+        tool,
+        domain: '',
+        outcome: input.outcome,
+        reason: input.reason ?? '',
+        payment: '',
+        endpoint: '',
+        need: input.need ?? '',
+        payTo: '',
+        asset: '',
+        price: '',
+        termsAt: 0,
+        version,
+        evidence: '',
+        nonce: keccak256(stringToBytes(`line-${tool}-${Date.now()}`)),
+        expiresAt: expiresAt(),
+      },
+      config.chainId,
+      agent.account,
+    );
+    const answer = await post(config, '/line', { request });
+    if (answer.status === 200) {
+      const subject = answer.body['subject'] as { label?: unknown } | undefined; // the service's own answer
+      const termId = answer.body['termId'] as Hex; // the service's own answer
+      return {
+        agentId: typeof subject?.label === 'string' ? subject.label : `caip10:eip155:${config.chainId}:${agent.address}`,
+        page: `https://portal.intuition.systems/explore/triple/${termId}`,
+        toolUrl: String(listed.body['url']),
+        termId,
+        levels: answer.body['levels'] as Hex[], // the service's own answer
+        created: answer.body['created'] === true,
+        transactions: answer.body['transactions'] as Hex[], // the service's own answer
+        version: version === '' ? null : version,
+        backed: false,
+        ...(input.domain === undefined || input.domain === '' ? {} : { domainDropped: input.domain }),
+      };
+    }
+    if (answer.status === 422 && answer.body['rule'] === 'version' && version !== '') {
+      version = '';
+      continue;
+    }
+    const retry = (answer.status === 422 || answer.status === 503) && answer.body['retry'] === true;
+    if (retry && Date.now() < deadline) {
+      await wait(5_000);
+      continue;
+    }
+    throw new Error(`the sponsor refused the line (${answer.status}): ${String(answer.body['error'] ?? '')}`);
   }
 }
 
