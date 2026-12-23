@@ -3,6 +3,11 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
+## Unreleased
+
+- Nothing changes for `arp` yet. ARP's sponsoring service can now run on mainnet 1155, where it lists skills only
+  and sends nothing until the first send is confirmed (task 192, ADR `0230`).
+
 ## 0.0.14 — published 2026-12-23
 
 - **Testnet's figures are mainnet's** (task 191, ADR `0229`). Intuition testnet has charged the same as mainnet since
