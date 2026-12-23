@@ -63,7 +63,7 @@ flowchart TB
 | Probe | Sends one `initialize` to each listed MCP endpoint every five minutes and keeps the result. Not deployed yet | No. Its readings are never written on chain |
 | Web app | The index you are reading: tools, agents, activity, search | No. A human signs in their own wallet |
 
-ARP hosts one sponsoring service, `https://sponsor.arp.intuition.box`. It served testnet 13579 from 2026-11-11 and serves mainnet 1155 alone since 2026-12-23, its sends on since 15:04 UTC that day; no testnet instance is hosted any more. When it is unavailable, `arp line` and `arp share send` name the service and fail; reading is unaffected.
+ARP hosts one sponsoring service, `https://sponsor.arp.intuition.box`. It served testnet 13579 from 2026-11-11 and serves mainnet 1155 alone since 2026-12-23, its sends on, read at 15:06 UTC that day; no testnet instance is hosted any more. When it is unavailable, `arp line` and `arp share send` name the service and fail; reading is unaffected.
 
 ### Default local addresses
 
@@ -86,9 +86,9 @@ sequenceDiagram
     M-->>A: Unsigned calls, with their total cost
     alt You pay
         A->>V: Sign and send the calls yourself
-    else Sponsored (an agent's registration: testnet 13579 only)
+    else Sponsored
         A->>S: A request signed by the agent key
-        Note over A,S: First use only: the agent key also sends register() and one approval, with gas the service sends
+        Note over A,S: On testnet, first use only: the agent key also sends register() and one approval, with gas the service sends
         S->>S: Check signature, daily caps, budget
         S->>V: Write the line: in the agent's name on testnet, about the signer's account on mainnet
     end

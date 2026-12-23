@@ -1,6 +1,6 @@
 # Install
 
-Every way to install ARP, and the state of each on 2026-11-11. This page is the one list: other pages point here instead of repeating it. The plugin, the extension and `arp init` write on Intuition mainnet 1155 since 0.0.17, testnet 13579 before; the hosted connector and the MCP Registry entry read testnet, and the skill file reads either chain. Checking a skill needs no wallet, no key and no account.
+Every way to install ARP, and the state of each on 2026-11-11. This page is the one list: other pages point here instead of repeating it. The plugin, the extension and `arp init` write on Intuition mainnet 1155 since 0.0.17, testnet 13579 before; the hosted connector and the MCP Registry's 0.0.7 entry read testnet, and the skill file reads either chain. Checking a skill needs no wallet, no key and no account.
 
 | where your agent runs | route | state, 2026-11-11 | what you get |
 | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ The same install with `ARP_TOOLS=sponsored`: tools that walk the loop with nothi
 
 ## The npm package and the MCP Registry
 
-The CLI is on npm as [`@arp-protocol/cli`](https://www.npmjs.com/package/@arp-protocol/cli), and in the official MCP Registry as `io.github.Wieedze/arp`. A client that installs from the registry gets `npx @arp-protocol/cli mcp` with `ARP_TARGET=testnet` and `ARP_TOOLS=read`, the plugin's three read tools, and no hook.
+The CLI is on npm as [`@arp-protocol/cli`](https://www.npmjs.com/package/@arp-protocol/cli), and in the official MCP Registry as `io.github.Wieedze/arp`. A client that installs from the registry gets `npx @arp-protocol/cli mcp` with `ARP_TOOLS=read` and, in the 0.0.7 entry, `ARP_TARGET=testnet`; from 0.0.17 the entry defaults to `ARP_TARGET=mainnet`, the plugin's three read tools, and no hook.
 
 Check both yourself:
 

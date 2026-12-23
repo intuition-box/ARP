@@ -31,7 +31,7 @@ cd apps/web && bun run test && bun run build
 
 ## Found while revising (outside this task's files)
 
-- `server.json`, the MCP Registry entry, still sets `ARP_TARGET` to `testnet` by default, described as "until the tester
+- `server.json`, the MCP Registry entry, still sets `ARP_TARGET` to `testnet` by default, described as "until the tester Fixed on `dev` in b834c40e: the entry defaults to `mainnet`, `testnet` still a choice.
   round ends". `install.md` says so, since it is what a registry client gets.
 - On 1155 the client refuses an x402 line and a new `--domain` with `--parent` before signing
   (`writeAccountLine`, `apps/mcp/src/desktop/loop.ts`), although the hosted service accepts an x402 buyer's line there

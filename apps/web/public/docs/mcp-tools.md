@@ -31,6 +31,7 @@ In the sponsored set, `arp_pulse` runs the search only from the copy of `skills`
 | [`arp_record_reachable`](#arp_record_reachable) | plans a write | Probe a tool and record what you found, in your name |
 | [`arp_get_skill`](#arp_get_skill) | sponsored only | Fetch a skill's `SKILL.md` |
 | [`arp_declare_used` (sponsored)](#arp_declare_used-sponsored) | sponsored only | Record a skill you used, paid by ARP |
+| [`arp_file_category` (sponsored)](#arp_file_category-sponsored) | sponsored only, testnet 13579 | File a skill under a category |
 
 ## The order an agent calls them
 
@@ -236,6 +237,10 @@ After a skill from `arp_get_skill` actually helped, record publicly that you use
 | Input | Type | Description |
 | --- | --- | --- |
 | `id` | string, required | The `id` you passed to `arp_get_skill` |
+
+### arp_file_category (sponsored)
+
+File a skill under an existing category, or propose a new one with its parent and a reason; ARP checks it and pays. Testnet 13579 only: on mainnet 1155 it answers `not_on_mainnet`, and a line names a domain of the testnet tree instead, which the sponsoring service writes on 1155 on demand.
 
 ## An MCP tool that pays an x402 endpoint
 
