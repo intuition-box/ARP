@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-198 entries, one per completed task. Written by `task-verifier` on a pass.
+199 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -204,3 +204,4 @@
 | [192](192-speaksfor-on-the-subject.md) | `docs/tasks/203-speaksfor-on-the-subject.md` | PASS (second pass; the first failed on a comment citing task 202) | An account line stands on its subject, not on who created its edge |
 | [193](193-domains-on-demand.md) | `docs/tasks/204-domains-on-demand.md` | PASS | Domains on mainnet 1155, on demand |
 | [194](194-mainnet-default.md) | `docs/tasks/205-mainnet-default.md` | PASS (second pass; the first failed on claims | Mainnet 1155 the clients' default, for 0.0.17 |
+| [195](195-hook-account-lines.md) | `docs/tasks/206-hook-account-lines.md` | PASS (second round; first round failed on the evidence-ladder sentence only) | The hook, the pre-install read and `arp check` count account lines |

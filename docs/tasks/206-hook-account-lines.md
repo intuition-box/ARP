@@ -1,6 +1,6 @@
 # Task 206 — The hook, the pre-install read and `arp check` count account lines
 
-**Status:** in progress 2026-12-23 on `task/hook-account-lines`.
+**Status:** done 2026-12-23 on `task/hook-account-lines`, verified (`.claude/learning/195-hook-account-lines.md`), ADR `0242`.
 **Evidence ladder:** skill column, declared tier. The declared lines on 1155 reach the readers beside a failure and
 before an install. None exists yet, so it moves ARP up no tier today.
 
