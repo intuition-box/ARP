@@ -305,6 +305,14 @@ describe("a line the paying wallet wrote for a caip10 account (ADR 0215, ADR 023
         expect(usage?.wallets).toBe(1);
     });
 
+    it("joins the account's own reason and the service's deposit on the same failure into one line", async () => {
+        const edge = {...accountEdge(`caip10:eip155:1155:${ACCOUNT}`, ACCOUNT), positions: [{account_id: ACCOUNT}, {account_id: "0xTreasury"}]};
+        const failed = {...qualifier("0x1", OUTCOME, "failed", ACCOUNT), positions: [{account_id: ACCOUNT}, {account_id: "0xTreasury"}]};
+        const usage = (await read(edge, [failed, qualifier("0x1-failed", BECAUSE, "missing-key", ACCOUNT)])).get(TOOL);
+        expect(usage?.declarations.map((row) => row.writer)).toEqual([ACCOUNT]);
+        expect(usage?.declarations[0]?.lines).toEqual([{domain: null, outcome: "failed", reasons: ["missing-key"], form: "sibling"}]);
+    });
+
     it("is still the account's when a stranger created the edge and its outcome level, and the service holds a position there", async () => {
         const edge = {...accountEdge(`caip10:eip155:1155:${ACCOUNT}`, "0xStranger"), positions: [{account_id: "0xStranger"}, {account_id: "0xTreasury"}]};
         const level = {...qualifier("0x1", OUTCOME, "worked", "0xStranger"), positions: [{account_id: "0xStranger"}, {account_id: "0xTreasury"}]};

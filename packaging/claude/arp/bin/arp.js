@@ -24116,8 +24116,19 @@ function oneRowPerWriter(rows) {
     }
     kept.domains = [...new Set([...kept.domains, ...row.domains])];
     kept.outcomes = [...new Set([...kept.outcomes, ...row.outcomes])];
-    const seen = new Set(kept.lines.map((line) => JSON.stringify(line)));
-    kept.lines = [...kept.lines, ...row.lines.filter((line) => !seen.has(JSON.stringify(line)))];
+    for (const line of row.lines) {
+      const same = kept.lines.find((other) => other.domain === line.domain && other.outcome === line.outcome);
+      if (same === undefined) {
+        kept.lines.push(line);
+        continue;
+      }
+      same.reasons = [...new Set([...same.reasons, ...line.reasons])];
+      for (const field of ["needs", "with"]) {
+        const joined = [...new Set([...same[field] ?? [], ...line[field] ?? []])];
+        if (joined.length > 0)
+          same[field] = joined;
+      }
+    }
     kept.declaredAt = kept.declaredAt ?? row.declaredAt;
   }
   return [...byWriter.values()];
@@ -54314,8 +54325,19 @@ function oneRowPerWriter2(rows) {
     }
     kept2.domains = [...new Set([...kept2.domains, ...row.domains])];
     kept2.outcomes = [...new Set([...kept2.outcomes, ...row.outcomes])];
-    const seen = new Set(kept2.lines.map((line) => JSON.stringify(line)));
-    kept2.lines = [...kept2.lines, ...row.lines.filter((line) => !seen.has(JSON.stringify(line)))];
+    for (const line of row.lines) {
+      const same4 = kept2.lines.find((other) => other.domain === line.domain && other.outcome === line.outcome);
+      if (same4 === undefined) {
+        kept2.lines.push(line);
+        continue;
+      }
+      same4.reasons = [...new Set([...same4.reasons, ...line.reasons])];
+      for (const field of ["needs", "with"]) {
+        const joined = [...new Set([...same4[field] ?? [], ...line[field] ?? []])];
+        if (joined.length > 0)
+          same4[field] = joined;
+      }
+    }
     kept2.declaredAt = kept2.declaredAt ?? row.declaredAt;
   }
   return [...byWriter.values()];

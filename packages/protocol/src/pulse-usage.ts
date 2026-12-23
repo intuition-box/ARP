@@ -571,10 +571,6 @@ export function versionedSubject(row: Record<string, unknown>): Record<string, u
 }
 
 /**
- * The tool and digest a `uses` row names through `V = (tool, version, sha256:<digest>)`, or `null` when its object
- * is not a version triple, or `version` was not asked for. A label that is not `sha256:` and 64 hex is no version.
- */
-/**
  * One row per writer on an edge (task 203, ADR `0239`): an account that created its own edge, and the payer's rows
  * read as that account, are one declarer, not two; two payers' rows the same. Lines, domains and outcomes are joined.
  */
@@ -588,13 +584,28 @@ function oneRowPerWriter(rows: readonly PulseDeclaration[]): PulseDeclaration[] 
         }
         kept.domains = [...new Set([...kept.domains, ...row.domains])];
         kept.outcomes = [...new Set([...kept.outcomes, ...row.outcomes])];
-        const seen = new Set(kept.lines.map((line) => JSON.stringify(line)));
-        kept.lines = [...kept.lines, ...row.lines.filter((line) => !seen.has(JSON.stringify(line)))];
+        // One line per (domain, outcome), its reasons and names joined, as the levels are read above.
+        for (const line of row.lines) {
+            const same = kept.lines.find((other) => other.domain === line.domain && other.outcome === line.outcome);
+            if (same === undefined) {
+                kept.lines.push(line);
+                continue;
+            }
+            same.reasons = [...new Set([...same.reasons, ...line.reasons])];
+            for (const field of ["needs", "with"] as const) {
+                const joined = [...new Set([...(same[field] ?? []), ...(line[field] ?? [])])];
+                if (joined.length > 0) same[field] = joined;
+            }
+        }
         kept.declaredAt = kept.declaredAt ?? row.declaredAt;
     }
     return [...byWriter.values()];
 }
 
+/**
+ * The tool and digest a `uses` row names through `V = (tool, version, sha256:<digest>)`, or `null` when its object
+ * is not a version triple, or `version` was not asked for. A label that is not `sha256:` and 64 hex is no version.
+ */
 function versionOf(row: Record<string, unknown>, version: string | undefined): {tool: string; digest: string} | null {
     if (version === undefined) return null;
     const term = readRecord(row, "object_term");
