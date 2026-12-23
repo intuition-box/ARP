@@ -678,7 +678,7 @@ describe("writeAccountLine, on mainnet 1155 (task 195, ADR 0232)", () => {
     const ACCOUNT = `caip10:eip155:1155:${account.address}`;
     const answered = {status: 200, body: {termId: ATOM, levels: [ATOM], created: true, transactions: [], subject: {atomId: ATOM, label: ACCOUNT}}};
 
-    it("lists the tool and signs an account's line for 1155: no agent, no identity, no approval, no domain", async () => {
+    it("lists the tool and signs an account's line for 1155 with its domain: no agent, no identity, no approval (ADR 0240)", async () => {
         let signed: SignedLineRequest | undefined;
         const {config, agent, asked, sent} = setup((body) => {
             signed = body.request;
@@ -688,14 +688,21 @@ describe("writeAccountLine, on mainnet 1155 (task 195, ADR 0232)", () => {
         expect(asked).toEqual(["/list-tool", "/line"]);
         expect(sent).toEqual([]);
         expect(signed?.chainId).toBe(1155);
-        expect(signed?.request).toMatchObject({agentRegistry: "", agentId: "", domain: "", payment: "", outcome: "failed", reason: "missing-key"});
+        expect(signed?.request).toMatchObject({agentRegistry: "", agentId: "", domain: "video", payment: "", outcome: "failed", reason: "missing-key"});
         expect(await verifyLineRequest(signed, Math.floor(Date.now() / 1000), {unpaidAccount: true})).toEqual({status: "valid", address: account.address});
-        expect(written).toMatchObject({
-            agentId: ACCOUNT,
-            page: `https://portal.intuition.systems/explore/triple/${ATOM}`,
-            domainDropped: "video",
-            backed: false,
+        expect(written).toMatchObject({agentId: ACCOUNT, page: `https://portal.intuition.systems/explore/triple/${ATOM}`, backed: false});
+        expect(written.domainDropped).toBeUndefined();
+    });
+
+    it("writes the line without a domain the sponsor does not place, and says so", async () => {
+        const domains: string[] = [];
+        const {config, agent} = setup((body, calls) => {
+            domains.push(body.request.request.domain);
+            return calls === 1 ? {status: 422, body: {error: '"vidoe" is not a category under tool', rule: "unknown_domain"}} : answered;
         });
+        const written = await writeAccountLine({sponsorUrl: config.sponsorUrl, fetch: config.fetch, chainId: 1155}, agent, {...INPUT, domain: "vidoe"});
+        expect(domains).toEqual(["vidoe", ""]);
+        expect(written.domainDropped).toBe("vidoe");
     });
 
     it("drops a version the sponsor does not publish, and waits for the index", async () => {

@@ -41,6 +41,8 @@ export function categoryTree(graphqlUrl: string) {
     return read.tree;
   };
   return {
+    /** The tree itself, as read (task 204, ADR `0240`). */
+    tree: current,
     isCategory: async (label: string) => isCategoryIn(await current())(label),
     // Any node the tree holds, reachable or not: only "unknown" means the label is not there.
     // Any node the tree holds, reachable or not, including a label that is only a parent.

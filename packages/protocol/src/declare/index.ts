@@ -122,6 +122,9 @@ export {
     type CategoryRule,
 } from "./category.js";
 
+/** A domain's path copied from a reference tree, on a chain whose tree does not hold it yet (task 204, ADR `0240`). */
+export {IS_A_SUB_DOMAIN_OF_LABEL, planDomainPath, type DomainPathPlan} from "./domain-path.js";
+
 export {
     BECAUSE_LABEL,
     HAS_OUTCOME_LABEL,

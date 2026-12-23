@@ -446,7 +446,7 @@ export type WrittenLine = {
   agentId: string;
   /** Where the line can be read, when it is not the site's agent page: Intuition's portal on mainnet. */
   page?: string;
-  /** A domain the line was asked with and written without: none is filed on 1155 yet (ADR `0232` item 6). */
+  /** A domain the line was asked with and written without: the service did not place it (ADR `0240`). */
   domainDropped?: string;
   toolUrl: string;
   termId: Hex;
@@ -598,8 +598,9 @@ export type AccountLineConfig = Pick<LoopConfig, 'sponsorUrl' | 'fetch' | 'sleep
 /**
  * Writes one line on mainnet 1155 (task 195, ADR `0233`): about this key's own account, `caip10:eip155:1155:<address>`,
  * with no agent, no identity and no approval. The key signs two requests, the listing's and the line's, and nothing
- * on chain; ARP's sponsoring service pays and holds the line's positions. No payment, no new domain and no domain:
- * x402 lines come later, and 1155 has no domain tree yet, so a domain is dropped and said so.
+ * on chain; ARP's sponsoring service pays and holds the line's positions. No payment and no new domain: x402 lines
+ * come later. A domain is sent, and the service writes its path from ARP's testnet tree on demand (task 204, ADR
+ * `0240`); one it does not place, or a service older than that, refuses it, and the line is written without it, said so.
  */
 export async function writeAccountLine(
   config: AccountLineConfig,
@@ -628,6 +629,7 @@ export async function writeAccountLine(
   const elsewhere = servedAtom !== undefined && servedAtom.toLowerCase() !== tool.toLowerCase();
   let version = !elsewhere && input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
   let withReceipt = true;
+  let domain = input.domain ?? '';
   const stateDir = config.stateDir;
   for (;;) {
     // A free receipt from ARP's content server, for 1155, backs the line on 1155 as one does on 13579 (ADR `0234`).
@@ -638,7 +640,7 @@ export async function writeAccountLine(
         agentRegistry: '',
         agentId: '',
         tool,
-        domain: '',
+        domain,
         outcome: input.outcome,
         reason: input.reason ?? '',
         payment: '',
@@ -670,12 +672,16 @@ export async function writeAccountLine(
         transactions: answer.body['transactions'] as Hex[], // the service's own answer
         version: version === '' ? null : version,
         backed: receipt !== null,
-        ...(input.domain === undefined || input.domain === '' ? {} : { domainDropped: input.domain }),
+        ...(input.domain === undefined || input.domain === '' || domain !== '' ? {} : { domainDropped: input.domain }),
         ...(elsewhere ? { listedAs: tool } : {}),
       };
     }
     if (answer.status === 422 && answer.body['rule'] === 'version' && version !== '') {
       version = '';
+      continue;
+    }
+    if (answer.status === 422 && answer.body['rule'] === 'unknown_domain' && domain !== '') {
+      domain = '';
       continue;
     }
     if (answer.status === 422 && answer.body['rule'] === 'evidence' && receipt !== null) {

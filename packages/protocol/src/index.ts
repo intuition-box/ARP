@@ -362,6 +362,9 @@ export {
     isCategoryIn,
     normaliseCategoryLabel,
     planCategory,
+    IS_A_SUB_DOMAIN_OF_LABEL,
+    planDomainPath,
+    type DomainPathPlan,
 } from "./declare/index.js";
 
 export type {

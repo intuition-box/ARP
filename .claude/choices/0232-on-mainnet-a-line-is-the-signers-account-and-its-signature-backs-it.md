@@ -1,6 +1,6 @@
 # 0232 — On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it
 
-**Status:** Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge)
+**Status:** Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge); item 6 lifted 2026-12-23 by ADR `0240`
 **Date:** 2026-12-23
 **Triggered by:** task 194. The user, 2026-12-23: « oui go pour la 192, caip10 et reçus gratuits », « le coté a mettre
 en avant cest surtout les skills aujourdhui », « le x402 update viendras apres », then, asked whether to pre-publish a
@@ -39,8 +39,9 @@ plus the 0.01 minimum deposit.
    installed and the checksum check needs one; there such a line still stands for nobody.
 5. **The verifier accepts an unpaid account line only when asked** (`verifyLineRequest(…, {unpaidAccount: true})`),
    which the service does on 1155 alone. The typed data does not change: the request stays version 6.
-6. **A domain is refused on 1155 for now**: no domain tree exists there, so `isCategory` answers false and the line is
-   refused with 422. A line with no domain is written.
+6. ~~**A domain is refused on 1155 for now**: no domain tree exists there, so `isCategory` answers false and the line is
+   refused with 422. A line with no domain is written.~~ **Lifted 2026-12-23 by ADR `0240`** (task 204): a domain ARP's testnet tree places is
+   accepted, and the service writes its path on 1155 on demand.
 7. **Content receipts as evidence are free on 1155**, as on testnet (ADR `0109`): the route checks a receipt's chain,
    and a receipt for 1155 from an accepted node is accepted with no price. No node signs one for 1155 yet.
 

@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **A line on mainnet 1155 keeps its domain** (task 204, ADR `0240`). A domain of ARP's testnet tree is sent, and ARP's
+  sponsoring service writes it on 1155, with its path up to `tool`, the first time a line needs it. A domain it does not
+  place is dropped, and the answer says `domainDropped`, as before.
 - **An account's line counts even when someone else created its edge first** (task 203, ADR `0239`). A stranger who
   wrote `(caip10 account, uses, skill)` before ARP's sponsoring service no longer makes that account's line count for
   nobody in `arp_pulse`; the stranger's own row stays its own.

@@ -18,6 +18,7 @@ import {
   encodeCreateTriple,
   planDepositApproval,
   planSponsoredDeposit,
+  planDomainPath,
   prepareUsageContext,
   verifyLineRequest,
   type PayeeCheck,
@@ -37,6 +38,7 @@ import {
   type SignedContentReceipt,
   type SignedLineRequest,
   type X402Terms,
+  type DomainPathPlan,
 } from '@arp-protocol/core';
 import { getAddress, isAddress, stringToHex, type Address, type Hex } from 'viem';
 import { SPONSOR_CHAIN_ID } from '../key-file.ts';
@@ -322,6 +324,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     let versioned: Awaited<ReturnType<typeof planVersionedUse>> | null = null;
     let object: Hex = request.tool;
     let plan;
+    let domainPath: DomainPathPlan | null = null;
     let edgeExists: boolean;
     let cost: bigint;
     try {
@@ -350,6 +353,13 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
         const data = encodeCreateAtom(stringToHex(account.label), value);
         subjectCalls = [{ kind: 'create-atom', chainId, to: multiVault, value, data, why: `the buyer's account ${account.label}` }];
       }
+      // Task 204, ADR `0240`: on mainnet a domain ARP's testnet tree places is written on demand, its path after the line.
+      if (request.domain !== '' && lines.domainTrees != null) {
+        const [reference, local] = await Promise.all([lines.domainTrees.reference(), lines.domainTrees.local()]);
+        domainPath = await planDomainPath({ domain: request.domain, reference, local, reads });
+        if (domainPath.status === 'refused') return json({ error: domainPath.detail, rule: domainPath.rule }, 422);
+      }
+      const placed = domainPath?.status === 'planned' ? request.domain : null;
       plan = await prepareUsageContext({
         usesTripleId: usesId,
         edgePlanned: !edgeExists,
@@ -360,7 +370,7 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
         ...(request.need === '' ? {} : { need: request.need }),
         ...(evidence === null ? {} : { evidence: receiptEvidenceLabel(evidence.hash) }),
         inContextOf: lines.inContextOf,
-        isCategory: categories.isCategory,
+        isCategory: async (label) => label === placed || (await categories.isCategory(label)),
         reads,
       });
     } catch (error) {
@@ -386,15 +396,25 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       if (isBuyer && !(await reads.termExists(term))) continue;
       if ((await reads.sharesOf(holder, term, curve)) === 0n) missing.push(term);
     }
+    // A path edge that exists with no position of this service's is not in the index (ADR `0124`): back it.
+    const pathBacking: Hex[] = [];
+    for (const term of domainPath?.status === 'planned' ? domainPath.existing : []) {
+      if ((await reads.sharesOf(wallet.address, term, curve)) === 0n) pathBacking.push(term);
+    }
+    const pathCalls = domainPath?.status === 'planned' ? domainPath.calls : [];
     const versionCalls = versioned?.calls ?? [];
-    if (edgeExists && subjectCalls.length === 0 && versionCalls.length === 0 && plan.calls.length === 0 && missing.length === 0) {
+    if (
+      edgeExists && subjectCalls.length === 0 && versionCalls.length === 0 && plan.calls.length === 0 && missing.length === 0 &&
+      pathCalls.length === 0 && pathBacking.length === 0
+    ) {
       return json({ termId: usesId, levels, created: false, transactions: [], ...versionAnswer(versioned) });
     }
 
     const value =
       subjectCalls.reduce((sum, call) => sum + call.value, 0n) +
       (versioned?.totalValue ?? 0n) +
-      (edgeExists ? 0n : cost) + plan.totalValue + BigInt(missing.length) * limits.depositAmount;
+      (edgeExists ? 0n : cost) + plan.totalValue + BigInt(missing.length) * limits.depositAmount +
+      pathCalls.reduce((sum, call) => sum + call.value, 0n) + BigInt(pathBacking.length) * limits.depositAmount;
     const fits = checkLineLimits(ledger.relevant(now()), { agent, value, now: now(), limits });
     if (!fits.ok) return json({ error: fits.reason, rule: 'limit' }, 429);
 
@@ -433,6 +453,8 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
             },
           ]),
       ...plan.calls,
+      // After the line's own calls, which create the domain's atom; the feed's call indices above stay the line's.
+      ...pathCalls,
     ];
     for (const call of calls) assertMultiVault(call);
 
@@ -472,6 +494,14 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
       if (sent.status !== 'success') return fail(sent.hash);
       transactions.push(sent.hash);
     }
+    for (const term of pathBacking) {
+      const deposit = await planSponsoredDeposit({ receiver: wallet.address, termId: term, amount: limits.depositAmount, reads });
+      const sent = await sendToMultiVault(deposit.call);
+      if (sent.status === 'unconfirmed') return unconfirmed('line', key, sent.hash, { transactions });
+      if (sent.status !== 'success') return fail(sent.hash);
+      transactions.push(sent.hash);
+    }
+    if (pathCalls.length > 0 || pathBacking.length > 0) lines.domainTrees?.invalidate();
     ledger.settle('line', key, { status: 'success', hash: transactions.at(-1) as Hex }); // at least one, checked above
     // ADR `0206`: a line this service paid for and verified goes into the feed it serves, when it created the payment
     // level itself. A level somebody created first is not this service's, and a rebuild from the chain leaves it out too.

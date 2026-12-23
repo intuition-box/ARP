@@ -25722,6 +25722,72 @@ var init_category = __esm(() => {
   init_multivault();
 });
 
+// ../../packages/protocol/dist/declare/domain-path.js
+async function planDomainPath(params) {
+  const { domain, reads } = params;
+  const empty = { status: "planned", calls: [], totalValue: 0n, existing: [], nodes: [] };
+  if (params.local.pathToRoot(domain).found)
+    return empty;
+  const witness = params.reference.pathToRoot(domain);
+  if (!witness.found) {
+    return { status: "refused", rule: "unknown_domain", detail: `"${domain}" is not a category under tool` };
+  }
+  const reached = witness.path.findIndex((node) => params.local.pathToRoot(node).found);
+  const path = witness.path.slice(0, reached + 1);
+  const predicateData = stringToHex(IS_A_SUB_DOMAIN_OF_LABEL);
+  const [atomCost, tripleCost, stake] = await Promise.all([reads.atomCost(), reads.tripleCost(), reads.minDeposit()]);
+  const atomAssets = atomCost + stake;
+  const tripleAssets = tripleCost + stake;
+  const calls = [];
+  const existing = [];
+  const atomCall = (data, why) => ({
+    kind: "create-atom",
+    chainId: reads.chainId,
+    to: reads.address,
+    value: atomAssets,
+    data: encodeCreateAtom(data, atomAssets),
+    why
+  });
+  if (!await reads.termExists(IS_A_SUB_DOMAIN_OF))
+    calls.push(atomCall(predicateData, `the predicate "${IS_A_SUB_DOMAIN_OF_LABEL}"`));
+  const ids = await Promise.all(path.map((node) => reads.atomId(stringToHex(node))));
+  for (let at = 1;at < path.length - 1; at += 1) {
+    const id = ids[at];
+    if (!await reads.termExists(id))
+      calls.push(atomCall(stringToHex(path[at]), `the category "${path[at]}"`));
+  }
+  for (let at = path.length - 2;at >= 0; at -= 1) {
+    const child = ids[at];
+    const parent = ids[at + 1];
+    const edge = await reads.tripleId(child, IS_A_SUB_DOMAIN_OF, parent);
+    if (await reads.termExists(edge)) {
+      existing.push(edge);
+      continue;
+    }
+    calls.push({
+      kind: "create-triple",
+      chainId: reads.chainId,
+      to: reads.address,
+      value: tripleAssets,
+      data: encodeCreateTriple(child, IS_A_SUB_DOMAIN_OF, parent, tripleAssets),
+      why: `"${path[at]}" is a sub-domain of "${path[at + 1]}"`
+    });
+  }
+  return {
+    status: "planned",
+    calls,
+    totalValue: calls.reduce((sum, call2) => sum + call2.value, 0n),
+    existing,
+    nodes: path.slice(0, -1)
+  };
+}
+var IS_A_SUB_DOMAIN_OF_LABEL = "is a sub-domain of";
+var init_domain_path = __esm(() => {
+  init__esm();
+  init_terms();
+  init_multivault();
+});
+
 // ../../packages/protocol/dist/declare/index.js
 var init_declare = __esm(() => {
   init_multivault();
@@ -25733,6 +25799,7 @@ var init_declare = __esm(() => {
   init_tool_thing();
   init_identity_plan();
   init_category();
+  init_domain_path();
 });
 
 // ../../packages/protocol/dist/arp/chains.js
@@ -35051,6 +35118,7 @@ __export(exports_dist, {
   planToolListing: () => planToolListing,
   planSponsoredDeposit: () => planSponsoredDeposit,
   planReachability: () => planReachability2,
+  planDomainPath: () => planDomainPath,
   planDepositApproval: () => planDepositApproval,
   planCategory: () => planCategory,
   pinToolDocument: () => pinToolDocument,
@@ -35361,6 +35429,7 @@ __export(exports_dist, {
   LINE_MAX_DOMAIN_LENGTH: () => LINE_MAX_DOMAIN_LENGTH,
   KEY_NAME: () => KEY_NAME,
   IdentityTermHasNoPositionError: () => IdentityTermHasNoPositionError,
+  IS_A_SUB_DOMAIN_OF_LABEL: () => IS_A_SUB_DOMAIN_OF_LABEL,
   IPFS_GATEWAYS: () => IPFS_GATEWAYS,
   IPFS_GATEWAY: () => IPFS_GATEWAY,
   INTUITION_VERSION_TERM_ID: () => VERSION,
@@ -43919,6 +43988,7 @@ async function writeAccountLine(config, agent, input, servedAtom) {
   const elsewhere = servedAtom !== undefined && servedAtom.toLowerCase() !== tool.toLowerCase();
   let version5 = !elsewhere && input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
   let withReceipt = true;
+  let domain = input.domain ?? "";
   const stateDir = config.stateDir;
   for (;; ) {
     const receipt = version5 === "" || !withReceipt || stateDir === undefined ? null : receiptOver({ stateDir }, tool, version5, agent.address, config.chainId);
@@ -43927,7 +43997,7 @@ async function writeAccountLine(config, agent, input, servedAtom) {
       agentRegistry: "",
       agentId: "",
       tool,
-      domain: "",
+      domain,
       outcome: input.outcome,
       reason: input.reason ?? "",
       payment: "",
@@ -43956,12 +44026,16 @@ async function writeAccountLine(config, agent, input, servedAtom) {
         transactions: answer.body["transactions"],
         version: version5 === "" ? null : version5,
         backed: receipt !== null,
-        ...input.domain === undefined || input.domain === "" ? {} : { domainDropped: input.domain },
+        ...input.domain === undefined || input.domain === "" || domain !== "" ? {} : { domainDropped: input.domain },
         ...elsewhere ? { listedAs: tool } : {}
       };
     }
     if (answer.status === 422 && answer.body["rule"] === "version" && version5 !== "") {
       version5 = "";
+      continue;
+    }
+    if (answer.status === 422 && answer.body["rule"] === "unknown_domain" && domain !== "") {
+      domain = "";
       continue;
     }
     if (answer.status === 422 && answer.body["rule"] === "evidence" && receipt !== null) {
@@ -44111,7 +44185,7 @@ async function desktopTool(id, name, args) {
   }
   if (name === "arp_file_category") {
     if (chainId !== DESKTOP_CHAIN_ID)
-      return text(id, { refused: "not_on_mainnet", detail: "categories are filed on testnet 13579 only for now: 1155 has no domain tree yet." });
+      return text(id, { refused: "not_on_mainnet", detail: "a new category is filed on testnet 13579 only for now: on 1155 a line names a domain of the testnet tree, written there on demand." });
     const asked = args["category"];
     if (typeof asked !== "string" || asked.trim().length === 0) {
       return fail(id, -32602, "category must be a category name");

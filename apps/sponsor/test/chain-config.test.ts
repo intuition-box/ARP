@@ -15,6 +15,7 @@ describe('sponsorChainFrom', () => {
     expect(chain.defaultDailyBudget).toBe(10n * 10n ** 18n);
     expect<readonly string[]>(chain.formerSponsors).toEqual([testnetDeployment.arp.sponsorV1]);
     expect(chain.spellingGraphs).toEqual([testnetDeployment.chain.graphqlUrl]);
+    expect(chain.domainReferenceGraph).toBeNull();
     expect(sponsorChainFrom({ SPONSOR_CHAIN_ID: ' 13579 ', INTUITION_TESTNET_RPC_URL: 'http://rpc' }).rpcUrl).toBe('http://rpc');
   });
 
@@ -28,6 +29,8 @@ describe('sponsorChainFrom', () => {
     expect(chain.formerSponsors).toEqual([]);
     // 13579's spellings too, the catalogue's, after 1155's own (task 197).
     expect(chain.spellingGraphs).toEqual([mainnetDeployment.chain.graphqlUrl, testnetDeployment.chain.graphqlUrl]);
+    // A line's domain is copied from 13579's tree, on demand (task 204).
+    expect(chain.domainReferenceGraph).toBe(testnetDeployment.chain.graphqlUrl);
     expect(chain.sendsOn).toBe(false);
     expect(sponsorChainFrom({ SPONSOR_CHAIN_ID: '1155', SPONSOR_MAINNET_SENDS: 'off' }).sendsOn).toBe(false);
     expect(sponsorChainFrom({ SPONSOR_CHAIN_ID: '1155', SPONSOR_MAINNET_SENDS: 'on' }).sendsOn).toBe(true);
