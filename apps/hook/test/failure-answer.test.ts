@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { toolAtomUri } from '@arp-protocol/core';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
+import mainnet from '../../../data/deployments/1155.json';
 import { ANSWER_MS, answerFailure } from '../src/failure-answer.ts';
 
 const HOOK = join(import.meta.dir, '..', 'src', 'hook.ts');
@@ -127,6 +128,19 @@ test('a skill failure is answered with what agents wrote about that skill', asyn
         'ARP, lines agents wrote on github.com/a/b?skill=gadget (Intuition testnet 13579): 3 wallets wrote failed · because missing-program (2), missing-key (1) · needs ffmpeg (2); 2 wallets wrote worked · with ffmpeg (2).',
     },
   });
+});
+
+test('with ARP_TARGET=mainnet the answer reads with 1155\'s vocabulary (task 199)', async () => {
+  index = serveIndex(LINES);
+  await failSkill(index.url, 'PostToolUseFailure', { ARP_TARGET: 'mainnet' });
+  // The read asks with 1155's own `in context of`, never 13579's (the fake index answers 13579's vocabulary only).
+  expect(index.bodies.join('\n')).toContain(mainnet.arp.lines.inContextOf);
+  expect(await answerFailure({ skill: 'gadget', source: 'a/b' }, { ARP_TARGET: 'mainnet', INTUITION_GRAPHQL_URL: index.url })).toBeNull();
+});
+
+test('an ARP_TARGET it cannot read answers nothing', async () => {
+  index = serveIndex(LINES);
+  expect(await failSkill(index.url, 'PostToolUseFailure', { ARP_TARGET: 'devnet' })).toBe('');
 });
 
 test('only the skill identity leaves the machine: never the command, its output, a path, the session or the words', async () => {

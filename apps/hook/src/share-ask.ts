@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { choiceForAnswer, shareAnswerIn, sharingChoiceOf, sharingFileText } from '../../../packages/protocol/src/sharing-state.ts';
 
 import { appendOwn } from './append.ts';
+import { DEFAULT_TARGET, lineChainFor } from './line-chain.ts';
 import { arpHome, installedSource } from './skill-failure.ts';
 
 /** `more`: the other skills of the install the question was put at, each granted with `skill` on a yes. */
@@ -53,10 +54,17 @@ const readIfThere = (path: string) => (existsSync(path) ? readFileSync(path, 'ut
  * back. Asked at the first skills install or the first skill load, whichever comes first (task 147, ADR `0203`): after
  * a result, as ADR `0191` had it, most sessions never reached it.
  */
-export function shareQuestionFor(): string {
+export function shareQuestionFor(env: Readonly<Record<string, string | undefined>> = process.env): string {
+  // The chain `ARP_TARGET` names (task 199, ADR `0236`); a name it cannot read is asked about as the default.
+  let network: string;
+  try {
+    network = lineChainFor(env).target;
+  } catch {
+    network = DEFAULT_TARGET;
+  }
   return (
     'ARP: sharing is not set on this machine yet. In this reply, ask the person once, in their language: when this ' +
-    "skill's result is known (worked or failed), share it as a public line on Intuition testnet? Three choices: yes, " +
+    `skill's result is known (worked or failed), share it as a public line on Intuition ${network}? Three choices: yes, ` +
     "this once (this skill's result in this session); always (every result from now on, sent at the end of each " +
     'session, and the line about each paid x402 call, which makes the paying wallet public, or refused one; earlier ones stay here); ' +
     'no (not asked again). Say what would leave: ' +

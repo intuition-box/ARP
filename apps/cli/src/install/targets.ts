@@ -18,6 +18,7 @@ import {
   type McpServer,
 } from './edits.ts';
 import type { InstallEnv } from './env.ts';
+import { DEFAULT_TARGET } from '../../../hook/src/line-chain.ts';
 
 /**
  * The runtimes `arp init` writes to, and what it writes. `docs/tasks/33-one-installer.md` 33c.
@@ -140,9 +141,10 @@ export function npxLaunch(pkg: string, command = 'mcp'): { command: string; args
 
 /**
  * Everything runs on testnet 13579 for now, declarations included (the user's decision,
- * 2026-11-02, task 38): the server's own default stays mainnet, so the install says so.
+ * 2026-11-02, task 38): the server's own default stays mainnet, so the install says so. The word is
+ * `DEFAULT_TARGET`, shared with the hook and the CLI's line paths, so the launch switches it once (task 199, ADR `0236`).
  */
-export const SERVER_ENV: Record<string, string> = { ARP_TARGET: 'testnet' };
+export const SERVER_ENV: Record<string, string> = { ARP_TARGET: DEFAULT_TARGET };
 
 /**
  * `init --sponsored` (task 55): the tools that walk the loop with nothing to sign, as in the Claude

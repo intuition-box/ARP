@@ -8023,6 +8023,272 @@ var init_node2 = __esm(() => {
   init_daily_counts();
 });
 
+// ../../data/deployments/1155.json
+var _1155_default;
+var init_1155 = __esm(() => {
+  _1155_default = {
+    chain: {
+      name: "Intuition",
+      chainId: 1155,
+      nativeCurrency: {
+        name: "Intuition",
+        symbol: "TRUST",
+        decimals: 18
+      },
+      rpcUrl: "https://rpc.intuition.systems/http",
+      explorerUrl: "https://explorer.intuition.systems",
+      graphqlUrl: "https://mainnet.intuition.sh/v1/graphql"
+    },
+    intuition: {
+      multiVault: "0x6E35cF57A41fA15eA0EaE9C33e751b01A784Fe7e",
+      defaultCurveId: 1,
+      _note: "defaultCurveId read from getBondingCurveConfig() 2026-09-16. Governance-configurable — read it, do not trust this copy."
+    },
+    metamaskDelegationFramework: {
+      version: "1.3.0",
+      delegationManager: "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
+      _note: "Verified present on 1155 (23008 bytes) 2026-09-16. Deterministic CREATE2, same address as every supported chain."
+    },
+    arp: {
+      enforcers: {
+        trustStakeCapEnforcer: {
+          address: "0x99921C234d4Ca518DC58ba63ff9bfD2Cc9435f34",
+          tx: "0xe4994f613501dfb0b8bc9662ddab6426b30399d287d8a746c416cf75314bb322",
+          status: "active",
+          _note: "The guard rail that bounds real money. No registry dependency — works standalone."
+        },
+        domainScopeEnforcer: {
+          address: "0x4E20279EeE9f77673A4f1605E58607cD9A597d70",
+          tx: "0x77147e70ce751e99bebbb113765e52ec613bf3c3582a20a689f9d65822809a7b",
+          status: "inert",
+          _note: "Deployed 2026-09-16, then ADR 0025 decided against putting ModuleRegistry on mainnet. This enforcer only gates ModuleRegistry.registerModule calls, so on 1155 there is nothing for it to gate. Left in place rather than redeployed; recorded so nobody has to guess later."
+        }
+      },
+      moduleRegistry: null,
+      identityRegistry: null,
+      _note: "ARP deploys no registry on mainnet. ERC-8004 identity lives in the Base registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432 (chain 8453); ARP reads it. A tool's domain is expressed on the graph as (tool, has category, domain). See ADR 0025 and docs/12.",
+      lines: {
+        _note: "Task 192, ADR 0230. The `in context of` atom a line's domain is written with on 1155, read from mainnet's graph (scripts/measure/nested-triples.ts); it differs from 13579's, so never copy it across chains.",
+        inContextOf: "0x892054b01d389bfe566166120470f572a56e3d4cd88c599b52c4708949625390"
+      },
+      sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+      sponsorUrl: null,
+      _sponsorUrlNote: "The hosted 1155 sponsoring service a client writes through when ARP_SPONSOR is unset (task 199, ADR 0236). null until it is hosted: until then a line on 1155 needs ARP_SPONSOR.",
+      _sponsorNote: "The sponsoring service's wallet on 1155: for now the testnet sponsor's own key, one key with two balances (ADR 0228 item 1 as amended, 2026-12-23). Readers count it among the line payers (ADR 0232)."
+    },
+    deployedBy: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
+    deployedAt: "2026-09-16",
+    gasCost: "0.0000228 TRUST for both enforcers"
+  };
+});
+
+// ../../data/deployments/13579.json
+var _13579_default;
+var init_13579 = __esm(() => {
+  _13579_default = {
+    chain: {
+      name: "Intuition Testnet",
+      chainId: 13579,
+      chainIdHex: "0x350b",
+      nativeCurrency: {
+        name: "Test Trust",
+        symbol: "tTRUST",
+        decimals: 18
+      },
+      rpcUrl: "https://testnet.rpc.intuition.systems/http",
+      explorerUrl: "https://testnet.explorer.intuition.systems",
+      graphqlUrl: "https://testnet.intuition.sh/v1/graphql",
+      _source: [
+        "Intuition skill: .claude/skills/intuition/SKILL.md (table at line 149, Viem chain config at line 184)",
+        "MetaMask deployments: ~/Project/metamask-smart-accounts-kit/packages/delegation-deployments/src/index.ts (CHAIN_ID.intuitionTestnet = 0x350b)"
+      ]
+    },
+    intuition: {
+      _source: ".claude/skills/intuition/SKILL.md line 152",
+      multiVault: "0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91"
+    },
+    metamaskDelegationFramework: {
+      version: "1.3.0",
+      _source: "MetaMask deployments package (~/Project/metamask-smart-accounts-kit/packages/delegation-deployments/src/contractAddresses.ts → DEPLOYMENTS_1_3_0). All addresses are deterministic CREATE2 — same value on every chain MetaMask supports. Intuition Testnet (chainId 0x350b) is explicitly mapped to DEPLOYMENTS_1_3_0 at packages/delegation-deployments/src/index.ts line 148.",
+      delegationManager: "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
+      entryPoint: "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+      simpleFactory: "0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c",
+      implementations: {
+        hybridDeleGator: "0x48dBe696A4D990079e039489bA2053B36E8FFEC4",
+        multiSigDeleGator: "0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7",
+        eip7702StatelessDeleGator: "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B"
+      },
+      enforcers: {
+        _note: "Standard caveat enforcers. ARP composes its custom DomainScopeEnforcer + TrustStakeCapEnforcer alongside a subset of these.",
+        allowedCalldata: "0xc2b0d624c1c4319760C96503BA27C347F3260f55",
+        allowedMethods: "0x2c21fD0Cb9DC8445CB3fb0DC5E7Bb0Aca01842B5",
+        allowedTargets: "0x7F20f61b1f09b08D970938F6fa563634d65c4EeB",
+        approvalRevocation: "0xe264F1f09A19505a1ca1a86D5b01E8bFdb64324A",
+        blockNumber: "0x5d9818dF0AE3f66e9c3D0c5029DAF99d1823ca6c",
+        deployed: "0x24ff2AA430D53a8CD6788018E902E098083dcCd2",
+        erc20BalanceChange: "0xcdF6aB796408598Cea671d79506d7D48E97a5437",
+        erc20TransferAmount: "0xf100b0819427117EcF76Ed94B358B1A5b5C6D2Fc",
+        erc20PeriodTransfer: "0x474e3Ae7E169e940607cC624Da8A15Eb120139aB",
+        erc20Streaming: "0x56c97aE02f233B29fa03502Ecc0457266d9be00e",
+        erc721BalanceChange: "0x8aFdf96eDBbe7e1eD3f5Cd89C7E084841e12A09e",
+        erc721Transfer: "0x3790e6B7233f779b09DA74C72b6e94813925b9aF",
+        erc1155BalanceChange: "0x63c322732695cAFbbD488Fc6937A0A7B66fC001A",
+        exactCalldataBatch: "0x982FD5C86BBF425d7d1451f974192d4525113DfD",
+        exactCalldata: "0x99F2e9bF15ce5eC84685604836F71aB835DBBdED",
+        exactExecutionBatch: "0x1e141e455d08721Dd5BCDA1BaA6Ea5633Afd5017",
+        exactExecution: "0x146713078D39eCC1F5338309c28405ccf85Abfbb",
+        id: "0xC8B5D93463c893401094cc70e66A206fb5987997",
+        logicalOrWrapper: "0xE1302607a3251AF54c3a6e69318d6aa07F5eB46c",
+        limitedCalls: "0x04658B29F6b82ed55274221a06Fc97D318E25416",
+        nativeBalanceChange: "0xbD7B277507723490Cd50b12EaaFe87C616be6880",
+        argsEqualityCheck: "0x44B8C6ae3C304213c3e298495e12497Ed3E56E41",
+        nativeTokenPayment: "0x4803a326ddED6dDBc60e659e5ed12d85c7582811",
+        nativeTokenTransferAmount: "0xF71af580b9c3078fbc2BBF16FbB8EEd82b330320",
+        nativeTokenStreaming: "0xD10b97905a320b13a0608f7E9cC506b56747df19",
+        nativeTokenPeriodTransfer: "0x9BC0FAf4Aca5AE429F4c06aEEaC517520CB16BD9",
+        nonce: "0xDE4f2FAC4B3D87A1d9953Ca5FC09FCa7F366254f",
+        ownershipTransfer: "0x7EEf9734E7092032B5C56310Eb9BbD1f4A524681",
+        redeemer: "0xE144b0b2618071B4E56f746313528a669c7E65c5",
+        specificActionERC20TransferBatch: "0x6649b61c873F6F9686A1E1ae9ee98aC380c7bA13",
+        timestamp: "0x1046bb45C8d673d4ea75321280DB34899413c069",
+        valueLte: "0x92Bf12322527cAA612fd31a0e810472BBB106A8F",
+        multiTokenPeriod: "0xFB2f1a9BD76d3701B730E5d69C3219D42D80eBb7"
+      }
+    },
+    arp: {
+      endpointBinding: {
+        _note: "Task 39c, ADR 0094/0095. The two predicates the endpoint binding is written with: (agent identity atom) has endpoint (endpoint atom), and (pinned binding document) in context of (that triple). Both READ FROM THE GRAPH, neither minted by ARP: scripts/measure/endpoint-predicate.ts, run 2026-10-30, found `has endpoint` (Thing, 6 triples) and `in context of` (Thing, 29 triples) on testnet 13579, and none of `reachable at`, `is reachable at`, `served at`, `hosted at`. `in context of` differs from mainnet's 0x892054b0… (scripts/measure/nested-triples.ts), so never copy it across chains.",
+        measuredAt: "2026-10-30",
+        hasEndpoint: "0xa4488686eb3702e4e972a971ea008d6832a7f935b942366f1091566d1993a5f1",
+        inContextOf: "0x61a88b9c372c0d164d2caf66947b67ed0fcb4c457178a271b6b3dc39fb1f8862"
+      },
+      _note: "Written by scripts/deploy/deploy.sh --broadcast. Addresses are EOA-nonce-derived (CREATE). deploy.sh skips a contract whose address here already has code unless --force, and on a redeploy keeps the replaced address under <name>V<n>. ModuleRegistry and DomainScopeEnforcer were removed from src/ in 59ac83a; their entries are the record.",
+      deployer: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
+      deployedAt: "2026-06-01T13:30:00Z",
+      moduleRegistry: "0xc9a2f66775828017e984E8be077fA2d17e0A41F4",
+      moduleRegistryV1: "0x777C28eCb4688D647B535098d11fB87A9746334f",
+      _moduleRegistryNote: "Redeployed 2026-06-03 with schemaURI uniqueness (ADR 0013). V1 address kept for historical reference; orphan (UI reads V2).",
+      domainScopeEnforcer: "0x516B82E29e3Ca46Ca810FC2EEf348932b198f7f9",
+      trustStakeCapEnforcer: "0x19e07280F1483Aa9aCDb1a7F8C61bfd20c7879Bc",
+      identityRegistry: "0xC165A2AD2E540A4069E02834009161E2b4490d5A",
+      sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+      sponsorV1: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
+      _sponsorNote: "The address ARP's sponsoring service sends from on 13579 (apps/sponsor, ADR 0092, 0094). Since 2026-11-09 a key of its own, for the hosted service (task 78, ADR 0149): sponsorV1 is the deployer's key, which sent for it before and also holds mainnet funds. Not a contract: an EOA whose key is a file mounted into the service's container, never read by an agent. Before 2026-11-09: The address ARP's sponsoring service sends from on 13579 (apps/sponsor, ADR 0092, 0094): its GET / answered this on 2026-11-02. /tools counts every deposit it sent in Usage: the proof-gated ones, the edge creations it paid for, and, because the address is also ARP's deployer, 3 deposits written before the service existed (scripts/measure/sponsor-deposit-provenance.ts, 2026-11-03). Not a contract: an EOA whose key is in a 0600 file the agent never reads.",
+      deployedTxs: {
+        moduleRegistry: "0x6ee4f4d76dd55c69ea434f8c3c204cb6149df1c588910b1792db1650681fbc2e",
+        moduleRegistryV1: "0x02abe9a0c598df131995bc40927a4e0be0b86e7bdbfe747cfdf37fb19b069634",
+        domainScopeEnforcer: "0x6ca2c4e680b45eaa37147c2458bd38d756e6ffabb560755657cc9caf893df272",
+        trustStakeCapEnforcer: "0x8dd54ea3eeba14645531c501c3f1b8ec95e6a95788825e00fbe239ff32263159",
+        identityRegistry: "0x60b1f6ff7dbdcbca6864794eb9c5cf1e3ba94770daac6d2e77a4df00d726900c",
+        trustStakeCapEnforcerV1: "0x80e36828202a9c7606b92146076ed123155a94cfda3a2ab53013bd27be71764f"
+      },
+      explorerLinks: {
+        moduleRegistry: "https://testnet.explorer.intuition.systems/address/0xc9a2f66775828017e984E8be077fA2d17e0A41F4",
+        moduleRegistryV1: "https://testnet.explorer.intuition.systems/address/0x777C28eCb4688D647B535098d11fB87A9746334f",
+        domainScopeEnforcer: "https://testnet.explorer.intuition.systems/address/0x516B82E29e3Ca46Ca810FC2EEf348932b198f7f9",
+        trustStakeCapEnforcer: "https://testnet.explorer.intuition.systems/address/0x19e07280F1483Aa9aCDb1a7F8C61bfd20c7879Bc",
+        identityRegistry: "https://testnet.explorer.intuition.systems/address/0xC165A2AD2E540A4069E02834009161E2b4490d5A",
+        trustStakeCapEnforcerV1: "https://testnet.explorer.intuition.systems/address/0x7BB56819E9a413B8B4668C5cAF5C494c41dC0F8E"
+      },
+      modules: [
+        {
+          id: "1",
+          name: "Solidity Audit",
+          domain: "solidity-audit",
+          schemaURI: "ipfs://bafkreiembmtprqzufrdkvig74lskv6iazuatblm4hwmtxkf5a3v67mkdkm",
+          creator: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
+          tx: "0xbd97979b197e4423293180e36d69f72e8eb07d2bb11bdfb2940ec918d6f6af3c"
+        }
+      ],
+      intuitionAtoms: [
+        {
+          atomId: "0xde8890fca8dde322ca57bce0e20dfeb23be67332f9101305ebe72facdee032dc",
+          uri: "ipfs://bafkreiembmtprqzufrdkvig74lskv6iazuatblm4hwmtxkf5a3v67mkdkm",
+          tx: "0x97db7629c6c973d43c0c62325754d750ee262853bdbd87496b4b82c1ea3d0ac7"
+        }
+      ],
+      rigAgents: {
+        _note: "Task 24. ERC-8004 agents on ARP's own testnet registry, minted 2026-10-19 on chain 13579. SIGNED BY THE AGENT SESSION using the operator's PRIVATE_KEY from .env, on the user's explicit authorisation — not by a human at a keyboard. See ADR 0037. security.md scopes its automation prohibition to mainnet, so this is permitted and was previously unwritten. Agents 1 and 2 were left with an EMPTY tokenURI deliberately: no-token-uri is 23% of the real cohort (32/140, scripts/measure/cohort-endpoints.ts), so they exercise a branch the three new agents cannot. Permanent: the ids are taken and setAgentURI leaves the superseded URI in the mint transaction's calldata.",
+        registry: "0xC165A2AD2E540A4069E02834009161E2b4490d5A",
+        agents: {
+          "3": {
+            slug: "rig-confirmed",
+            exercises: "confirmed/serves-declared-protocol + tools/list recovery",
+            endpoint: "http://localhost:3002/mcp",
+            _endpointNote: "ARP's own MCP server, local by default. ARP_MCP_ENDPOINT regenerates the file and setAgentURI can update the agent — but that escape hatch is a rehearsal prop: portability.md rule 4 says any step that works because ARP can write to the registry is not a step, and on mainnet ARP owns no registry. The real fix is a public endpoint.",
+            tx: "0xce4fee69c692ddf57d4537b23479d78384a9e2d06b733b532e419055ed50a086",
+            documentSha256_16: "478ac85cd6b2357f",
+            _documentShaNote: "sha256 of the data: URI, first 16 hex. Lets repo-vs-chain drift be detected: the fixtures in scripts/seed/rig-registration-files.ts are the source of truth for three permanent mints, and an edit to FILES would otherwise diverge silently. Checked by scripts/verify/verify-rig-claims.ts against a gate report. ONLY REPRODUCIBLE WITH ARP_MCP_ENDPOINT UNSET: OWN_ENDPOINT reads the environment and the document is hashed after substitution, so anyone with it exported sees a false DRIFT."
+          },
+          "4": {
+            slug: "rig-dead",
+            exercises: "confirmed/dead",
+            endpoint: "http://192.0.2.1/mcp",
+            _endpointNote: "TEST-NET-1, RFC 5737 — reserved and never routable, so it always times out. A .invalid hostname was tried first and gave inconclusive/transport-error, because a DNS failure is indistinguishable from our own network being down.",
+            tx: "0x87bf71cf0ce55db7f82ca617b8601ee87f870e67018b1097a311ed2d61cc7378",
+            uriUpdatedTx: "0x8f5950a61fca19b6a3f69b26f6c4159e29833689ed4b1623d8610206bfe87100",
+            documentSha256_16: "6db8b769dd551e98"
+          },
+          "5": {
+            slug: "rig-unprobeable",
+            exercises: "not-checkable ×2 — templated and non-http-identifier. Never a defect.",
+            tx: "0x859aff609fa10dba635ffd12d0b60b598c7c3174238f61962edb4b5eee1a0efd",
+            documentSha256_16: "f61a9d7f6637958e"
+          }
+        },
+        gate: {
+          command: "bun run scripts/verify/verify-cohort.ts --target intuition-testnet --ids 1,2,3,4,5 --tools --out /tmp/gate.json && bun run scripts/verify/verify-rig-claims.ts /tmp/gate.json",
+          ranAt: "2026-10-19",
+          result: "5 agents: 2 with no tokenURI (40%), 3 read. 4 endpoints: 2 confirmed (serves-declared-protocol, dead), 2 not-checkable (templated, non-http-identifier), 0 inconclusive, 1 capability list recovered (arp_tool_reputation).",
+          _requires: "apps/mcp/src/server.ts listening on :3002, or agent 3 reports inconclusive. The confirmed branch is therefore reproducible only on a host running that server — a known limit of this gate until ARP has a public endpoint.",
+          _widerThanSpecced: "--ids 1,2,3,4,5 rather than 3,4,5. Including the two empty-tokenURI agents exercises a fifth branch for two extra requests.",
+          _claimsCheck: "verify-rig-claims.ts asserts each fixture's `exercises` prose against the outcome the probe observed, and the document hashes against this file. The unit suite CANNOT close that class: confirmed and inconclusive are both probeable before a request is sent, and the mutation that actually shipped lived exactly there."
+        }
+      },
+      trustStakeCapEnforcerV1: "0x7BB56819E9a413B8B4668C5cAF5C494c41dC0F8E",
+      delegationRegister: {
+        _note: "Task 37c, ADR 0092 item 7. The two predicates a published delegation is written with: (delegator CAIP-10) delegate to (delegate CAIP-10), and (pinned document) in context of (that triple). Both READ FROM THE GRAPH, neither minted by ARP: on testnet 13579 on 2026-11-03 exactly one atom carries each label, a Thing, `delegate to` in 10 triples and `in context of` in 29. `in context of` is the one endpointBinding uses. Never copy either across chains.",
+        measuredAt: "2026-11-03",
+        delegateTo: "0xb56980d42a3b03455bf41ea20fe04ae223fca0b9e688994dc661414e81e6433b",
+        inContextOf: "0x61a88b9c372c0d164d2caf66947b67ed0fcb4c457178a271b6b3dc39fb1f8862"
+      }
+    }
+  };
+});
+
+// ../hook/src/line-chain.ts
+function chainOf(target) {
+  const record = target === "mainnet" ? _1155_default : _13579_default;
+  const arp = record.arp;
+  const inContextOf = arp.lines?.inContextOf ?? arp.endpointBinding?.inContextOf ?? `0x${"0".repeat(64)}`;
+  const payers = [arp.deployer, arp.sponsor].filter((wallet) => typeof wallet === "string");
+  return {
+    target,
+    chainId: record.chain.chainId,
+    where: target === "mainnet" ? `Intuition mainnet ${record.chain.chainId}` : `Intuition testnet ${record.chain.chainId}`,
+    graphqlUrl: record.chain.graphqlUrl,
+    inContextOf,
+    payers: [...new Set(payers)],
+    sponsorUrl: typeof arp.sponsorUrl === "string" && arp.sponsorUrl !== "" ? arp.sponsorUrl : null
+  };
+}
+function targetFrom(env) {
+  const named = (env["ARP_TARGET"] ?? "").trim();
+  if (named === "")
+    return DEFAULT_TARGET;
+  if (named === "mainnet" || named === "testnet")
+    return named;
+  throw new Error(`ARP_TARGET must be one of mainnet, testnet, not "${named}"`);
+}
+function lineChainFor(env) {
+  return chainOf(targetFrom(env));
+}
+var DEFAULT_TARGET = "testnet";
+var init_line_chain = __esm(() => {
+  init_1155();
+  init_13579();
+});
+
 // ../../node_modules/.bun/abitype@1.2.3+e016764623ac6761/node_modules/abitype/dist/esm/version.js
 var version3 = "1.2.3";
 
@@ -35445,10 +35711,18 @@ function status(decision) {
   const how = decision.choice.how === null ? "" : ` ${HOW[decision.choice.how]}`;
   return when === "" && how === "" ? `sharing is ${state}` : `sharing is ${state}, chosen${when}${how}`;
 }
+function whereFor(env) {
+  try {
+    return lineChainFor(env).where.replace(/^Intuition /, "");
+  } catch {
+    return "an unknown chain (ARP_TARGET is not mainnet or testnet)";
+  }
+}
 function describe(decision) {
   const out = [status(decision)];
   if (decision.lines.length > 0) {
-    out.push("", decision.on ? "would be public on testnet 13579:" : "would be public on testnet 13579, agreed once:");
+    const where = whereFor(process.env);
+    out.push("", decision.on ? `would be public on ${where}:` : `would be public on ${where}, agreed once:`);
     for (const line of decision.lines) {
       const tail = line.outcome === "failed" ? `failed  ${line.reason}${line.need === undefined ? "" : `  needs ${line.need}`}` : `worked${line.need === undefined ? "" : `  with ${line.need}`}`;
       out.push(`  ${line.toolUrl}  ${line.domain ?? "(no domain)"}  ${tail}`);
@@ -35457,14 +35731,14 @@ function describe(decision) {
   const paid = decision.x402.filter(({ row }) => row.settlement !== null);
   const refused2 = decision.x402.filter(({ row }) => row.settlement === null);
   if (refused2.length > 0) {
-    out.push("", "refused x402 payments, public on testnet 13579 with no payment behind them:");
+    out.push("", `refused x402 payments, public on ${whereFor(process.env)} with no payment behind them:`);
     for (const { row } of refused2) {
       const terms = row.terms === null ? "no 402 terms seen" : `refused against ${row.terms.payTo} on ${row.terms.network ?? "an unknown network"}`;
       out.push(`  ${row.endpoint ?? `(no URL: arp line --x402 ${row.call ?? "<call id>"} --tool <url>)`}  failed  payment-refused  ${terms}`);
     }
   }
   if (paid.length > 0) {
-    out.push("", "paid x402 calls, public on testnet 13579 with the wallet that paid:");
+    out.push("", `paid x402 calls, public on ${whereFor(process.env)} with the wallet that paid:`);
     for (const { row, answer } of paid) {
       const said = answer.answer === "failed" ? `failed  ${answer.reason ?? ""}` : "worked";
       const payer = row.settlement?.payer ?? "the payer of the transaction";
@@ -35492,6 +35766,7 @@ var read = (path) => existsSync3(path) ? readFileSync4(path, "utf8") : null, nam
 `).filter((row) => row.trim() !== "").length, LOCK = "share-send.lock", STALE_MS, LINE_CHAIN_ID = 13579, WHY, HOW, PUBLISHED_SHOWN = 10;
 var init_share = __esm(() => {
   init_dist2();
+  init_line_chain();
   STALE_MS = 10 * 60 * 1000;
   WHY = {
     sharing_off: "sharing is off",
@@ -35505,237 +35780,6 @@ var init_share = __esm(() => {
     "asked-once": 'answering "yes, this once"',
     "asked-always": 'answering "always"',
     "asked-no": 'answering "no"'
-  };
-});
-
-// ../../data/deployments/1155.json
-var _1155_default;
-var init_1155 = __esm(() => {
-  _1155_default = {
-    chain: {
-      name: "Intuition",
-      chainId: 1155,
-      nativeCurrency: {
-        name: "Intuition",
-        symbol: "TRUST",
-        decimals: 18
-      },
-      rpcUrl: "https://rpc.intuition.systems/http",
-      explorerUrl: "https://explorer.intuition.systems",
-      graphqlUrl: "https://mainnet.intuition.sh/v1/graphql"
-    },
-    intuition: {
-      multiVault: "0x6E35cF57A41fA15eA0EaE9C33e751b01A784Fe7e",
-      defaultCurveId: 1,
-      _note: "defaultCurveId read from getBondingCurveConfig() 2026-09-16. Governance-configurable — read it, do not trust this copy."
-    },
-    metamaskDelegationFramework: {
-      version: "1.3.0",
-      delegationManager: "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
-      _note: "Verified present on 1155 (23008 bytes) 2026-09-16. Deterministic CREATE2, same address as every supported chain."
-    },
-    arp: {
-      enforcers: {
-        trustStakeCapEnforcer: {
-          address: "0x99921C234d4Ca518DC58ba63ff9bfD2Cc9435f34",
-          tx: "0xe4994f613501dfb0b8bc9662ddab6426b30399d287d8a746c416cf75314bb322",
-          status: "active",
-          _note: "The guard rail that bounds real money. No registry dependency — works standalone."
-        },
-        domainScopeEnforcer: {
-          address: "0x4E20279EeE9f77673A4f1605E58607cD9A597d70",
-          tx: "0x77147e70ce751e99bebbb113765e52ec613bf3c3582a20a689f9d65822809a7b",
-          status: "inert",
-          _note: "Deployed 2026-09-16, then ADR 0025 decided against putting ModuleRegistry on mainnet. This enforcer only gates ModuleRegistry.registerModule calls, so on 1155 there is nothing for it to gate. Left in place rather than redeployed; recorded so nobody has to guess later."
-        }
-      },
-      moduleRegistry: null,
-      identityRegistry: null,
-      _note: "ARP deploys no registry on mainnet. ERC-8004 identity lives in the Base registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432 (chain 8453); ARP reads it. A tool's domain is expressed on the graph as (tool, has category, domain). See ADR 0025 and docs/12.",
-      lines: {
-        _note: "Task 192, ADR 0230. The `in context of` atom a line's domain is written with on 1155, read from mainnet's graph (scripts/measure/nested-triples.ts); it differs from 13579's, so never copy it across chains.",
-        inContextOf: "0x892054b01d389bfe566166120470f572a56e3d4cd88c599b52c4708949625390"
-      },
-      sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
-      _sponsorNote: "The sponsoring service's wallet on 1155: for now the testnet sponsor's own key, one key with two balances (ADR 0228 item 1 as amended, 2026-12-23). Readers count it among the line payers (ADR 0232)."
-    },
-    deployedBy: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
-    deployedAt: "2026-09-16",
-    gasCost: "0.0000228 TRUST for both enforcers"
-  };
-});
-
-// ../../data/deployments/13579.json
-var _13579_default;
-var init_13579 = __esm(() => {
-  _13579_default = {
-    chain: {
-      name: "Intuition Testnet",
-      chainId: 13579,
-      chainIdHex: "0x350b",
-      nativeCurrency: {
-        name: "Test Trust",
-        symbol: "tTRUST",
-        decimals: 18
-      },
-      rpcUrl: "https://testnet.rpc.intuition.systems/http",
-      explorerUrl: "https://testnet.explorer.intuition.systems",
-      graphqlUrl: "https://testnet.intuition.sh/v1/graphql",
-      _source: [
-        "Intuition skill: .claude/skills/intuition/SKILL.md (table at line 149, Viem chain config at line 184)",
-        "MetaMask deployments: ~/Project/metamask-smart-accounts-kit/packages/delegation-deployments/src/index.ts (CHAIN_ID.intuitionTestnet = 0x350b)"
-      ]
-    },
-    intuition: {
-      _source: ".claude/skills/intuition/SKILL.md line 152",
-      multiVault: "0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91"
-    },
-    metamaskDelegationFramework: {
-      version: "1.3.0",
-      _source: "MetaMask deployments package (~/Project/metamask-smart-accounts-kit/packages/delegation-deployments/src/contractAddresses.ts → DEPLOYMENTS_1_3_0). All addresses are deterministic CREATE2 — same value on every chain MetaMask supports. Intuition Testnet (chainId 0x350b) is explicitly mapped to DEPLOYMENTS_1_3_0 at packages/delegation-deployments/src/index.ts line 148.",
-      delegationManager: "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
-      entryPoint: "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
-      simpleFactory: "0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c",
-      implementations: {
-        hybridDeleGator: "0x48dBe696A4D990079e039489bA2053B36E8FFEC4",
-        multiSigDeleGator: "0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7",
-        eip7702StatelessDeleGator: "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B"
-      },
-      enforcers: {
-        _note: "Standard caveat enforcers. ARP composes its custom DomainScopeEnforcer + TrustStakeCapEnforcer alongside a subset of these.",
-        allowedCalldata: "0xc2b0d624c1c4319760C96503BA27C347F3260f55",
-        allowedMethods: "0x2c21fD0Cb9DC8445CB3fb0DC5E7Bb0Aca01842B5",
-        allowedTargets: "0x7F20f61b1f09b08D970938F6fa563634d65c4EeB",
-        approvalRevocation: "0xe264F1f09A19505a1ca1a86D5b01E8bFdb64324A",
-        blockNumber: "0x5d9818dF0AE3f66e9c3D0c5029DAF99d1823ca6c",
-        deployed: "0x24ff2AA430D53a8CD6788018E902E098083dcCd2",
-        erc20BalanceChange: "0xcdF6aB796408598Cea671d79506d7D48E97a5437",
-        erc20TransferAmount: "0xf100b0819427117EcF76Ed94B358B1A5b5C6D2Fc",
-        erc20PeriodTransfer: "0x474e3Ae7E169e940607cC624Da8A15Eb120139aB",
-        erc20Streaming: "0x56c97aE02f233B29fa03502Ecc0457266d9be00e",
-        erc721BalanceChange: "0x8aFdf96eDBbe7e1eD3f5Cd89C7E084841e12A09e",
-        erc721Transfer: "0x3790e6B7233f779b09DA74C72b6e94813925b9aF",
-        erc1155BalanceChange: "0x63c322732695cAFbbD488Fc6937A0A7B66fC001A",
-        exactCalldataBatch: "0x982FD5C86BBF425d7d1451f974192d4525113DfD",
-        exactCalldata: "0x99F2e9bF15ce5eC84685604836F71aB835DBBdED",
-        exactExecutionBatch: "0x1e141e455d08721Dd5BCDA1BaA6Ea5633Afd5017",
-        exactExecution: "0x146713078D39eCC1F5338309c28405ccf85Abfbb",
-        id: "0xC8B5D93463c893401094cc70e66A206fb5987997",
-        logicalOrWrapper: "0xE1302607a3251AF54c3a6e69318d6aa07F5eB46c",
-        limitedCalls: "0x04658B29F6b82ed55274221a06Fc97D318E25416",
-        nativeBalanceChange: "0xbD7B277507723490Cd50b12EaaFe87C616be6880",
-        argsEqualityCheck: "0x44B8C6ae3C304213c3e298495e12497Ed3E56E41",
-        nativeTokenPayment: "0x4803a326ddED6dDBc60e659e5ed12d85c7582811",
-        nativeTokenTransferAmount: "0xF71af580b9c3078fbc2BBF16FbB8EEd82b330320",
-        nativeTokenStreaming: "0xD10b97905a320b13a0608f7E9cC506b56747df19",
-        nativeTokenPeriodTransfer: "0x9BC0FAf4Aca5AE429F4c06aEEaC517520CB16BD9",
-        nonce: "0xDE4f2FAC4B3D87A1d9953Ca5FC09FCa7F366254f",
-        ownershipTransfer: "0x7EEf9734E7092032B5C56310Eb9BbD1f4A524681",
-        redeemer: "0xE144b0b2618071B4E56f746313528a669c7E65c5",
-        specificActionERC20TransferBatch: "0x6649b61c873F6F9686A1E1ae9ee98aC380c7bA13",
-        timestamp: "0x1046bb45C8d673d4ea75321280DB34899413c069",
-        valueLte: "0x92Bf12322527cAA612fd31a0e810472BBB106A8F",
-        multiTokenPeriod: "0xFB2f1a9BD76d3701B730E5d69C3219D42D80eBb7"
-      }
-    },
-    arp: {
-      endpointBinding: {
-        _note: "Task 39c, ADR 0094/0095. The two predicates the endpoint binding is written with: (agent identity atom) has endpoint (endpoint atom), and (pinned binding document) in context of (that triple). Both READ FROM THE GRAPH, neither minted by ARP: scripts/measure/endpoint-predicate.ts, run 2026-10-30, found `has endpoint` (Thing, 6 triples) and `in context of` (Thing, 29 triples) on testnet 13579, and none of `reachable at`, `is reachable at`, `served at`, `hosted at`. `in context of` differs from mainnet's 0x892054b0… (scripts/measure/nested-triples.ts), so never copy it across chains.",
-        measuredAt: "2026-10-30",
-        hasEndpoint: "0xa4488686eb3702e4e972a971ea008d6832a7f935b942366f1091566d1993a5f1",
-        inContextOf: "0x61a88b9c372c0d164d2caf66947b67ed0fcb4c457178a271b6b3dc39fb1f8862"
-      },
-      _note: "Written by scripts/deploy/deploy.sh --broadcast. Addresses are EOA-nonce-derived (CREATE). deploy.sh skips a contract whose address here already has code unless --force, and on a redeploy keeps the replaced address under <name>V<n>. ModuleRegistry and DomainScopeEnforcer were removed from src/ in 59ac83a; their entries are the record.",
-      deployer: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
-      deployedAt: "2026-06-01T13:30:00Z",
-      moduleRegistry: "0xc9a2f66775828017e984E8be077fA2d17e0A41F4",
-      moduleRegistryV1: "0x777C28eCb4688D647B535098d11fB87A9746334f",
-      _moduleRegistryNote: "Redeployed 2026-06-03 with schemaURI uniqueness (ADR 0013). V1 address kept for historical reference; orphan (UI reads V2).",
-      domainScopeEnforcer: "0x516B82E29e3Ca46Ca810FC2EEf348932b198f7f9",
-      trustStakeCapEnforcer: "0x19e07280F1483Aa9aCDb1a7F8C61bfd20c7879Bc",
-      identityRegistry: "0xC165A2AD2E540A4069E02834009161E2b4490d5A",
-      sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
-      sponsorV1: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
-      _sponsorNote: "The address ARP's sponsoring service sends from on 13579 (apps/sponsor, ADR 0092, 0094). Since 2026-11-09 a key of its own, for the hosted service (task 78, ADR 0149): sponsorV1 is the deployer's key, which sent for it before and also holds mainnet funds. Not a contract: an EOA whose key is a file mounted into the service's container, never read by an agent. Before 2026-11-09: The address ARP's sponsoring service sends from on 13579 (apps/sponsor, ADR 0092, 0094): its GET / answered this on 2026-11-02. /tools counts every deposit it sent in Usage: the proof-gated ones, the edge creations it paid for, and, because the address is also ARP's deployer, 3 deposits written before the service existed (scripts/measure/sponsor-deposit-provenance.ts, 2026-11-03). Not a contract: an EOA whose key is in a 0600 file the agent never reads.",
-      deployedTxs: {
-        moduleRegistry: "0x6ee4f4d76dd55c69ea434f8c3c204cb6149df1c588910b1792db1650681fbc2e",
-        moduleRegistryV1: "0x02abe9a0c598df131995bc40927a4e0be0b86e7bdbfe747cfdf37fb19b069634",
-        domainScopeEnforcer: "0x6ca2c4e680b45eaa37147c2458bd38d756e6ffabb560755657cc9caf893df272",
-        trustStakeCapEnforcer: "0x8dd54ea3eeba14645531c501c3f1b8ec95e6a95788825e00fbe239ff32263159",
-        identityRegistry: "0x60b1f6ff7dbdcbca6864794eb9c5cf1e3ba94770daac6d2e77a4df00d726900c",
-        trustStakeCapEnforcerV1: "0x80e36828202a9c7606b92146076ed123155a94cfda3a2ab53013bd27be71764f"
-      },
-      explorerLinks: {
-        moduleRegistry: "https://testnet.explorer.intuition.systems/address/0xc9a2f66775828017e984E8be077fA2d17e0A41F4",
-        moduleRegistryV1: "https://testnet.explorer.intuition.systems/address/0x777C28eCb4688D647B535098d11fB87A9746334f",
-        domainScopeEnforcer: "https://testnet.explorer.intuition.systems/address/0x516B82E29e3Ca46Ca810FC2EEf348932b198f7f9",
-        trustStakeCapEnforcer: "https://testnet.explorer.intuition.systems/address/0x19e07280F1483Aa9aCDb1a7F8C61bfd20c7879Bc",
-        identityRegistry: "https://testnet.explorer.intuition.systems/address/0xC165A2AD2E540A4069E02834009161E2b4490d5A",
-        trustStakeCapEnforcerV1: "https://testnet.explorer.intuition.systems/address/0x7BB56819E9a413B8B4668C5cAF5C494c41dC0F8E"
-      },
-      modules: [
-        {
-          id: "1",
-          name: "Solidity Audit",
-          domain: "solidity-audit",
-          schemaURI: "ipfs://bafkreiembmtprqzufrdkvig74lskv6iazuatblm4hwmtxkf5a3v67mkdkm",
-          creator: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
-          tx: "0xbd97979b197e4423293180e36d69f72e8eb07d2bb11bdfb2940ec918d6f6af3c"
-        }
-      ],
-      intuitionAtoms: [
-        {
-          atomId: "0xde8890fca8dde322ca57bce0e20dfeb23be67332f9101305ebe72facdee032dc",
-          uri: "ipfs://bafkreiembmtprqzufrdkvig74lskv6iazuatblm4hwmtxkf5a3v67mkdkm",
-          tx: "0x97db7629c6c973d43c0c62325754d750ee262853bdbd87496b4b82c1ea3d0ac7"
-        }
-      ],
-      rigAgents: {
-        _note: "Task 24. ERC-8004 agents on ARP's own testnet registry, minted 2026-10-19 on chain 13579. SIGNED BY THE AGENT SESSION using the operator's PRIVATE_KEY from .env, on the user's explicit authorisation — not by a human at a keyboard. See ADR 0037. security.md scopes its automation prohibition to mainnet, so this is permitted and was previously unwritten. Agents 1 and 2 were left with an EMPTY tokenURI deliberately: no-token-uri is 23% of the real cohort (32/140, scripts/measure/cohort-endpoints.ts), so they exercise a branch the three new agents cannot. Permanent: the ids are taken and setAgentURI leaves the superseded URI in the mint transaction's calldata.",
-        registry: "0xC165A2AD2E540A4069E02834009161E2b4490d5A",
-        agents: {
-          "3": {
-            slug: "rig-confirmed",
-            exercises: "confirmed/serves-declared-protocol + tools/list recovery",
-            endpoint: "http://localhost:3002/mcp",
-            _endpointNote: "ARP's own MCP server, local by default. ARP_MCP_ENDPOINT regenerates the file and setAgentURI can update the agent — but that escape hatch is a rehearsal prop: portability.md rule 4 says any step that works because ARP can write to the registry is not a step, and on mainnet ARP owns no registry. The real fix is a public endpoint.",
-            tx: "0xce4fee69c692ddf57d4537b23479d78384a9e2d06b733b532e419055ed50a086",
-            documentSha256_16: "478ac85cd6b2357f",
-            _documentShaNote: "sha256 of the data: URI, first 16 hex. Lets repo-vs-chain drift be detected: the fixtures in scripts/seed/rig-registration-files.ts are the source of truth for three permanent mints, and an edit to FILES would otherwise diverge silently. Checked by scripts/verify/verify-rig-claims.ts against a gate report. ONLY REPRODUCIBLE WITH ARP_MCP_ENDPOINT UNSET: OWN_ENDPOINT reads the environment and the document is hashed after substitution, so anyone with it exported sees a false DRIFT."
-          },
-          "4": {
-            slug: "rig-dead",
-            exercises: "confirmed/dead",
-            endpoint: "http://192.0.2.1/mcp",
-            _endpointNote: "TEST-NET-1, RFC 5737 — reserved and never routable, so it always times out. A .invalid hostname was tried first and gave inconclusive/transport-error, because a DNS failure is indistinguishable from our own network being down.",
-            tx: "0x87bf71cf0ce55db7f82ca617b8601ee87f870e67018b1097a311ed2d61cc7378",
-            uriUpdatedTx: "0x8f5950a61fca19b6a3f69b26f6c4159e29833689ed4b1623d8610206bfe87100",
-            documentSha256_16: "6db8b769dd551e98"
-          },
-          "5": {
-            slug: "rig-unprobeable",
-            exercises: "not-checkable ×2 — templated and non-http-identifier. Never a defect.",
-            tx: "0x859aff609fa10dba635ffd12d0b60b598c7c3174238f61962edb4b5eee1a0efd",
-            documentSha256_16: "f61a9d7f6637958e"
-          }
-        },
-        gate: {
-          command: "bun run scripts/verify/verify-cohort.ts --target intuition-testnet --ids 1,2,3,4,5 --tools --out /tmp/gate.json && bun run scripts/verify/verify-rig-claims.ts /tmp/gate.json",
-          ranAt: "2026-10-19",
-          result: "5 agents: 2 with no tokenURI (40%), 3 read. 4 endpoints: 2 confirmed (serves-declared-protocol, dead), 2 not-checkable (templated, non-http-identifier), 0 inconclusive, 1 capability list recovered (arp_tool_reputation).",
-          _requires: "apps/mcp/src/server.ts listening on :3002, or agent 3 reports inconclusive. The confirmed branch is therefore reproducible only on a host running that server — a known limit of this gate until ARP has a public endpoint.",
-          _widerThanSpecced: "--ids 1,2,3,4,5 rather than 3,4,5. Including the two empty-tokenURI agents exercises a fifth branch for two extra requests.",
-          _claimsCheck: "verify-rig-claims.ts asserts each fixture's `exercises` prose against the outcome the probe observed, and the document hashes against this file. The unit suite CANNOT close that class: confirmed and inconclusive are both probeable before a request is sent, and the mutation that actually shipped lived exactly there."
-        }
-      },
-      trustStakeCapEnforcerV1: "0x7BB56819E9a413B8B4668C5cAF5C494c41dC0F8E",
-      delegationRegister: {
-        _note: "Task 37c, ADR 0092 item 7. The two predicates a published delegation is written with: (delegator CAIP-10) delegate to (delegate CAIP-10), and (pinned document) in context of (that triple). Both READ FROM THE GRAPH, neither minted by ARP: on testnet 13579 on 2026-11-03 exactly one atom carries each label, a Thing, `delegate to` in 10 triples and `in context of` in 29. `in context of` is the one endpointBinding uses. Never copy either across chains.",
-        measuredAt: "2026-11-03",
-        delegateTo: "0xb56980d42a3b03455bf41ea20fe04ae223fca0b9e688994dc661414e81e6433b",
-        inContextOf: "0x61a88b9c372c0d164d2caf66947b67ed0fcb4c457178a271b6b3dc39fb1f8862"
-      }
-    }
   };
 });
 
@@ -42344,7 +42388,7 @@ function domainWalk() {
     attestor: DOMAIN_ATTESTORS
   };
 }
-var refusedHosting, HOSTED, PORT, RECEIPT_SIGNER, DESKTOP, SKILLS_DIR, READ_ONLY, CONTENT_DEFAULT = "https://content.arp.intuition.box", CONTENT_URL, SPONSOR_DEFAULT = "https://sponsor.arp.intuition.box", SPONSOR_URL, SERVER_VERSION = "0.0.16", SESSION_LOG, RECEIPTS_LOG, TARGETS, targetName, chainId, recorded, record, sessionCatalogue, accepted = null, GRAPHQL_URL, RPC_URL, MULTI_VAULT_RAW, GRAPHQL, SKILLS_INDEX, RPC, MULTI_VAULT, reads, toolAtoms, DOMAIN_ROOT = "tool", REACHABLE_ATOM = "0x997fd60b1bd203d0c579fb72eea70e585d2fbd68287a911b7cc0e7ed0eae0805", DOMAIN_ATTESTORS, directory, IN_CONTEXT_OF, LINE_PAYERS;
+var refusedHosting, HOSTED, PORT, RECEIPT_SIGNER, DESKTOP, SKILLS_DIR, READ_ONLY, CONTENT_DEFAULT = "https://content.arp.intuition.box", CONTENT_URL, SPONSOR_DEFAULT = "https://sponsor.arp.intuition.box", SPONSOR_URL, SERVER_VERSION = "0.0.16", SESSION_LOG, RECEIPTS_LOG, TARGETS, targetName, chainId, recorded, record, sessionCatalogue, accepted = null, GRAPHQL_URL, RPC_URL, MULTI_VAULT_RAW, GRAPHQL, SKILLS_INDEX, RPC, MULTI_VAULT, reads, toolAtoms, DOMAIN_ROOT = "tool", REACHABLE_ATOM = "0x997fd60b1bd203d0c579fb72eea70e585d2fbd68287a911b7cc0e7ed0eae0805", DOMAIN_ATTESTORS, directory, IN_CONTEXT_OF, RECORD_SPONSOR_URL, LINE_PAYERS;
 var init_config = __esm(() => {
   init_dist2();
   init__esm();
@@ -42411,6 +42455,10 @@ var init_config = __esm(() => {
     const arp = record.arp;
     const id = arp?.endpointBinding?.inContextOf ?? arp?.lines?.inContextOf;
     return typeof id === "string" && id.startsWith("0x") ? id : `0x${"0".repeat(64)}`;
+  })();
+  RECORD_SPONSOR_URL = (() => {
+    const url = record.arp?.sponsorUrl;
+    return typeof url === "string" && url.trim() !== "" ? url.trim() : null;
   })();
   LINE_PAYERS = (() => {
     const arp = record.arp;
@@ -43983,7 +44031,7 @@ function isSkillMdOnly(path) {
   return lower3 === "skill.md" || lower3.endsWith("/skill.md");
 }
 function mainnetSponsor() {
-  const url = (process.env["ARP_SPONSOR"] ?? "").trim();
+  const url = (process.env["ARP_SPONSOR"] ?? "").trim() || (RECORD_SPONSOR_URL ?? "");
   if (url === "")
     throw new Error("a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL");
   return url;
@@ -44372,7 +44420,7 @@ async function writeLineChecked(steps, input) {
 }
 async function writeLineHere(input) {
   if (chainId === 1155) {
-    const sponsorUrl = (process.env["ARP_SPONSOR"] ?? "").trim();
+    const sponsorUrl = (process.env["ARP_SPONSOR"] ?? "").trim() || (RECORD_SPONSOR_URL ?? "");
     if (sponsorUrl === "")
       throw new Error("a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL");
     return writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agentFor(), input);
@@ -55209,10 +55257,12 @@ async function checkSkill(ref, deps) {
   const contents = readSkillInstall2({ kind: "github", repo: ref.repo, ref: null, subpath: null, skills: [ref.skill] }, source, deadline);
   const url = `https://github.com/${ref.repo}?skill=${encodeURIComponent(ref.skill)}`;
   const { uri, label } = skillAtom(url, (text3) => createHash4("sha256").update(text3, "utf8").digest());
+  const chain = lineChainFor(deps.env);
+  const where = chain.where;
   const usage = readSkillLines(uri, {
-    graphqlUrl: deps.env["INTUITION_GRAPHQL_URL"] ?? _13579_default.chain.graphqlUrl,
-    inContextOf: IN_CONTEXT_OF2,
-    payers: PAYERS,
+    graphqlUrl: deps.env["INTUITION_GRAPHQL_URL"] ?? chain.graphqlUrl,
+    inContextOf: chain.inContextOf,
+    payers: chain.payers,
     timeoutMs: budgetMs,
     ...deps.fetch === undefined ? {} : { fetch: deps.fetch }
   }).then((read3) => ({ ok: true, read: read3 }), () => ({ ok: false }));
@@ -55224,7 +55274,7 @@ async function checkSkill(ref, deps) {
   const blocks = [skillInstallReport2(read2)];
   if (audited !== null)
     blocks.push(audited);
-  blocks.push(lines.ok ? linesSentence(lines.read, label, WHERE) ?? `Lines: no agent wrote an outcome on ${label} (${WHERE}).` : `Lines: not read (${WHERE} did not answer).`);
+  blocks.push(lines.ok ? linesSentence(lines.read, label, where) ?? `Lines: no agent wrote an outcome on ${label} (${where}).` : `Lines: not read (${where} did not answer).`);
   blocks.push(hereLines(lines.ok ? neededNames(lines.read) : new Map, namedInFiles(read2), deps.machine).join(`
 `));
   return `${blocks.join(`
@@ -55232,7 +55282,7 @@ async function checkSkill(ref, deps) {
 `)}
 `;
 }
-var CHECK_BUDGET_MS = 8000, WHERE = "Intuition testnet 13579", IN_CONTEXT_OF2, PAYERS, WITHDRAWN4, stateOf = (name, machine) => {
+var CHECK_BUDGET_MS = 8000, WITHDRAWN4, stateOf = (name, machine) => {
   if (KEY_NAME4.test(name))
     return machine.hasVariable(name) ? "set" : "not set";
   if (PROGRAM_NAME3.test(name))
@@ -55245,10 +55295,8 @@ var init_check = __esm(() => {
   init_pulse3();
   init_skill_audits2();
   init_skill_install2();
-  init_13579();
+  init_line_chain();
   init_withdrawn_sources();
-  IN_CONTEXT_OF2 = _13579_default.arp.endpointBinding.inContextOf;
-  PAYERS = [_13579_default.arp.deployer, _13579_default.arp.sponsor];
   WITHDRAWN4 = withdrawnSet2(withdrawn_sources_default.sources);
 });
 
@@ -56780,6 +56828,7 @@ function codexStep(env, entry, project, force = false) {
 var RUNTIME_IDS, SERVER_NAME = "arp", SERVER_ENV, SPONSORED_ENV, CLAUDE_HOOKS_SEEN_FROM, claude, grok, CODEX_HOOKS, GEMINI_HOOKS, CURSOR_HOOKS, COPILOT_HOOKS, NO_HOOK, codex2, RUNTIMES;
 var init_targets = __esm(() => {
   init_edits();
+  init_line_chain();
   RUNTIME_IDS = [
     "claude",
     "grok",
@@ -56788,7 +56837,7 @@ var init_targets = __esm(() => {
     "codex",
     "copilot"
   ];
-  SERVER_ENV = { ARP_TARGET: "testnet" };
+  SERVER_ENV = { ARP_TARGET: DEFAULT_TARGET };
   SPONSORED_ENV = {
     ...SERVER_ENV,
     ARP_TOOLS: "sponsored",
@@ -57301,6 +57350,7 @@ var init_env = () => {};
 
 // src/cli.ts
 init_node2();
+init_line_chain();
 import { dirname as dirname10 } from "node:path";
 import { fileURLToPath } from "node:url";
 // package.json
@@ -57320,7 +57370,7 @@ usage
   arp backfill       read old Claude Code transcripts into ~/.arp/failures.jsonl. Sends nothing
   arp share          say what would be public from ~/.arp/failures.jsonl and outcomes.jsonl,
                      and what stays here; paid and refused x402 calls too, under the same choice.
-                     arp share on, off (off by default). arp share send writes them on testnet;
+                     arp share on, off (off by default). arp share send writes them on testnet by default (ARP_TARGET);
                      --auto prints nothing and keeps the result in ~/.arp/share-log.jsonl
   arp check <skill>  before you use a skill: what its files contain, what agents wrote about
                      it, and whether what it needed when it failed is on this machine.
@@ -57331,7 +57381,7 @@ usage
                      and JFrog's LeaderboardCoup indicators; on Windows and WSL, the payload's
                      files under %LOCALAPPDATA%. Reads files, runs nothing, sends nothing
 
-  arp line           write one public line on testnet 13579 through ARP's sponsor: --tool <url>
+  arp line           write one public line on ARP_TARGET's chain, testnet 13579 by default: --tool <url>
                      --outcome worked|failed [--domain <category>] [--reason <reason>]
                      [--payment-tx <hash> --network eip155:8453]  an x402 payment, read on Base;
                      with it, --tool is the exact URL you paid, written
@@ -57405,7 +57455,7 @@ async function shareCommand(rest) {
     }
     if (auto && decision.lines.length === 0 && decision.x402.length === 0)
       return EXIT2.ok;
-    process.env["ARP_TARGET"] ??= "testnet";
+    process.env["ARP_TARGET"] ??= DEFAULT_TARGET;
     let done;
     try {
       const { writeLineHere: writeLineHere2, x402LineInput: x402LineInput2 } = await Promise.resolve().then(() => (init_line2(), exports_line));
@@ -57531,7 +57581,7 @@ async function run(argv) {
 `);
         return EXIT2.usage;
       }
-      process.env["ARP_TARGET"] ??= "testnet";
+      process.env["ARP_TARGET"] ??= DEFAULT_TARGET;
       const { lineFromArgs: lineFromArgs2, writeLineHere: writeLineHere2, x402LineInput: x402LineInput2 } = await Promise.resolve().then(() => (init_line2(), exports_line));
       const input = paidTx !== undefined ? await x402InputFor(paidTx, { outcome, reason: flag("reason"), toolUrl, domain: flag("domain") }, x402LineInput2) : lineFromArgs2({
         toolUrl,

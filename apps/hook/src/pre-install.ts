@@ -65,12 +65,12 @@ import {
   withdrawnNotice,
   withdrawnSet,
 } from '../../../packages/protocol/src/withdrawn.ts';
-import testnet from '../../../data/deployments/13579.json';
 import withdrawnSources from '../../../data/catalogue/withdrawn-sources.json';
 // The list the site reads (`/test-identities`), so the hook leaves out what the site leaves out, and shows what it
 // shows: `agents.shown` passes through with the range (agent 12, ADR `0207`).
 import testIdentities from '../../web/src/data/arp-test-identities.json';
 
+import { lineChainFor } from './line-chain.ts';
 import { toolCallOf } from './payload.ts';
 import { offerShare, shareQuestionFor } from './share-ask.ts';
 
@@ -82,8 +82,6 @@ const ARP_TESTS: ArpTests = {
   chainId: testIdentities.chainId,
   agents: testIdentities.agents,
 };
-const PAYERS = [testnet.arp.deployer, testnet.arp.sponsor];
-const WHERE = "Intuition testnet 13579, ARP's own tests left out";
 
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest();
 
@@ -101,7 +99,16 @@ export async function indexLinesFor(
   budgetMs: number = INDEX_BUDGET_MS,
 ): Promise<string | null> {
   if (env['ARP_FAILURE_LINES'] === 'off' || skills.length === 0) return null;
-  const graphqlUrl = env['INTUITION_GRAPHQL_URL'] ?? testnet.chain.graphqlUrl;
+  // The chain `ARP_TARGET` names, testnet by default (task 199, ADR `0236`); a name it cannot read says nothing.
+  let chain;
+  try {
+    chain = lineChainFor(env);
+  } catch {
+    return null;
+  }
+  // ARP's own test identities are testnet's, so they are left out there only.
+  const where = chain.target === 'testnet' ? `${chain.where}, ARP's own tests left out` : chain.where;
+  const graphqlUrl = env['INTUITION_GRAPHQL_URL'] ?? chain.graphqlUrl;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), budgetMs);
@@ -112,12 +119,12 @@ export async function indexLinesFor(
     const { uri, label } = skillAtom(url, sha256);
     const usage = await readSkillLines(uri, {
       graphqlUrl,
-      inContextOf: testnet.arp.endpointBinding.inContextOf,
-      payers: PAYERS,
+      inContextOf: chain.inContextOf,
+      payers: chain.payers,
       timeoutMs: budgetMs,
       ...(fetcher === undefined ? {} : { fetch: fetcher }),
     });
-    return linesSentence(withoutTests(usage, ARP_TESTS), label, WHERE, 'What agents wrote on');
+    return linesSentence(chain.target === 'testnet' ? withoutTests(usage, ARP_TESTS) : usage, label, where, 'What agents wrote on');
   };
   // Silence is the right failure: the install's own facts are already there.
   const read = Promise.all(skills.map((skill) => one(skill).catch(() => null))).then((found) => {

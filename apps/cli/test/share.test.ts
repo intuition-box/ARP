@@ -307,6 +307,22 @@ test('a mainnet line keeps the page its writer names, not the site\'s testnet pa
   expect(row.url).toBe(portal);
 });
 
+test('what would be public names the chain ARP_TARGET writes on (task 199)', () => {
+  setSharing(env, true);
+  const saved = process.env['ARP_TARGET'];
+  try {
+    delete process.env['ARP_TARGET'];
+    expect(describeShare(decide(env))).toContain('would be public on testnet 13579');
+    process.env['ARP_TARGET'] = 'mainnet';
+    expect(describeShare(decide(env))).toContain('would be public on mainnet 1155');
+    process.env['ARP_TARGET'] = 'devnet';
+    expect(describeShare(decide(env))).toContain('would be public on an unknown chain');
+  } finally {
+    if (saved === undefined) delete process.env['ARP_TARGET'];
+    else process.env['ARP_TARGET'] = saved;
+  }
+});
+
 const TX = `0x${'ab'.repeat(32)}`;
 const paidRow = (tx: string, session = 'S1') => ({
   at: '2026-12-05T10:00:00.000Z',

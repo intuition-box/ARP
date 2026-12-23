@@ -38,6 +38,8 @@ import {
   toolNameOf,
 } from '@arp-protocol/core';
 
+import { lineChainFor } from '../../hook/src/line-chain.ts';
+
 export type ShareEnv = { arpHome: string; home: string; cwd: string };
 
 const read = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
@@ -348,11 +350,21 @@ function status(decision: Decided): string {
 /** `arp share` lists the latest lines sent, not the whole history. */
 const PUBLISHED_SHOWN = 10;
 
+/** The chain a line is written on, as the person reads it: `ARP_TARGET`'s, testnet 13579 by default (task 199). */
+function whereFor(env: Readonly<Record<string, string | undefined>>): string {
+  try {
+    return lineChainFor(env).where.replace(/^Intuition /, '');
+  } catch {
+    return 'an unknown chain (ARP_TARGET is not mainnet or testnet)';
+  }
+}
+
 /** What a person reads before and after turning it on: exactly what would be public, and what already is. */
 export function describe(decision: Decided): string {
   const out = [status(decision)];
   if (decision.lines.length > 0) {
-    out.push('', decision.on ? 'would be public on testnet 13579:' : 'would be public on testnet 13579, agreed once:');
+    const where = whereFor(process.env);
+    out.push('', decision.on ? `would be public on ${where}:` : `would be public on ${where}, agreed once:`);
     for (const line of decision.lines) {
       const tail =
         line.outcome === 'failed'
@@ -364,14 +376,14 @@ export function describe(decision: Decided): string {
   const paid = decision.x402.filter(({ row }) => row.settlement !== null);
   const refused = decision.x402.filter(({ row }) => row.settlement === null);
   if (refused.length > 0) {
-    out.push('', 'refused x402 payments, public on testnet 13579 with no payment behind them:');
+    out.push('', `refused x402 payments, public on ${whereFor(process.env)} with no payment behind them:`);
     for (const { row } of refused) {
       const terms = row.terms === null ? 'no 402 terms seen' : `refused against ${row.terms.payTo} on ${row.terms.network ?? 'an unknown network'}`;
       out.push(`  ${row.endpoint ?? `(no URL: arp line --x402 ${row.call ?? '<call id>'} --tool <url>)`}  failed  payment-refused  ${terms}`);
     }
   }
   if (paid.length > 0) {
-    out.push('', 'paid x402 calls, public on testnet 13579 with the wallet that paid:');
+    out.push('', `paid x402 calls, public on ${whereFor(process.env)} with the wallet that paid:`);
     for (const { row, answer } of paid) {
       const said = answer.answer === 'failed' ? `failed  ${answer.reason ?? ''}` : 'worked';
       const payer = row.settlement?.payer ?? 'the payer of the transaction';

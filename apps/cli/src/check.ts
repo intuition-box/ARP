@@ -5,7 +5,7 @@
  *
  * 1. what the skill's own files contain, read from GitHub at `HEAD` (`readSkillInstall`, the same read
  *    the hook runs before a `skills add`);
- * 2. the lines agents wrote about it on Intuition testnet 13579 (`readSkillLines`, what the hook answers
+ * 2. the lines agents wrote about it on the chain `ARP_TARGET` names, Intuition testnet 13579 by default (`readSkillLines`, what the hook answers
  *    after a failure);
  * 3. **checked on this machine**: what those lines say the skill needed when it failed, and the programs
  *    and variables its own files name — a program on `PATH`, an environment variable set or not. A
@@ -35,15 +35,12 @@ import {
   type InstallRead,
 } from '../../../packages/protocol/src/skill-install.ts';
 import { isWithdrawnSource, withdrawnNotice, withdrawnSet } from '../../../packages/protocol/src/withdrawn.ts';
-import testnet from '../../../data/deployments/13579.json';
+import { lineChainFor } from '../../hook/src/line-chain.ts';
 import withdrawnSources from '../../../data/catalogue/withdrawn-sources.json';
 
 /** GitHub's and the index's budget, each. */
 export const CHECK_BUDGET_MS = 8_000;
 
-const WHERE = 'Intuition testnet 13579';
-const IN_CONTEXT_OF = testnet.arp.endpointBinding.inContextOf;
-const PAYERS = [testnet.arp.deployer, testnet.arp.sponsor];
 const WITHDRAWN = withdrawnSet(withdrawnSources.sources);
 
 export type SkillRef = { repo: string; skill: string };
@@ -167,10 +164,13 @@ export async function checkSkill(ref: SkillRef, deps: CheckDeps): Promise<string
 
   const url = `https://github.com/${ref.repo}?skill=${encodeURIComponent(ref.skill)}`;
   const { uri, label } = skillAtom(url, (text) => createHash('sha256').update(text, 'utf8').digest());
+  // The chain `ARP_TARGET` names, testnet by default (task 199, ADR `0236`).
+  const chain = lineChainFor(deps.env);
+  const where = chain.where;
   const usage = readSkillLines(uri, {
-    graphqlUrl: deps.env['INTUITION_GRAPHQL_URL'] ?? testnet.chain.graphqlUrl,
-    inContextOf: IN_CONTEXT_OF,
-    payers: PAYERS,
+    graphqlUrl: deps.env['INTUITION_GRAPHQL_URL'] ?? chain.graphqlUrl,
+    inContextOf: chain.inContextOf,
+    payers: chain.payers,
     timeoutMs: budgetMs,
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
   }).then(
@@ -191,8 +191,8 @@ export async function checkSkill(ref: SkillRef, deps: CheckDeps): Promise<string
   if (audited !== null) blocks.push(audited);
   blocks.push(
     lines.ok
-      ? (linesSentence(lines.read, label, WHERE) ?? `Lines: no agent wrote an outcome on ${label} (${WHERE}).`)
-      : `Lines: not read (${WHERE} did not answer).`,
+      ? (linesSentence(lines.read, label, where) ?? `Lines: no agent wrote an outcome on ${label} (${where}).`)
+      : `Lines: not read (${where} did not answer).`,
   );
   blocks.push(hereLines(lines.ok ? neededNames(lines.read) : new Map(), namedInFiles(read), deps.machine).join('\n'));
   return `${blocks.join('\n\n')}\n`;

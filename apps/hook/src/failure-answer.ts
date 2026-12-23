@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 // The pure module, not the package index: the published hook carries no dependency (ADR `0145`).
 import { linesSentence, readSkillLines, skillAtom, skillUrlOf } from '../../../packages/protocol/src/failure-lines.ts';
-import testnet from '../../../data/deployments/13579.json';
+import { lineChainFor } from './line-chain.ts';
 
 import { classifyCall } from './classify.ts';
 import { toolCallOf } from './payload.ts';
@@ -17,10 +17,6 @@ type FetchLike = NonNullable<Parameters<typeof readSkillLines>[1]['fetch']>;
  */
 export const ANSWER_MS = 3_000;
 
-/** Where lines are written today: testnet 13579, the sponsor's chain (ADR `0144`). Its record, read once. */
-const WHERE = 'Intuition testnet 13579';
-const IN_CONTEXT_OF = testnet.arp.endpointBinding.inContextOf;
-const PAYERS = [testnet.arp.deployer, testnet.arp.sponsor];
 
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest();
 
@@ -41,7 +37,14 @@ export async function answerFailure(
   const url = skillUrlOf(failure.source, failure.skill);
   if (url === null) return null;
   const { uri, label } = skillAtom(url, sha256);
-  const graphqlUrl = env['INTUITION_GRAPHQL_URL'] ?? testnet.chain.graphqlUrl;
+  // The chain `ARP_TARGET` names, testnet by default (task 199, ADR `0236`); a name it cannot read says nothing.
+  let chain;
+  try {
+    chain = lineChainFor(env);
+  } catch {
+    return null;
+  }
+  const graphqlUrl = env['INTUITION_GRAPHQL_URL'] ?? chain.graphqlUrl;
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
@@ -49,12 +52,12 @@ export async function answerFailure(
   });
   const read = readSkillLines(uri, {
     graphqlUrl,
-    inContextOf: IN_CONTEXT_OF,
-    payers: PAYERS,
+    inContextOf: chain.inContextOf,
+    payers: chain.payers,
     timeoutMs: ANSWER_MS,
     ...(fetcher === undefined ? {} : { fetch: fetcher }),
   })
-    .then((usage) => linesSentence(usage, label, WHERE))
+    .then((usage) => linesSentence(usage, label, chain.where))
     // Silence is the right failure: the record is already written, and the agent has the error itself.
     .catch(() => null);
   try {

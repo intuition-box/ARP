@@ -15,7 +15,7 @@ import { SKILL_PINS } from '../data.js';
 import { keyOf } from '../tool-search.js';
 import type { ReviewContext } from './skill-gate.js';
 
-import { CONTENT_URL, MULTI_VAULT, RECEIPTS_LOG, RPC, SKILLS_DIR, SPONSOR_URL, chainId, domainWalk, record } from '../config.js';
+import { CONTENT_URL, MULTI_VAULT, RECEIPTS_LOG, RECORD_SPONSOR_URL, RPC, SKILLS_DIR, SPONSOR_URL, chainId, domainWalk, record } from '../config.js';
 import { domainWords } from '../domain-words.js';
 import { type JsonRpcId, fail, text } from '../rpc.js';
 import { agentKeyPath, agentSender, DESKTOP_CHAIN_ID, loadOrCreateAgentKey, type AgentSender } from './agent-key.js';
@@ -65,9 +65,9 @@ function isSkillMdOnly(path: string): boolean {
   return lower === 'skill.md' || lower.endsWith('/skill.md');
 }
 
-/** The 1155 sponsoring service, named by `ARP_SPONSOR`: the default is testnet's (task 195, ADR `0233`). */
+/** The 1155 sponsoring service: `ARP_SPONSOR`, else the hosted one its record names, none yet (task 195, ADR `0233`; task 199, ADR `0236`). */
 function mainnetSponsor(): string {
-  const url = (process.env['ARP_SPONSOR'] ?? '').trim();
+  const url = (process.env['ARP_SPONSOR'] ?? '').trim() || (RECORD_SPONSOR_URL ?? '');
   if (url === '') throw new Error('a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL');
   return url;
 }

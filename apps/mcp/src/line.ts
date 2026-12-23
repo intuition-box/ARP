@@ -36,7 +36,7 @@ import {
 import { arpHome, skillDirectoryDigest } from '@arp-protocol/core/node';
 import type { Hex } from 'viem';
 
-import { chainId, domainWalk } from './config.js';
+import { RECORD_SPONSOR_URL, chainId, domainWalk } from './config.js';
 import { domainWords } from './domain-words.js';
 import { agentKeyPath, loadOrCreateAgentKey, type AgentSender } from './desktop/agent-key.js';
 import { agentFor, loopConfig } from './desktop/handlers.js';
@@ -388,7 +388,7 @@ export async function writeLineChecked(
  */
 export async function writeLineHere(input: LineInput): Promise<WrittenLine & { payment?: ReadPayment }> {
   if (chainId === 1155) {
-    const sponsorUrl = (process.env['ARP_SPONSOR'] ?? '').trim();
+    const sponsorUrl = (process.env['ARP_SPONSOR'] ?? '').trim() || (RECORD_SPONSOR_URL ?? '');
     if (sponsorUrl === '') throw new Error('a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL');
     return writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agentFor(), input);
   }

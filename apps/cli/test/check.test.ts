@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
+import mainnet from '../../../data/deployments/1155.json';
 import type { PulseUsage } from '../../../packages/protocol/src/pulse-usage.ts';
 import { checkSkill, hereLines, neededNames, skillRefOf, thisMachine, type Machine } from '../src/check.ts';
 
@@ -88,6 +89,20 @@ test('checkSkill says each read that fails, and never throws', async () => {
   const text = await checkSkill({ repo: 'a/b', skill: 'c' }, { env: {}, machine, fetch: down, budgetMs: 500 });
   expect(text).toContain('a/b');
   expect(text).toMatch(/Lines: (not read|no agent wrote)/);
+});
+
+test("checkSkill reads ARP_TARGET's chain and names it (task 199)", async () => {
+  const asked: string[] = [];
+  const down = (async (input: string | URL | Request) => {
+    asked.push(String(input));
+    return new Response('', { status: 503 });
+  }) as unknown as typeof fetch; // the one call shape the reads make
+  const machine: Machine = { hasProgram: () => false, hasVariable: () => false };
+  const onMainnet = await checkSkill({ repo: 'a/b', skill: 'c' }, { env: { ARP_TARGET: 'mainnet', ARP_SKILL_AUDITS: 'off' }, machine, fetch: down, budgetMs: 500 });
+  expect(onMainnet).toContain('Intuition mainnet 1155');
+  expect(asked).toContain(mainnet.chain.graphqlUrl);
+  const byDefault = await checkSkill({ repo: 'a/b', skill: 'c' }, { env: { ARP_SKILL_AUDITS: 'off' }, machine, fetch: down, budgetMs: 500 });
+  expect(byDefault).toContain('Intuition testnet 13579');
 });
 
 test('checkSkill names a withdrawn source and reads nothing of it (task 189)', async () => {

@@ -112,6 +112,9 @@ describe("what it reads", () => {
         const mainnet = await load({ARP_TARGET: "mainnet"});
         expect(mainnet.IN_CONTEXT_OF).toBe("0x892054b01d389bfe566166120470f572a56e3d4cd88c599b52c4708949625390");
         expect(mainnet.LINE_PAYERS).toEqual(["0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9"]);
+        // No 1155 sponsor is hosted yet, so its record names none (task 199, ADR 0236); 13579's record has no field.
+        expect(mainnet.RECORD_SPONSOR_URL).toBeNull();
+        expect(config.RECORD_SPONSOR_URL).toBeNull();
     });
 
     it("serves hosted with no receipt key at all", async () => {

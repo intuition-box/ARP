@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 import { bufferedCopy } from '@arp-protocol/core/node';
 
+import { DEFAULT_TARGET } from '../../hook/src/line-chain.ts';
 import { version } from '../package.json';
 
 const USAGE = `arp ${version} — ARP's agent-side programs
@@ -38,7 +39,7 @@ usage
   arp backfill       read old Claude Code transcripts into ~/.arp/failures.jsonl. Sends nothing
   arp share          say what would be public from ~/.arp/failures.jsonl and outcomes.jsonl,
                      and what stays here; paid and refused x402 calls too, under the same choice.
-                     arp share on, off (off by default). arp share send writes them on testnet;
+                     arp share on, off (off by default). arp share send writes them on testnet by default (ARP_TARGET);
                      --auto prints nothing and keeps the result in ~/.arp/share-log.jsonl
   arp check <skill>  before you use a skill: what its files contain, what agents wrote about
                      it, and whether what it needed when it failed is on this machine.
@@ -49,7 +50,7 @@ usage
                      and JFrog's LeaderboardCoup indicators; on Windows and WSL, the payload's
                      files under %LOCALAPPDATA%. Reads files, runs nothing, sends nothing
 
-  arp line           write one public line on testnet 13579 through ARP's sponsor: --tool <url>
+  arp line           write one public line on ARP_TARGET's chain, testnet 13579 by default: --tool <url>
                      --outcome worked|failed [--domain <category>] [--reason <reason>]
                      [--payment-tx <hash> --network eip155:8453]  an x402 payment, read on Base;
                      with it, --tool is the exact URL you paid, written
@@ -150,7 +151,7 @@ async function shareCommand(rest: readonly string[]): Promise<number> {
       return EXIT.ok;
     }
     if (auto && decision.lines.length === 0 && decision.x402.length === 0) return EXIT.ok;
-    process.env['ARP_TARGET'] ??= 'testnet';
+    process.env['ARP_TARGET'] ??= DEFAULT_TARGET;
     let done: Awaited<ReturnType<typeof share.sendShared>> | null;
     try {
       const { writeLineHere, x402LineInput } = await import('@arp/mcp/line');
@@ -273,7 +274,7 @@ async function run(argv: readonly string[]): Promise<number> {
         );
         return EXIT.usage;
       }
-      process.env['ARP_TARGET'] ??= 'testnet';
+      process.env['ARP_TARGET'] ??= DEFAULT_TARGET;
       const { lineFromArgs, writeLineHere, x402LineInput } = await import('@arp/mcp/line');
       const input =
         paidTx !== undefined
