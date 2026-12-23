@@ -1,6 +1,6 @@
 # Task 211 — the x402 feed page, read against mainnet
 
-**Status:** in progress. Maxime, 2026-12-23: « oui fais la relecture complète de x402-feed.md », after task 209
+**Status:** done 2026-12-23, `6dbcde15`, verified, post-mortem `.claude/learning/200-x402-feed-page-mainnet.md`. Maxime, 2026-12-23: « oui fais la relecture complète de x402-feed.md », after task 209
 corrected the host and its post-mortem (198) listed the rest of the page.
 **Evidence ladder:** hire column, observed tier. It says on which chain each x402 record, query and example stands,
 and moves ARP up no tier: it changes what the site says, not what is recorded.
