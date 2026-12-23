@@ -30,6 +30,10 @@
   `search`, `keywords`, `text` and `prompt`, as a string or a list. A call with none of them is refused as before.
 - **The hosted server counts searches more finely** (tasks 174, 181, 183): a search that found skills, a failed one by
   its reason, a refused one by the shape of its arguments. Read from the response's and the arguments' shape only.
+- **`arp_pulse` leaves out the sources JFrog listed for LeaderboardCoup** (task 188, ADR `0226`): every host and
+  repository of its two CSVs and `buruviqis88/agent-skills-kit`, 523 sources, before any file is read. The answer
+  counts them under `withdrawn`, with the reason and the report's address. A result whose repository could not be
+  reached moves to `not_reachable`, with why.
 - **The bundled reading of catalogued skills is redone** (2026-12-23) with the reader above.
 
 ## 0.0.12 — published 2026-12-15
