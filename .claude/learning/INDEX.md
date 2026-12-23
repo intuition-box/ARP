@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-176 entries, one per completed task. Written by `task-verifier` on a pass.
+177 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -182,3 +182,4 @@
 | [170](170-why-a-search-failed.md) | `docs/tasks/181-why-a-search-failed.md` | PASS | Why a hosted search failed |
 | [171](171-two-small-defects.md) | `docs/tasks/182-two-small-defects.md` | PASS (round 2) | two small known defects closed |
 | [172](172-why-a-search-was-refused.md) | `docs/tasks/183-why-a-search-was-refused.md` | PASS | Why a hosted search was refused |
+| [173](173-two-stale-defects.md) | `docs/tasks/184-two-stale-defects.md` | PASS (second pass; the first failed on a detached JSDoc) | Two known defects closed: one stale, one `as any` |

@@ -1,6 +1,8 @@
 # Task 184 — two known defects closed: one stale, one `as any`
 
-**Status:** in progress on `task/184-two-stale-defects`. Maxime's « oui merge sur main et continue » after task 183;
+**Status:** complete 2026-12-23 on `task/184-two-stale-defects` (`231b216b`, `0ba448ba`); `task-verifier` FAIL on the
+first round (the new type split `decodeBase64` from its doc), fixed, PASS on the second; post-mortem
+`.claude/learning/173-two-stale-defects.md`. Maxime's « oui merge sur main et continue » after task 183;
 two rows of `.claude/STATE.md`'s known defects.
 **Evidence ladder:** agent column, declared tier. `erc8004-registry` reads an agent's ERC-8004 registration file, the
 declared tier's source for an agent; its base64 decode is now typed without `any`, and a defect row about a write path
