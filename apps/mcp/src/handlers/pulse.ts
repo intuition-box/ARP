@@ -39,6 +39,7 @@ import { arpHome } from '@arp-protocol/core/node';
 
 import withdrawnSources from '../../../../data/catalogue/withdrawn-sources.json';
 import { domainWords } from '../domain-words.js';
+import { searchSkillsDirect } from '../search-direct.js';
 import { loggable } from '../hosted.js';
 import { OUTSIDE_NOTE, skillOutside } from '../outside.js';
 import { readWindow } from '../pulse-window.js';
@@ -269,6 +270,14 @@ export async function runBundledSearch(
 /** What JFrog published for LeaderboardCoup, and the sources its post names beside (task 188, ADR `0226`). */
 const WITHDRAWN = withdrawnSet(withdrawnSources.sources);
 
+/**
+ * Where no process could start the bundled copy ({@link NO_NODE_RUNNER}: Claude Desktop without Node.js), the same
+ * request made by this server (task 186, ADR `0225`). Any other failure is the answer, as before.
+ */
+export function orDirect(error: unknown, direct: () => Promise<string>): Promise<string> {
+  return error instanceof SearchFailure && error.message === NO_NODE_RUNNER ? direct() : Promise.reject(error);
+}
+
 /** Set once this server's own executable was refused as a runner, so later searches go straight to `node`. */
 let ownRefused = false;
 
@@ -327,7 +336,7 @@ async function search(query: string, timeoutMs: number, stop: AbortSignal, first
             (runner) => {
               if (runner === process.execPath) ownRefused = true;
             },
-          )
+          ).catch((error: unknown) => orDirect(error, () => searchSkillsDirect(query, { timeoutMs, stop: shared })))
       ).then(
         (output) => ({ output }),
         (error: unknown) => ({ error: withoutPaths(error instanceof Error ? (error.message.split('\n')[0] ?? 'failed') : String(error)) }),

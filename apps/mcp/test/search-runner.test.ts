@@ -4,7 +4,7 @@ import {join} from "node:path";
 
 import {describe, expect, it} from "vitest";
 
-import {NO_NODE_RUNNER, nodeOnPath, runBundledSearch, searchRunners} from "../src/handlers/pulse.js";
+import {NO_NODE_RUNNER, nodeOnPath, orDirect, runBundledSearch, searchRunners} from "../src/handlers/pulse.js";
 import {runSearch, SearchFailure} from "../src/search-run.js";
 
 /** Task 166: Claude Desktop's built-in runtime refuses to start a script with its own executable. */
@@ -95,5 +95,20 @@ describe("which Node starts the bundled search (task 166)", () => {
         expect((missing as SearchFailure).spawnCode).toBe("ENOENT"); // narrowed by the line above
         const exited = await runSearch({file: process.execPath, args: ["-e", "process.exit(3)"], cwd: dir, env: {}}, LIMIT).catch((error: unknown) => error);
         expect((exited as SearchFailure).spawnCode).toBeUndefined(); // a SearchFailure, as runSearch rejects with nothing else
+    });
+});
+
+describe("orDirect (task 186)", () => {
+    it("asks skills.sh itself only when no runner could start the copy", async () => {
+        await expect(orDirect(new SearchFailure(NO_NODE_RUNNER), async () => "direct")).resolves.toBe("direct");
+        let asked = false;
+        const direct = async () => {
+            asked = true;
+            return "direct";
+        };
+        await expect(orDirect(new SearchFailure("the search timed out after 8 s"), direct)).rejects.toThrow("timed out");
+        await expect(orDirect(new SearchFailure("spawn refused", "EACCES"), direct)).rejects.toThrow("spawn refused");
+        await expect(orDirect(new Error(NO_NODE_RUNNER), direct)).rejects.toThrow(NO_NODE_RUNNER);
+        expect(asked).toBe(false);
     });
 });

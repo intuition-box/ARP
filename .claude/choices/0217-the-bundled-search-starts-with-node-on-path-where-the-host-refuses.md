@@ -1,6 +1,6 @@
 # 0217 — The bundled search starts with a `node` on `PATH` where the host refuses its own runtime
 
-**Status:** Accepted
+**Status:** Accepted. Amended by ADR `0225`, 2026-12-23: with no `node` on `PATH` either, the server makes the request `skills find` makes itself.
 **Date:** 2026-12-09
 **Amends:** ADR `0201` (the search package is bundled and runs beside an agent key): who starts the bundled copy.
 **Triggered by:** the user's Claude Desktop run on Windows, 2026-12-08, recorded in the brief for task 166: every

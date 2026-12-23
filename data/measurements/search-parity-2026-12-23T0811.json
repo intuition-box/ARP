@@ -1,0 +1,59 @@
+{
+ "at": "2026-12-23T08:11:35.995Z",
+ "cli": "skills@1.7.6, bundled",
+ "compared": "parseSkillsFind over each answer, rows in order with install counts",
+ "queries": [
+  {
+   "query": "video editing",
+   "package_rows": 100,
+   "direct_rows": 100,
+   "identical": true,
+   "first_difference": null,
+   "first_two": [
+    "affaan-m/ecc@video-editing 24.4K",
+    "social-media-skills/video-editing-skill@video-editing-skill 1.7K"
+   ]
+  },
+  {
+   "query": "trim silence video",
+   "package_rows": 32,
+   "direct_rows": 32,
+   "identical": true,
+   "first_difference": null,
+   "first_two": [
+    "wyattblue/auto-editor@auto-editor 3.1K",
+    "makemyclip/editor@editor 1K"
+   ]
+  },
+  {
+   "query": "pdf extract tables",
+   "package_rows": 100,
+   "direct_rows": 100,
+   "identical": true,
+   "first_difference": null,
+   "first_two": [
+    "skills.volces.com@extract-tables-from-pdf 7",
+    "open.feishu.cn@lark-sheets 1M"
+   ]
+  },
+  {
+   "query": "postgres migrations",
+   "package_rows": 100,
+   "direct_rows": 100,
+   "identical": true,
+   "first_difference": null,
+   "first_two": [
+    "postgres-ai/postgresai@postgres-migrations 26",
+    "frizzle-chan/mudd@postgres-migrations 21"
+   ]
+  },
+  {
+   "query": "zzqx nothing here",
+   "package_rows": 0,
+   "direct_rows": 0,
+   "identical": true,
+   "first_difference": null,
+   "first_two": []
+  }
+ ]
+}

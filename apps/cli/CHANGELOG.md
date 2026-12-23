@@ -34,6 +34,10 @@
   repository of its two CSVs and `buruviqis88/agent-skills-kit`, 523 sources, before any file is read. The answer
   counts them under `withdrawn`, with the reason and the report's address. A result whose repository could not be
   reached moves to `not_reachable`, with why.
+- **`arp_pulse` searches in Claude Desktop without Node.js** (task 186, ADR `0225`). Where the app cannot start the
+  bundled search and no Node is on `PATH`, the server makes the request `skills find` makes, to skills.sh's API, and
+  reads it the same way: same rows, same order, same install counts (`scripts/measure/search-parity.ts`, 5 queries
+  identical on 2026-12-23). Before, it answered that Node.js 22 had to be installed.
 - **The bundled reading of catalogued skills is redone** (2026-12-23) with the reader above.
 
 ## 0.0.12 — published 2026-12-15
