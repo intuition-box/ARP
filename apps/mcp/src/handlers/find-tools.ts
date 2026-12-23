@@ -17,7 +17,8 @@ import {
   withdrawnSet,
 } from '@arp-protocol/core';
 
-import { GRAPHQL, DOMAIN_ROOT, DOMAIN_ATTESTORS, SKILLS_INDEX } from '../config.js';
+import { chainId, GRAPHQL, DOMAIN_ROOT, DOMAIN_ATTESTORS, SKILLS_INDEX } from '../config.js';
+import { servedIdOf } from '../content.js';
 import { labelOutside, OUTSIDE_NOTE } from '../outside.js';
 import { type JsonRpcId, fail, text } from '../rpc.js';
 import {
@@ -497,7 +498,7 @@ export async function findTools(id: JsonRpcId, args: Record<string, unknown>) {
       // Said only when it is true: a read the graph cut short is not the whole registry.
       ...(truncated ? { truncated: true } : {}),
       tools: pageRows.map(({ row, about, copies }) => ({
-        id: row.tool_atom_id,
+        id: row.tool_atom_id ?? servedIdOf(chainId, row.hosted_at),
         name: about.name,
         url: row.hosted_at,
         purpose: about.purpose,
@@ -538,6 +539,7 @@ export async function findTools(id: JsonRpcId, args: Record<string, unknown>) {
     ...(domainsAvailable === null ? {} : { domains_available: domainsAvailable }),
     tools: pageRows.map(({ row, about }) => ({
       ...row,
+      tool_atom_id: row.tool_atom_id ?? servedIdOf(chainId, row.hosted_at),
       title: row.title ?? (about.name === keyOf(row.label ?? '') ? null : about.name),
       purpose: row.purpose ?? about.purpose,
       installs: about.installs,

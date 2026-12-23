@@ -47,7 +47,8 @@ import { loggable } from '../hosted.js';
 import { OUTSIDE_NOTE, skillOutside } from '../outside.js';
 import { readWindow } from '../pulse-window.js';
 import { openCall, runSearch, SearchFailure, withoutPaths } from '../search-run.js';
-import { DESKTOP, DOMAIN_ROOT, GRAPHQL, IN_CONTEXT_OF, LINE_PAYERS, READ_ONLY } from '../config.js';
+import { chainId, DESKTOP, DOMAIN_ROOT, GRAPHQL, IN_CONTEXT_OF, LINE_PAYERS, READ_ONLY } from '../config.js';
+import { servedIdOf } from '../content.js';
 import { searchDomainTree } from '../domain-tree.js';
 import { LINE_WORDS, lineWordIds } from '../line-words.js';
 import { datedPulse } from '../pulse-readings.js';
@@ -433,6 +434,13 @@ export function toCheck(pulse: SkillPulse, constraints: Constraints): string[] {
     if (missing.length > 0) lines.push(`commands in its instructions: ${missing.join(', ')}`);
   }
   return lines;
+}
+
+/** `atom_id`: the atom on this chain, else the id the served catalogue records for the skill, else nothing. */
+export function atomIdOf(atom: string | null, row: SkillSearchResult): { atom_id?: string } {
+  if (atom !== null) return { atom_id: atom };
+  const served = /^[\w.-]+\/[\w.-]+$/.test(row.source) ? servedIdOf(chainId, `https://github.com/${row.source}?skill=${encodeURIComponent(row.skill)}`) : null;
+  return served === null ? {} : { atom_id: served };
 }
 
 /** A result's atom URI, computed from its URL. `null` for a result that is not on GitHub. */
@@ -913,7 +921,8 @@ async function answer(id: JsonRpcId, args: Record<string, unknown>, budget: Puls
       ...(scored ? { score: Number(scoreOf(entry.row).score.toFixed(3)), score_parts: scoreOf(entry.row) } : {}),
       ...unconfirmedOf(entry.usage),
       ...(toCheck(entry.row, constraints).length === 0 ? {} : { check_against_constraints: toCheck(entry.row, constraints) }),
-      ...(entry.atom === null ? {} : { atom_id: entry.atom }),
+      // No atom on this chain yet: the id `arp_get_skill` serves it under, the same on both chains (task 214, ADR `0245`).
+      ...atomIdOf(entry.atom, entry.row),
       usage: usageRead ? usageLine(entry.usage, domain) : { unknown: 'the public record did not answer' },
     })),
     set_aside: rows

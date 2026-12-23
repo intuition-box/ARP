@@ -50,7 +50,7 @@ vi.mock("../src/domain-tree.js", () => ({
         ]),
 }));
 
-const {pulse, PULSE_BUDGET} = await import("../src/handlers/pulse.js");
+const {atomIdOf, pulse, PULSE_BUDGET} = await import("../src/handlers/pulse.js");
 
 const facts = {
     files: 3,
@@ -263,6 +263,16 @@ describe("arp_pulse and the public record", () => {
         const out = await ask({search_output: findText([result("i/x", "y")])});
         expect(skills(out)[0]?.["failed_on_this_machine"]).toMatchObject({reasons: {"missing-key": 1}});
         writeFileSync(join(home, "failures.jsonl"), "");
+    });
+});
+
+describe("a result's atom_id (task 214)", () => {
+    const grill = {source: "mattpocock/skills", skill: "grill-me"} as Parameters<typeof atomIdOf>[1]; // only the two fields read
+    it("is the chain's atom when there is one, else the id the served catalogue records, else absent", () => {
+        expect(atomIdOf(`0x${"cd".repeat(32)}`, grill)).toEqual({atom_id: `0x${"cd".repeat(32)}`});
+        expect(atomIdOf(null, grill)).toEqual({atom_id: "0x0f5d49c4219b44d36e737c57e82dc3ad8bdfcc2d7ee73ba9b75974a4b6935ea3"});
+        expect(atomIdOf(null, {...grill, skill: "not-catalogued"})).toEqual({});
+        expect(atomIdOf(null, {...grill, source: "not a repo"})).toEqual({});
     });
 });
 

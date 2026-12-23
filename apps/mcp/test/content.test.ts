@@ -201,4 +201,14 @@ describe("the catalogue and the pins", () => {
         expect(contentIndexFor(1155).get(GRILL)).toBe("https://github.com/mattpocock/skills?skill=grill-me");
         expect(pinFor(1155)("mattpocock/skills")).toBe(COMMIT);
     });
+
+    it("names a catalogued skill's served id by its URL, in any case or scheme, and nothing else (task 214)", async () => {
+        const {servedIdOf} = await load();
+        expect(servedIdOf(1155, "https://github.com/mattpocock/skills?skill=grill-me")).toBe(GRILL);
+        expect(servedIdOf(1155, "GITHUB.com/mattpocock/skills?skill=grill-me/")).toBe(GRILL);
+        expect(servedIdOf(13579, "http://github.com/mattpocock/skills?skill=grill-me")).toBe(GRILL);
+        expect(servedIdOf(1155, "https://github.com/nobody/nothing?skill=x")).toBeNull();
+        expect(servedIdOf(8453, "https://github.com/mattpocock/skills?skill=grill-me")).toBeNull();
+        expect(servedIdOf(1155, null)).toBeNull();
+    });
 });

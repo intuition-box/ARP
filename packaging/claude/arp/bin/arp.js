@@ -42245,6 +42245,20 @@ function contentIndexFor(chainId) {
   indexes.set(chainId, index2);
   return index2;
 }
+function servedIdOf(chainId, url) {
+  if (url === null)
+    return null;
+  let index2 = servedIds.get(chainId);
+  if (index2 === undefined) {
+    const built = new Map;
+    for (const [atom, at] of contentIndexFor(chainId))
+      if (isHex(atom))
+        built.set(urlKey(at), atom);
+    index2 = built;
+    servedIds.set(chainId, index2);
+  }
+  return index2.get(urlKey(url)) ?? null;
+}
 function pinFor(chainId) {
   const repos = SKILL_PINS[servedFrom(chainId)]?.repos ?? {};
   return (repo) => repos[repo]?.commit ?? null;
@@ -42446,7 +42460,7 @@ async function serveBundleRequest(atomId, chainId, signer, to, nonce) {
     files: answer.files.map((file) => ({ path: file.path, base64: Buffer.from(file.bytes).toString("base64") }))
   }, { headers });
 }
-var isHex32 = (value) => value !== null && /^0x[0-9a-fA-F]{64}$/.test(value), LISTING_TTL_MS, FETCH_TIMEOUT_MS = 15000, catalogues, indexes, listings;
+var isHex32 = (value) => value !== null && /^0x[0-9a-fA-F]{64}$/.test(value), LISTING_TTL_MS, FETCH_TIMEOUT_MS = 15000, catalogues, indexes, servedIds, urlKey = (url) => url.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, ""), listings;
 var init_content = __esm(() => {
   init_node2();
   init_accounts();
@@ -42456,6 +42470,7 @@ var init_content = __esm(() => {
   LISTING_TTL_MS = 10 * 60 * 1000;
   catalogues = new Map;
   indexes = new Map;
+  servedIds = new Map;
   listings = new Map;
 });
 
@@ -50512,7 +50527,7 @@ async function findTools(id, args) {
       ...domainsAvailable === null ? {} : { domains_available: domainsAvailable },
       ...truncated ? { truncated: true } : {},
       tools: pageRows.map(({ row, about, copies }) => ({
-        id: row.tool_atom_id,
+        id: row.tool_atom_id ?? servedIdOf(chainId, row.hosted_at),
         name: about.name,
         url: row.hosted_at,
         purpose: about.purpose,
@@ -50542,6 +50557,7 @@ async function findTools(id, args) {
     ...domainsAvailable === null ? {} : { domains_available: domainsAvailable },
     tools: pageRows.map(({ row, about }) => ({
       ...row,
+      tool_atom_id: row.tool_atom_id ?? servedIdOf(chainId, row.hosted_at),
       title: row.title ?? (about.name === keyOf2(row.label ?? "") ? null : about.name),
       purpose: row.purpose ?? about.purpose,
       installs: about.installs,
@@ -50559,6 +50575,7 @@ var init_find_tools = __esm(() => {
   init_withdrawn_sources();
   init_dist2();
   init_config();
+  init_content();
   init_outside();
   init_tool_search();
   CATALOGUE = new Map(tools_default.tools.map((tool) => [
@@ -51226,6 +51243,12 @@ function toCheck(pulse, constraints) {
   }
   return lines;
 }
+function atomIdOf(atom, row) {
+  if (atom !== null)
+    return { atom_id: atom };
+  const served = /^[\w.-]+\/[\w.-]+$/.test(row.source) ? servedIdOf(chainId, `https://github.com/${row.source}?skill=${encodeURIComponent(row.skill)}`) : null;
+  return served === null ? {} : { atom_id: served };
+}
 function toolUriOf(source, skill) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(source))
     return null;
@@ -51599,7 +51622,7 @@ async function answer(id, args, budget2, cancelled) {
       ...scored ? { score: Number(scoreOf(entry.row).score.toFixed(3)), score_parts: scoreOf(entry.row) } : {},
       ...unconfirmedOf(entry.usage),
       ...toCheck(entry.row, constraints).length === 0 ? {} : { check_against_constraints: toCheck(entry.row, constraints) },
-      ...entry.atom === null ? {} : { atom_id: entry.atom },
+      ...atomIdOf(entry.atom, entry.row),
       usage: usageRead ? usageLine(entry.usage, domain) : { unknown: "the public record did not answer" }
     })),
     set_aside: rows.filter((entry) => entry.reasons.length > 0).slice(0, 10).map((entry) => ({ name: entry.row.skill, source: entry.row.source, because: entry.reasons })),
@@ -51627,6 +51650,7 @@ var init_pulse2 = __esm(() => {
   init_pulse_window();
   init_search_run();
   init_config();
+  init_content();
   init_domain_tree();
   init_line_words();
   init_pulse_readings2();

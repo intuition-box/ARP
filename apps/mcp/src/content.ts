@@ -136,6 +136,29 @@ export function contentIndexFor(chainId: number): ReadonlyMap<string, string> {
   return index;
 }
 
+const servedIds = new Map<number, ReadonlyMap<string, Hex>>();
+
+/**
+ * The id a skill is served under on `chainId`, by its URL, or `null` when no catalogue this chain serves records it
+ * (task 214, ADR `0245`). On mainnet 1155 a skill has no atom until a line lists it, so a search there finds none on
+ * chain; its id is the same `calculateAtomId` of the same data on both chains (`servedFrom`), so the catalogue's is the
+ * one `arp_get_skill` serves and `/list-tool` gives it. It says nothing about whether the atom exists on this chain.
+ */
+export function servedIdOf(chainId: number, url: string | null): Hex | null {
+  if (url === null) return null;
+  let index = servedIds.get(chainId);
+  if (index === undefined) {
+    const built = new Map<string, Hex>();
+    for (const [atom, at] of contentIndexFor(chainId)) if (isHex(atom)) built.set(urlKey(at), atom);
+    index = built;
+    servedIds.set(chainId, index);
+  }
+  return index.get(urlKey(url)) ?? null;
+}
+
+/** A URL as the catalogue and a search both name it: no scheme, no trailing slash, lower case. */
+const urlKey = (url: string) => url.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+
 /** The commit a repository is served at on one chain, or null when it was never pinned (task 61). */
 export function pinFor(chainId: number): (repo: string) => string | null {
   const repos = SKILL_PINS[servedFrom(chainId)]?.repos ?? {};

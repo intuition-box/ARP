@@ -9,7 +9,7 @@ vi.hoisted(() => {
     process.env["ARP_TARGET"] = "testnet";
 });
 
-const box = vi.hoisted(() => ({attestors: ["0x00000000000000000000000000000000000000a7"] as string[] | undefined, index: "https://skills.test" as string | null}));
+const box = vi.hoisted(() => ({attestors: ["0x00000000000000000000000000000000000000a7"] as string[] | undefined, index: "https://skills.test" as string | null, chainId: undefined as number | undefined}));
 const core = vi.hoisted(() => ({
     listTools: vi.fn(),
     listRegisteredTools: vi.fn(),
@@ -27,6 +27,9 @@ vi.mock("../src/config.js", async (original) => {
         },
         get SKILLS_INDEX() {
             return box.index;
+        },
+        get chainId() {
+            return box.chainId ?? real.chainId;
         },
     };
 });
@@ -165,6 +168,29 @@ describe("arp_find_tools, the short listing", () => {
 });
 
 describe("arp_find_tools, a search by need", () => {
+    it("gives a skill with no atom on 1155 the id the served catalogue records, which arp_get_skill takes (task 214)", async () => {
+        box.chainId = 1155;
+        try {
+            core.searchSkillsIndex.mockResolvedValue({
+                status: "ok",
+                skills: [
+                    {source: "mattpocock/skills", skill: "grill-me", installs: 9, url: "https://github.com/mattpocock/skills?skill=grill-me"},
+                    {source: "other/skills", skill: "skill-finder", installs: 42, url: "https://github.com/other/skills?skill=skill-finder"},
+                ],
+            });
+            const rows = tools(await answerOf(await findTools(1, {query: "grill me tight"})));
+            const grill = rows.find((row) => row["url"] === "https://github.com/mattpocock/skills?skill=grill-me");
+            expect(grill).toMatchObject({id: "0x0f5d49c4219b44d36e737c57e82dc3ad8bdfcc2d7ee73ba9b75974a4b6935ea3", in_registry: false});
+            expect(rows.find((row) => row["url"] === "https://github.com/other/skills?skill=skill-finder")).toMatchObject({id: null});
+            const full = tools(await answerOf(await findTools(1, {query: "grill me tight", detail: "full"})));
+            expect(full.find((row) => row["hosted_at"] === "https://github.com/mattpocock/skills?skill=grill-me")).toMatchObject({
+                tool_atom_id: "0x0f5d49c4219b44d36e737c57e82dc3ad8bdfcc2d7ee73ba9b75974a4b6935ea3",
+            });
+        } finally {
+            box.chainId = undefined;
+        }
+    });
+
     it("keeps what holds the words, and lays skills.sh's results in", async () => {
         core.searchSkillsIndex.mockResolvedValue({
             status: "ok",
