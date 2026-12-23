@@ -42,7 +42,7 @@ const CONTEXT = "0xc0";
 
 /** A miniature index: one `uses` edge per wallet, form B, with the levels each one wrote. */
 function index(
-    lines: {wallet: string; outcome: "failed" | "worked"; reason?: string; name?: string}[],
+    lines: {wallet: string; outcome: "failed" | "worked"; reason?: string; name?: string; subject?: string}[],
     seen: {query: string; variables: unknown}[] = [],
 ): GraphqlTransport {
     const qualifiers: Record<string, unknown>[] = [];
@@ -58,7 +58,7 @@ function index(
         if (line.reason !== undefined) q(reason, outcome, ID.because, line.reason);
         if (line.name !== undefined && line.outcome === "failed") q(`${reason}-n`, reason, ID.needs, line.name);
         if (line.name !== undefined && line.outcome === "worked") q(`${outcome}-w`, outcome, ID.with, line.name);
-        return {term_id: edge, object_id: TOOL, creator_id: line.wallet, created_at: null, subject: {term_id: `0xagent${at}`, label: null}};
+        return {term_id: edge, object_id: TOOL, creator_id: line.wallet, created_at: null, subject: {term_id: `0xagent${at}`, label: line.subject ?? null}};
     });
     return {
         request: async (query: string, variables?: unknown) => {
@@ -81,6 +81,19 @@ function index(
 const config = (transport: GraphqlTransport) => ({graphqlUrl: "unused", inContextOf: CONTEXT, payers: [], transport});
 
 describe("readSkillLines", () => {
+    it("reads a line the service wrote for a caip10 account as that account's, with no dependency (task 206, ADR 0242)", async () => {
+        const ACCOUNT = "0xAbCdEf0123456789abcdef0123456789ABCDEF01";
+        const usage = await readSkillLines(URI, {
+            ...config(index([{wallet: "0xSponsor", outcome: "failed", reason: "missing-key", subject: `caip10:eip155:1155:${ACCOUNT}`}])),
+            payers: ["0xSponsor"],
+        });
+        expect(usage?.declarations.map((row) => row.writer)).toEqual([ACCOUNT]);
+        expect(usage?.byOutcome).toEqual({failed: 1});
+        // Any other subject keeps the payer's silence.
+        const other = await readSkillLines(URI, {...config(index([{wallet: "0xSponsor", outcome: "failed", subject: "Agent 13579:7"}])), payers: ["0xSponsor"]});
+        expect(other?.byOutcome).toEqual({});
+    });
+
     it("reads every level of a line, the names included", async () => {
         const usage = await readSkillLines(
             URI,

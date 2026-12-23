@@ -1,6 +1,6 @@
 # 0232 — On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it
 
-**Status:** Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge); item 6 lifted 2026-12-23 by ADR `0240`
+**Status:** Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge); item 6 lifted 2026-12-23 by ADR `0240`; item 4 amended by ADR `0242`
 **Date:** 2026-12-23
 **Triggered by:** task 194. The user, 2026-12-23: « oui go pour la 192, caip10 et reçus gratuits », « le coté a mettre
 en avant cest surtout les skills aujourdhui », « le x402 update viendras apres », then, asked whether to pre-publish a
@@ -35,8 +35,9 @@ plus the 0.01 minimum deposit.
    address. The service writes on such a subject only after that address signed. **This also applies to testnet
    buyer lines** (ADR `0215`), whose outcomes the pulse did not count until now.
    The reader passes the rule in (`accountOf`, `buyerOfSubjectLabel`'s payer): `arp_pulse` and the site's skill page
-   do. The hook's failure read (`failure-lines.ts`) does not, because the hook must start with no dependency
-   installed and the checksum check needs one; there such a line still stands for nobody.
+   do. ~~The hook's failure read (`failure-lines.ts`) does not, because the hook must start with no dependency
+   installed and the checksum check needs one; there such a line still stands for nobody.~~ **Since ADR `0242`
+   (task 206) it does**, with a viem-free rule that needs no checksum.
 5. **The verifier accepts an unpaid account line only when asked** (`verifyLineRequest(…, {unpaidAccount: true})`),
    which the service does on 1155 alone. The typed data does not change: the request stays version 6.
 6. ~~**A domain is refused on 1155 for now**: no domain tree exists there, so `isCategory` answers false and the line is

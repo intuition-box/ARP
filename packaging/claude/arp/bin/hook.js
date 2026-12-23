@@ -1736,6 +1736,11 @@ function skillAtom(url, sha256) {
   const thing = toolThing2(url);
   return { uri: thingUriOfDigest(sha256(thingDocument2(thing))), label: thing.name };
 }
+var ACCOUNT_LABEL = /^caip10:eip155:[0-9]{1,20}:(0x[0-9a-fA-F]{40})$/;
+function accountOfLabel(label) {
+  const match = label === null ? null : ACCOUNT_LABEL.exec(label);
+  return match === null ? null : match[1];
+}
 async function readSkillLines(atomUri, config) {
   const words = [HAS_OUTCOME_LABEL3, BECAUSE_LABEL3, NEEDS_LABEL3, WITH_LABEL3];
   const atoms = await findToolAtoms2([atomUri, ...words], config);
@@ -1750,6 +1755,7 @@ async function readSkillLines(atomUri, config) {
     ...config,
     hasOutcome,
     because,
+    accountOf: accountOfLabel,
     version: VERSION2,
     ...needs === undefined ? {} : { needs },
     ...withId === undefined ? {} : { with: withId }

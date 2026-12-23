@@ -54445,6 +54445,10 @@ function skillAtom(url, sha2566) {
   const thing = toolThing2(url);
   return { uri: thingUriOfDigest2(sha2566(thingDocument2(thing))), label: thing.name };
 }
+function accountOfLabel(label) {
+  const match = label === null ? null : ACCOUNT_LABEL.exec(label);
+  return match === null ? null : match[1];
+}
 async function readSkillLines(atomUri, config) {
   const words = [HAS_OUTCOME_LABEL3, BECAUSE_LABEL3, NEEDS_LABEL3, WITH_LABEL3];
   const atoms = await findToolAtoms2([atomUri, ...words], config);
@@ -54459,6 +54463,7 @@ async function readSkillLines(atomUri, config) {
     ...config,
     hasOutcome,
     because,
+    accountOf: accountOfLabel,
     version: VERSION2,
     ...needs === undefined ? {} : { needs },
     ...withId === undefined ? {} : { with: withId }
@@ -54501,13 +54506,14 @@ function linesSentence(usage, label, where, lead = "ARP, lines agents wrote on")
     return null;
   return `${lead} ${label} (${where}): ${parts.join("; ")}.`;
 }
-var plural5 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
+var ACCOUNT_LABEL, plural5 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
 var init_failure_lines = __esm(() => {
   init_line_need2();
   init_tool_thing2();
   init_usage_words2();
   init_pulse_usage2();
   init_terms2();
+  ACCOUNT_LABEL = /^caip10:eip155:[0-9]{1,20}:(0x[0-9a-fA-F]{40})$/;
 });
 
 // ../../packages/protocol/src/pulse.ts

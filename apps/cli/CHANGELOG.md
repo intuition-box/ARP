@@ -10,6 +10,9 @@
   a line goes through `https://sponsor.arp.intuition.box`, which serves 1155 alone. An install made by an earlier
   `arp init` keeps the `ARP_TARGET=testnet` it wrote until `arp init` runs again. Testnet is still read with
   `ARP_TARGET=testnet`; writing there needs `ARP_SPONSOR` naming a 13579 service, since ARP hosts none.
+- **On mainnet the hook and `arp check` count your lines** (task 206, ADR `0242`). A line ARP's sponsoring service wrote
+  for a wallet's own `caip10:` account, as every line ARP's clients write on 1155 is, was counted for nobody in the
+  failure answer, the read before an install and `arp check`. It now counts under that wallet, as in `arp_pulse`.
 - **A line on mainnet 1155 keeps its domain** (task 204, ADR `0240`). A domain of ARP's testnet tree is sent, and ARP's
   sponsoring service writes it on 1155, with its path up to `tool`, the first time a line needs it. A domain it does not
   place is dropped, and the answer says `domainDropped`, as before.

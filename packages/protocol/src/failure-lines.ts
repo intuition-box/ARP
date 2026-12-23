@@ -40,6 +40,20 @@ export function skillAtom(url: string, sha256: (text: string) => Uint8Array): {u
 
 export type SkillLinesConfig = Pick<PulseUsageConfig, "graphqlUrl" | "inContextOf" | "payers" | "fetch" | "timeoutMs" | "transport">;
 
+/** A `caip10:eip155:<chain>:<address>` subject label. */
+const ACCOUNT_LABEL = /^caip10:eip155:[0-9]{1,20}:(0x[0-9a-fA-F]{40})$/;
+
+/**
+ * The address a `caip10:` account subject stands for, viem-free (task 206, ADR `0242`). `arp_pulse` also checks the
+ * address's checksum (`buyerOfSubjectLabel`), which needs keccak. Here it does not have to: since ADR `0239` only a
+ * payer's rows are read as the account's, and the sponsoring service writes and deposits only on a checksummed label
+ * it built from the signer (ADR `0232`), so a payer's row on any other spelling does not exist to be misread.
+ */
+export function accountOfLabel(label: string | null): string | null {
+    const match = label === null ? null : ACCOUNT_LABEL.exec(label);
+    return match === null ? null : (match[1] as string); // the regex's one group
+}
+
 /**
  * The lines on one skill, or `null` when nothing can be read: the skill has no atom, or the chain has
  * no `has outcome` or `because` atom, so no line could exist. One query finds the skill's atom and the
@@ -58,6 +72,9 @@ export async function readSkillLines(atomUri: string, config: SkillLinesConfig):
         ...config,
         hasOutcome,
         because,
+        // A line the service wrote for a wallet's own account is that wallet's (ADR `0232`, `0242`); on 1155 every
+        // line ARP's clients write is one.
+        accountOf: accountOfLabel,
         // A line on a version of the skill is a line about the skill (ADR `0192`).
         version: VERSION,
         ...(needs === undefined ? {} : {needs}),
