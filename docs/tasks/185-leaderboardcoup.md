@@ -1,6 +1,6 @@
 # Task 185 — LeaderboardCoup: is what I installed touched, and what is in this skill
 
-**Status:** open, on `task/185-leaderboardcoup` from `origin/dev` (`1d197802`). Maxime's « go, option b, prends les
+**Status:** complete 2026-12-23 on `task/185-leaderboardcoup` from `origin/dev` (`1d197802`); ui-reviewer FAIL then fixed (`f72aac53`), `task-verifier` PASS; post-mortem `.claude/learning/174-leaderboardcoup.md`, ADR `0224`. Maxime's « go, option b, prends les
 numéros libres », 2026-12-23.
 **Evidence ladder:** skill column, declared tier — what a skill's own files say, read before and after it is
 installed, by the person whose machine it is. It moves no order and writes nothing.
