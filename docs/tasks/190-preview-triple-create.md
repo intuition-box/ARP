@@ -60,6 +60,15 @@ On 2026-12-15 at 23:42 UTC (block 9,974,186), testnet 13579 took mainnet's figur
 - `.claude/rules/portability.md` point 3, "costs are 100× apart", was measured 2026-10-19 and is no longer true: the two
   chains now charge the same.
 
+  The same figure is written at: `.claude/STATE.md:455`, `.claude/rules/00-INDEX.md:14`, `docs/15_ROADMAP.md:60`,
+  `skills/arp/SKILL.md:236`, `apps/web/public/docs/networks.md:83` (dated, still true of its date),
+  `apps/web/src/services/agent-identity-atom.ts:46` and `:79`, `apps/web/src/services/agent-import.ts:371`,
+  `apps/web/src/services/tool-register.ts:54`, `scripts/seed/seed-domain-tree.ts:52`,
+  `scripts/seed/seed-tool-catalogue.ts:28` (`git grep -n -e "100× apart" -e "100x apart" -e "100 times"`, 2026-12-23).
+  They are left for the sweep that follows Maxime's decision, which rewrites a rule and so needs an ADR.
+- The two callers on `future/hire-loop` (`declare/endpoint-binding-plan.ts`, `delegation/register.ts`) still use the
+  one-argument form. Latent: that branch is not deployed.
+
 These are a decision for Maxime, not a part of this fix.
 
 ## Do not do in this task

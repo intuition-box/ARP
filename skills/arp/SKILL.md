@@ -248,7 +248,8 @@ assets[i] = creationFee + minDeposit        // both read from the chain, per tra
 msg.value = sum(assets[])
 ```
 
-Check it before you sign. `previewAtomCreate(termId, assets)` and `previewTripleCreate` are
+Check it before you sign. `previewAtomCreate(termId, assets)` and
+`previewTripleCreate(subjectId, predicateId, objectId, assets)` are
 **callable on a term that does not exist** and return `shares = 0` for a deposit the fees eat —
 measured on both chains 2026-10-21. `previewDeposit` is **not** symmetric: it reverts on a term that
 does not exist, so only call it for a term `isTermCreated` confirms.

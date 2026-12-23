@@ -16,7 +16,7 @@ ARP has no proof of its own on mainnet today, and its connector cannot plan a ne
 | Part | State on 1155 | What was observed |
 | --- | --- | --- |
 | Reading agents and Base identities | works | `arp_find_agents` reports 28,648 agents. Base agent 1380 resolves and is `declarable: true` |
-| Planning a declaration | **broken** | `previewTripleCreate` reverts on 1155 and answers on 13579. A simulated `createTriples` succeeds on 1155, so the write itself is fine. Cause not established; the two chains run different MultiVault implementations |
+| Planning a declaration | **broken** (fixed on `dev`, task 190) | `previewTripleCreate` reverts on 1155 and answers on 13579. A simulated `createTriples` succeeds on 1155, so the write itself is fine. ~~Cause not established; the two chains run different MultiVault implementations~~ Cause, found 2026-12-23 (task 190): MultiVault v1.1.0 takes the triple's subject, predicate and object, not its id, and 1155 ran it since 2026-10-27. 13579 took the same implementation, byte for byte, on 2026-12-15 |
 | Finding a tool or a skill | empty | `arp_find_tools` returns 0, against 618 on 13579. 0 of the catalogue's 604 recorded skill atoms exist on 1155 |
 | Getting a skill, with a receipt | absent | `arp_get_skill` is served only in the sponsored modes, which are 13579 only. There is no `skills-1155.json` (`apps/mcp/src/data.ts:18`). Content receipts are refused on mainnet until x402 (ADR `0102`) |
 | Hook and install | testnet | The installer sets `ARP_TARGET=testnet` (`apps/cli/src/install/targets.ts`). `session-log.ts` defaults to 13579 |
@@ -60,7 +60,7 @@ read them again before signing (`rules/portability.md`).
 
 | # | Work | Unlocks | Effort | Cost on 1155 |
 | --- | --- | --- | --- | --- |
-| 1 | Find why `previewTripleCreate` reverts and fix its callers: `declare/plan.ts:400`, `declare/identity-plan.ts:185`, and on the `future/hire-loop` branch (task 139) `declare/endpoint-binding-plan.ts:179`, `delegation/register.ts:299`. Add a check that reads 1155 | every mainnet write | ½–1 day | 0 |
+| 1 | Find why `previewTripleCreate` reverts and fix its callers: `declare/plan.ts:400`, `declare/identity-plan.ts:185`, and on the `future/hire-loop` branch (task 139) `declare/endpoint-binding-plan.ts:179`, `delegation/register.ts:299`. Add a check that reads 1155. **Done on `dev` in task 190** (also the web import and the sponsor's `/deposit`; the check is `scripts/measure/multivault-abi.ts`). The two `future/hire-loop` callers are not fixed: latent, that branch is not deployed | every mainnet write | ½–1 day | 0 |
 | 2 | Write a small catalogue: about 20 chosen skills, not 662. Then confirm `arp_find_tools` returns them | search | ½ day | at most 6.6 TRUST without tags (20 × atom, repository and `source` edge) |
 | 3 | Port the loop: `arp_get_skill` without the sponsor, `skills-1155.json`, the hook and the installer on the right chain | receipts on 1155 | 1–2 days | 0 |
 | 4 | Decide how a content receipt works before x402 (§4) | receipts on 1155 | decision | 0 |

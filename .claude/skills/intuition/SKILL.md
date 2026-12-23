@@ -238,7 +238,9 @@ const readAbi = parseAbi([
   'function previewDeposit(bytes32 termId, uint256 curveId, uint256 assets) view returns (uint256 shares, uint256 assetsAfterFees)',
   'function previewRedeem(bytes32 termId, uint256 curveId, uint256 shares) view returns (uint256 assetsAfterFees, uint256 sharesUsed)',
   'function previewAtomCreate(bytes32 termId, uint256 assets) view returns (uint256 shares, uint256 assetsAfterFixedFees, uint256 assetsAfterFees)',
-  'function previewTripleCreate(bytes32 termId, uint256 assets) view returns (uint256 shares, uint256 assetsAfterFixedFees, uint256 assetsAfterFees)',
+  // MultiVault v1.1.0 (1155 since 2026-10-27, 13579 since 2026-12-15): the triple's parts, not its id. The
+  // (bytes32 termId, uint256 assets) form is gone and reverts with empty data (ARP task 190).
+  'function previewTripleCreate(bytes32 subjectId, bytes32 predicateId, bytes32 objectId, uint256 assets) view returns (uint256 shares, uint256 assetsAfterFixedFees, uint256 assetsAfterFees)',
 
   // Fee queries
   'function protocolFeeAmount(uint256 assets) view returns (uint256)',
