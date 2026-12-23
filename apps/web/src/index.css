@@ -1083,6 +1083,21 @@ a.arp-cf-card:hover {
     color: var(--color-steel);
 }
 
+/* Six tabs (Pulse and x402 joined on 2026-12-23) overran the end column between
+   the fold and about 1040px with a wallet connected, by up to 55px, measured in
+   Chromium. Tighter tabs below 1200px leave 13px or more down to the fold. A
+   build with the chain toggle (`VITE_ALLOW_MAINNET=1`) still overruns below
+   about 1070px, by up to 78px: fold earlier when that build ships. */
+@container (max-width: 1199px) {
+    .arp-coin .arp-coin-tab {
+        padding: 0 9px;
+    }
+
+    .arp-coin .arp-coin-track {
+        gap: 2px;
+    }
+}
+
 .arp-coin .arp-coin-tab:hover {
     color: var(--color-fg);
 }
