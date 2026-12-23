@@ -139,13 +139,17 @@ The `contract-reviewer` agent (in `.claude/agents/`) orchestrates these for you 
 - **Mainnet signing, in one sentence, and the only place it is stated.** `CLAUDE.md` and
   `.claude/STATE.md` cite this bullet; if they ever restate it, they are wrong and this wins.
 
-  **No ARP agent, script or automated process may sign a mainnet transaction with ARP's own funds.**
+  **No ARP agent, script or automated process may sign a mainnet transaction with ARP's own funds**,
+  except the sponsoring service from its own mainnet wallet, within 5 TRUST per UTC day (ADR `0228`, the
+  user's decision 2026-12-23). Nothing is sent under that exception before the port of `docs/27` §3 and the
+  user's explicit confirmation in the session that sends the first one.
 
   The qualifier is deliberate (ADR `0035`). Whose funds and who signs are separate questions:
 
   | Whose funds                                             | Who signs                            | Mainnet?                                                 |
   | ------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------- |
   | **ARP's own**                                           | a script or agent, automatically     | **never**                                                |
+  | ARP's own                                               | the sponsoring service, from a wallet used on 1155 only that the user refills, for what the testnet sponsoring rows below pay for where it exists on 1155 (nothing on Base), within 5 TRUST per UTC day, fees and deposits together, the user told when the cap refuses a write and the user pinged at the cap and at a balance below one day's cap | **yes, ADR `0228`**, after the port and the first send confirmed in session |
   | ARP's own                                               | a human in the panel                 | yes, ADR `0017`, seven safeguards                        |
   | **An agent operator's**, under a delegation they signed | the agent                            | yes **after the path is proven on testnet** — ADR `0036` |
   | An agent operator's                                     | an agent session with their raw key  | **testnet 13579 only** — ADR `0037`                      |
@@ -159,7 +163,7 @@ The `contract-reviewer` agent (in `.claude/agents/`) orchestrates these for you 
   | ARP's own                                               | the sponsoring service, for one form B line and the agent's position on each level, with no proof of use, within its own daily caps and the same budget; for an x402 line, one more level naming its payment and the exact URL paid with its values removed (ADR `0186`), the payment read first on the paying chain; for a skill's line, one more level naming what was missing or added, only when its SKILL.md names it; for a refused x402 payment, no payment level, the line ending at `(failed, because, payment-refused)` about the URL called with its values removed, after the terms it signed are checked like a payment's | **testnet 13579 only** — ADR `0144`, ADR `0159`, ADR `0162`, ADR `0166`, ADR `0186`, ADR `0210` |
 
   Row 3 is the product (`docs/12` points 3 and 5), so a flat "no agent may ever sign a mainnet
-  transaction" forbids the thing being built. Row 1 is the development hazard the rule exists for.
+  transaction" forbids the thing being built. Row 1 is the development hazard the rule exists for; row 2 is its one exception, and its cap is what makes it one.
   Verification of staking code is unit tests over a mocked wallet client, `previewDeposit` reads, and
   `eth_call` simulation. A passing test suite is not a reason to spend real TRUST.
 

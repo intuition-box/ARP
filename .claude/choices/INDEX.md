@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-216 decisions. Newest last. `choices/README.md` says when to write one.
+217 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -270,3 +270,4 @@ Read these before relying on them.
 | [0224](0224-installed-skills-read-locally-against-a-published-list.md) | 2026-12-23 | Accepted | Installed skills are read on the machine, against a published list, and a skill is never called safe |
 | [0225](0225-the-search-asks-skills-sh-itself-where-no-node-runs.md) | 2026-12-23 | Accepted | The search asks skills.sh itself where no Node runs |
 | [0226](0226-withdrawn-sources-leave-the-results.md) | 2026-12-23 | Accepted | Withdrawn sources leave the results; an unreachable repository is set apart |
+| [0228](0228-on-mainnet-the-sponsoring-wallet-pays-within-5-trust-a-day.md) | 2026-12-23 | Accepted | On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day |

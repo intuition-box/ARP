@@ -77,7 +77,9 @@ contracts, or a registry of ARP's own (ADR `0025`).
 
 ## 4. Decisions this needs from the user
 
-- **Who signs ARP's mainnet writes.** `rules/security.md` forbids any script or agent signing with
+- **Who signs ARP's mainnet writes.** _Decided 2026-12-23, ADR `0228`: the sponsoring service, from its own wallet
+  that the user refills, within 5 TRUST per UTC day; nothing is sent before the port and a confirmation in session._
+  The question as it stood: `rules/security.md` forbids any script or agent signing with
   ARP's funds. ADR `0017` covers deposits on existing `has trust provider` vaults, not the atoms and
   triples of §3. A new ADR has to name the signer, the cap and the list of writes. The proposal is a
   human signing in a wallet, under a cap fixed in advance.
