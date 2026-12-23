@@ -1,11 +1,11 @@
 # Task 196 — `arp_find_tools` leaves out the withdrawn sources
 
-**Status:** complete 2026-12-23 on `task/196-find-tools-withdrawn`. Maxime, 2026-12-23, « ouvre la 196 et corrige
+**Status:** complete 2026-12-23 on `task/196-find-tools-withdrawn`; `task-verifier` PASS; post-mortem `.claude/learning/185-find-tools-withdrawn.md`. Maxime, 2026-12-23, « ouvre la 196 et corrige
 arp_find_tools », after a search for `docker` in `arp_find_tools` returned `docker` (8,051 installs) and
 `docker-compose` (6,997) from `buruviqis88/agent-skills-kit`, a source ADR `0226` withdrew.
 **Evidence ladder:** skill column, observed tier. JFrog's published reading of these sources is a third party's
 observation. Tasks 188 and 189 applied it to `arp_pulse`, `arp check`, `arp_get_skill` and the hook. This task applies
-it to the last reader that still listed those sources. It moves ARP up no tier; it takes rows out.
+it to `arp_find_tools`, which still listed those sources. It moves ARP up no tier; it takes rows out.
 **Rules:** `code.md`, `claims.md`, `workflow.md`. Gates: `apps/mcp` lint and test; `apps/cli` test, `check:node`,
 `packages --check`.
 **Required skills:** `arp-contributing`.

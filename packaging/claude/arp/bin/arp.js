@@ -49945,15 +49945,11 @@ function seedFor(label) {
   return { title: hit?.title ?? null, purpose: hit?.purpose ?? null };
 }
 function sourceOf2(url) {
-  try {
-    const parsed = new URL(url.includes("://") ? url : `https://${url}`);
-    const host = parsed.hostname.replace(/^www\./, "");
-    if (host !== "github.com")
-      return host;
-    return parsed.pathname.split("/").filter((part) => part !== "").slice(0, 2).join("/");
-  } catch {
-    return url;
-  }
+  const parsed = new URL(url.includes("://") ? url : `https://${url}`);
+  const host = parsed.hostname.replace(/^www\./, "");
+  if (host !== "github.com")
+    return host;
+  return parsed.pathname.split("/").filter((part) => part !== "").slice(0, 2).join("/");
 }
 async function findTools(id, args) {
   const orderRaw = args["order"] ?? "priced-edges";
@@ -50091,7 +50087,7 @@ async function findTools(id, args) {
     const at = entry.row.hosted_at ?? entry.row.label;
     if (at === null || !isWithdrawnUrl(at, WITHDRAWN2))
       return true;
-    withdrawn.push(entry);
+    withdrawn.push(sourceOf2(at));
     return false;
   });
   const listed = detailRaw === "full" ? kept2.map((entry) => ({ ...entry, copies: 1 })) : collapseCopies(kept2, (entry) => entry.row.declarations ?? 0);
@@ -50107,7 +50103,7 @@ async function findTools(id, args) {
     ...withdrawn.length === 0 ? {} : {
       withdrawn: {
         count: withdrawn.length,
-        sources: [...new Set(withdrawn.map((entry) => sourceOf2(entry.row.hosted_at ?? entry.row.label ?? "")))].slice(0, 10),
+        sources: [...new Set(withdrawn)].slice(0, 10),
         because: withdrawn_sources_default.reason,
         see: withdrawn_sources_default.post
       }

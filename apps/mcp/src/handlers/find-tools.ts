@@ -183,15 +183,12 @@ const readListings = cachedFor(LISTINGS_TTL_MS, (key) => {
 const WITHDRAWN = withdrawnSet(withdrawnSources.sources);
 
 /** How skills.sh names a source: `owner/repo` on GitHub, the host elsewhere. */
+// Only ever given a URL `isWithdrawnUrl` has already parsed.
 function sourceOf(url: string): string {
-  try {
-    const parsed = new URL(url.includes('://') ? url : `https://${url}`);
-    const host = parsed.hostname.replace(/^www\./, '');
-    if (host !== 'github.com') return host;
-    return parsed.pathname.split('/').filter((part) => part !== '').slice(0, 2).join('/');
-  } catch {
-    return url;
-  }
+  const parsed = new URL(url.includes('://') ? url : `https://${url}`);
+  const host = parsed.hostname.replace(/^www\./, '');
+  if (host !== 'github.com') return host;
+  return parsed.pathname.split('/').filter((part) => part !== '').slice(0, 2).join('/');
 }
 
 // skills.sh's answer for a query, kept a minute like the listings: an agent asks two or three
@@ -440,11 +437,11 @@ export async function findTools(id: JsonRpcId, args: Record<string, unknown>) {
           },
           leads: (entry) => entry.missed === 0 && (entry.row.declarations ?? 0) > 0,
         });
-  const withdrawn: Found[] = [];
+  const withdrawn: string[] = [];
   const kept = searched.filter((entry) => {
     const at = entry.row.hosted_at ?? entry.row.label;
     if (at === null || !isWithdrawnUrl(at, WITHDRAWN)) return true;
-    withdrawn.push(entry);
+    withdrawn.push(sourceOf(at));
     return false;
   });
   // The same skill copied into several repositories reads as one result in the short answer: one
@@ -483,7 +480,7 @@ export async function findTools(id: JsonRpcId, args: Record<string, unknown>) {
       : {
           withdrawn: {
             count: withdrawn.length,
-            sources: [...new Set(withdrawn.map((entry) => sourceOf(entry.row.hosted_at ?? entry.row.label ?? '')))].slice(0, 10),
+            sources: [...new Set(withdrawn)].slice(0, 10),
             because: withdrawnSources.reason,
             see: withdrawnSources.post,
           },
