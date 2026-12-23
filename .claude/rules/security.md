@@ -140,7 +140,7 @@ The `contract-reviewer` agent (in `.claude/agents/`) orchestrates these for you 
   `.claude/STATE.md` cite this bullet; if they ever restate it, they are wrong and this wins.
 
   **No ARP agent, script or automated process may sign a mainnet transaction with ARP's own funds**,
-  except the sponsoring service from its own mainnet wallet, within 5 TRUST per UTC day (ADR `0228`, the
+  except the sponsoring service from its wallet (for now the testnet sponsor's own, ADR `0228` as amended), within 5 TRUST per UTC day (ADR `0228`, the
   user's decision 2026-12-23). Nothing is sent under that exception before the port of `docs/27` §3 and the
   user's explicit confirmation in the session that sends the first one.
 
@@ -149,7 +149,7 @@ The `contract-reviewer` agent (in `.claude/agents/`) orchestrates these for you 
   | Whose funds                                             | Who signs                            | Mainnet?                                                 |
   | ------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------- |
   | **ARP's own**                                           | a script or agent, automatically     | **never**                                                |
-  | ARP's own                                               | the sponsoring service, from a wallet used on 1155 only that the user refills, for what the testnet sponsoring rows below pay for where it exists on 1155 (nothing on Base), within 5 TRUST per UTC day, fees and deposits together, the user told when the cap refuses a write and the user pinged at the cap and at a balance below one day's cap | **yes, ADR `0228`**, after the port and the first send confirmed in session |
+  | ARP's own                                               | the sponsoring service, from the sponsor's wallet the user refills (the testnet one, for now: ADR `0228` as amended), for what the testnet sponsoring rows below pay for where it exists on 1155 (nothing on Base), within 5 TRUST per UTC day, fees and deposits together, the user told when the cap refuses a write and the user pinged at the cap and at a balance below one day's cap | **yes, ADR `0228`**, after the port and the first send confirmed in session |
   | ARP's own                                               | a human in the panel                 | yes, ADR `0017`, seven safeguards                        |
   | **An agent operator's**, under a delegation they signed | the agent                            | yes **after the path is proven on testnet** — ADR `0036` |
   | An agent operator's                                     | an agent session with their raw key  | **testnet 13579 only** — ADR `0037`                      |

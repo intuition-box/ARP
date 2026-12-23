@@ -49,6 +49,7 @@ Read these before relying on them.
 - **0201** (Accepted. Amended by ADR `0217`, 2026-12-09: where the host refuses to start the bundled copy with its own runtime (Claude Desktop, `ERR_MCP_NODE_HOST_NOT_NODE`), it starts with a `node` found on `PATH`, or the search says to install Node.js 22.) — The search package is bundled in the release, and runs beside an agent key
 - **0214** (Accepted. Superseded in part by ADR `0215`, 2026-12-06: points 2 to 4 (the agent minted for a buyer) and point 7 (the call outside the MultiVault) are withdrawn, and point 5's subject condition is replaced: the line is about the buyer's own `caip10:` account, and nothing is minted.) — An x402 buyer writes its line with one signature, and ARP gives it an agent
 - **0217** (Accepted. Amended by ADR `0225`, 2026-12-23: with no `node` on `PATH` either, the server makes the request `skills find` makes itself.) — The bundled search starts with a `node` on `PATH` where the host refuses its own runtime
+- **0228** (Accepted; item 1 amended 2026-12-23 (below)) — On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day
 
 ## All
 
@@ -271,5 +272,5 @@ Read these before relying on them.
 | [0225](0225-the-search-asks-skills-sh-itself-where-no-node-runs.md) | 2026-12-23 | Accepted | The search asks skills.sh itself where no Node runs |
 | [0226](0226-withdrawn-sources-leave-the-results.md) | 2026-12-23 | Accepted | Withdrawn sources leave the results; an unreachable repository is set apart |
 | [0227](0227-the-withdrawn-list-is-read-at-install-and-blocks-nothing.md) | 2026-12-23 | Accepted | The withdrawn list is read at install, by `arp check` and by `arp_get_skill`, and blocks nothing |
-| [0228](0228-on-mainnet-the-sponsoring-wallet-pays-within-5-trust-a-day.md) | 2026-12-23 | Accepted | On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day |
+| [0228](0228-on-mainnet-the-sponsoring-wallet-pays-within-5-trust-a-day.md) | 2026-12-23 | Accepted; item 1 amended 2026-12-23 (below) | On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day |
 | [0229](0229-testnet-charges-mainnet-figures-and-arp-follows.md) | 2026-12-23 | Accepted | Testnet charges mainnet's figures, and ARP's amounts and texts follow |

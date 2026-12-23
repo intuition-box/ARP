@@ -1,6 +1,6 @@
 # 0228 — On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day
 
-**Status:** Accepted
+**Status:** Accepted; item 1 amended 2026-12-23 (below)
 **Date:** 2026-12-23
 **Triggered by:** Maxime, 2026-12-23: « on passe par le wallet qui paye pour les user je le recharge en trust », then
 « ok 5 trust par jour, fais l'adr », then « et si la limite est atteinte il faut une notification pour les user ,
@@ -25,7 +25,10 @@ On 1155 each atom and each triple costs about 0.1 TRUST in fees that do not come
 **On mainnet 1155, the sponsoring service pays for its users as it does on testnet, from a wallet Maxime refills with
 TRUST, and spends at most 5 TRUST per UTC day, fees and deposits together.**
 
-1. **The wallet is its own.** A key used on 1155 and nowhere else, not the testnet treasury key. Its balance is the
+1. ~~**The wallet is its own.** A key used on 1155 and nowhere else, not the testnet treasury key.~~ **Amended
+   2026-12-23, the user: « pour le moment meme wallet on changera plus tard ».** For now the wallet is the testnet
+   sponsor's, `0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9`: one key, two balances. That key, held by the hosted
+   service, can spend the mainnet balance too, so a leak costs both. A dedicated mainnet key replaces it later. Its balance is the
    hard limit behind the cap: Maxime refills it by hand, so the most a defect or an abuse can cost is what it holds.
 2. **The cap is global and counted before signing.** The service adds the `value` of every transaction it is about to
    send on 1155 to that day's total and refuses the write that would pass 5 TRUST (`5 × 10^18` wei). It is the same
@@ -56,7 +59,7 @@ TRUST, and spends at most 5 TRUST per UTC day, fees and deposits together.**
   line, and the testnet flow, which works, would not carry over.
 - **No cap, the balance as the only limit.** Rejected: a writer looping on lines would empty the wallet in a day; the
   cap turns that into a refusal the service can report.
-- **The testnet treasury key on both chains.** Rejected: one leak would cost both, and the testnet key sits in places
+- **The testnet treasury key on both chains.** Chosen for now by the amendment below; first rejected: one leak would cost both, and the testnet key sits in places
   a mainnet key should not.
 
 ## Consequences
@@ -82,3 +85,11 @@ TRUST, and spends at most 5 TRUST per UTC day, fees and deposits together.**
 - Related rule: `.claude/rules/security.md` (the mainnet-signing bullet and its table), `.claude/rules/portability.md`
 - Related doc: `docs/27_THE_PASSAGE_TO_MAINNET.md` §3, §4
 - Related ADR: `0017`, `0025`, `0035`, `0092`, `0094`, `0144`, `0214`, `0215`
+
+## Amendment 2026-12-23 — one wallet for both chains, for now
+
+The user sent 50 TRUST on 1155 to the testnet sponsor's address `0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9`
+(balance 50, nonce 0, read 2026-12-23), then chose to keep one wallet: « pour le moment meme wallet on changera plus
+tard ». Item 1 is amended. The cap, the pings and the confirmation before the first send do not change. The hosted
+service is bound to chain 13579 (`SPONSOR_CHAIN_ID`) and cannot spend the mainnet balance until it is ported. Anyone
+who holds the key can. The separate key the item first named is the later step.

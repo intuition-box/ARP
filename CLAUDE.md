@@ -118,7 +118,7 @@ Rules do not change silently. The audit trail is the point.
   has ever fired. The flat "no ARP contract is on mainnet" that stood here was false from
   2026-09-16 — ADR `0065`, and `data/deployments/1155.json` is the record. ADR `0017` authorises one narrow class of mainnet transaction — deposits into existing `has trust provider` vaults, signed by the operator. **Mainnet signing has exactly one canonical statement, in `.claude/rules/security.md` — read it
   there rather than from a restatement.** Summary: ARP's own funds are never signed for automatically on mainnet, except by the sponsoring service from its
-  own mainnet wallet within 5 TRUST a day (ADR `0228`, not yet sent; on testnet 13579, by the sponsor relay within its limits, ADR `0092`);
+  wallet within 5 TRUST a day (ADR `0228`, not yet sent; on testnet 13579, by the sponsor relay within its limits, ADR `0092`);
   an _agent operator's_ funds, under a delegation they signed, are the product (ADR `0036`). This
   bullet said "no agent or script may ever sign a mainnet transaction", which forbids `docs/12`
   points 3 and 5.

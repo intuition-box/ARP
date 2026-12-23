@@ -734,7 +734,7 @@ assessment`), which it only reads — so what ARP writes is a claim about **comp
 
 - **Mainnet signing: one canonical statement, in `.claude/rules/security.md`.** Do not read it from
   here. In short — ARP's own funds are never signed for automatically on mainnet, except by the sponsoring
-  service from its own mainnet wallet within 5 TRUST a day (ADR `0228`, nothing sent yet; on testnet, by the
+  service from its wallet (the testnet one, for now) within 5 TRUST a day (ADR `0228`, nothing sent yet; on testnet, by the
   sponsor relay within its limits, ADR `0092`), while an _agent operator's_
   funds under a delegation they signed are the product (ADR `0036`), and an agent session may sign
   on **testnet 13579** with their key when asked (ADR `0037`).
