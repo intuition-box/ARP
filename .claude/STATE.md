@@ -1,5 +1,6 @@
 # Project state
 
+**Updated** 2026-12-23 (the first mainnet 1155 send confirmed by the user in session, « oui, ouvre les envois mainnet », ADR `0228` item 6: `SPONSOR_MAINNET_SENDS=on` is his to set on Coolify; 0.0.17 prepared on `release/0.0.17`, not published). Before that
 **Updated** 2026-12-23 (task 206, the hook, the read before an install and `arp check` count a payer's line on a wallet's `caip10:` account as that wallet's, viem-free; the sponsor refuses an agent identity atom labelled `caip10:`, ADR `0242`; none such line exists yet). Before that
 **Updated** 2026-12-23 (task 205, mainnet 1155 is the clients' default and the hosted sponsor `sponsor.arp.intuition.box` serves 1155 alone, testnet unserved, ADR `0241`; nothing sent). Before that
 **Updated** 2026-12-23 (task 204, a line on 1155 names a domain of ARP's testnet tree and the sponsor writes its path there on demand, ADR `0240`, lifting ADR `0232` item 6; nothing sent). Before that
