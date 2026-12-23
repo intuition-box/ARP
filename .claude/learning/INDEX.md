@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-207 entries, one per completed task. Written by `task-verifier` on a pass.
+208 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -213,3 +213,4 @@
 | [201](201-x402-mainnet-clients.md) | `docs/tasks/212-x402-mainnet-clients.md` | PASS | The clients' x402 paths on mainnet 1155 |
 | [202](202-account-line-requests.md) | `docs/tasks/213-account-line-requests.md` | PASS | The skill lines feed carries each account line's signed request |
 | [203](203-ids-on-1155.md) | `docs/tasks/214-ids-on-1155.md` | PASS | On mainnet 1155 a search gives a catalogued skill the id it is served under |
+| [204](204-docs27-search-and-content.md) | `docs/tasks/215-docs27-search-and-content.md` | PASS | `docs/27` says a search and the content server answer on 1155 |
