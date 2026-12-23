@@ -1,6 +1,7 @@
 import {
     beforeInstall,
     beforeInstallSummary,
+    bundledText,
     programSourceText,
     type BeforeInstall as BeforeInstallView,
     type ContentsProgram,
@@ -122,6 +123,17 @@ function Rows({view, entry, repo}: {view: BeforeInstallView; entry: SkillContent
                     items={view.scripts.map((script) => (script.namedInSkillMd ? `${script.path} · named in SKILL.md` : script.path))}
                 />
             </QuestionRow>
+            {view.bundled.length === 0 ? null : (
+                <QuestionRow term="Ships its own packages">
+                    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                        {view.bundled.map((pkg) => (
+                            <li key={pkg.name}>
+                                {pkg.name} <span className={steel}>node_modules · {bundledText(pkg)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </QuestionRow>
+            )}
             <QuestionRow term="Sends data to">
                 {view.apiHosts.length === 0 ? <span className={steel}>no API host named</span> : <span>{view.apiHosts.join(", ")}</span>}
                 {view.staticHosts.length === 0 ? null : (

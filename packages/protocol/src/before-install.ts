@@ -7,14 +7,15 @@
  *    settings it reads are one count.
  * 2. Does it cost money? The services it names that bill by use, by name (`PAID_SERVICES`).
  * 3. What must I have installed? Its programs, each with how it was found.
- * 4. What does it do on my machine? Its scripts, and code it fetches and runs, first when there is any.
+ * 4. What does it do on my machine? Its scripts, and code it fetches and runs, first when there is any;
+ *    the packages it ships in its own `node_modules`, when there are any (task 185).
  * 5. Where does it send data? API hosts by name; fonts, CDNs and map tiles counted; other sites counted.
  * 6. Anything hidden? Only when there is.
  *
  * A host or a service here is one the files **name**, not one shown to be contacted; a program is one
  * the files run, probe, drive or say is needed. Facts, never a verdict (ADR `0165`). Pure.
  */
-import type {ContentsLine, ContentsProgram, FetchAndRunKind, HiddenKind, SkillContents, SkippedFile} from "./skill-contents.js";
+import type {BundledPackage, ContentsLine, ContentsProgram, FetchAndRunKind, HiddenKind, SkillContents, SkippedFile} from "./skill-contents.js";
 import type {SkillKey} from "./skill-needs.js";
 
 /**
@@ -87,7 +88,7 @@ function under(host: string, base: string): boolean {
 export type BeforeInstallInput = Pick<
     SkillContents,
     "programs" | "settings" | "keys" | "scripts" | "fetchAndRun" | "domains" | "hidden" | "cut"
-> & {skipped: readonly SkippedFile[]};
+> & {skipped: readonly SkippedFile[]; bundled?: readonly BundledPackage[]};
 
 export type PaidService = {name: string; hosts: string[]; keys: string[]};
 
@@ -99,6 +100,8 @@ export type BeforeInstall = {
     services: PaidService[];
     programs: ContentsProgram[];
     scripts: {path: string; namedInSkillMd: boolean}[];
+    /** Packages shipped under its own `node_modules`; empty for a reading made before task 185. */
+    bundled: BundledPackage[];
     apiHosts: string[];
     staticHosts: string[];
     otherHosts: string[];
@@ -145,6 +148,7 @@ export function beforeInstall(input: BeforeInstallInput): BeforeInstall {
         services: [...services.values()].sort((a, b) => (a.name < b.name ? -1 : 1)),
         programs: [...input.programs],
         scripts: [...input.scripts],
+        bundled: [...(input.bundled ?? [])],
         apiHosts,
         staticHosts,
         otherHosts,
@@ -178,10 +182,16 @@ export function beforeInstallSummary(view: BeforeInstall): string {
         view.services.length === 0 ? "no paid services" : plural(view.services.length, "paid service"),
         view.programs.length === 0 ? "nothing to install named" : `needs ${programNames(view.programs)}`,
         view.scripts.length === 0 ? "no scripts" : plural(view.scripts.length, "script"),
+        ...(view.bundled.length === 0 ? [] : [`ships ${plural(view.bundled.length, "package")} in node_modules`]),
         ...(view.hidden.length === 0 ? [] : [plural(view.hidden.length, "hidden text", "hidden texts")]),
         // "no keys" over files nobody read is not "no keys": the line says what it did not cover.
         ...(view.notRead.length === 0 ? [] : [`${plural(view.notRead.length, "file")} not read`]),
     ].join(" · ");
+}
+
+/** "3 files, 1 script". */
+export function bundledText(pkg: BundledPackage): string {
+    return `${plural(pkg.files, "file")}, ${plural(pkg.scripts, "script")}`;
 }
 
 /** How a program was found, in words: "run by scripts/locate.mjs:35", "via puppeteer-core". */
@@ -262,6 +272,14 @@ export function contentsLines(contents: SkillContents, perList = 6): string[] {
                       cut("scripts"),
                   )}`
         }${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
+        ...(view.bundled.length === 0
+            ? []
+            : [
+                  `Ships its own packages (node_modules, copied as they are by an install): ${list(
+                      view.bundled.map((pkg) => `${pkg.name} (${bundledText(pkg)})`),
+                      cut("bundled"),
+                  )}`,
+              ]),
         `Sends data to (hosts its files name, not shown to be contacted): ${hostParts.join("; ")}`,
         ...(view.hidden.length === 0 ? [] : [`Hidden or encoded text: ${at(view.hidden, "hidden")}`]),
         ...(view.notRead.length === 0

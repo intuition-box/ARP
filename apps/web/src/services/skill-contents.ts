@@ -8,7 +8,7 @@
  *
  * Facts, never a verdict: a name found in the files, not a requirement and not a judgement.
  */
-import type {ContentsProgram, FetchAndRunKind, HiddenKind, SkillContents, SkillKey, SkippedFile} from "@arp-protocol/core";
+import type {BundledPackage, ContentsProgram, FetchAndRunKind, HiddenKind, SkillContents, SkillKey, SkippedFile} from "@arp-protocol/core";
 
 /** A line of a skill's file, with the kind of match. */
 export type ContentsMatch<K extends string> = {kind: K; file: string; line: number; text: string};
@@ -27,6 +27,8 @@ export type SkillContentsEntry = {
     fetchAndRun: ContentsMatch<FetchAndRunKind>[];
     domains: string[];
     hidden: ContentsMatch<HiddenKind>[];
+    /** Packages shipped under its own `node_modules` (task 185); absent from a reading made before it. */
+    bundled?: BundledPackage[];
     /** Text files named and not read: too large, past the reader's limit, or not fetched (task 112). */
     skipped: SkippedFile[];
     /** Lists cut at the reader's limit, by name. */
@@ -66,6 +68,7 @@ export function entryOfContains(contains: SkillContents, directory: string, comm
         fetchAndRun: contains.fetchAndRun,
         domains: contains.domains,
         hidden: contains.hidden,
+        bundled: contains.bundled,
         skipped: contains.read.skipped,
         cut: contains.cut,
     };

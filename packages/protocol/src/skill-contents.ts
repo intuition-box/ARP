@@ -24,6 +24,11 @@
  * - **hidden**: in Markdown, text a person reading the rendered page would not see or could not read:
  *   invisible or direction-changing characters, a long base64 block, an HTML comment with words in it,
  *   and a sentence telling the agent to ignore its instructions or to keep something from the person.
+ *   In a script, a long base64 block, also when it is cut into lines or into string literals joined
+ *   with `+` or `,` (task 185): code nobody can read before it runs.
+ * - **bundled**: the packages a skill ships under its own `node_modules`, by name, from the paths the
+ *   caller lists, read or not (task 185). An install copies them as they are; no package manager
+ *   resolved them.
  *
  * Pure: no network, no clock, no chain. The caller supplies the files; `contentsFileOf` decodes bytes.
  * Every list is bounded and sorted, so the same files always give the same answer.
@@ -61,6 +66,9 @@ export type FetchAndRunKind =
 
 export type SkippedFile = {path: string; why: "binary" | "too large" | "over the file limit" | "not fetched"};
 
+/** A package under the skill's own `node_modules`: its name, its files, and how many of them are scripts. */
+export type BundledPackage = {name: string; files: number; scripts: number};
+
 export type SkillContents = {
     programs: ContentsProgram[];
     packages: {manager: string; name: string}[];
@@ -71,6 +79,8 @@ export type SkillContents = {
     fetchAndRun: (ContentsLine & {kind: FetchAndRunKind})[];
     domains: string[];
     hidden: (ContentsLine & {kind: HiddenKind})[];
+    /** Packages shipped under the skill's own `node_modules` (task 185). */
+    bundled: BundledPackage[];
     /** What was read, so "none found" and "not read" stay two answers. */
     read: {files: number; bytes: number; skipped: SkippedFile[]};
     /** The lists cut at `CONTENTS_LIMITS.items`, by name, so a reader knows there is more. */
@@ -411,6 +421,77 @@ function hiddenInMarkdown(path: string, text: string): (ContentsLine & {kind: Hi
     return out;
 }
 
+// ------------------------------------------------------------------ in a script --
+
+/** A piece of base64 long enough to be part of a block, and what may stand between two pieces of one. */
+const BASE64_PIECE = /[A-Za-z0-9+/]{40,}={0,2}/g;
+const BETWEEN_PIECES = /^["'`]?\s*(?:[+,]\s*)?(?:\\?\n\s*)?(?:[+,]\s*)?["'`]?$/;
+/** Merged pieces at least this long are a block: the one-line threshold of `BASE64_RUN`. */
+const BLOCK_CHARS = 100;
+
+/**
+ * Long base64 in a script, one entry per block, at the line it starts on. A block is one run, or runs
+ * that only quotes, `+`, `,`, a line break or spaces separate: the forms a blob takes when it is cut
+ * into lines or into string literals. URLs are blanked first; a block must hold upper case, lower case
+ * and a digit, which no hex digest, path or word does.
+ */
+function encodedInScript(path: string, text: string): (ContentsLine & {kind: HiddenKind})[] {
+    const blanked = text.replace(URL_TEXT, (url) => " ".repeat(url.length));
+    const out: (ContentsLine & {kind: HiddenKind})[] = [];
+    let block: {start: number; end: number; chars: number; pieces: number; body: string} | null = null;
+    const close = () => {
+        if (block === null) return;
+        const body = block.body;
+        if (block.chars >= BLOCK_CHARS && /[A-Z]/.test(body) && /[a-z]/.test(body) && /[0-9]/.test(body)) {
+            const line = text.slice(0, block.start).split("\n").length;
+            const before = text.slice(Math.max(0, block.start - 80), block.start);
+            const uri = /data:([\w.+-]+\/[\w.+-]+)?(?:;[\w=-]+)*;base64,$/.exec(before);
+            const what =
+                uri === null ? `${block.chars} characters of base64` : `data URI${uri[1] === undefined ? "" : ` ${uri[1]}`}, ${block.chars} characters of base64`;
+            out.push({kind: "encoded block", file: path, line, text: block.pieces > 1 ? `${what}, in ${block.pieces} pieces` : what});
+        }
+        block = null;
+    };
+    for (const match of blanked.matchAll(BASE64_PIECE)) {
+        const start = match.index;
+        const end = start + match[0].length;
+        if (block !== null && BETWEEN_PIECES.test(blanked.slice(block.end, start))) {
+            block.end = end;
+            block.chars += match[0].length;
+            block.pieces += 1;
+            if (block.body.length < 4096) block.body += match[0];
+            continue;
+        }
+        close();
+        block = {start, end, chars: match[0].length, pieces: 1, body: match[0]};
+    }
+    close();
+    return out;
+}
+
+/** `node_modules/<name>/…` or `node_modules/@scope/<name>/…`, at the first `node_modules` in the path. */
+function bundledName(path: string): string | null {
+    const parts = path.split("/");
+    const at = parts.indexOf("node_modules");
+    if (at === -1 || at + 2 >= parts.length) return null;
+    const first = parts[at + 1] ?? "";
+    if (!first.startsWith("@")) return first === "" || first.startsWith(".") ? null : first;
+    return at + 3 < parts.length ? `${first}/${parts[at + 2]}` : null;
+}
+
+function bundledIn(paths: readonly string[]): BundledPackage[] {
+    const found = new Map<string, BundledPackage>();
+    for (const path of paths) {
+        const name = bundledName(path);
+        if (name === null) continue;
+        const entry = found.get(name) ?? {name, files: 0, scripts: 0};
+        entry.files += 1;
+        if (SCRIPT.test(path)) entry.scripts += 1;
+        found.set(name, entry);
+    }
+    return [...found.values()].sort((a, b) => compare(a.name, b.name));
+}
+
 // ------------------------------------------------------------------ the reading --
 
 function bounded<T>(name: string, items: readonly T[], cut: string[]): T[] {
@@ -489,6 +570,7 @@ export function readSkillContents(input: readonly ContentsFile[]): SkillContents
             if (run !== undefined) fetchAndRun.push({kind: run.kind, file: file.path, line: index + 1, text: cap(line)});
         }
         if (MARKDOWN.test(file.path)) hidden.push(...hiddenInMarkdown(file.path, file.text));
+        else if (isScript) hidden.push(...encodedInScript(file.path, file.text));
     }
     // `pip install x` in the instructions is also read as running `x`; it is a package, said once.
     const packageNames = new Set([...packages.values()].map((pkg) => pkg.name));
@@ -515,6 +597,7 @@ export function readSkillContents(input: readonly ContentsFile[]): SkillContents
         fetchAndRun: bounded("fetchAndRun", fetchAndRun, cut),
         domains: bounded("domains", [...domains].sort(compare), cut),
         hidden: bounded("hidden", hidden, cut),
+        bundled: bounded("bundled", bundledIn(sorted.map((file) => file.path)), cut),
         read: {
             files: files.length,
             bytes: files.reduce((sum, file) => sum + new TextEncoder().encode(file.text).byteLength, 0),
