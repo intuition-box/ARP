@@ -1,7 +1,8 @@
-/** Build the x402 outcomes feed from testnet 13579 (task 89, ADR `0159`). Holds no key; reads only.
+/** Build the x402 outcomes feed from testnet 13579 (task 89, ADR `0159`), or with `--mainnet` from 1155 (ADR `0237`). Holds no key; reads only.
  *
  *      bun run scripts/build/build-x402-feed.ts [--out apps/web/public/feeds/x402-outcomes.json]
  *      bun run scripts/build/build-x402-feed.ts --test [--out apps/web/public/feeds/x402-outcomes-test.json]
+ *      bun run scripts/build/build-x402-feed.ts --mainnet [--out apps/web/public/feeds/x402-outcomes-1155.json]
  *
  *  `--test` builds the test feed (task 118): the same code and schema, `"test": true` first, reading Base
  *  Sepolia `eip155:84532` only. Neither keeps a loopback or private endpoint: since 2026-11-11 the demo
@@ -60,7 +61,8 @@ import {dirname} from "node:path";
 import {createGraphqlTransport, defaultFetch} from "../../packages/graphql/src/index.ts";
 import {createPublicClient, getAddress, http, parseAbi, stringToHex, type Address, type Hex} from "viem";
 
-import deployment from "../../data/deployments/13579.json";
+import mainnetDeployment from "../../data/deployments/1155.json";
+import testnetDeployment from "../../data/deployments/13579.json";
 import {BECAUSE_LABEL, HAS_OUTCOME_LABEL, PAYMENT_REFUSED} from "../../packages/protocol/src/declare/usage-context.ts";
 import {multiVaultReads} from "../../packages/protocol/src/declare/multivault.ts";
 import {INTUITION_USES_TERM_ID, isContractRevert} from "../../packages/protocol/src/index.ts";
@@ -74,13 +76,38 @@ import {x402SchemedOffersOf} from "../../packages/protocol/src/x402-terms.ts";
 import {PAID_WITH_LABEL, x402Reading} from "../../packages/protocol/src/x402-payment.ts";
 
 const test = process.argv.includes("--test");
+/** ADR `0237`: the lines on mainnet 1155 instead, where ARP holds no registry and the sponsor has one address. */
+const mainnet = process.argv.includes("--mainnet");
+if (mainnet && test) {
+    console.error("--mainnet reads Base, not Base Sepolia: it takes no --test");
+    process.exit(1);
+}
 const at = process.argv.indexOf("--out");
-const out = at === -1 ? `apps/web/public/feeds/x402-outcomes${test ? "-test" : ""}.json` : (process.argv[at + 1] ?? "");
+const out = at === -1 ? `apps/web/public/feeds/x402-outcomes${test ? "-test" : mainnet ? "-1155" : ""}.json` : (process.argv[at + 1] ?? "");
 if (out === "") {
     console.error("--out takes a path");
     process.exit(1);
 }
 
+/** The two records differ in shape: 1155 holds no registry, and its `in context of` sits under `lines`. */
+const deployment = mainnet
+    ? {
+          chain: mainnetDeployment.chain,
+          intuition: mainnetDeployment.intuition,
+          identityRegistry: null,
+          inContextOf: mainnetDeployment.arp.lines.inContextOf,
+          payers: [mainnetDeployment.arp.sponsor],
+          verifiers: [mainnetDeployment.arp.sponsor],
+      }
+    : {
+          chain: testnetDeployment.chain,
+          intuition: testnetDeployment.intuition,
+          identityRegistry: testnetDeployment.arp.identityRegistry,
+          inContextOf: testnetDeployment.arp.endpointBinding.inContextOf,
+          payers: [testnetDeployment.arp.deployer, testnetDeployment.arp.sponsor],
+          // Its address now and its address before 2026-11-09 (ADR `0149`).
+          verifiers: [testnetDeployment.arp.sponsor, testnetDeployment.arp.sponsorV1],
+      };
 const chainId = deployment.chain.chainId;
 const reads = multiVaultReads({address: deployment.intuition.multiVault as Hex, chainId, rpcUrl: deployment.chain.rpcUrl}); // an address in this repo's record
 const [paidWith, hasOutcome, because, refusedReason] = await Promise.all(
@@ -100,8 +127,8 @@ const noneOnRevert = (error: unknown): null => {
 const AGENT_LABEL = new RegExp(`^Agent ${chainId}:([0-9]{1,20})$`);
 async function agentKeys(identity: {atomId: string; label: string | null}): Promise<{owner: Address; agentWallet: Address | null} | null> {
     const match = identity.label === null ? null : AGENT_LABEL.exec(identity.label);
-    if (match === null) return null;
-    const address = getAddress(deployment.arp.identityRegistry);
+    if (match === null || deployment.identityRegistry === null) return null;
+    const address = getAddress(deployment.identityRegistry);
     const id = BigInt(match[1] as string); // matched digits
     const owner = await registry.readContract({address, abi: registryAbi, functionName: "ownerOf", args: [id]}).catch(noneOnRevert);
     if (owner === null) return null;
@@ -147,15 +174,15 @@ const offers = process.env["ARP_X402_OFFERS"]?.trim() === "off" ? null : (endpoi
 const feed = await buildX402Feed({
     transport: createGraphqlTransport({url: deployment.chain.graphqlUrl, fetch: defaultFetch(), timeoutMs: 20_000}),
     trace: {chain: `eip155:${chainId}`, graphql: deployment.chain.graphqlUrl},
-    predicates: {paidWith, hasOutcome, because, inContextOf: deployment.arp.endpointBinding.inContextOf, uses: INTUITION_USES_TERM_ID},
-    payers: [deployment.arp.deployer, deployment.arp.sponsor],
+    predicates: {paidWith, hasOutcome, because, inContextOf: deployment.inContextOf as Hex, uses: INTUITION_USES_TERM_ID},
+    payers: deployment.payers,
     policy: reading.policy,
     readsFor: reading.readsFor,
     agentKeys,
     ...(signedRequests === undefined ? {} : {signedRequests}),
-    // ADR `0206`: only the lines ARP's sponsoring service verified, which are the payment levels it created. Its
-    // address now and its address before 2026-11-09 (ADR `0149`), from this repo's deployment record.
-    verifiers: [deployment.arp.sponsor, deployment.arp.sponsorV1],
+    // ADR `0206`: only the lines ARP's sponsoring service verified, which are the payment levels it created, from
+    // this repo's deployment record.
+    verifiers: deployment.verifiers,
     // ADR `0208`: `by_payee` counts one network. Base in the main feed; Base Sepolia, the test feed's only one, there.
     ...(test ? {payeeNetwork} : {}),
     // ADR `0218`: where the payers' money came from, read on the same network, display only.
