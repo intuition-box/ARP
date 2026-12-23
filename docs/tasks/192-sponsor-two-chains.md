@@ -1,6 +1,6 @@
 # Task 192 — The sponsoring service runs on either chain: mainnet 1155 opens skill listings first
 
-**Status:** in progress 2026-12-23 on `task/192-sponsor-two-chains`. Maxime, 2026-12-23: « oui go pour la 192, caip10 et
+**Status:** complete 2026-12-23 on `task/192-sponsor-two-chains`; `task-verifier` FAIL once (the 1155 budget could be raised by env, and a stale header comment), PASS on the second round; post-mortem `.claude/learning/181-sponsor-two-chains.md`. Maxime, 2026-12-23: « oui go pour la 192, caip10 et
 reçus gratuits », then « le coté a mettre en avant cest surtout les skills aujourdhui » and « le x402 update viendras
 apres ».
 **Evidence ladder:** skill column, declared tier. A sponsored skill listing puts a skill on mainnet's graph, where a
