@@ -1,7 +1,10 @@
 import {describe, expect, it} from "vitest";
 
 import {buildAgentSieveFeed, type AgentSieveRow} from "../src/agent-sieve-feed.js";
-import type {PulseDeclaration, PulseUsage} from "../src/pulse-usage.js";
+import type {GraphqlTransport} from "@arp-protocol/graphql";
+
+import {buyerOfSubjectLabel} from "../src/sponsor/line.js";
+import {getPulseUsage, type PulseDeclaration, type PulseUsage} from "../src/pulse-usage.js";
 import type {KeptAccountRequest} from "../src/skill-line-requests.js";
 import {buildSkillLinesFeed, SKILL_LINES_SCHEMA, type SkillLinesInput} from "../src/skill-lines-feed.js";
 import {lineRequestTypedDataJson, type LineRequest} from "../src/sponsor/line.js";
@@ -10,6 +13,7 @@ const ATOM = "0xAA";
 const ARP = "0x906f3A52ec089f8D4E9127F91C6bE5Ae0d18f91f";
 const SPONSOR = "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9";
 const OTHER = "0x2222222222222222222222222222222222222222";
+const SIGNER = "0x3333333333333333333333333333333333333333";
 
 const declaration = (writer: string, label: string | null, rest: Partial<PulseDeclaration> = {}): PulseDeclaration => ({
     tripleId: "0x01",
@@ -145,7 +149,7 @@ describe("buildSkillLinesFeed", () => {
     it("names a wallet's own account line by its label, and counts no skip for it (task 201, ADR 0238)", () => {
         const label = `caip10:eip155:1155:${OTHER}`;
         const accountOf = (subject: string | null) => (subject === label ? OTHER : null);
-        const line = {domain: null, outcome: "worked" as const, reasons: [], form: "nested" as const, levels: [LEVEL]};
+        const line = {domain: null, outcome: "worked" as const, reasons: [], form: "sibling" as const, levels: [LEVEL]};
         const accountRequests = new Map([[LEVEL, kept()]]);
         const feed = buildSkillLinesFeed(input([declaration(OTHER, label, {lines: [line]})], {accountOf, accountRequests}));
         expect(feed.skills[0]?.lines[0]).toMatchObject({writer: OTHER, agent: null, account: label, outcome: "worked", arp_test: false});
@@ -175,7 +179,7 @@ describe("buildSkillLinesFeed", () => {
         expect(right.skipped.count).toBe(0);
     });
 
-    it("finds a kept request under the edge when the line names no level, and gives every other line none", () => {
+    it("does not look under the edge, and gives every other line none", () => {
         const label = `caip10:eip155:1155:${OTHER}`;
         const accountOf = (subject: string | null) => (subject === label ? OTHER : null);
         const line = {domain: null, outcome: "worked" as const, reasons: [], form: "sibling" as const};
@@ -185,7 +189,28 @@ describe("buildSkillLinesFeed", () => {
                 accountRequests: new Map([["0x01", kept()]]),
             }),
         );
-        expect(feed.skills[0]?.lines.map((row) => row.signed_request?.signature ?? null)).toEqual(["0x5151", null]);
+        expect(feed.skills[0]?.lines.map((row) => row.signed_request?.signature ?? null)).toEqual([null]);
+        expect(feed.skipped.reasons).toEqual({"an account line with no signed request that checks": 1});
+    });
+
+    it("keeps both of an account's lines when one sits on the edge and one on a domain, read through getPulseUsage", async () => {
+        const label = `caip10:eip155:1155:${SIGNER}`;
+        const accountOf = (subject: string | null) => buyerOfSubjectLabel(subject)?.payer ?? null;
+        const edge = {term_id: "0xE", object_id: ATOM, creator_id: SPONSOR, created_at: null, subject: {term_id: "0xS", label}, positions: [{account_id: SPONSOR}]};
+        const q = (subject: string, predicate: string, value: string) => ({term_id: `${subject}-${value}`, subject_id: subject, predicate_id: predicate, creator_id: SPONSOR, object: {label: value}, positions: [{account_id: SPONSOR}]});
+        const rows = [q("0xE", "0xCTX", "video"), q("0xE-video", "0xOUT", "worked"), q("0xE", "0xOUT", "failed"), q("0xE-failed", "0xBEC", "timed-out")];
+        const transport: GraphqlTransport = {request: async (query: string) => ({triples: query.includes("PulseUses") ? [edge] : rows})};
+        const read = await getPulseUsage([ATOM], {graphqlUrl: "unused", inContextOf: "0xCTX", hasOutcome: "0xOUT", because: "0xBEC", payers: [SPONSOR], accountOf, levels: true, transport});
+        const accountRequests = new Map([
+            ["0xe-video-worked", kept({agent: SIGNER, domain: "video", outcome: "worked"})],
+            ["0xe-failed", kept({agent: SIGNER, outcome: "failed", reason: "timed-out"})],
+        ]);
+        const feed = buildSkillLinesFeed({...input([]), usage: read, accountOf, accountRequests, domains: new Set(["video"])});
+        expect(feed.skills[0]?.lines.map((row) => [row.domain, row.outcome, row.signed_request === null])).toEqual([
+            ["video", "worked", false],
+            ["video", "failed", false],
+        ]);
+        expect(feed.skipped.count).toBe(0);
     });
 
     it("gives no account to a stranger's line on an account atom: its writer is not that account", () => {

@@ -155,9 +155,8 @@ export function buildSkillLinesFeed(input: SkillLinesInput): SkillLinesFeed {
             // Only the account's own row: a stranger can write on a `caip10:` atom too, and keeps its own name.
             const speaksFor = agent === null ? (input.accountOf?.(label) ?? null) : null;
             const account = speaksFor !== null && speaksFor.toLowerCase() === declaration.writer.toLowerCase() ? label : null;
-            const signedFor = (line: {outcome: "worked" | "failed" | null; reasons: readonly string[]; domain: string | null; levels?: readonly string[]}) => {
-                const candidates = [...(line.levels ?? []), declaration.tripleId];
-                for (const level of candidates) {
+            const signedFor = (line: {outcome: "worked" | "failed" | null; reasons: readonly string[]; domain: string | null; form: "nested" | "sibling"; levels?: readonly string[]}) => {
+                for (const level of line.levels ?? []) {
                     const kept = input.accountRequests?.get(level.toLowerCase());
                     if (kept !== undefined && requestMatchesLine(kept.request, {...line, writer: declaration.writer, tool: tool.atomId})) return kept.signed;
                 }
@@ -197,7 +196,7 @@ export function buildSkillLinesFeed(input: SkillLinesInput): SkillLinesFeed {
             } else {
                 const domains = declaration.domains.length > 0 ? declaration.domains : [null];
                 for (const domain of domains) {
-                    push({...base, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: []}, {outcome: null, reasons: [], domain});
+                    push({...base, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: []}, {outcome: null, reasons: [], domain, form: "sibling"});
                 }
             }
             if (agent === null && account === null && label !== null) skip("agent label not of the form Agent <chain>:<id>, written null");

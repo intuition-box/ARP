@@ -51,7 +51,7 @@ One entry per skill that has at least one line:
 - `domain` is a node of ARP's domain tree, read from the chain when the file was built. A domain outside it is written `null` and counted in `skipped`.
 - `agent` is the subject's label when it reads `Agent <chain>:<id>`, else `null`; `agent_atom` is always there.
 - `account` is the subject's label when it is a wallet's own account, `caip10:<network>:<address>`, else `null`. ARP's sponsoring service writes such a line, and holds its positions, only after that address signed the line; so `writer` is that address, not the service. Every line ARP's clients write on 1155 is one. The service keeps the signed request and serves it at `GET /line-request`. On 1155 ARP's tree holds the domains lines have named, each written there the first time a line needs it; a domain outside it is written `null`.
-- `signed_request`, on an account line, is the request that address signed, as the service kept it: `typed_data` (EIP-712) and `signature`. Recover the signer from them and compare it with `writer`, so that a wallet signed this line does not rest on ARP's word. An account line whose kept request is missing, does not verify, or names another writer, skill, outcome, reason or domain is not listed, and is counted in `skipped`. On every other line it is `null`.
+- `signed_request`, on an account line, is a request that address signed for this line, as the service kept it under the line's outcome level: `typed_data` (EIP-712) and `signature`. Recover the signer from them and compare it with `writer`, so that a wallet signed this line does not rest on ARP's word. The service keeps the first request per level, so on a line that joins several reasons it backs one of them; `needs`, `with` and the version are not compared, the version being bound by the level itself. An account line with no kept request that verifies and names its writer, skill, outcome and one of its reasons is not listed, and is counted in `skipped`; so is one an account wrote on its own `caip10:` atom with its own wallet, which no service kept a request for. On every other line it is `null`.
 - `arp_test` is true when the writer is one of ARP's own wallets, or the agent one of its test identities (`/test-identities`).
 - An edge that ARP's sponsoring service created and nobody stood behind is not a line: the service pays and says nothing by it. It is left out and counted in `skipped`.
 - `wallets` counts distinct writers. One person can hold several wallets, so it is not a count of people.
@@ -60,7 +60,7 @@ Beside the entries: `skipped` (what was written `null` or left out, by why) and 
 
 ## What it never holds
 
-No text a person typed. Every field is an address, an id, a word from a closed list, a name that passed its shape check, or a node of the tree. The file is built from the chain alone, so nothing a search sent, and nothing about who searched, is in it.
+No text a person typed. Every field is an address, an id, a word from a closed list, a name that passed its shape check, or a node of the tree. The file is built from the chain, and for an account line from the request ARP's sponsoring service kept for it (`GET /line-request`), whose fields are addresses, ids, closed words and a nonce. Nothing a search sent, and nothing about who searched, is in it.
 
 ## What a line does not prove
 
@@ -76,4 +76,4 @@ curl -s https://testnet.intuition.sh/v1/graphql -H 'content-type: application/js
   -d '{"query":"query($id:String!){triples(where:{object_id:{_eq:$id}}){term_id creator_id subject{label} positions(where:{shares:{_gt:\"0\"}}){account_id}}}","variables":{"id":"<atom_id>"}}'
 ```
 
-Rebuild the whole file from the chain with `bun run scripts/build/build-skill-lines-feed.ts --out /tmp/skill-lines.json` in a checkout, adding `--mainnet` for 1155: it needs no key.
+Rebuild the whole file with `bun run scripts/build/build-skill-lines-feed.ts --out /tmp/skill-lines.json` in a checkout, adding `--mainnet` for 1155: it reads the chain and, for account lines, the sponsoring service 1155's record names (`ARP_SPONSOR` names another), and needs no key.

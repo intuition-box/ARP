@@ -12,7 +12,7 @@ import type {X402SignedRequest} from "./x402-feed.js";
 export type KeptAccountRequest = {signed: X402SignedRequest; request: LineRequest};
 
 /**
- * The kept requests that check, by lower-cased level id: signed for `chainId`, the signature valid, and the shape of an
+ * The kept requests that check, by lower-cased outcome level id: signed for `chainId`, the signature valid, and the shape of an
  * account's line (no agent, no payment). A level with none, or one that does not check, is absent. `read` answers `null`
  * for a 404 and throws on an outage, so no feed is written with a hole in it.
  */
@@ -45,18 +45,19 @@ async function accountRequestOf(stored: unknown, chainId: number): Promise<KeptA
 }
 
 /**
- * Whether a kept request is the one behind this line: signed by its writer, about its skill, with its outcome, a reason
- * it gives, and its domain when it names one. A line with no domain matches a request that named one the service
- * dropped (ADR `0240`).
+ * Whether a kept request is the one behind this line: signed by its writer, about its skill, with its outcome and a
+ * reason it gives. The domain follows the line's form. In form B (`nested`) the outcome sits on a domain, which the
+ * request named as the service writes it, trimmed and lower case (`apps/sponsor/src/routes/line.ts`, task 204). In form
+ * A (`sibling`) the outcome sits on the edge, which a request with no domain writes; the reader spreads it over the
+ * declaration's other domains, so the line's own domain says nothing of the request's.
  */
 export function requestMatchesLine(
     request: LineRequest,
-    line: {writer: string; tool: string; outcome: string | null; reasons: readonly string[]; domain: string | null},
+    line: {writer: string; tool: string; outcome: string | null; reasons: readonly string[]; domain: string | null; form: "nested" | "sibling"},
 ): boolean {
     if (request.agent.toLowerCase() !== line.writer.toLowerCase()) return false;
     if (request.tool.toLowerCase() !== line.tool.toLowerCase()) return false;
     if (request.outcome !== line.outcome) return false;
     if (request.reason !== "" && !line.reasons.includes(request.reason)) return false;
-    // The service writes the domain trimmed and lower-cased (`apps/sponsor/src/routes/line.ts`, task 204).
-    return line.domain === null || request.domain.trim().toLowerCase() === line.domain;
+    return line.form === "sibling" ? request.domain === "" : request.domain.trim().toLowerCase() === line.domain;
 }

@@ -60,7 +60,7 @@ describe("readAccountLineRequests (task 213, ADR 0244)", () => {
 });
 
 describe("requestMatchesLine", () => {
-    const line = {writer: WALLET.address.toLowerCase(), tool: SKILL.toUpperCase().replace("0X", "0x"), outcome: "failed", reasons: ["missing-key"], domain: null};
+    const line = {writer: WALLET.address.toLowerCase(), tool: SKILL.toUpperCase().replace("0X", "0x"), outcome: "failed", reasons: ["missing-key"], domain: null, form: "sibling" as const};
 
     it("matches its writer, skill, outcome and reason, in any case", () => {
         expect(requestMatchesLine(request(), line)).toBe(true);
@@ -74,9 +74,15 @@ describe("requestMatchesLine", () => {
         expect(requestMatchesLine(request(), {...line, reasons: ["no-delivery"]})).toBe(false);
     });
 
-    it("reads the domain as the service wrote it, and a line with none matches a domain the service dropped", () => {
-        expect(requestMatchesLine(request({domain: " Video "}), {...line, domain: "video"})).toBe(true);
-        expect(requestMatchesLine(request({domain: "audio"}), {...line, domain: "video"})).toBe(false);
-        expect(requestMatchesLine(request({domain: "Video"}), line)).toBe(true);
+    it("reads a nested line's domain as the service wrote it", () => {
+        const nested = {...line, form: "nested" as const};
+        expect(requestMatchesLine(request({domain: " Video "}), {...nested, domain: "video"})).toBe(true);
+        expect(requestMatchesLine(request({domain: "audio"}), {...nested, domain: "video"})).toBe(false);
+        expect(requestMatchesLine(request(), {...nested, domain: "video"})).toBe(false);
+    });
+
+    it("matches a line on the edge to a request with no domain, whatever domain the reader spread it over", () => {
+        expect(requestMatchesLine(request(), {...line, domain: "video"})).toBe(true);
+        expect(requestMatchesLine(request({domain: "video"}), {...line, domain: "video"})).toBe(false);
     });
 });

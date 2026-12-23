@@ -28281,7 +28281,7 @@ function requestMatchesLine(request, line) {
     return false;
   if (request.reason !== "" && !line.reasons.includes(request.reason))
     return false;
-  return line.domain === null || request.domain.trim().toLowerCase() === line.domain;
+  return line.form === "sibling" ? request.domain === "" : request.domain.trim().toLowerCase() === line.domain;
 }
 var init_skill_line_requests = __esm(() => {
   init_line();
@@ -28335,8 +28335,7 @@ function buildSkillLinesFeed(input) {
       const speaksFor = agent === null ? input.accountOf?.(label) ?? null : null;
       const account = speaksFor !== null && speaksFor.toLowerCase() === declaration.writer.toLowerCase() ? label : null;
       const signedFor = (line) => {
-        const candidates = [...line.levels ?? [], declaration.tripleId];
-        for (const level of candidates) {
+        for (const level of line.levels ?? []) {
           const kept = input.accountRequests?.get(level.toLowerCase());
           if (kept !== undefined && requestMatchesLine(kept.request, { ...line, writer: declaration.writer, tool: tool.atomId }))
             return kept.signed;
@@ -28376,7 +28375,7 @@ function buildSkillLinesFeed(input) {
       } else {
         const domains = declaration.domains.length > 0 ? declaration.domains : [null];
         for (const domain of domains) {
-          push({ ...base2, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: [] }, { outcome: null, reasons: [], domain });
+          push({ ...base2, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: [] }, { outcome: null, reasons: [], domain, form: "sibling" });
         }
       }
       if (agent === null && account === null && label !== null)

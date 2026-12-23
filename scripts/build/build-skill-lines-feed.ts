@@ -109,12 +109,12 @@ for (let index = 0; index < tools.length; index += 20) {
     for (const [key, value] of batch) usage.set(key, value);
 }
 
-// ADR `0244`: an account line's request, by its outcome level, or by its edge when the line names none.
+// ADR `0244`: an account line's request, by its outcome level, where the service keeps it.
 const sponsor = (process.env["ARP_SPONSOR"] ?? (mainnet ? (mainnetRecord.arp.sponsorUrl ?? "") : "")).trim().replace(/\/+$/, "");
 const accountLevels = [...usage.values()].flatMap((entry) =>
     entry.declarations
         .filter((declaration) => accountOf(declaration.agent.label)?.toLowerCase() === declaration.writer.toLowerCase())
-        .flatMap((declaration) => [declaration.tripleId, ...declaration.lines.flatMap((line) => line.levels ?? [])]),
+        .flatMap((declaration) => declaration.lines.flatMap((line) => line.levels ?? [])),
 );
 const accountRequests =
     sponsor === ""
