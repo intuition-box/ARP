@@ -24,8 +24,8 @@
  *  Passing the cost exactly leaves nothing to deposit: the fee consumes it, the vault holds
  *  `minShare` alone and the term is born with **no position** — it exists on the chain and does not
  *  exist as a market (ADR `0053`, and `encodeCreateAtom`'s own measurement). Both numbers are read
- *  off the chain at plan time rather than copied, because they are governance-configurable and are
- *  100x apart between the two chains (`rules/portability.md`).
+ *  off the chain at plan time rather than copied, because they are governance-configurable and have
+ *  differed between the two chains (`rules/portability.md`).
  */
 import { writeFileSync } from 'node:fs';
 

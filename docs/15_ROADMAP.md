@@ -57,7 +57,8 @@ were removed from `src/` in `59ac83a` (ADR `0055`), so nothing gates by domain o
    exercised against a registry ARP does not control. **Mitigation**: route resolution through the
    same code path that will hit Base, and never shortcut it because the chains happen to match.
 
-2. **Cost behaviour. Measured 100× apart**, which is the single most dangerous gap:
+2. **Cost behaviour. Measured 100× apart on 2026-10-19**, which was the single most dangerous gap. **Since block
+   9,974,186 (2026-12-15) testnet charges mainnet's figures** (ADR `0229`); the table is the record of the gap:
 
    |                   | testnet 13579        | mainnet 1155             |
    | ----------------- | -------------------- | ------------------------ |
@@ -65,7 +66,7 @@ were removed from `src/` in `59ac83a` (ADR `0055`), so nothing gates by domain o
    | `getAtomCost()`   | 0.001000000001       | 0.100000000001           |
    | `minDeposit`      | 0.001                | **0.01**                 |
 
-   No budget, cap or loop guard tuned on testnet is valid on mainnet. And a term cost is a **fee,
+   No budget, cap or loop guard tuned on testnet before 2026-12-15 is valid on mainnet; the costs are read, never tuned. And a term cost is a **fee,
    not a deposit** — it does not come back, unlike a deposit.
 
    This paragraph used to add "and **outside** `TrustStakeCapEnforcer`, which bounds the deposit

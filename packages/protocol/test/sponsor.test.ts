@@ -533,9 +533,9 @@ describe("limits", () => {
         ...over,
     });
 
-    it("keeps ADR 0092's values, less the per-agent count ADR 0129 turned off", () => {
+    it("keeps ADR 0092's budget as ADR 0229 raised it, less the per-agent count ADR 0129 turned off", () => {
         expect(ADR_0092_LIMITS).toEqual({
-            dailyBudget: 10n ** 18n,
+            dailyBudget: 10n * 10n ** 18n,
         });
     });
 
@@ -586,7 +586,7 @@ describe("limits", () => {
     });
 
     it("refuses once the daily budget would be passed", () => {
-        const full = [deposit({subject: CALLEE.address, value: 10n ** 18n - MILLI + 1n})];
+        const full = [deposit({subject: CALLEE.address, value: limits.dailyBudget - MILLI + 1n})];
         const decision = checkDepositLimits(full, {
             agent: AGENT.address,
             now: at,
@@ -694,7 +694,7 @@ describe("limits", () => {
         expect(checkIdentityLimits(records, {...params, agentKey: "a"}).ok).toBe(true);
         expect(checkIdentityLimits(records, {...params, agentKey: "c"}).ok).toBe(false);
         const make = {agent: AGENT.address, value: MILLI, now: at, limits};
-        expect(checkCreateLimits([], {...make, value: 2n * 10n ** 18n}).ok).toBe(false);
+        expect(checkCreateLimits([], {...make, value: limits.dailyBudget + 1n}).ok).toBe(false);
         expect(checkCreateLimits([], make).ok).toBe(true);
         const created: SponsorRecord = {kind: "create", subject: AGENT.address, value: MILLI, at};
         expect(checkCreateLimits([created, created], make).ok).toBe(false);

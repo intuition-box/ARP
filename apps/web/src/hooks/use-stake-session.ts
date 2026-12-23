@@ -12,8 +12,8 @@ import {readStakeSession, type StakeSession} from "../services/trust-stake";
  * curve is `1` on mainnet today and that is not a guarantee. Cached for the
  * session because neither moves within one.
  *
- * **Per chain, and the values genuinely differ**: `minDeposit` is 0.001 TRUST on testnet 13579
- * against 0.01 on mainnet 1155 (`rules/portability.md`), so the chain id is in the key. Serving one
+ * **Per chain**: `minDeposit` was 0.001 TRUST on testnet 13579 against 0.01 on mainnet 1155 until
+ * 2026-12-15, and is 0.01 on both since (`rules/portability.md`). It can move again, so the chain id is in the key. Serving one
  * chain's `minDeposit` under the other's label would put a wrong floor in the amount validator.
  */
 function stakeSessionQueryOptions(

@@ -27,6 +27,9 @@
  *  | 13579 test | 0.001000000001 | 0.001000000002 | 0.001      | 9.80e14 / 9.90e14  (2.0% / 1.0% taken)    |
  *  | 1155 main  | 0.100000000001 | 0.100000000002 | 0.01       | 9.825e15 / 9.875e15 (1.75% / 1.25%)       |
  *
+ *  Re-run 2026-12-23 (task 190): 13579 now charges 1155's figures, and the shares are the same on both
+ *  (`data/measurements/preview-before-create-2026-12-23.txt`).
+ *
  *  The fee alone returns `shares = 0` on **both** chains, for both atoms and triples.
  *
  *  Read-only: `eth_call` only. Signs nothing, needs no key.

@@ -103,8 +103,8 @@ export const RECEIPTS_LOG = inProject(process.env['ARP_RECEIPTS'] ?? '.arp/recei
 /**
  * Which chain this server plans against — config with a default, never a module constant.
  *
- * `rules/portability.md` rule 1, and rule 3 is why it matters here: a triple costs 0.1 TRUST on
- * 1155 and 0.001 on 13579. The addresses and URLs come from `data/deployments/<chainId>.json`, looked
+ * `rules/portability.md` rule 1, and rule 3 is why it matters here: the two chains' costs are
+ * governance-configurable, 100× apart until 2026-12-15 and the same since. The addresses and URLs come from `data/deployments/<chainId>.json`, looked
  * up by this chain in `data.ts`, so a mainnet server cannot be served a testnet constant.
  */
 const TARGETS = { mainnet: 1155, testnet: 13579 } as const;

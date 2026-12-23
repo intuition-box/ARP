@@ -94,12 +94,15 @@ export type SponsorLimits = {
 };
 
 /**
- * Two of the three values ADR `0092` item 3 fixed. The third, 2 deposits a day per agent, is off
+ * The budget ADR `0092` item 3 fixed, as ADR `0229` raised it. ADR `0092`'s per-agent count, 2 deposits a day, is off
  * on testnet since ADR `0129`. The other values have no default on purpose.
  */
 export const ADR_0092_LIMITS = {
-    /** "About 1 tTRUST a day overall." */
-    dailyBudget: 10n ** 18n,
+    /**
+     * 10 tTRUST a day overall (ADR `0229`, the user, 2026-12-23). ADR `0092` said "about 1 tTRUST", which paid about a
+     * thousand terms at testnet's old costs and about ten since 13579 took mainnet's on 2026-12-15.
+     */
+    dailyBudget: 10n * 10n ** 18n,
 } as const;
 
 /** One thing the service paid for. `subject` is the agent for a deposit or gas, the delegator for a publication. */

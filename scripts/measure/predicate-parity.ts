@@ -7,7 +7,7 @@
  * never seen makes `createTriples` revert after the user has signed.
  *
  * Also prints the governance-configurable costs side by side, because `rules/portability.md` rule 3
- * is that they are 100x apart and must be read, never tuned on testnet values.
+ * is that they are read, never tuned on testnet values (100× apart until 2026-12-15, the same since).
  *
  *   bun run scripts/measure/predicate-parity.ts
  */

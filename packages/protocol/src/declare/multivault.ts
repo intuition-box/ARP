@@ -429,7 +429,7 @@ export type DepositPreview = {
  * The RPC answered for a different chain than the reader was configured for.
  *
  * Every cost and every term id is read from the RPC, so an RPC URL for the wrong network would
- * price a mainnet plan at testnet costs (100x apart) or the reverse, and nothing downstream could
+ * price a plan at the other chain's costs (100× apart until 2026-12-15, the same since, and governance can move either), and nothing downstream could
  * tell.
  */
 export class RpcChainMismatchError extends Error {

@@ -34343,7 +34343,7 @@ var ADR_0092_LIMITS, DAY_MS2 = 86400000, ANONYMOUS_LISTER = "0x00000000000000000
 var init_limits = __esm(() => {
   init__esm();
   ADR_0092_LIMITS = {
-    dailyBudget: 10n ** 18n
+    dailyBudget: 10n * 10n ** 18n
   };
 });
 
@@ -44488,7 +44488,7 @@ var init_tools = __esm(() => {
           },
           amount_wei: {
             type: "string",
-            description: `TRUST in wei, as a decimal string, e.g. "10000000000000000" (0.01). At least the chain's minimum ` + "deposit, read per plan: 0.01 TRUST on mainnet 1155, 0.001 on testnet 13579."
+            description: `TRUST in wei, as a decimal string, e.g. "10000000000000000" (0.01). At least the chain's minimum ` + "deposit, read per plan: 0.01 TRUST on mainnet 1155 and on testnet 13579 (since 2026-12-15)."
           },
           receiver: RECEIVER,
           curve_id: {

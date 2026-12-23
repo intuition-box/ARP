@@ -49,7 +49,7 @@
  *  exist as a market (ADR `0053`). Here that matters twice over: an edge with no position behind it
  *  carries no path under the stake rule, so a hierarchy edge created with the fee alone would be
  *  invisible to the very reading it exists for. Both numbers are read off the chain at plan time;
- *  they are 100× apart between chains (`rules/portability.md` rule 3).
+ *  they are governance-configurable per chain (`rules/portability.md` rule 3).
  */
 import { writeFileSync } from 'node:fs';
 

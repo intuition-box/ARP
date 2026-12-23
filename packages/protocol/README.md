@@ -422,6 +422,9 @@ differs by two orders of magnitude between chains. Measured 2026-10-19:
 | Intuition 1155  | 0.100000000001  | 0.100000000002    |
 | Intuition 13579 | 0.001000000001  | 0.001000000002    |
 
+Since block 9,974,186 (2026-12-15) testnet 13579 charges 1155's figures, 0.100000000001 and 0.100000000002, and
+`minDeposit` 0.01 on both. Read them per plan; they have moved once.
+
 Creating a term is a **fee** — it does not come back. A deposit is a position, and it does. Check
 `plan.totalValue` before you sign.
 

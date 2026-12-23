@@ -3,8 +3,8 @@
  *      ARP_TARGET=testnet bun run scripts/measure/domain-seed-costs.ts
  *
  *  Read-only. Signs nothing. Exists because `rules/portability.md` measured `getAtomCost()` and
- *  `getTripleCost()` 100x apart between the two chains, so a figure tuned on testnet is wrong by
- *  two orders of magnitude on mainnet.
+ *  `getTripleCost()` 100× apart between the two chains (equal since 2026-12-15), so a cost is read per
+ *  chain, never carried from one to the other.
  */
 import {formatEther} from "viem";
 

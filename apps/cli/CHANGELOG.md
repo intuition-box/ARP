@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **Testnet's figures are mainnet's** (task 191, ADR `0229`). Intuition testnet has charged the same as mainnet since
+  2026-12-15: 0.1 tTRUST to create an atom or a triple, and a minimum deposit of 0.01. `arp`'s tool descriptions and
+  docs say so.
 - **A declaration that creates a new triple is planned again** (task 190). Intuition's MultiVault update changed how a
   new triple is previewed (2026-10-27 on mainnet, 2026-12-15 on testnet), and every plan that created one stopped
   before anything was sent. ARP now asks the contract the way it expects.

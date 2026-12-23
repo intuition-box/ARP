@@ -232,9 +232,9 @@ What each part is worth to you as a reader:
 
 **Read the costs from the chain, never from this table.** `getAtomCost()`, `getTripleCost()` and
 `getGeneralConfig().minDeposit` are governance-configurable and they differ between the two chains.
-Read 2026-11-09 with `cast call`: an atom is 0.100000000001 TRUST on mainnet against 0.001000000001 on
-testnet, and a triple 0.100000000002 against 0.001000000002, so **100× apart**; `minDeposit` is 0.01
-against 0.001, **10× apart**. A deposit tuned on testnet is a tenth of the mainnet floor.
+Read 2026-12-23 with `cast call`: an atom is 0.100000000001 TRUST, a triple 0.100000000002 and
+`minDeposit` 0.01, **on both chains**. Testnet took these figures on 2026-12-15; before, it was 100 times
+cheaper. Read them per plan: governance can move them again.
 
 **Every term you create must be born with a position.** `assets[i]` in `createAtoms` and
 `createTriples` is the **deposit**, and the creation fee comes out of it — so passing the fee alone

@@ -501,7 +501,7 @@ export const TOOLS = [
           type: 'string',
           description:
             'TRUST in wei, as a decimal string, e.g. "10000000000000000" (0.01). At least the chain\'s minimum ' +
-            'deposit, read per plan: 0.01 TRUST on mainnet 1155, 0.001 on testnet 13579.',
+            'deposit, read per plan: 0.01 TRUST on mainnet 1155 and on testnet 13579 (since 2026-12-15).',
         },
         receiver: RECEIVER,
         curve_id: {

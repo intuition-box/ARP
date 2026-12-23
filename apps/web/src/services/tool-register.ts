@@ -51,8 +51,9 @@ import {waitAndRecord} from "./tx-record";
  * It was pinned to mainnet 1155 on the argument that "that is where the agents and the MultiVault
  * are". True of the cohort — 30,913 identities on 1155 against 768 on 13579 — and irrelevant to
  * where a *write* should go while the loop is being proven: the whole point of the toggle is that
- * the loop runs end to end on testnet first (user, 2026-10-27). The costs are 100x apart
- * (`scripts/measure/predicate-parity.ts`), which is exactly why the plan is per chain.
+ * the loop runs end to end on testnet first (user, 2026-10-27). The costs are per chain
+ * and governance-configurable (`scripts/measure/predicate-parity.ts`; 100× apart until 2026-12-15), which is why
+ * the plan is per chain.
  */
 export type ToolRegistration = {
     /** The chain this was priced on, and the only place the write reads it from. */
@@ -78,7 +79,7 @@ export type ToolRegistration = {
     assets: bigint;
     /**
      * The flat creation fee, which is **spent**. Read from the chain, not assumed: 0.1 TRUST on
-     * mainnet 1155 against 0.001 on testnet 13579, and governance-settable.
+     * both chains since 2026-12-15 (0.001 on testnet before), and governance-settable.
      */
     creationFee: bigint;
     /**

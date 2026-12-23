@@ -91,7 +91,9 @@ export type DeclarePlan = {
      * | 1155 mainnet | 0.100000000001  | 0.100000000002    |
      * | 13579 test   | 0.001000000001  | 0.001000000002    |
      *
-     * 100× apart, so no budget tuned on testnet transfers. An earlier draft of this comment said
+     * Since 2026-12-15 13579 charges 1155's figures (ADR `0229`).
+     *
+     * 100× apart until 2026-12-15 and the same since, so no budget is tuned on either; it is read. An earlier draft of this comment said
      * the mainnet atom cost 0.01 — that is `minDeposit`, a different value, and recoverable.
      */
     totalValue: bigint;

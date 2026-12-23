@@ -47,10 +47,14 @@ Four things, each of which has already been got wrong once in this project:
    staking are both on 13579; on mainnet the identity is on Base 8453 and the staking on 1155. A
    resolution path that skips the join on testnet will not fail until migration.
    `docs/15_ROADMAP.md` gap 1.
-3. **Never tune a number on testnet values.** Measured 2026-10-19, 100× apart: `getTripleCost()` is
-   0.001000000002 TRUST on 13579 against 0.100000000002 on 1155, and `getAtomCost()` 0.001000000001
-   against 0.100000000001. A loop guard that looks harmless on testnet burns a hundred times more on
-   mainnet, and a term cost is a **fee** — it does not come back, unlike a deposit.
+3. **Never tune a number on testnet values; read it from the chain.** The costs are
+   governance-configurable and have moved once already. Measured 2026-10-19, 100× apart: `getTripleCost()`
+   0.001000000002 TRUST on 13579 against 0.100000000002 on 1155, `getAtomCost()` 0.001000000001 against
+   0.100000000001, `minDeposit` 0.001 against 0.01. **Since block 9,974,186 (2026-12-15 23:42 UTC) testnet
+   charges mainnet's figures**: 0.100000000002, 0.100000000001 and 0.01 on both (ADR `0229`,
+   `scripts/measure/preview-before-create.ts`). A figure that looked harmless on testnet before that date was a
+   hundredth of mainnet's, and the next change can go either way. A term cost is a **fee** — it does not come
+   back, unlike a deposit.
 
    `TrustStakeCapEnforcer` decodes `value` out of the execution and nothing else
    (`contracts/src/enforcers/TrustStakeCapEnforcer.sol`; its NatSpec says "Only `value` is

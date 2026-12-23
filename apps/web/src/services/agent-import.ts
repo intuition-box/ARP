@@ -368,10 +368,9 @@ export type ImportLinkPlan = {
     /**
      * The chain this plan was priced on, and the only place the writes read it from.
      *
-     * The costs are **100x apart** — `atomCost` is 0.1 TRUST on 1155 against 0.001 on 13579, and
-     * `minDeposit` 0.01 against 0.001 (`scripts/measure/predicate-parity.ts`, 2026-10-27) — so a
-     * plan priced on one chain and sent to the other is wrong by two orders of magnitude in one
-     * direction and reverts in the other. Carried rather than re-read so there is no window
+     * The costs are per chain and governance-configurable: 100× apart on 2026-10-27
+     * (`scripts/measure/predicate-parity.ts`), the same since 2026-12-15 (ADR `0229`). A plan priced
+     * on one chain and sent to the other is right only while they agree. Carried rather than re-read so there is no window
      * between pricing and signing in which the toggle can move.
      *
      * The predicate id is safe to carry across: all nine predicates this app names exist on both
@@ -441,7 +440,7 @@ export async function planOperatorLink(
         args: [tripleId],
     });
 
-    // Read, never carried: 0.01 TRUST on mainnet 1155 against 0.001 on testnet 13579
+    // Read, never carried: 0.01 TRUST on both chains since 2026-12-15, 0.001 on testnet before
     // (`rules/portability.md` rule 3). Every term is born with it (ADR `0053`).
     const {minDeposit} = await publicClient.readContract({
         ...vault,

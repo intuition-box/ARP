@@ -43,9 +43,8 @@ import {waitAndRecord} from "./tx-record";
  * Whichever chain the caller names — the same chain and the same human signature as the operator
  * link beside it. It is not a new write surface.
  *
- * The costs are **100x apart** (`atomCost` 0.1 TRUST on 1155
- * against 0.001 on 13579, measured by `scripts/measure/predicate-parity.ts`), so the plan is
- * priced per chain and `submitIdentityAtom` checks every call's own `chainId` against the chain it
+ * The costs are governance-configurable per chain (100× apart until 2026-12-15, the same since;
+ * `scripts/measure/predicate-parity.ts`), so the plan is priced per chain and `submitIdentityAtom` checks every call's own `chainId` against the chain it
  * was told to send on — each MultiVault is codeless on the other chain, where a value-bearing call
  * does not revert, it succeeds as a transfer to nobody.
  */
@@ -76,7 +75,7 @@ function assertChain(expected: StakeChain, chainId: number | undefined): void {
  * What writing the identity atom would cost and create, before anything is signed.
  *
  * Read-only. Every cost comes off the chain per call — `getAtomCost`, `getTripleCost` and
- * `minDeposit` are governance-configurable and 10–100× apart between chains.
+ * `minDeposit` are governance-configurable per chain, and have moved (ADR `0229`).
  */
 export async function planIdentityAtom(params: {
     publicClient: PublicClient;

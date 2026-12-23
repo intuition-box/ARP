@@ -325,7 +325,7 @@ export async function prepareDeclareUsed(params: {
      * 980,000,001,000,000 wei and 1.
      *
      * `birthDeposit` defaults to the chain's `minDeposit`, read rather than assumed — it is 0.01
-     * TRUST on mainnet 1155 against 0.001 on testnet 13579.
+     * TRUST on both chains since 2026-12-15, and was 0.001 on testnet 13579 before.
      */
     const birthDeposit = once(async () => params.birthDeposit ?? (await params.reads.minDeposit()));
     const chainId = params.reads.chainId;

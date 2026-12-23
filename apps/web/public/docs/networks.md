@@ -73,14 +73,15 @@ The MetaMask Delegation Framework, version 1.3.0, is deployed at the same addres
 
 Every cost and threshold that Intuition's governance can change is read from the MultiVault at the moment it is needed, never from a copy in ARP's files: the cost of creating an atom, the cost of creating a triple, the minimum deposit, and the default curve.
 
-Read on 2026-11-09:
+Read on 2026-12-23:
 
 | | Testnet 13579 | Mainnet 1155 |
 | --- | --- | --- |
-| `getAtomCost()` | 0.001000000001 tTRUST | 0.100000000001 TRUST |
-| `getTripleCost()` | 0.001000000002 tTRUST | 0.100000000002 TRUST |
+| `getAtomCost()` | 0.100000000001 tTRUST | 0.100000000001 TRUST |
+| `getTripleCost()` | 0.100000000002 tTRUST | 0.100000000002 TRUST |
+| minimum deposit | 0.01 tTRUST | 0.01 TRUST |
 
-On that date the two chains were 100 times apart, so a figure tuned on testnet is not a guide to mainnet. Creation costs are fees: they do not come back. A deposit can be withdrawn.
+Testnet has charged mainnet's figures since 2026-12-15. On 2026-11-09 it was a hundred times cheaper (0.001000000001 and 0.001000000002), so the figures can move and are read, never copied. Creation costs are fees: they do not come back. A deposit can be withdrawn.
 
 To read them yourself, with Foundry's `cast`:
 

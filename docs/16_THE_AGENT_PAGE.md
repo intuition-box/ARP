@@ -29,8 +29,8 @@ That is the whole design constraint. If you only take one thing from this brief,
 An agent saying "I am a DeFi agent" costs nothing and proves nothing. Self-description is the
 cohort's whole vocabulary: on mainnet 1155, 2026-10-27, `scripts/measure/predicate-edges.ts` counts
 **57,574 `has type` edges and 58,015 `has tag`**, against **185 `uses`**. Someone writing "I used
-this agent" costs them a fee that never comes back — 0.1 TRUST on mainnet, 0.001 on testnet, read
-off `getTripleCost()` — with their address attached, permanently. One of those is worth the top of the page.
+this agent" costs them a fee that never comes back — 0.1 TRUST on mainnet, and on testnet since 2026-12-15 (0.001
+before), read off `getTripleCost()` — with their address attached, permanently. One of those is worth the top of the page.
 
 ---
 

@@ -63,7 +63,7 @@ Where the site uses a plain word and the code uses a technical one, both are giv
 | Term | Meaning |
 | --- | --- |
 | **Testnet 13579** | Intuition testnet, where ARP runs. Fees are in tTRUST |
-| **Mainnet 1155** | Intuition mainnet. Fees are real and about a hundred times higher than on testnet |
+| **Mainnet 1155** | Intuition mainnet. Fees are real; testnet charges the same figures in tTRUST since 2026-12-15 |
 | **GraphQL index** | The public query endpoint for the graph: `https://testnet.intuition.sh/v1/graphql` on testnet |
 
 ## Programs

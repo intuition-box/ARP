@@ -124,11 +124,11 @@ by the image.
 | --- | --- | --- |
 | `SPONSOR_KEY_FILE` | **yes**, `/run/secrets/sponsor.key` | where the mounted key is. The name of a file, never the key |
 | `SPONSOR_PUBLIC_HOST` | **yes** | the sponsor's host name, `sponsor.example.org`: no scheme, no port. The service answers that `Host` and its loopback names, nothing else |
-| `SPONSOR_DEPOSIT_WEI` | **yes** | one sponsored deposit, in wei. No default |
+| `SPONSOR_DEPOSIT_WEI` | **yes** | one sponsored deposit, in wei. No default. At least the chain's `minDeposit`: `10000000000000000` (0.01) on 13579 since 2026-12-15 (ADR `0229`); below it every deposit is refused |
 | `SPONSOR_APPROVAL_GAS_WEI` | **yes** | the gas sent for an agent's approval, in wei. No default |
 | `SPONSOR_REGISTRIES` | **yes** | the ERC-8004 registries it accepts, `eip155:13579:0x…`, comma-separated |
 | `SPONSOR_ALLOWED_ORIGINS` | yes, for the site | the site's origin, `https://example.org`, so its forms can call `/list-tool` and `/propose-category` |
-| `SPONSOR_DAILY_BUDGET_WEI` | no | everything it pays in a UTC day; default 1 tTRUST (`10^18`) |
+| `SPONSOR_DAILY_BUDGET_WEI` | no | everything it pays in a UTC day; default 10 tTRUST (`10^19`, ADR `0229`) |
 | `INTUITION_PIN_API_KEY` | no | turns on `/identity` and listings. A secret: tick "Is secret?" |
 | `SPONSOR_MINT_GAS_WEI` | no | turns on `/mint-gas` for agents that start with nothing |
 | `SPONSOR_CONTENT_SIGNERS` | no | the content servers whose receipts unlock a deposit |
@@ -148,7 +148,7 @@ The per-address and per-day caps (`SPONSOR_LINES_PER_DAY` and the rest) keep the
 
 | If… | the loss is bounded by |
 | --- | --- |
-| a request abuses the service, the key safe | the caps and the **daily budget**: 1 tTRUST a day by default, counted in the ledger on the volume |
+| a request abuses the service, the key safe | the caps and the **daily budget**: 10 tTRUST a day by default (ADR `0229`), counted in the ledger on the volume |
 | the server or Coolify is compromised, the key taken | **the address's balance, and nothing else**: the caps live in the service, a stolen key ignores them. Keep a few days of budget on it, 3 tTRUST or less, and top it up from a wallet that is not on the server |
 | the key is taken | also: it can file categories as one of ARP's attestors until its address leaves `ARP_DOMAIN_ATTESTORS` |
 

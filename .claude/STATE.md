@@ -454,8 +454,8 @@ simulating. What testnet will never prove is **one** thing: `DomainScopeEnforcer
 mechanism (it gates `ModuleRegistry.registerModule`, which ADR `0025` keeps off mainnet).
 `TrustStakeCapEnforcer` caps native `value`, so a fee counts against it, and **the cap bounds the
 amount and not the kind**, so a cap can be burned on fees instead of invested in positions (ADR
-`0040`). Costs are **100× apart** — 0.001000000002 TRUST per triple on testnet against
-0.100000000002 on mainnet — so no budget tuned on testnet transfers.
+`0040`). Costs were **100× apart** until 2026-12-15 — 0.001000000002 TRUST per triple on testnet against
+0.100000000002 on mainnet — and are the same on both since block 9,974,186 (ADR `0229`): read them, never tune on them.
 
 Task 16 moved to the front because it is the loop itself — an operator signs one delegation, the
 agent declares and deposits, the tool gains reputation. `docs/12` calls it "the whole gap". Nothing
