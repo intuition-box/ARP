@@ -1,4 +1,4 @@
-/** ARP's sponsoring service: testnet 13579, or mainnet 1155 for skill listings and an account's skill lines only (ADR `0230`, `0232`).
+/** ARP's sponsoring service: testnet 13579, or mainnet 1155 for skill listings, an account's skill lines and an x402 buyer's line only (ADR `0230`, `0232`, `0237`).
  *
  *      SPONSOR_KEY_FILE=~/.arp/sponsor.key \
  *      SPONSOR_DEPOSIT_WEI=… SPONSOR_APPROVAL_GAS_WEI=… \
@@ -77,7 +77,7 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 
 import declaredWallets from '../../../data/catalogue/x402-declared-wallets.json';
-import { assertSponsorChain, chainRefusal, dailyBudgetFor, MAINNET_ROUTES, sponsorChainFrom, type SponsorChain } from './chain-config.ts';
+import { assertSponsorChain, chainRefusal, dailyBudgetFor, MAINNET_CHAIN_ID, MAINNET_ROUTES, sponsorChainFrom, type SponsorChain } from './chain-config.ts';
 import { createAlerter, withAlerts } from './alerts.ts';
 import { readKeyFile } from './key-file.ts';
 import { nullOnRevert } from './routes/context.ts';
@@ -164,9 +164,11 @@ let lineRequests: LineRequestStore;
 let lineReceipts: LineReceiptStore;
 let x402Feed: X402FeedStore;
 // ADR `0206`: the first time, the feed is seeded from the snapshot built from the chain, committed in this repository.
+// That snapshot is testnet's lines: on mainnet nothing seeds the feed unless SPONSOR_X402_FEED_SEED names a file (ADR `0237`).
+const ON_MAINNET = (process.env.SPONSOR_CHAIN_ID ?? '').trim() === String(MAINNET_CHAIN_ID);
 const X402_FEED_SEED =
   (process.env.SPONSOR_X402_FEED_SEED ?? '').trim() ||
-  fileURLToPath(new URL('../../web/public/feeds/x402-outcomes.json', import.meta.url));
+  (ON_MAINNET ? null : fileURLToPath(new URL('../../web/public/feeds/x402-outcomes.json', import.meta.url)));
 try {
   LEDGER = stateFile(process.env.SPONSOR_LEDGER, 'sponsor-ledger.jsonl');
   CATEGORY_LOG = stateFile(process.env.SPONSOR_CATEGORY_LOG, 'category-log.jsonl');
@@ -181,11 +183,11 @@ try {
   STATS = stateFile(process.env.SPONSOR_STATS, 'sponsor-stats.json');
   // ADR `0206`: the x402 lines this service verified, appended as it writes them, served at GET /feeds/x402-outcomes.json.
   X402_FEED = stateFile(process.env.SPONSOR_X402_FEED, 'x402-feed.jsonl');
-  x402Feed = new X402FeedStore(X402_FEED, () => recordsOfFeedFile(X402_FEED_SEED));
+  x402Feed = new X402FeedStore(X402_FEED, () => (X402_FEED_SEED === null ? [] : recordsOfFeedFile(X402_FEED_SEED)));
 } catch (error) {
   fail(String(error instanceof Error ? error.message : error));
 }
-// Task 192: 13579 by default; 1155 runs skill listings and an account's skill lines only, its sends off until SPONSOR_MAINNET_SENDS=on.
+// Task 192: 13579 by default; 1155 runs skill listings, an account's skill lines and an x402 buyer's line only (ADR `0237`), its sends off until SPONSOR_MAINNET_SENDS=on.
 let CHAIN: SponsorChain;
 try {
   CHAIN = sponsorChainFrom(process.env);

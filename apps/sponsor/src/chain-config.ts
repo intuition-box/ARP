@@ -1,7 +1,8 @@
 /** Which chain the sponsoring service runs on, and what it may do there (task 192, ADR `0228`, ADR `0230`).
  *
  *  `SPONSOR_CHAIN_ID` names the chain, 13579 by default. Testnet runs every route, as before. Mainnet 1155 runs the
- *  reads, **skill listings** (`POST /list-tool`) and **an account's skill lines** (`POST /line`, ADR `0232`): skills
+ *  reads, **skill listings** (`POST /list-tool`), **an account's skill lines** (`POST /line`, ADR `0232`) and, since task 200,
+ *  **an x402 buyer's line** about the payer's account (`POST /line`, ADR `0237`): skills
  *  come first on mainnet (the user, 2026-12-23), and the deposit, the category and the agent routes wait for their port. Mainnet also starts with its sends
  *  **off**: every spending route answers 503 until `SPONSOR_MAINNET_SENDS=on`, which the user sets once he has
  *  confirmed the first send (ADR `0228` item 6).

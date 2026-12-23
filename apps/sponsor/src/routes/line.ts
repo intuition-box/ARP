@@ -128,10 +128,12 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
   const agent = verdict.address;
   // Task 163, ADR `0214`, `0215`: a buyer names no agent. Its line is about its own account, once its payment checked.
   const isBuyer = isBuyerLineRequest(request);
-  if (onMainnet && (!isBuyer || request.payment !== '' || isRefusedLineRequest(request))) {
+  // ADR `0237`: and since task 200 a buyer's x402 line, about the payer's account on the network it paid on, checked
+  // like testnet's (ADR `0214`, `0215`). An agent's line, and so a refused payment, which names one, wait for a registry.
+  if (onMainnet && !isBuyer) {
     return json(
       {
-        error: `on mainnet ${chainId} a line names no agent and no payment: it is about the signer's own account. Agent and x402 lines come later`,
+        error: `on mainnet ${chainId} a line names no agent: it is about the signer's own account, or an x402 buyer's. Agent lines come later`,
         rule: 'chain',
       },
       403,
@@ -441,7 +443,8 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     if (refusedLevel !== null) lines.requests?.keepRefused(refusedLevel, signed, now(), payee);
     if (evidence !== null) lines.receipts?.keep(evidence.hash, evidence.receipt, now());
     // ADR `0232`: an account's line on mainnet; its positions are this service's, so its request is the proof.
-    if (onMainnet) lines.requests?.keepAccount(plan.outcomeTripleId ?? usesId, signed, now());
+    // A paid one is kept by its payment, above, as on testnet (ADR `0237`).
+    if (onMainnet && payment === null) lines.requests?.keepAccount(plan.outcomeTripleId ?? usesId, signed, now());
     ledger.reserve({ kind: 'line', subject: agent, value, at: now(), key, termId: usesId });
     const transactions: Hex[] = [];
     // A revert frees the reservation only when nothing landed. Terms already paid for stay counted, and

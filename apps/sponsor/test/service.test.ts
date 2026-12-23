@@ -2533,12 +2533,16 @@ describe('POST /line', () => {
       expect(served.status).toBe(200);
     });
 
-    test('refuses an agent line, a paid line and a refused payment on 1155, spending nothing', async () => {
+    test("refuses an agent line on 1155, and lets a buyer's paid line past the chain gate (task 200, ADR 0237), spending nothing", async () => {
       const w = seeded();
       const agentLine = await signLineRequest({ ...(await request()).request, agent: AGENT.address }, 1155, AGENT);
       expect(await post(mainnetService(w), { request: agentLine })).toMatchObject({ status: 403, body: { rule: 'chain' } });
       const paid = await accountLine({ payment: `eip155:8453/tx/0x${'e1'.repeat(32)}`, endpoint: 'https://x.example/api', outcome: 'failed', reason: 'no-delivery', payTo: STRANGER.address, asset: STRANGER.address, price: '1', termsAt: 1 });
-      expect(await post(mainnetService(w), { request: paid })).toMatchObject({ status: 403, body: { rule: 'chain' } });
+      // Past the gate, this service has no payment reading configured: refused there, not for its chain.
+      expect(await post(mainnetService(w), { request: paid })).toMatchObject({ status: 503, body: { rule: 'config' } });
+      // A refused payment names an agent: with none, the request does not verify, on either chain.
+      const refused = await accountLine({ outcome: 'failed', reason: 'payment-refused', endpoint: 'https://x.example/api', payTo: `eip155:8453:${STRANGER.address}`, asset: STRANGER.address, price: '1', termsAt: 1 });
+      expect(await post(mainnetService(w), { request: refused })).toMatchObject({ status: 401, body: { rule: 'signature' } });
       expect(w.sent).toEqual([]);
     });
 
@@ -2793,6 +2797,42 @@ describe('POST /line', () => {
         expect(receivers(w)).toEqual([]);
         const [record] = store.records();
         expect(record).toMatchObject({ payer: BUYER.address, writer: BUYER.address, backed_by: 'signature', signed_by_payer: true, outcome: 'worked' });
+      });
+
+      test("on mainnet 1155, writes it the same way, kept by its payment, in a feed traced to 1155 (task 200, ADR 0237)", async () => {
+        const w = seeded();
+        const store = new X402FeedStore(null);
+        const requests = new LineRequestStore(null);
+        const service = lineService(w, {
+          chainId: 1155,
+          reads: fakeReads(w, 1155),
+          lines: {
+            inContextOf: IN_CONTEXT,
+            subject: async () => 'other',
+            toolUrl: async () => TOOL_URL,
+            payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => paying(BUYER.address) },
+            requests,
+            feed: {
+              store,
+              policy: x402Policy(X402_DEFAULT_NETWORKS),
+              trace: { chain: 'eip155:1155', graphql: 'https://mainnet.intuition.sh/v1/graphql' },
+              signedRequestsFrom: 'https://sponsor-mainnet.example/line-request',
+              verifiedBy: [SPONSOR],
+            },
+          },
+        });
+        const signed = await signLineRequest((await buyerLine()).request, 1155, BUYER);
+        const answer = await post(service, { request: signed });
+        expect(answer.status).toBe(200);
+        // The payer's account on the network it paid on, Base, whatever chain the line is written on.
+        expect(answer.body).toMatchObject({ subject: { atomId: ACCOUNT_ATOM, label: ACCOUNT } });
+        expect(w.sent.every((c) => c.to === MULTIVAULT)).toBe(true);
+        expect(store.records()[0]).toMatchObject({ payer: BUYER.address, backed_by: 'signature', outcome: 'worked' });
+        const kept = await service.fetch(
+          new Request(`http://sponsor/line-request?payment=${encodeURIComponent(`eip155:8453/tx/${TX}`)}`, { headers: { host: 'sponsor' } }),
+        );
+        expect(kept.status).toBe(200);
+        expect(await kept.json()).toMatchObject({ signature: signed.signature });
       });
 
       test('creates the account atom once: a second line from the same buyer reuses it', async () => {

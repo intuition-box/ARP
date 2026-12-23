@@ -8,8 +8,8 @@
 Pays the fees so an agent can start on ARP with nothing. When an agent proves it used a tool, the
 sponsor pays the deposit, and **the position stays the agent's**.
 
-**Intuition testnet 13579 by default.** With `SPONSOR_CHAIN_ID=1155` it runs on mainnet for skill listings and an account's skill lines
-(about the signer's `caip10:` account, ADR `0232`), and sends nothing there until `SPONSOR_MAINNET_SENDS=on` (task 192, ADR `0230`). It refuses any other chain, and an RPC on another chain than the one named.
+**Intuition testnet 13579 by default.** With `SPONSOR_CHAIN_ID=1155` it runs on mainnet for skill listings, an account's skill lines
+(about the signer's `caip10:` account, ADR `0232`) and an x402 buyer's line (about the payer's account, ADR `0237`), and sends nothing there until `SPONSOR_MAINNET_SENDS=on` (task 192, ADR `0230`). It refuses any other chain, and an RPC on another chain than the one named.
 
 ## What it pays for
 
@@ -48,7 +48,7 @@ prints it. To host it, with its own key, see `apps/web/DEPLOY.md`, "The sponsor"
 | `INTUITION_PIN_API_KEY`     | `/identity`                                   |
 | `SPONSOR_CONTENT_SIGNERS`   | which content servers' receipts unlock a deposit |
 | `SPONSOR_DAILY_BUDGET_WEI`  | the global daily budget; default 10 tTRUST on 13579, 5 TRUST on 1155, where it can only be lowered |
-| `SPONSOR_CHAIN_ID=1155`     | mainnet: skill listings (`POST /list-tool`) and an account's skill lines (`POST /line`, ADR `0232`) only, every other spending route 403 (ADR `0230`) |
+| `SPONSOR_CHAIN_ID=1155`     | mainnet: skill listings (`POST /list-tool`), an account's skill lines (`POST /line`, ADR `0232`) and an x402 buyer's line (`POST /line`, ADR `0237`) only, every other spending route 403 (ADR `0230`). Its x402 feed starts empty: testnet's snapshot does not seed it |
 | `SPONSOR_MAINNET_SENDS=on`  | lets the 1155 service send; unset, `/list-tool` and `/line` answer 503 there. Only after the first send is confirmed (ADR `0228`) |
 | `INTUITION_MAINNET_RPC_URL` | the 1155 RPC (`INTUITION_TESTNET_RPC_URL` for 13579) |
 | `SPONSOR_ALERT_URL`         | a ping, once per UTC day, when the budget is spent or the wallet holds less than a day's budget (ADR `0228` item 5) |
