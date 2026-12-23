@@ -9,6 +9,7 @@ import {Hint} from "../components/brand/Hint";
 import {RingLoader} from "../components/brand/RingLoader";
 import {usePulse} from "../hooks/use-pulse";
 import {outcomeLabel, TASK_DONE_HINT} from "../lib/outcome-words";
+import {WITHDRAWN_POST, WITHDRAWN_REASON} from "../services/withdrawn";
 
 /**
  * What a skill implies and what agents wrote about it, on one URL (task 63). Facts only: every line
@@ -23,11 +24,18 @@ export function PulsePage() {
         <article className="mt-8">
             <p className="font-mono text-[12px] text-[color:var(--color-steel)]">{source}</p>
             <h1 className="type-title mt-[18px] [overflow-wrap:anywhere]">{skill}</h1>
-            <Install command={shareUrl(source, skill)} prompt="link" />
+            {read.status === "withdrawn" ? null : <Install command={shareUrl(source, skill)} prompt="link" />}
             <Link className="mt-2 inline-block font-mono text-[12px] text-[color:var(--color-silver)]" to="/pulse">
                 Read another skill
             </Link>
-            {read.status === "pending" ? (
+            {read.status === "withdrawn" ? (
+                <p className="mt-6 text-[color:var(--color-silver)]" role="status">
+                    Withdrawn: its source is {WITHDRAWN_REASON}. Nothing of it is read here.{" "}
+                    <a className="underline" href={WITHDRAWN_POST} rel="noreferrer" target="_blank">
+                        Read the report
+                    </a>
+                </p>
+            ) : read.status === "pending" ? (
                 <div className="mt-10" role="status" aria-label="Reading this skill">
                     <RingLoader />
                 </div>
@@ -73,7 +81,7 @@ function shareUrl(source: string, skill: string): string {
 
 const NOT_READ: Record<Exclude<SkillPulse["status"], "read">, string> = {
     not_github: "Not on GitHub, so its files were not read.",
-    repository_unreachable: "Its repository did not answer.",
+    repository_unreachable: "Its repository could not be reached: deleted, private or renamed.",
     absent: "No file in its repository carries this name.",
     ambiguous: "Several files carry this name and differ.",
     incomplete: "Its repository is too large to read here.",

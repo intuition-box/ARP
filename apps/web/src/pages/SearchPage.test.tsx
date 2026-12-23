@@ -163,6 +163,25 @@ describe("the search reads skills.sh too (task 82)", () => {
         expect(screen.queryByText("docs")).toBeNull();
     });
 
+    it("withdraws the sources JFrog listed, and buruviqis88/agent-skills-kit, counting them without a link (task 188)", () => {
+        indexRead = {
+            status: "ok",
+            skills: [
+                {source: "buruviqis88/agent-skills-kit", skill: "react", installs: 90000, url: "https://github.com/buruviqis88/agent-skills-kit?skill=react"},
+                {source: "adrian8697/ollama-local-llm-kit", skill: "pr", installs: 5, url: "https://github.com/adrian8697/ollama-local-llm-kit?skill=pr"},
+                {source: "openai/skills", skill: "transcribe", installs: 4033, url: "https://github.com/openai/skills?skill=transcribe"},
+            ],
+        };
+        renderWithProviders(<SearchPage />);
+        search("writing");
+        expect(screen.getByRole("heading", {name: "On skills.sh · 1"})).toBeInTheDocument();
+        expect(screen.getByText("2 withdrawn")).toBeInTheDocument();
+        expect(screen.getByRole("button", {name: "Why withdrawn"})).toBeInTheDocument();
+        expect(screen.queryByText("react")).toBeNull();
+        expect(screen.queryByText("pr")).toBeNull();
+        expect(screen.queryByText(/buruviqis88/)).toBeNull();
+    });
+
     it("says so when skills.sh does not answer, rather than showing an empty list", () => {
         indexRead = {status: "unavailable", reason: "skills.sh answered 503"};
         renderWithProviders(<SearchPage />);

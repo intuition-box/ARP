@@ -2,6 +2,7 @@ import {useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
 
 import {CohortList} from "../components/agent/CohortList";
+import {Hint} from "../components/brand/Hint";
 import {PageLoading} from "../components/brand/PageLoading";
 import {ToolCatalogList} from "../components/tool/ToolCatalogList";
 import {useAgentSearch} from "../hooks/use-agent-cohort";
@@ -12,6 +13,7 @@ import {linkClass} from "../lib/control-class";
 import {agentRefOf} from "../services/agent-lookup";
 import {labelKeyOf} from "../services/skills-index";
 import {livenessOf, rankTools, TOOL_CURVES, toolMatches, type ToolRow} from "../services/tool-catalog";
+import {WITHDRAWN_REASON, withoutWithdrawn} from "../services/withdrawn";
 
 const QUERY_PARAM = "q";
 const LABEL =
@@ -188,15 +190,20 @@ function ToolResults({catalog, view, matches}: ReturnType<typeof useToolMatches>
 function IndexResults({query, matches}: {query: string; matches: readonly ToolRow[]}) {
     const read = useSkillsIndex(query);
     const shown = new Set(matches.flatMap((row) => (row.label === null ? [] : [labelKeyOf(row.label)])));
-    const rows =
-        read.status === "ok"
-            ? read.skills.filter((skill) => skill.url !== null && !shown.has(labelKeyOf(skill.url)))
-            : [];
+    // Withdrawn sources are counted and not listed (task 188).
+    const {kept, withdrawn} = withoutWithdrawn(read.status === "ok" ? read.skills : []);
+    const rows = kept.filter((skill) => skill.url !== null && !shown.has(labelKeyOf(skill.url)));
     return (
         <section aria-labelledby="search-index" className="mt-14">
             <h2 id="search-index" className={LABEL}>
                 {read.status === "ok" ? `On skills.sh · ${rows.length.toLocaleString("en-US")}` : "On skills.sh"}
             </h2>
+            {withdrawn.length === 0 ? null : (
+                <p className="mt-2 flex items-center gap-2 font-mono text-[length:var(--text-label)] text-[color:var(--color-steel)]">
+                    {`${withdrawn.length.toLocaleString("en-US")} withdrawn`}
+                    <Hint label="Why withdrawn">{`Their source is ${WITHDRAWN_REASON}.`}</Hint>
+                </p>
+            )}
             {read.status === "pending" ? (
                 <PageLoading label="Searching skills.sh" />
             ) : read.status !== "ok" ? (

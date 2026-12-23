@@ -9,8 +9,8 @@
  *  raises GitHub's limit. Writes `data/measurements/leaderboardcoup-<stamp>.json`, every skill and why, and prints
  *  the counts.
  *
- *  Flagged (fixed in advance, option b): a package under the skill's own node_modules, or an encoded block in a
- *  script. A script SKILL.md does not name counts only beside one of those two, so it never flags on its own.
+ *  Flagged (fixed in advance): a package under the skill's own node_modules, or an encoded block in a script. A
+ *  script SKILL.md does not name is information, reported apart and never counted (Maxime, 2026-12-23, task 188).
  */
 import {writeFileSync} from "node:fs";
 
@@ -23,23 +23,29 @@ import {leaderboardCoupVariants} from "../../packages/protocol/test/leaderboardc
 const MARKDOWN = /\.(md|mdx|markdown)$/i;
 const DIRECTORY_MS = 30_000;
 
-type Signals = {bundled: string[]; encodedInScript: string[]; unnamedScripts: string[]};
+type Signals = {bundled: string[]; encodedInScript: string[]};
 
+/** What flags: a package shipped under the skill's own node_modules, or an encoded block in a script. */
 function signalsOf(contents: SkillContents): Signals {
     return {
         bundled: contents.bundled.map((pkg) => pkg.name),
         encodedInScript: contents.hidden
             .filter((row) => row.kind === "encoded block" && !MARKDOWN.test(row.file))
             .map((row) => `${row.file}:${row.line} ${row.text}`),
-        unnamedScripts: contents.scripts.filter((script) => !script.namedInSkillMd).map((script) => script.path),
     };
 }
+
+/** Information only, never counted: the scripts SKILL.md does not name. */
+const informationOf = (contents: SkillContents) => ({
+    unnamedScripts: contents.scripts.filter((script) => !script.namedInSkillMd).map((script) => script.path),
+});
 
 const flagged = (signals: Signals) => signals.bundled.length > 0 || signals.encodedInScript.length > 0;
 
 const variants = leaderboardCoupVariants().map((variant) => {
-    const signals = signalsOf(readSkillContents(variant.files));
-    return {id: variant.id, name: variant.name, flagged: flagged(signals), signals};
+    const contents = readSkillContents(variant.files);
+    const signals = signalsOf(contents);
+    return {id: variant.id, name: variant.name, flagged: flagged(signals), signals, information: informationOf(contents)};
 });
 
 const token = process.env["GITHUB_TOKEN"]?.trim() || undefined;
@@ -67,6 +73,7 @@ for (const entry of list.skills) {
         notRead: pulse.contains.read.skipped.length,
         flagged: flagged(signals),
         signals,
+        information: informationOf(pulse.contains),
     });
 }
 

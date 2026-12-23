@@ -7,6 +7,8 @@ import {
   resolveDomain,
   findDeclaredTools,
   fuseSearches,
+  splitWithdrawn,
+  withdrawnSet,
   findToolAtoms,
   getPulseUsage,
   INTUITION_VERSION_TERM_ID,
@@ -35,6 +37,7 @@ import {
 } from '@arp-protocol/core';
 import { arpHome } from '@arp-protocol/core/node';
 
+import withdrawnSources from '../../../../data/catalogue/withdrawn-sources.json';
 import { domainWords } from '../domain-words.js';
 import { loggable } from '../hosted.js';
 import { OUTSIDE_NOTE, skillOutside } from '../outside.js';
@@ -262,6 +265,9 @@ export async function runBundledSearch(
   }
   throw given.node !== null && given.node !== given.execPath && last !== null ? last : new SearchFailure(NO_NODE_RUNNER);
 }
+
+/** What JFrog published for LeaderboardCoup, and the sources its post names beside (task 188, ADR `0226`). */
+const WITHDRAWN = withdrawnSet(withdrawnSources.sources);
 
 /** Set once this server's own executable was refused as a runner, so later searches go straight to `node`. */
 let ownRefused = false;
@@ -654,8 +660,10 @@ async function answer(id: JsonRpcId, args: Record<string, unknown>, budget: Puls
   }
   const failedPart = phrasesFailed.length === 0 ? {} : { phrases_failed: phrasesFailed };
 
-  const searched: SkillSearchResult[] = fuseSearches(lists);
-  if (typeof given !== 'string' && searched.length === 0) {
+  // Withdrawn before any file is read, ranked or linked (task 188): none of their files is fetched.
+  const fused: SkillSearchResult[] = fuseSearches(lists);
+  const { kept: searched, withdrawn } = splitWithdrawn(fused, WITHDRAWN);
+  if (typeof given !== 'string' && fused.length === 0) {
     trouble = await searchServiceTrouble(fetch, PROBE_MS);
   }
   const unavailablePart = trouble === null ? {} : { search: 'unavailable', detail: trouble, next };
@@ -823,6 +831,16 @@ async function answer(id: JsonRpcId, args: Record<string, unknown>, budget: Puls
     return true;
   });
 
+  // Set apart, with why, rather than listed as if it could be installed (task 188).
+  const apartBecause = (row: SkillPulse): string | null =>
+    row.status === 'repository_unreachable'
+      ? filesStop.aborted
+        ? 'its repository could not be reached before time ran out, or it is deleted, private or renamed'
+        : 'its repository could not be reached: deleted, private or renamed'
+      : null;
+  const listed = distinct.filter(({ row }) => apartBecause(row) === null);
+  const apart = distinct.filter(({ row }) => apartBecause(row) !== null);
+
   const mine = readYourFailures();
 
   return text(id, {
@@ -856,7 +874,7 @@ async function answer(id: JsonRpcId, args: Record<string, unknown>, budget: Puls
       'not requirements. Installs are the search\'s figure, not a count of use. What agents wrote is what they paid to say. ' +
       'Before you install a skill, show the person its `contains` lines as they are: facts from its files, not a verdict. ' +
       OUTSIDE_NOTE,
-    skills: distinct.slice(0, limit).map((entry) => ({
+    skills: listed.slice(0, limit).map((entry) => ({
       ...factsOf(entry.row, copies),
       ...yourFailuresLine(mine, entry.row.skill, entry.row.source),
       ...(scored ? { score: Number(scoreOf(entry.row).score.toFixed(3)), score_parts: scoreOf(entry.row) } : {}),
@@ -869,6 +887,19 @@ async function answer(id: JsonRpcId, args: Record<string, unknown>, budget: Puls
       .filter((entry) => entry.reasons.length > 0)
       .slice(0, 10)
       .map((entry) => ({ name: entry.row.skill, source: entry.row.source, because: entry.reasons })),
+    ...(apart.length === 0
+      ? {}
+      : { not_reachable: apart.slice(0, 10).map(({ row }) => ({ name: row.skill, source: row.source, because: apartBecause(row) })) }),
+    ...(withdrawn.length === 0
+      ? {}
+      : {
+          withdrawn: {
+            count: withdrawn.length,
+            sources: [...new Set(withdrawn.map((row) => row.source))].slice(0, 10),
+            because: withdrawnSources.reason,
+            see: withdrawnSources.post,
+          },
+        }),
     ...(await agentsWithin(domain)),
   });
 }

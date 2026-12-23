@@ -56,6 +56,15 @@ describe("PulsePage", () => {
         expect(screen.getByRole("link", {name: "Read another skill"}).getAttribute("href")).toBe("/pulse");
     });
 
+    it("reads nothing of a withdrawn source, says why and offers neither install nor share (task 188)", () => {
+        read = {status: "withdrawn"};
+        open();
+        expect(screen.getByRole("status").textContent).toContain("Withdrawn: its source is listed by JFrog Security Research");
+        expect(screen.getByRole("link", {name: "Read the report"}).getAttribute("href")).toMatch(/^https:\/\/research\.jfrog\.com\//);
+        expect(screen.queryByText(`${window.location.origin}/pulse/a/b/cut-silences`)).toBeNull();
+        expect(screen.queryByText(/npx skills add/)).toBeNull();
+    });
+
     it("announces the read while it runs", () => {
         open();
         expect(screen.getByRole("status", {name: "Reading this skill"})).toBeTruthy();

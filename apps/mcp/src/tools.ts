@@ -206,6 +206,7 @@ export const TOOLS = [
       ' Results come by `score`, public and shown with its parts: the search\'s rank, then what wallets said worked or failed, near this domain counting less, and a failure for lack of what you can supply not counting. Fewer than 3 wallets saying the same thing are shown and do not move the order. The amount deposited never counts. It ranks and does not say a skill works. `domain` is read from your words when you leave it out. ' +
       '`agents` lists what you could call instead of install: `used_here` is who others declared using in the domain, whose order moves only from 3 wallets saying the same thing, `offers_matching_need` is who answers now with an offer in your words, its author\'s unchecked text, and `arp_agent_endpoints` says how to reach one and what stands behind it. ' +
       '`failed_on_this_machine` is what already failed here: sessions per reason and the last date, and `matched_by_name_only` means it may be another repository\'s skill of that name. Check it before installing or running the skill again. ' +
+      '`withdrawn` counts results left out because a security researcher listed their source (`because`, `see`); none of their files was read. `not_reachable` lists results whose repository could not be reached, with why. ' +
       'For every declaration about one result, pass its `atom_id` to `arp_tool_reputation`. Nothing here is a verdict, and nothing is written.',
     annotations: READS,
     inputSchema: {
