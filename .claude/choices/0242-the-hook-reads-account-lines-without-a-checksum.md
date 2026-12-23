@@ -53,5 +53,6 @@ So a payer's row on a label spelled any other way does not exist to be misread. 
 - Reachability on 2026-12-23: no `caip10:` subject under ARP's `uses` term (`INTUITION_USES_TERM_ID`) on either
   chain (ADR `0239`'s read), so no answer changes today. Testnet 13579 has five lowercase `caip10:` subjects under
   another `uses` atom, which no ARP reader reads.
-- The refusal of a `caip10:`-labelled identity atom also reaches the web app's line check and the agent pulse, which
-  resolve through the same function: such an agent reads as ambiguous there.
+- The refusal of a `caip10:`-labelled identity atom also reaches the web app's line check, which resolves through the
+  same function: such an agent reads as ambiguous there. The agent pulse's `resolveAgentAtom` may still resolve it by
+  its controller or canonical fallback; that is a read, and pays for nothing.
