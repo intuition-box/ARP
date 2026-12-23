@@ -1,6 +1,6 @@
 # Task 213 — The skill lines feed carries each account line's signed request
 
-**Status:** in progress 2026-12-23 on `task/213-account-line-requests`.
+**Status:** done 2026-12-23 on `task/213-account-line-requests`, verified (`.claude/learning/202-account-line-requests.md`), ADR `0244`.
 **Evidence ladder:** skill column, declared tier. The account lines on 1155 become checkable without ARP's word, but
 they are still declarations; none exists yet, so it moves ARP up no tier today.
 

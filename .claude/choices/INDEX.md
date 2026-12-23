@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-233 decisions. Newest last. `choices/README.md` says when to write one.
+234 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -55,6 +55,7 @@ Read these before relying on them.
 - **0232** (Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge); item 6 lifted 2026-12-23 by ADR `0240`; item 4 amended by ADR `0242`) — On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it
 - **0233** (Accepted; Consequences amended 2026-12-23 by ADR `0234` (below)) — A client writes a mainnet line as its key's account, opted into, through a named sponsor
 - **0235** (Accepted; item 3's x402 feed amended 2026-12-23 by ADR `0237`: mainnet has its own feed.) — The web app on either chain: one deployment record per chain, and the switch offered by default
+- **0238** (Accepted; its first alternative taken by ADR `0244`) — The skill lines feed reads 1155 too, and a wallet's account line is the wallet's
 - **0239** (Accepted; a gap in its premise closed by ADR `0242` (an agent's identity atom labelled `caip10:` is refused)) — An account line stands on its subject, not on who created its edge
 
 ## All
@@ -288,9 +289,10 @@ Read these before relying on them.
 | [0235](0235-the-web-app-on-either-chain.md) | 2026-12-23 | Accepted; item 3's x402 feed amended 2026-12-23 by ADR `0237`: mainnet has its own feed. | The web app on either chain: one deployment record per chain, and the switch offered by default |
 | [0236](0236-one-word-decides-the-default-chain.md) | 2026-12-23 | Accepted | One word decides the clients' default chain, and it stays testnet until the launch |
 | [0237](0237-x402-on-mainnet.md) | 2026-12-23 | Accepted | x402 on mainnet 1155: a buyer's line, its own feed, its own service |
-| [0238](0238-the-skill-lines-feed-reads-1155-and-names-accounts.md) | 2026-12-23 | Accepted | The skill lines feed reads 1155 too, and a wallet's account line is the wallet's |
+| [0238](0238-the-skill-lines-feed-reads-1155-and-names-accounts.md) | 2026-12-23 | Accepted; its first alternative taken by ADR `0244` | The skill lines feed reads 1155 too, and a wallet's account line is the wallet's |
 | [0239](0239-an-account-line-stands-on-its-subject-not-its-edge-creator.md) | 2026-12-23 | Accepted; a gap in its premise closed by ADR `0242` (an agent's identity atom labelled `caip10:` is refused) | An account line stands on its subject, not on who created its edge |
 | [0240](0240-domains-on-mainnet-on-demand.md) | 2026-12-23 | Accepted | On mainnet a line's domain is written on demand, its path copied from ARP's testnet tree |
 | [0241](0241-mainnet-is-the-clients-default.md) | 2026-12-23 | Accepted | Mainnet 1155 is the clients' default, and the hosted sponsor serves 1155 alone |
 | [0242](0242-the-hook-reads-account-lines-without-a-checksum.md) | 2026-12-23 | Accepted | The hook reads a wallet's account line as that wallet's, with no checksum check |
 | [0243](0243-a-paid-line-from-the-client-on-mainnet.md) | 2026-12-23 | Accepted | A paid x402 line from the client on mainnet 1155 is a buyer's, and the hook reads the chain's feed |
+| [0244](0244-the-skill-lines-feed-carries-each-account-lines-signed-request.md) | 2026-12-23 | Accepted | The skill lines feed carries each account line's signed request, and lists none without it |
