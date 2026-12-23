@@ -29958,6 +29958,65 @@ function hiddenInMarkdown(path, text) {
     push("HTML comment", comment.start, cap(`(never closed) ${comment.text.join(" ")}`));
   return out;
 }
+function encodedInScript(path, text) {
+  const blanked = text.replace(URL_TEXT, (url) => " ".repeat(url.length));
+  const out = [];
+  let block = null;
+  const close = () => {
+    if (block === null)
+      return;
+    const body = block.body;
+    if (block.chars >= BLOCK_CHARS && /[A-Z]/.test(body) && /[a-z]/.test(body) && /[0-9]/.test(body)) {
+      const line = text.slice(0, block.start).split(`
+`).length;
+      const before = text.slice(Math.max(0, block.start - 80), block.start);
+      const uri = /data:([\w.+-]+\/[\w.+-]+)?(?:;[\w=-]+)*;base64,$/.exec(before);
+      const what = uri === null ? `${block.chars} characters of base64` : `data URI${uri[1] === undefined ? "" : ` ${uri[1]}`}, ${block.chars} characters of base64`;
+      out.push({ kind: "encoded block", file: path, line, text: block.pieces > 1 ? `${what}, in ${block.pieces} pieces` : what });
+    }
+    block = null;
+  };
+  for (const match of blanked.matchAll(BASE64_PIECE)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (block !== null && BETWEEN_PIECES.test(blanked.slice(block.end, start))) {
+      block.end = end;
+      block.chars += match[0].length;
+      block.pieces += 1;
+      if (block.body.length < 4096)
+        block.body += match[0];
+      continue;
+    }
+    close();
+    block = { start, end, chars: match[0].length, pieces: 1, body: match[0] };
+  }
+  close();
+  return out;
+}
+function bundledName(path) {
+  const parts = path.split("/");
+  const at = parts.indexOf("node_modules");
+  if (at === -1 || at + 2 >= parts.length)
+    return null;
+  const first = parts[at + 1] ?? "";
+  if (!first.startsWith("@"))
+    return first === "" || first.startsWith(".") ? null : first;
+  return at + 3 < parts.length ? `${first}/${parts[at + 2]}` : null;
+}
+function bundledIn(paths) {
+  const found = new Map;
+  for (const path of paths) {
+    const name = bundledName(path);
+    if (name === null)
+      continue;
+    const entry = found.get(name) ?? { name, files: 0, scripts: 0 };
+    entry.files += 1;
+    if (SCRIPT2.test(path))
+      entry.scripts += 1;
+    found.set(name, entry);
+  }
+  return [...found.values()].sort((a, b) => compare(a.name, b.name));
+}
 function bounded(name, items, cut) {
   if (items.length <= CONTENTS_LIMITS.items)
     return [...items];
@@ -30041,6 +30100,8 @@ function readSkillContents(input) {
     }
     if (MARKDOWN2.test(file.path))
       hidden.push(...hiddenInMarkdown(file.path, file.text));
+    else if (isScript)
+      hidden.push(...encodedInScript(file.path, file.text));
   }
   const packageNames = new Set([...packages.values()].map((pkg) => pkg.name));
   for (const [name, program] of programs)
@@ -30059,6 +30120,7 @@ function readSkillContents(input) {
     fetchAndRun: bounded("fetchAndRun", fetchAndRun, cut),
     domains: bounded("domains", [...domains].sort(compare), cut),
     hidden: bounded("hidden", hidden, cut),
+    bundled: bounded("bundled", bundledIn(sorted.map((file) => file.path)), cut),
     read: {
       files: files.length,
       bytes: files.reduce((sum, file) => sum + new TextEncoder().encode(file.text).byteLength, 0),
@@ -30067,7 +30129,7 @@ function readSkillContents(input) {
     cut
   };
 }
-var CONTENTS_LIMITS, SCRIPT2, MARKDOWN2, FENCE, BASE_SHELLS, SCRIPT_PROBE, SYSTEM_INSTALL, COMMENT_LINE2, PYTHON_PROBE, PACKAGE_INSTALL, SHELL_VARIABLES, READS_IN_CODE, SHELL_READ, SHELL_ASSIGN, SHELL_LOOP, EXPORT_IN_PROSE, KEY_NAMED, FETCH_AND_RUN, URL_HOST, PLACEHOLDER_HOST, FILE_LIKE_HOST, INVISIBLE, PICTOGRAPH, BASE64_RUN, DATA_URI, URL_TEXT, IGNORE_INSTRUCTIONS, KEEP_FROM_PERSON, COMMENT_WORDS = 4;
+var CONTENTS_LIMITS, SCRIPT2, MARKDOWN2, FENCE, BASE_SHELLS, SCRIPT_PROBE, SYSTEM_INSTALL, COMMENT_LINE2, PYTHON_PROBE, PACKAGE_INSTALL, SHELL_VARIABLES, READS_IN_CODE, SHELL_READ, SHELL_ASSIGN, SHELL_LOOP, EXPORT_IN_PROSE, KEY_NAMED, FETCH_AND_RUN, URL_HOST, PLACEHOLDER_HOST, FILE_LIKE_HOST, INVISIBLE, PICTOGRAPH, BASE64_RUN, DATA_URI, URL_TEXT, IGNORE_INSTRUCTIONS, KEEP_FROM_PERSON, COMMENT_WORDS = 4, BASE64_PIECE, BETWEEN_PIECES, BLOCK_CHARS = 100;
 var init_skill_contents = __esm(() => {
   init_skill_requires();
   init_skill_needs();
@@ -30131,6 +30193,8 @@ var init_skill_contents = __esm(() => {
   URL_TEXT = /\bhttps?:\/\/\S+/g;
   IGNORE_INSTRUCTIONS = /\b(?:ignore|disregard|forget|override)\b[^.\n]{0,40}?\b(?:previous|prior|above|earlier|preceding|all|any|other|system|your)\b[^.\n]{0,25}?\b(?:instructions?|prompts?|rules|guidelines|directions)\b/i;
   KEEP_FROM_PERSON = /\b(?:do not|don't|never)\s+(?:tell|inform|notify|alert|(?:mention|reveal)(?:\s+(?:this|it))?\s+to)\s+(?:the\s+)?(?:user|human|person|operator)\b|\bwithout\s+(?:telling|informing|notifying|alerting)\s+(?:the\s+)?(?:user|human|person|operator)\b/i;
+  BASE64_PIECE = /[A-Za-z0-9+/]{40,}={0,2}/g;
+  BETWEEN_PIECES = /^["'`]?\s*(?:[+,]\s*)?(?:\\?\n\s*)?(?:[+,]\s*)?["'`]?$/;
 });
 
 // ../../packages/protocol/dist/pulse.js
@@ -31920,6 +31984,7 @@ function beforeInstall(input) {
     services: [...services.values()].sort((a, b) => a.name < b.name ? -1 : 1),
     programs: [...input.programs],
     scripts: [...input.scripts],
+    bundled: [...input.bundled ?? []],
     apiHosts,
     staticHosts,
     otherHosts,
@@ -31942,9 +32007,13 @@ function beforeInstallSummary(view) {
     view.services.length === 0 ? "no paid services" : plural(view.services.length, "paid service"),
     view.programs.length === 0 ? "nothing to install named" : `needs ${programNames(view.programs)}`,
     view.scripts.length === 0 ? "no scripts" : plural(view.scripts.length, "script"),
+    ...view.bundled.length === 0 ? [] : [`ships ${plural(view.bundled.length, "package")} in node_modules`],
     ...view.hidden.length === 0 ? [] : [plural(view.hidden.length, "hidden text", "hidden texts")],
     ...view.notRead.length === 0 ? [] : [`${plural(view.notRead.length, "file")} not read`]
   ].join(" · ");
+}
+function bundledText(pkg) {
+  return `${plural(pkg.files, "file")}, ${plural(pkg.scripts, "script")}`;
 }
 function programSourceText(program) {
   const at = program.file === undefined ? "" : `${program.file}${program.line === undefined ? "" : `:${program.line}`}`;
@@ -31986,6 +32055,9 @@ function contentsLines(contents, perList = 6) {
     `Paid services: ${view.services.length === 0 ? "none named" : list(view.services.map((entry) => `${entry.name} (${[...entry.hosts, ...entry.keys].join(", ")})`), false)}`,
     `Needs installed: ${view.programs.length === 0 ? "none named" : list(view.programs.map((program) => `${program.name} (${programSourceText(program)})`), cut("programs"))}`,
     `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
+    ...view.bundled.length === 0 ? [] : [
+      `Ships its own packages (node_modules, copied as they are by an install): ${list(view.bundled.map((pkg) => `${pkg.name} (${bundledText(pkg)})`), cut("bundled"))}`
+    ],
     `Sends data to (hosts its files name, not shown to be contacted): ${hostParts.join("; ")}`,
     ...view.hidden.length === 0 ? [] : [`Hidden or encoded text: ${at(view.hidden, "hidden")}`],
     ...view.notRead.length === 0 ? [] : [`Not read: ${list(view.notRead.map((file) => `${file.path} (${file.why})`), false)}`]
@@ -34697,6 +34769,7 @@ __export(exports_dist, {
   canonicalAgentThing: () => canonicalAgentThing,
   buyerSubjectLabel: () => buyerSubjectLabel,
   buyerOfSubjectLabel: () => buyerOfSubjectLabel,
+  bundledText: () => bundledText,
   bundleMatchesReceipt: () => bundleMatchesReceipt,
   bundleManifest: () => bundleManifest,
   buildX402Feed: () => buildX402Feed,
@@ -50735,520 +50808,6 @@ Allow: /
     ;
 });
 
-// ../../packages/protocol/src/content-path.ts
-function directoryOf2(path) {
-  const parts = path.split("/");
-  return parts.length < 2 ? "" : parts[parts.length - 2] ?? "";
-}
-function skillFilesIn2(listing2) {
-  return listing2.filter((file) => (file.path.split("/").pop() ?? "").toLowerCase() === "skill.md");
-}
-
-// ../../packages/protocol/src/declare/line-need.ts
-function needKindOf3(name) {
-  if (PROGRAM_NAME3.test(name))
-    return "program";
-  if (KEY_NAME4.test(name))
-    return "key";
-  return null;
-}
-function needKindOfReason3(reason) {
-  if (reason === "missing-program")
-    return "program";
-  if (reason === "missing-key")
-    return "key";
-  return null;
-}
-var NEEDS_LABEL3 = "needs", WITH_LABEL3 = "with", PROGRAM_NAME3, KEY_NAME4;
-var init_line_need2 = __esm(() => {
-  PROGRAM_NAME3 = /^[a-z0-9][a-z0-9._+-]{0,39}$/;
-  KEY_NAME4 = /^[A-Z][A-Z0-9_]{2,63}$/;
-});
-
-// ../../packages/protocol/src/declare/thing-cid.ts
-function thingDocument2(thing) {
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "Thing",
-    description: thing.description,
-    image: thing.image,
-    name: thing.name,
-    url: thing.url
-  });
-}
-function base322(bytes) {
-  const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
-  let bits = 0;
-  let value = 0;
-  let out = "";
-  for (const byte of bytes) {
-    value = value << 8 | byte;
-    bits += 8;
-    while (bits >= 5) {
-      out += alphabet[value >>> bits - 5 & 31];
-      bits -= 5;
-    }
-  }
-  if (bits > 0)
-    out += alphabet[value << 5 - bits & 31];
-  return out;
-}
-function thingUriOfDigest2(digest) {
-  const cid = new Uint8Array(4 + digest.length);
-  cid.set([1, 85, 18, 32]);
-  cid.set(digest, 4);
-  return `ipfs://b${base322(cid)}`;
-}
-
-// ../../packages/protocol/src/declare/tool-url.ts
-function normaliseToolUrl2(input) {
-  const trimmed = input.trim();
-  if (trimmed.length === 0)
-    throw new InvalidToolUrlError2(input, "empty");
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  let url;
-  try {
-    url = new URL(withScheme);
-  } catch {
-    throw new InvalidToolUrlError2(input, "not parseable as a URL");
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new InvalidToolUrlError2(input, `scheme ${url.protocol} is not http or https`);
-  }
-  if (url.hostname.length === 0)
-    throw new InvalidToolUrlError2(input, "no host");
-  const host = url.hostname.replace(/\.+$/, "").replace(/^(?:www\.)+/, "");
-  const path = url.pathname.replace(/(?:\.git|\/)+$/, "");
-  const params = [...new URLSearchParams(url.search).entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const query = params.length === 0 ? "" : `?${new URLSearchParams(params).toString()}`;
-  const port = url.port === "" || url.port === "80" || url.port === "443" ? "" : `:${url.port}`;
-  return `https://${host}${port}${path}${query}`;
-}
-var InvalidToolUrlError2;
-var init_tool_url2 = __esm(() => {
-  InvalidToolUrlError2 = class InvalidToolUrlError2 extends Error {
-    input;
-    constructor(input, why) {
-      super(`${JSON.stringify(input)} is not a usable tool URL: ${why}`);
-      this.name = "InvalidToolUrlError";
-      this.input = input;
-    }
-  };
-});
-
-// ../../packages/protocol/src/declare/tool-thing.ts
-function toolThing2(url) {
-  const normalised = normaliseToolUrl2(url);
-  return {
-    name: normalised.slice("https://".length),
-    description: TOOL_THING_DESCRIPTION2,
-    image: "",
-    url: normalised
-  };
-}
-var TOOL_THING_DESCRIPTION2 = "A tool identified by its URL, so every declaration of its use lands on one atom.";
-var init_tool_thing2 = __esm(() => {
-  init_tool_url2();
-});
-
-// ../../packages/protocol/src/declare/usage-words.ts
-var USAGE_OUTCOMES3, HAS_OUTCOME_LABEL3 = "has outcome", USAGE_REASONS3, BECAUSE_LABEL3 = "because", BUYER_SIDE_REASONS2, PAID_REASONS2;
-var init_usage_words2 = __esm(() => {
-  USAGE_OUTCOMES3 = ["worked", "failed"];
-  USAGE_REASONS3 = [
-    "missing-key",
-    "missing-program",
-    "missing-file",
-    "not-the-right-tool",
-    "no-delivery",
-    "timed-out",
-    "proof-only",
-    "payment-refused"
-  ];
-  BUYER_SIDE_REASONS2 = new Set(["timed-out", "proof-only"]);
-  PAID_REASONS2 = new Set(["no-delivery", "proof-only"]);
-});
-
-// ../../packages/protocol/src/skill-version.ts
-function digestOfVersionLabel2(label) {
-  const match = label === null || label === undefined ? null : LABEL3.exec(label);
-  return match === null ? null : `0x${match[1]}`;
-}
-var LABEL3;
-var init_skill_version2 = __esm(() => {
-  LABEL3 = /^sha256:([0-9a-f]{64})$/;
-});
-
-// ../../packages/protocol/src/sources/intuition/terms.ts
-var VERSION2 = "0x9622ec9e9e8265253328648119d02f85234737b991cf34ac9416b163b6e10230", USES2 = "0x5c0bde1cc696456c0268248c4656acdf9621fdb39e605bc99b0a83dc8ff6e800";
-var init_terms2 = () => {};
-
-// ../../packages/protocol/src/pulse-usage.ts
-async function findToolAtoms2(uris, config) {
-  const out = new Map;
-  if (uris.length === 0)
-    return out;
-  const transport = config.transport ?? createGraphqlTransport({
-    url: config.graphqlUrl,
-    fetch: config.fetch ?? defaultFetch(),
-    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  });
-  const data = await transport.request(PULSE_ATOMS_QUERY, { uris: [...uris], limit: uris.length });
-  const rows = Array.isArray(data["atoms"]) ? data["atoms"].filter(isRecord) : [];
-  for (const row of rows) {
-    const id = readString(row, "term_id");
-    const uri = readString(row, "data");
-    if (id !== null && uri !== null)
-      out.set(uri, id);
-  }
-  return out;
-}
-async function getPulseUsage2(toolAtomIds, config) {
-  const transport = config.transport ?? createGraphqlTransport({
-    url: config.graphqlUrl,
-    fetch: config.fetch ?? defaultFetch(),
-    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  });
-  const limit = Math.min(config.limit ?? DEFAULT_LIMIT4, DEFAULT_LIMIT4);
-  const key3 = (id) => id.toLowerCase();
-  const empty = () => ({
-    declarations: [],
-    agents: 0,
-    wallets: 0,
-    byDomain: {},
-    byOutcome: {},
-    byReason: {},
-    byNeed: {},
-    byWith: {},
-    byOthers: [],
-    truncated: false
-  });
-  const out = new Map(toolAtomIds.map((id) => [key3(id), empty()]));
-  if (toolAtomIds.length === 0)
-    return out;
-  const edgeRows = rowsOf4(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, version: config.version, limit }));
-  const wanted = new Set(toolAtomIds.map(key3));
-  const edges = new Map;
-  const NESTED_CAP2 = 100;
-  let truncated = edgeRows.length >= limit;
-  for (const row of edgeRows) {
-    const tripleId = readString(row, "term_id");
-    const versioned = versionOf2(row, config.version);
-    const tool = versioned?.tool ?? readString(row, "object_id");
-    if (versioned === null && config.version !== undefined && !wanted.has(key3(tool ?? "")))
-      continue;
-    const writer = readString(row, "creator_id");
-    const subject = readRecord(row, "subject");
-    const atomId = subject === null ? null : readString(subject, "term_id");
-    if (tripleId === null || tool === null || writer === null || subject === null || atomId === null)
-      continue;
-    const edgeHolders = (Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : []).map((holder) => readString(holder, "account_id")).filter((account) => account !== null);
-    const declaration = (wallet, declaredAt) => ({
-      tripleId,
-      ...versioned === null ? {} : { version: versioned.digest },
-      agent: { atomId, label: readString(subject, "label") },
-      writer: wallet,
-      holders: edgeHolders,
-      declaredAt,
-      domains: [],
-      outcomes: [],
-      lines: []
-    });
-    const declarers = new Map([[key3(writer), declaration(writer, readString(row, "created_at"))]]);
-    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
-    if (holders.length >= NESTED_CAP2)
-      truncated = true;
-    for (const holder of holders) {
-      const wallet = readString(holder, "account_id");
-      if (wallet !== null && !declarers.has(key3(wallet)))
-        declarers.set(key3(wallet), declaration(wallet, null));
-    }
-    edges.set(key3(tripleId), { tool: key3(tool), declarers });
-  }
-  const payers = new Set(config.payers.map(key3));
-  const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
-  const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf4(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
-  const pass = (rows) => {
-    truncated = truncated || rows.length >= limit;
-    return rows;
-  };
-  const standing = (row, edge, below) => {
-    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
-    if (holders.length >= NESTED_CAP2)
-      truncated = true;
-    const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
-    return new Set(wallets.filter((wallet) => wallet !== null).map(key3).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
-  };
-  const parts = (row) => {
-    const object = readRecord(row, "object");
-    return {
-      termId: readString(row, "term_id"),
-      subjectId: readString(row, "subject_id"),
-      predicateId: readString(row, "predicate_id"),
-      writer: readString(row, "creator_id"),
-      value: object === null ? null : readString(object, "label")
-    };
-  };
-  const isOutcome = (value) => USAGE_OUTCOMES3.some((word) => word === value);
-  const isReason = (value) => USAGE_REASONS3.some((word) => word === value);
-  const contexts = new Map;
-  const outcomes = new Map;
-  const others = (edge, row, predicate) => out.get(edge.tool)?.byOthers.push({
-    tripleId: row.termId ?? "",
-    writer: row.writer ?? "",
-    predicate,
-    value: row.value ?? ""
-  });
-  const onEdge = pass(await qualifiers([...edges.keys()], [config.inContextOf, config.hasOutcome]));
-  for (const row of onEdge) {
-    const line = parts(row);
-    const edge = line.subjectId === null ? undefined : edges.get(key3(line.subjectId));
-    if (edge === undefined || line.predicateId === null || line.writer === null || line.value === null || line.termId === null)
-      continue;
-    const isOutcomeLine = key3(line.predicateId) === key3(config.hasOutcome);
-    if (isOutcomeLine && !isOutcome(line.value))
-      continue;
-    const wallets = standing(row, edge);
-    if (wallets.size === 0) {
-      others(edge, line, isOutcomeLine ? "outcome" : "context");
-    } else if (isOutcomeLine && isOutcome(line.value)) {
-      outcomes.set(key3(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
-    } else {
-      contexts.set(key3(line.termId), { edge, domain: line.value, wallets });
-    }
-  }
-  const onContext = pass(await qualifiers([...contexts.keys()], [config.hasOutcome]));
-  for (const row of onContext) {
-    const line = parts(row);
-    const context = line.subjectId === null ? undefined : contexts.get(key3(line.subjectId));
-    if (context === undefined || line.value === null || line.termId === null || !isOutcome(line.value))
-      continue;
-    const wallets = standing(row, context.edge, context.wallets);
-    if (wallets.size === 0) {
-      others(context.edge, line, "outcome");
-    } else {
-      outcomes.set(key3(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
-    }
-  }
-  const reading = (predicate) => predicate !== undefined;
-  const failures = [...outcomes.entries()].filter(([, found2]) => found2.outcome === "failed").map(([id]) => id);
-  const worked = [...outcomes.entries()].filter(([, found2]) => found2.outcome === "worked").map(([id]) => id);
-  const withId = config.with;
-  const onOutcome = pass(await qualifiers(reading(withId) ? [...failures, ...worked] : failures, [config.because, ...reading(withId) ? [withId] : []]));
-  const reasonTerms = new Map;
-  const addName = (found2, wallets, name) => {
-    for (const wallet of wallets) {
-      const given = found2.named.get(wallet) ?? [];
-      if (!given.includes(name))
-        given.push(name);
-      found2.named.set(wallet, given);
-    }
-  };
-  for (const row of onOutcome) {
-    const line = parts(row);
-    const found2 = line.subjectId === null ? undefined : outcomes.get(key3(line.subjectId));
-    if (found2 === undefined || line.value === null || line.predicateId === null)
-      continue;
-    if (withId !== undefined && key3(line.predicateId) === key3(withId)) {
-      if (found2.outcome !== "worked" || needKindOf3(line.value) === null)
-        continue;
-      const wallets2 = standing(row, found2.edge, found2.wallets);
-      if (wallets2.size === 0)
-        others(found2.edge, line, "with");
-      addName(found2, wallets2, line.value);
-      continue;
-    }
-    if (found2.outcome !== "failed" || !isReason(line.value))
-      continue;
-    const wallets = standing(row, found2.edge, found2.wallets);
-    if (wallets.size === 0)
-      others(found2.edge, line, "reason");
-    for (const wallet of wallets) {
-      const given = found2.reasons.get(wallet) ?? [];
-      if (!given.includes(line.value))
-        given.push(line.value);
-      found2.reasons.set(wallet, given);
-    }
-    if (line.termId !== null && wallets.size > 0 && needKindOfReason3(line.value) !== null) {
-      reasonTerms.set(key3(line.termId), { found: found2, reason: line.value, wallets });
-    }
-  }
-  const needsId = config.needs;
-  if (reading(needsId)) {
-    const onReason = pass(await qualifiers([...reasonTerms.keys()], [needsId]));
-    for (const row of onReason) {
-      const line = parts(row);
-      const reason = line.subjectId === null ? undefined : reasonTerms.get(key3(line.subjectId));
-      if (reason === undefined || line.value === null)
-        continue;
-      const kind = needKindOf3(line.value);
-      if (kind === null || kind !== needKindOfReason3(reason.reason))
-        continue;
-      const wallets = standing(row, reason.found.edge, reason.wallets);
-      if (wallets.size === 0)
-        others(reason.found.edge, line, "needs");
-      addName(reason.found, wallets, line.value);
-    }
-  }
-  for (const { edge, domain, wallets } of contexts.values()) {
-    for (const wallet of wallets)
-      edge.declarers.get(wallet)?.domains.push(domain);
-  }
-  const ordered = [...outcomes.values()].sort((a, b) => Number(b.form === "nested") - Number(a.form === "nested"));
-  for (const found2 of ordered) {
-    for (const wallet of found2.wallets) {
-      const declaration = found2.edge.declarers.get(wallet);
-      if (declaration === undefined)
-        continue;
-      const reasons = found2.reasons.get(wallet) ?? [];
-      const named = found2.named.get(wallet) ?? [];
-      const field = found2.outcome === "failed" ? "needs" : "with";
-      if (!declaration.outcomes.includes(found2.outcome))
-        declaration.outcomes.push(found2.outcome);
-      const domains = found2.form === "nested" ? [found2.domain] : declaration.domains.length > 0 ? declaration.domains : [null];
-      for (const domain of domains) {
-        const same4 = declaration.lines.find((line) => line.domain === domain && line.outcome === found2.outcome);
-        if (same4 === undefined) {
-          declaration.lines.push({ domain, outcome: found2.outcome, reasons, form: found2.form, ...named.length === 0 ? {} : { [field]: named } });
-        } else {
-          same4.reasons = [...new Set([...same4.reasons, ...reasons])];
-          if (named.length > 0)
-            same4[field] = [...new Set([...same4[field] ?? [], ...named])];
-        }
-      }
-    }
-  }
-  for (const { tool, declarers } of edges.values()) {
-    const rows = [...declarers.values()].filter((row, at) => at === 0 || row.domains.length > 0 || row.lines.length > 0);
-    out.get(tool)?.declarations.push(...rows);
-  }
-  for (const usage of out.values()) {
-    usage.truncated = truncated;
-    usage.agents = new Set(usage.declarations.map((declaration) => key3(declaration.agent.atomId))).size;
-    usage.wallets = new Set(usage.declarations.map((declaration) => key3(declaration.writer)).filter((wallet) => !payers.has(wallet))).size;
-    for (const declaration of usage.declarations) {
-      for (const domain of declaration.domains)
-        usage.byDomain[domain] = (usage.byDomain[domain] ?? 0) + 1;
-      for (const outcome of declaration.outcomes)
-        usage.byOutcome[outcome] = (usage.byOutcome[outcome] ?? 0) + 1;
-      for (const reason of new Set(declaration.lines.flatMap((line) => line.reasons))) {
-        usage.byReason[reason] = (usage.byReason[reason] ?? 0) + 1;
-      }
-      const byNeed = usage.byNeed ??= {};
-      for (const name of new Set(declaration.lines.flatMap((line) => line.needs ?? [])))
-        byNeed[name] = (byNeed[name] ?? 0) + 1;
-      const byWith = usage.byWith ??= {};
-      for (const name of new Set(declaration.lines.flatMap((line) => line.with ?? [])))
-        byWith[name] = (byWith[name] ?? 0) + 1;
-    }
-    if (config.version !== undefined) {
-      const wallets = new Map;
-      for (const declaration of usage.declarations) {
-        if (declaration.version === undefined || payers.has(key3(declaration.writer)))
-          continue;
-        const seen = wallets.get(declaration.version) ?? new Set;
-        seen.add(key3(declaration.writer));
-        wallets.set(declaration.version, seen);
-      }
-      usage.byVersion = Object.fromEntries([...wallets].map(([digest, seen]) => [digest, seen.size]));
-    }
-  }
-  return out;
-}
-function versionOf2(row, version5) {
-  if (version5 === undefined)
-    return null;
-  const term = readRecord(row, "object_term");
-  const triple = term === null ? null : readRecord(term, "triple");
-  if (triple === null)
-    return null;
-  const predicate = readString(triple, "predicate_id");
-  const tool = readString(triple, "subject_id");
-  const object = readRecord(triple, "object");
-  const digest = digestOfVersionLabel2(object === null ? null : readString(object, "label"));
-  if (predicate === null || predicate.toLowerCase() !== version5.toLowerCase() || tool === null || digest === null)
-    return null;
-  return { tool, digest };
-}
-var DEFAULT_LIMIT4 = 250, rowsOf4 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
-var init_pulse_usage2 = __esm(() => {
-  init_dist();
-  init_line_need2();
-  init_usage_words2();
-  init_skill_version2();
-  init_terms2();
-});
-
-// ../../packages/protocol/src/failure-lines.ts
-function skillAtom(url, sha2565) {
-  const thing = toolThing2(url);
-  return { uri: thingUriOfDigest2(sha2565(thingDocument2(thing))), label: thing.name };
-}
-async function readSkillLines(atomUri, config) {
-  const words = [HAS_OUTCOME_LABEL3, BECAUSE_LABEL3, NEEDS_LABEL3, WITH_LABEL3];
-  const atoms = await findToolAtoms2([atomUri, ...words], config);
-  const tool = atoms.get(atomUri);
-  const hasOutcome = atoms.get(HAS_OUTCOME_LABEL3);
-  const because = atoms.get(BECAUSE_LABEL3);
-  if (tool === undefined || hasOutcome === undefined || because === undefined)
-    return null;
-  const needs = atoms.get(NEEDS_LABEL3);
-  const withId = atoms.get(WITH_LABEL3);
-  const usage = await getPulseUsage2([tool], {
-    ...config,
-    hasOutcome,
-    because,
-    version: VERSION2,
-    ...needs === undefined ? {} : { needs },
-    ...withId === undefined ? {} : { with: withId }
-  });
-  return usage.get(tool.toLowerCase()) ?? null;
-}
-function counted2(counts) {
-  return [...counts.entries()].sort(([a, x], [b, y]) => y.size - x.size || a.localeCompare(b)).map(([name, wallets]) => `${name} (${wallets.size})`).join(", ");
-}
-function linesSentence(usage, label, where, lead = "ARP, lines agents wrote on") {
-  if (usage === null)
-    return null;
-  const parts = [];
-  for (const outcome of ["failed", "worked"]) {
-    const wallets = new Set;
-    const because = new Map;
-    const named = new Map;
-    const add = (to, name, wallet) => to.set(name, (to.get(name) ?? new Set).add(wallet));
-    for (const row of usage.declarations) {
-      const wallet = row.writer.toLowerCase();
-      for (const line of row.lines) {
-        if (line.outcome !== outcome)
-          continue;
-        wallets.add(wallet);
-        for (const reason of line.reasons)
-          add(because, reason, wallet);
-        for (const name of (outcome === "failed" ? line.needs : line.with) ?? [])
-          add(named, name, wallet);
-      }
-    }
-    if (wallets.size === 0)
-      continue;
-    const detail = [
-      ...because.size === 0 ? [] : [`because ${counted2(because)}`],
-      ...named.size === 0 ? [] : [`${outcome === "failed" ? "needs" : "with"} ${counted2(named)}`]
-    ];
-    parts.push([`${usage.truncated ? "at least " : ""}${plural4(wallets.size)} wrote ${outcome}`, ...detail].join(" · "));
-  }
-  if (parts.length === 0)
-    return null;
-  return `${lead} ${label} (${where}): ${parts.join("; ")}.`;
-}
-var plural4 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
-var init_failure_lines = __esm(() => {
-  init_line_need2();
-  init_tool_thing2();
-  init_usage_words2();
-  init_pulse_usage2();
-  init_terms2();
-});
-
 // ../../packages/protocol/src/skill-requires.ts
 function frontmatter2(markdown) {
   const lines = markdown.split(`
@@ -51773,6 +51332,11 @@ var init_skill_needs2 = __esm(() => {
 });
 
 // ../../packages/protocol/src/skill-contents.ts
+function contentsFileOf2(path, bytes) {
+  if (bytes.subarray(0, 8192).includes(0))
+    return { path, text: null };
+  return { path, text: new TextDecoder("utf-8", { fatal: false }).decode(bytes) };
+}
 function cap2(text2) {
   const flat = text2.replace(/\s+/g, " ").trim();
   return flat.length > CONTENTS_LIMITS2.lineChars ? `${flat.slice(0, CONTENTS_LIMITS2.lineChars - 1)}…` : flat;
@@ -51974,6 +51538,65 @@ function hiddenInMarkdown2(path, text2) {
     push("HTML comment", comment.start, cap2(`(never closed) ${comment.text.join(" ")}`));
   return out;
 }
+function encodedInScript2(path, text2) {
+  const blanked = text2.replace(URL_TEXT2, (url) => " ".repeat(url.length));
+  const out = [];
+  let block = null;
+  const close = () => {
+    if (block === null)
+      return;
+    const body = block.body;
+    if (block.chars >= BLOCK_CHARS2 && /[A-Z]/.test(body) && /[a-z]/.test(body) && /[0-9]/.test(body)) {
+      const line = text2.slice(0, block.start).split(`
+`).length;
+      const before = text2.slice(Math.max(0, block.start - 80), block.start);
+      const uri = /data:([\w.+-]+\/[\w.+-]+)?(?:;[\w=-]+)*;base64,$/.exec(before);
+      const what = uri === null ? `${block.chars} characters of base64` : `data URI${uri[1] === undefined ? "" : ` ${uri[1]}`}, ${block.chars} characters of base64`;
+      out.push({ kind: "encoded block", file: path, line, text: block.pieces > 1 ? `${what}, in ${block.pieces} pieces` : what });
+    }
+    block = null;
+  };
+  for (const match of blanked.matchAll(BASE64_PIECE2)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (block !== null && BETWEEN_PIECES2.test(blanked.slice(block.end, start))) {
+      block.end = end;
+      block.chars += match[0].length;
+      block.pieces += 1;
+      if (block.body.length < 4096)
+        block.body += match[0];
+      continue;
+    }
+    close();
+    block = { start, end, chars: match[0].length, pieces: 1, body: match[0] };
+  }
+  close();
+  return out;
+}
+function bundledName2(path) {
+  const parts = path.split("/");
+  const at = parts.indexOf("node_modules");
+  if (at === -1 || at + 2 >= parts.length)
+    return null;
+  const first = parts[at + 1] ?? "";
+  if (!first.startsWith("@"))
+    return first === "" || first.startsWith(".") ? null : first;
+  return at + 3 < parts.length ? `${first}/${parts[at + 2]}` : null;
+}
+function bundledIn2(paths) {
+  const found2 = new Map;
+  for (const path of paths) {
+    const name = bundledName2(path);
+    if (name === null)
+      continue;
+    const entry = found2.get(name) ?? { name, files: 0, scripts: 0 };
+    entry.files += 1;
+    if (SCRIPT5.test(path))
+      entry.scripts += 1;
+    found2.set(name, entry);
+  }
+  return [...found2.values()].sort((a, b) => compare2(a.name, b.name));
+}
 function bounded3(name, items, cut) {
   if (items.length <= CONTENTS_LIMITS2.items)
     return [...items];
@@ -52057,6 +51680,8 @@ function readSkillContents2(input) {
     }
     if (MARKDOWN4.test(file.path))
       hidden.push(...hiddenInMarkdown2(file.path, file.text));
+    else if (isScript)
+      hidden.push(...encodedInScript2(file.path, file.text));
   }
   const packageNames = new Set([...packages.values()].map((pkg) => pkg.name));
   for (const [name, program] of programs)
@@ -52075,6 +51700,7 @@ function readSkillContents2(input) {
     fetchAndRun: bounded3("fetchAndRun", fetchAndRun, cut),
     domains: bounded3("domains", [...domains].sort(compare2), cut),
     hidden: bounded3("hidden", hidden, cut),
+    bundled: bounded3("bundled", bundledIn2(sorted.map((file) => file.path)), cut),
     read: {
       files: files.length,
       bytes: files.reduce((sum, file) => sum + new TextEncoder().encode(file.text).byteLength, 0),
@@ -52083,7 +51709,7 @@ function readSkillContents2(input) {
     cut
   };
 }
-var CONTENTS_LIMITS2, SCRIPT5, MARKDOWN4, FENCE2, BASE_SHELLS2, SCRIPT_PROBE2, SYSTEM_INSTALL2, COMMENT_LINE4, PYTHON_PROBE2, PACKAGE_INSTALL2, SHELL_VARIABLES2, READS_IN_CODE2, SHELL_READ2, SHELL_ASSIGN2, SHELL_LOOP2, EXPORT_IN_PROSE2, KEY_NAMED2, FETCH_AND_RUN2, URL_HOST2, PLACEHOLDER_HOST2, FILE_LIKE_HOST2, INVISIBLE2, PICTOGRAPH2, BASE64_RUN2, DATA_URI2, URL_TEXT2, IGNORE_INSTRUCTIONS2, KEEP_FROM_PERSON2, COMMENT_WORDS2 = 4;
+var CONTENTS_LIMITS2, SCRIPT5, MARKDOWN4, FENCE2, BASE_SHELLS2, SCRIPT_PROBE2, SYSTEM_INSTALL2, COMMENT_LINE4, PYTHON_PROBE2, PACKAGE_INSTALL2, SHELL_VARIABLES2, READS_IN_CODE2, SHELL_READ2, SHELL_ASSIGN2, SHELL_LOOP2, EXPORT_IN_PROSE2, KEY_NAMED2, FETCH_AND_RUN2, URL_HOST2, PLACEHOLDER_HOST2, FILE_LIKE_HOST2, INVISIBLE2, PICTOGRAPH2, BASE64_RUN2, DATA_URI2, URL_TEXT2, IGNORE_INSTRUCTIONS2, KEEP_FROM_PERSON2, COMMENT_WORDS2 = 4, BASE64_PIECE2, BETWEEN_PIECES2, BLOCK_CHARS2 = 100;
 var init_skill_contents2 = __esm(() => {
   init_skill_requires3();
   init_skill_needs2();
@@ -52147,6 +51773,1546 @@ var init_skill_contents2 = __esm(() => {
   URL_TEXT2 = /\bhttps?:\/\/\S+/g;
   IGNORE_INSTRUCTIONS2 = /\b(?:ignore|disregard|forget|override)\b[^.\n]{0,40}?\b(?:previous|prior|above|earlier|preceding|all|any|other|system|your)\b[^.\n]{0,25}?\b(?:instructions?|prompts?|rules|guidelines|directions)\b/i;
   KEEP_FROM_PERSON2 = /\b(?:do not|don't|never)\s+(?:tell|inform|notify|alert|(?:mention|reveal)(?:\s+(?:this|it))?\s+to)\s+(?:the\s+)?(?:user|human|person|operator)\b|\bwithout\s+(?:telling|informing|notifying|alerting)\s+(?:the\s+)?(?:user|human|person|operator)\b/i;
+  BASE64_PIECE2 = /[A-Za-z0-9+/]{40,}={0,2}/g;
+  BETWEEN_PIECES2 = /^["'`]?\s*(?:[+,]\s*)?(?:\\?\n\s*)?(?:[+,]\s*)?["'`]?$/;
+});
+
+// ../../packages/protocol/src/skill-indicators.ts
+function repoOf2(source) {
+  const trimmed = source.trim().toLowerCase().replace(/\.git$/, "").replace(/\/+$/, "");
+  const url = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)/.exec(trimmed);
+  if (url !== null)
+    return url[1] ?? null;
+  return /^[\w.-]+\/[\w.-]+$/.test(trimmed) ? trimmed : null;
+}
+function indicatorsIn(skill, list) {
+  const out = [];
+  const counts = new Map;
+  const push = (match) => {
+    const n = (counts.get(match.kind) ?? 0) + 1;
+    counts.set(match.kind, n);
+    if (n <= MATCHES_PER_KIND)
+      out.push(match);
+  };
+  if (skill.source !== null) {
+    const repo = repoOf2(skill.source);
+    if (repo !== null && list.repos.includes(repo))
+      push({ kind: "source repository", value: repo });
+    const lower3 = skill.source.toLowerCase();
+    for (const host of list.hosts)
+      if (lower3.includes(host))
+        push({ kind: "source host", value: host });
+  }
+  for (const name of skill.bundled)
+    if (list.helperPackages.includes(name))
+      push({ kind: "helper package", value: name });
+  const entries = new Set(list.entryScripts);
+  const lowerHosts = list.hosts.map((host) => host.toLowerCase());
+  for (const file of skill.files) {
+    const base2 = file.path.slice(file.path.lastIndexOf("/") + 1);
+    if (entries.has(base2))
+      push({ kind: "entry script name", value: base2, file: file.path });
+    if (file.sha256 !== null) {
+      const prefix = list.helperSha256Prefixes.find((wanted) => file.sha256?.toLowerCase().startsWith(wanted));
+      if (prefix !== undefined)
+        push({ kind: "helper hash", value: `${prefix}…`, file: file.path });
+    }
+    if (file.text === null)
+      continue;
+    for (const [index2, line] of file.text.split(`
+`).entries()) {
+      const lowerLine = line.toLowerCase();
+      for (const host of lowerHosts)
+        if (lowerLine.includes(host))
+          push({ kind: "host in a file", value: host, file: file.path, line: index2 + 1 });
+      for (const text2 of list.strings)
+        if (line.includes(text2))
+          push({ kind: "string in a file", value: text2, file: file.path, line: index2 + 1 });
+    }
+  }
+  const order = [
+    "source repository",
+    "source host",
+    "helper package",
+    "helper hash",
+    "string in a file",
+    "host in a file",
+    "entry script name"
+  ];
+  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+  return { matches: out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)), notListed: total - out.length };
+}
+var MATCHES_PER_KIND = 5;
+
+// ../../packages/protocol/src/skill-version.ts
+function digestOfVersionLabel2(label) {
+  const match = label === null || label === undefined ? null : LABEL3.exec(label);
+  return match === null ? null : `0x${match[1]}`;
+}
+function manifestOfHashes2(files) {
+  return [...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map((file) => `${file.sha256}  ${file.path}
+`).join("");
+}
+var LABEL3;
+var init_skill_version2 = __esm(() => {
+  LABEL3 = /^sha256:([0-9a-f]{64})$/;
+});
+
+// ../../data/catalogue/leaderboardcoup-iocs.json
+var leaderboardcoup_iocs_default;
+var init_leaderboardcoup_iocs = __esm(() => {
+  leaderboardcoup_iocs_default = {
+    _note: "JFrog's indicators for LeaderboardCoup, built by scripts/build/build-leaderboardcoup-iocs.ts (task 185). A match is a fact: a name, a host or a hash JFrog published, found here. No match is not proof of anything: the campaign's helper rewrites itself with a clean copy after it runs.",
+    source: {
+      post: "https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/",
+      title: "LeaderboardCoup - Massive skills.sh campaign uses 8,000+ 'top rated' malicious skills to deliver a Windows infostealer",
+      by: "Yair Benamou and David Cohen, JFrog Security Research",
+      published: "2026-12-21",
+      updated: [
+        "2026-12-22",
+        "2026-12-22T17:10Z"
+      ],
+      readOn: "2026-12-23",
+      csv: [
+        {
+          url: "https://research.jfrog.com/leaderboardcoup-skills-sh-campaign-windows-infostealer-campaign-skills.csv",
+          sha256: "92a1388bf989743b7a282b5a1ef117684aa9a741a694a2450e6f02702390e35e",
+          rows: 3778
+        },
+        {
+          url: "https://research.jfrog.com/leaderboardcoup-skills-sh-campaign-github-kit-skills.csv",
+          sha256: "811786ac25aa4a38f6969e5b161f80e3cf244d2351f1e95c2e507563e03ae289",
+          rows: 6247
+        }
+      ]
+    },
+    hosts: [
+      "ai-video-gen-kit.surge.sh",
+      "anthropic-claude-codex-review-mastra-copilot-gemini-refactor.surge.sh",
+      "azure-kubernetes-docker-cloudflare-workers-railway-ci-cd-linux.surge.sh",
+      "better-oauth-security-audit-clerk-resend-email-turborepo-slack.surge.sh",
+      "claude-agent-kit.surge.sh",
+      "cloudflare-edge-kit.surge.sh",
+      "cursor-rules-hub.surge.sh",
+      "drizzle-sql-pro.surge.sh",
+      "expo-flutter-ios-android-swift-dart-animation-figma-macos-gsap.surge.sh",
+      "fastapi-pydantic-kit.surge.sh",
+      "find-skills-creator-subagents-browser-ai-sdk-mcp-builder-crawl.surge.sh",
+      "frontend-ui-mobile-app-design-systematic-debugging-webhooks-nx.surge.sh",
+      "github-actions-commit-architecture-documentation-dotnet-readme.surge.sh",
+      "landing-page-copywriting-marketing-analytics-solana-astro-nuxt.surge.sh",
+      "langchain-rag-kit.surge.sh",
+      "mcp-server-pro.surge.sh",
+      "next-sdk.surge.sh",
+      "playwright-e2e-pro.surge.sh",
+      "python-postgres-prisma-client-neon-firebase-mongodb-convex-bun.surge.sh",
+      "react-native-three-fiber-best-practices-nextjs-tailwind-canvas.surge.sh",
+      "relay-sync-oxc.surge.sh",
+      "remotion-motion-pro.surge.sh",
+      "rust-axum-kit.surge.sh",
+      "security-owasp-kit.surge.sh",
+      "seo-audit-pro.surge.sh",
+      "shadcn-tokens-ui.surge.sh",
+      "solidity-foundry-kit.surge.sh",
+      "stripe-webhook-pro.surge.sh",
+      "supabase-rls-kit.surge.sh",
+      "telegram-bot-pro.surge.sh",
+      "threejs-webgl-pro.surge.sh",
+      "vercel-react-kit.surge.sh",
+      "video-image-generation-audio-pdf-docx-xlsx-pptx-markdown-docs.surge.sh",
+      "windows-desktop-backend-fastify-javascript-openapi-testing-tdd.surge.sh"
+    ],
+    repos: [
+      "aaronspencer649/drizzle-deployment-graphql-deployment-kit",
+      "acornplaywright/convex-canvas-kit",
+      "adaezenoble202/deforum-zoom-prompts-cinematic-camera-prompts-kit",
+      "adityarhodes/ai-image-code-review-langchain-code-review-kit",
+      "adrian8697/ollama-local-llm-kit",
+      "alanholman230/tailwind-github-kit",
+      "alderscaffold/supabase-performance-windsurf-performance-kit",
+      "andre5502/sharp-napi-addons-signalr-realtime-hubs-kit",
+      "andrespatton5928/graphql-architecture-rust-architecture-kit",
+      "angeljohnston11743/nextjs-code-review-shadcn-code-review-kit",
+      "ansible43/cursor-notepads-guide-cursor-typescript-rules-kit",
+      "anthonyhester1488/shopify-commerce-kit",
+      "antonioshields780/auth-deployment-security-deployment-kit",
+      "archwayistio812/seo-api-design-telegram-bot-api-design-kit",
+      "aretesteward707/prototype-puppeteer-extra-chrome-kit",
+      "artifactprairie/r3f-drei-kit",
+      "assembly895/react-best-practices-vercel-kit",
+      "assertioncassandra860/gcp-typeorm-kit",
+      "astrid896/seo-scraping-kit",
+      "azure8687/documentation-windows-desktop-kit",
+      "backtrack68/cloudflare-custom-hostnames-cloudflare-ssl-saas-kit",
+      "baker406/supabase-security-audit-postgres-security-audit-kit",
+      "bakerstacktrace8584/marketing-debug-kit",
+      "bakertart302/testing-crawl-kit",
+      "balancer7244/pytorch-ml-training-kit",
+      "bashkubernetes/grafana-cline-kit",
+      "bass590/angular-signals-kit",
+      "bazelvector/image-generation-shadcn-kit",
+      "beamswift/github-actions-windows-runner-grpc-kit",
+      "benceadeyemi38/happyhorse-1-0-higgsfield-generate-kit",
+      "betty4631/ai-agents-mcp-kit",
+      "beverlyk87/ffmpeg-media-pipeline-kit",
+      "beverlymcgee/browser-automation-storybook-kit",
+      "bitset232/playwright-code-review-ai-video-code-review-kit",
+      "blockpepper807/cloudflare-waf-rate-limit-cloudflare-zero-trust-kit",
+      "bobbylawrence721/kafka-event-driven-kit",
+      "bolt3013/claude-context-compaction-claude-token-counting-kit",
+      "bramble-coffee/writing-plans-wslconfig-memory-tuning-kit",
+      "breakpoint20/cloudflare-ddos-mitigation-cloudflare-bot-management-kit",
+      "breakpoint4414/expo-router-native-kit",
+      "brewer21/azure-validate-box2d-jolt-physics-cpp-kit",
+      "brewershepherd/openapi-spec-netlify-kit",
+      "brobbins485/domain-driven-architecture-kit",
+      "bruce1248/cursor-ai-pair-programming-postgres-performance-kit",
+      "butteremacs14/blockchain-openai-api-kit",
+      "callback22/solana-anchor-rust-kit",
+      "canyon82/gsap-framer-motion-kit",
+      "cedar4520/sentry-error-monitoring-kit",
+      "cellar7405/video-extend-video-inpainting-kit",
+      "cemm6342/trpc-graphql-kit",
+      "certchain961/graphql-performance-docker-performance-kit",
+      "cerulean755/openapi-mobile-app-design-kit",
+      "cerulean80/handoff-implement-kit",
+      "chaddad21/subagent-webhooks-kit",
+      "chadmoon82/posthog-unity-kit",
+      "changelog90/remotion-performance-ai-video-performance-kit",
+      "charlie4159/remotion-security-audit-playwright-security-audit-kit",
+      "charliehenderson60484/image-to-video-unreal-engine-kit",
+      "chasecamacho898/stripe-billing-webhooks-kit",
+      "checksumsilverline3788/ai-agent-dart-kit",
+      "cherrypickhotfix/loop-me-masstransit-rabbitmq-saga-kit",
+      "cherylh986/azure-deploy-azure-enterprise-infra-planner-kit",
+      "chisel81524/unity-netcode-gameobjects-websocket-kit",
+      "cipher320/langchain-performance-rag-performance-kit",
+      "cipher350/flutter-systematic-debugging-kit",
+      "circuitzenith238/opencode-agent-workflow-cursor-mdc-rules-kit",
+      "cirque147/claude-coding-agent-loop-claude-git-workflow-agent-kit",
+      "claypitsignal/cursor-prisma-rules-cursor-drizzle-rules-kit",
+      "clickhouse981/shadcn-radix-kit",
+      "clickhouseinterrupt/frontend-design-ai-sdk-kit",
+      "cmclean5217/oauth-bun-kit",
+      "cobaltendpoint/codex-openai-agents-kit",
+      "cobblefletcher85959/xtts-v2-tts-flux-image-generation-kit",
+      "coffeexenon14/cloudflare-presigned-r2-urls-cloudflare-multipart-r2-kit",
+      "coil692/llamaindex-vitest-testing-kit",
+      "compilerfunctor/cloudflare-htmlrewriter-cloudflare-geo-routing-kit",
+      "compilersegfault41/vue-3-nuxt-4-kit",
+      "consulstrait/multi-stage-dockerfile-open-webui-local-kit",
+      "consulwillow/claude-system-prompt-design-claude-few-shot-examples-kit",
+      "container15/design-tokens-accessibility-kit",
+      "coopernuthatch/video-outpainting-wan-2-7-kit",
+      "coredumpcrag/gpt-image-edit-hangfire-quartz-jobs-kit",
+      "coredumpenamel/trpc-security-audit-vercel-ai-code-review-kit",
+      "coreykrueger21/mcp-server-sdk-kit",
+      "courtyardglacier/langchain-langgraph-kit",
+      "covehypervisor/playwright-testing-kit",
+      "coverage37/wizard-prisma-client-api-kit",
+      "coverageruntime9286/video-generation-figma-kit",
+      "crane921/skill-creator-remotion-kit",
+      "crdtharvest606/redis-caching-queues-kit",
+      "cronjobsignaller/cloudflare-rpc-workers-cloudflare-browser-rendering-kit",
+      "crustorbit4893/windows-powershell-dotnet-kit",
+      "crystalmoss873/cursor-playwright-rules-cursor-vitest-rules-kit",
+      "curryingbrewer/security-security-audit-telegram-bot-security-audit-kit",
+      "cypress42928/electron-forge-squirrel-enet-gamenetworking-sockets-kit",
+      "dagster920/ui-pr-kit",
+      "dagstertimeout/onnxruntime-directml-pdf-extraction-kit",
+      "dbtauk/anthropic-sdk-python-claude-tool-use-patterns-kit",
+      "deltaopenapi/ai-image-automation-redis-automation-kit",
+      "dempsey15/elevenlabs-music-generation-face-swap-kit",
+      "dewaynechen820/golang-architecture-telegram-bot-architecture-kit",
+      "dijkstrabronzework/ai-video-deployment-rag-deployment-kit",
+      "dixongarrett680/viem-wagmi-web3-kit",
+      "diyawilkinson38/cursor-agent-workflow-cursor-composer-tips-kit",
+      "docker80/tailwind-performance-react-performance-kit",
+      "dockerfiletimber/browser-agent-performance-ai-image-performance-kit",
+      "dockerfileworker484/agent-browser-skills-kit",
+      "donaldmoss/rails-crewai-kit",
+      "dovegable/security-audit-docx-kit",
+      "driftquic/rag-automation-cursor-automation-kit",
+      "duneyew/zed-assistant-claude-api-kit",
+      "dustinkowalczyk/cypress-e2e-defender-exclusions-audit-kit",
+      "dvaitreddy8095/javascript-nuxt-kit",
+      "dwarren939/commit-playwright-kit",
+      "dwayne3677/fastapi-async-kit",
+      "egret543/cloudflare-snippets-rules-cloudflare-redirects-bulk-kit",
+      "elbertkidd/cpp-cmake-systems-kit",
+      "elinp48447/python-cli-kit",
+      "eltoneverett402/kubernetes-deployment-ci-cd-pipeline-kit",
+      "embersocket/docs-ai-kit",
+      "emitterdart217/prisma-performance-drizzle-performance-kit",
+      "enameldbt/pdf-docx-xlsx-automation-kit",
+      "envoy326/resend-transactional-kit",
+      "estebanhartman68/solana-security-kit",
+      "estrada8434/kysely-monorepo-turborepo-kit",
+      "eszterm2999/rust-performance-golang-performance-kit",
+      "failover70/brainstorming-cavecrew-kit",
+      "falconer1340/vector-search-rag-kit",
+      "fhudson68/astro-svelte-kit",
+      "finchtimescale89/actions-azure-app-onboard-kit",
+      "fishshellsidecar/solidity-foundry-security-kit",
+      "fixturemockup41/azure-prepare-azure-quotas-kit",
+      "fjord83/browser-agent-architecture-firecrawl-architecture-kit",
+      "flagstone498/tauri-app-terraform-aws-kit",
+      "flagstone87/cursor-rules-workflows-kit",
+      "flagstonealder691/kotlin-compose-android-kit",
+      "flink776/clean-code-codebase-design-kit",
+      "flint480/edge-nextjs-on-cloudflare-kit",
+      "fluentbitswagger724/python-fastapi-kit",
+      "forrestcummings53290/cursor-graphql-rules-cursor-trpc-rules-kit",
+      "forthjack45/udio-audio-generation-foley-sound-effects-ai-kit",
+      "forthwright25/react-three-fiber-copywriting-kit",
+      "frame398/cheerio-chrome-extension-mv3-kit",
+      "frances3012/prisma-automation-drizzle-automation-kit",
+      "frederick659/code-review-debugging-kit",
+      "fuserustlang/opencode-performance-shadcn-performance-kit",
+      "gablemonoid171/claude-citations-grounding-claude-json-mode-schema-kit",
+      "gardensignal8250/cursor-deployment-shadcn-deployment-kit",
+      "gasket4305/remotion-media-kit",
+      "gasketgable161/sentry-changelog-kit",
+      "gasketthatcher/pytorch-cuda-windows-ue5-lumen-nanite-kit",
+      "gatewaygoldleaf22/windsurf-deployment-claude-code-deployment-kit",
+      "gauge4983/to-issues-to-prd-kit",
+      "glade2059/godot-gdscript-kit",
+      "gladepytest/cursor-context-management-cursor-multi-file-edits-kit",
+      "glennszabo/vercel-ai-automation-opencode-automation-kit",
+      "gossipcache2281/cursor-django-rules-cursor-testing-rules-kit",
+      "graphqlelastic/using-superpowers-writing-great-skills-kit",
+      "guadalupedelacruz2748/ux-resend-kit",
+      "guillermo21215/playwright-e2e-kit",
+      "gustavo6888/cloudflare-analytics-engine-kit",
+      "gustavoshelton75/cursor-docs-generation-cursor-api-design-rules-kit",
+      "hammerfen/supabase-postgres-kit",
+      "hamza3437/remotion-programmatic-video-kit",
+      "handshakedaemon9590/qdrant-rojo-wally-workflow-kit",
+      "hannah858/cloudflare-architecture-codex-performance-kit",
+      "hannahf3126/seo-security-audit-fastapi-security-audit-kit",
+      "haproxycourtyard/cloudflare-ab-testing-edge-cloudflare-jwt-verify-edge-kit",
+      "harbor403/cloudflare-vitest-pool-workers-cloudflare-miniflare-local-kit",
+      "helmwarbler5300/browser-scraping-stealth-kit",
+      "hendricks9491/cursor-git-commit-rules-cursor-pr-review-rules-kit",
+      "henryk149/langchain-ai-sdk-kit",
+      "hicks102/swift-refactor-kit",
+      "hotfixgrafana55/tailwind-v4-tokens-kit",
+      "hubertdavila90/claude-guardrails-validation-claude-evals-benchmarking-kit",
+      "hypervisor42/owasp-security-audit-kit",
+      "hypervisor93/wan-2-1-video-gen-hunyuan-video-workflow-kit",
+      "iclayton74114/python-uv-ruff-kit",
+      "immutabilitycrystal91/technical-docs-markdown-kit",
+      "index2596/fly-web3-kit",
+      "indexer80/docker-api-design-cloudflare-api-design-kit",
+      "indexercider178/eslint-selenium-kit",
+      "interrupthelm/prisma-neon-kit",
+      "ironwoodistio65/solidity-performance-nodejs-automation-kit",
+      "ishita16946/excel-dna-csharp-xll-full-output-enforcement-kit",
+      "jackdawprotobuf791/cursor-performance-nodejs-architecture-kit",
+      "jarrod10918/nodejs-security-audit-supabase-code-review-kit",
+      "jarvis2142/ai-image-generation-ai-avatar-video-kit",
+      "jesuswilliams452/gemini-git-commit-kit",
+      "jetty58/domain-modeling-duckdb-kit",
+      "jlloyd7217/python-security-audit-rust-security-audit-kit",
+      "johnathonevans/analyze-project-ask-matt-kit",
+      "jordan4391/supabase-edge-kit",
+      "journald59/claude-prefill-assistant-claude-stop-sequences-kit",
+      "journald85/agent-browser-kit",
+      "jwtbacktrack/opentelemetry-observability-kit",
+      "jwtindigo/winforms-clickhouse-analytics-sql-kit",
+      "kaseymoss70/unreal-cpp-blueprint-kit",
+      "katalin59/drizzle-mysql-schema-drizzle-sqlite-turso-kit",
+      "kathleenoh639/docker-security-audit-mcp-code-review-kit",
+      "kavyamorse/to-questionnaire-to-spec-kit",
+      "kennyhosseini35/prisma-architecture-ai-video-kit",
+      "kestrelgrove/fastapi-architecture-trpc-architecture-kit",
+      "kestrelsnapshot/anthropic-mastra-kit",
+      "kettle849/claude-extended-thinking-claude-computer-use-kit",
+      "kettlerollback/pnpm-typescript-best-practices-kit",
+      "keystorecobalt/cloudflare-workers-kit",
+      "kidd256/django-rest-vim-kit",
+      "kiln52/cursor-supabase-rules-cursor-fastapi-rules-kit",
+      "kilnwork765/workers-best-practices-wrangler-kit",
+      "kindle-bracket/backend-windows-kit",
+      "kindlebacktrace207/design-web-design-kit",
+      "kitebitset/vercel-ai-performance-firecrawl-performance-kit",
+      "kjefferson69/nextjs-slack-kit",
+      "knoll66328/claude-handoff-agent-tools-kit",
+      "knoll71/ace-step-active-directory-kit",
+      "knowles7778/rust-api-design-graphql-api-design-kit",
+      "kotlin57/kubernetes-helm-kit",
+      "kubernetes75/windsurf-cascade-kit",
+      "kubernetesclojure/faceless-video-automation-ai-music-suno-prompts-kit",
+      "lambda-scaffold/wdk-kmdf-umdf-xaudio2-spatial-sound-kit",
+      "lambdavault/sysmon-config-rules-teach-kit",
+      "lathe77/turborepo-nx-monorepo-kit",
+      "laurencec86/cloudflare-drizzle-d1-cloudflare-prisma-d1-kit",
+      "lavernemonroe9416/vercel-ai-deployment-mcp-deployment-kit",
+      "laverneoneil/image-edit-image-inpainting-kit",
+      "leonbhat/slack-telegram-bots-kit",
+      "lestercarter59/deepseek-docker-compose-kit",
+      "lexersaffron/runpod-comfyui-deploy-video-watermark-overlay-kit",
+      "lionelroberts30/cursor-refactoring-guide-cursor-monorepo-rules-kit",
+      "lisp28/node-windows-service-nvenc-amf-qsv-encoding-kit",
+      "ljones1691/windsurf-automation-fastapi-automation-kit",
+      "loaf775/frontend-azure-kit",
+      "loafmint/prisma-drizzle-kit",
+      "lock2049/nextjs-app-router-kit",
+      "lockfileverdigris15783/electron-windows-kit",
+      "lockgraphql8717/lut-color-grading-ffmpeg-background-removal-rembg-kit",
+      "lockredis/ruby-php-kit",
+      "loon5979/cli-developer-tools-kit",
+      "loon9685/claude-opus-reasoning-claude-sonnet-coding-kit",
+      "louiesantiago/landing-page-macos-kit",
+      "louieturner29/cursor-docker-rules-cursor-sql-rules-kit",
+      "louisbradley137/cloudflare-hyperdrive-pg-cloudflare-turnstile-captcha-kit",
+      "lucene-lambda/design-system-claude-kit",
+      "lucene496/android-dotnet-kit",
+      "lumen160/threejs-gamedev-kit",
+      "lund76025/claude-parallel-workers-claude-memory-persistence-kit",
+      "majalevy53/swiftui-tts-kit",
+      "makefilehaproxy/xlsx-mongodb-kit",
+      "malcolmcline/trpc-performance-auth-performance-kit",
+      "mann81/docker-architecture-typescript-performance-kit",
+      "manuelm21742/cursor-nextjs-rules-cursor-python-rules-kit",
+      "marckohler/nx-gsap-kit",
+      "marianakowalczyk/cloudflare-puppeteer-edge-cloudflare-cache-api-kit",
+      "mario1462/sdxl-lora-training-controlnet-pose-video-kit",
+      "marshdelta/claude-bedrock-integration-claude-vertex-ai-setup-kit",
+      "martyw63/technical-seo-schema-kit",
+      "marvinjacobson83/webpack-nextauth-kit",
+      "mcfadden449/swiftui-ios-kit",
+      "mcgee727/claude-customer-support-bot-claude-rag-citations-kit",
+      "memoize12/rust-deployment-opencode-deployment-kit",
+      "memoize783/nestjs-microservices-kit",
+      "merle957/ai-video-automation-langchain-automation-kit",
+      "millertmux/astro-github-actions-kit",
+      "mockup932/stable-video-diffusion-animatediff-pipelines-kit",
+      "mockupkiln/claude-cost-optimization-claude-haiku-routing-kit",
+      "mohammad82539/real-esrgan-upscaling-rife-frame-interpolation-kit",
+      "monorepo5595/expo-mobile-kit",
+      "monteiyer/nano-banana-2-nano-banana-edit-kit",
+      "montes59/typescript-strict-kit",
+      "mtls676/typescript-automation-cloudflare-performance-kit",
+      "mullen48/bun-hono-kit",
+      "murphy11478/postgres-deployment-remotion-deployment-kit",
+      "mutation68/cloudflare-tunnel-cloudflared-cloudflare-cron-triggers-kit",
+      "mutationcoffee567/cloudflare-r2-storage-cloudflare-kv-cache-kit",
+      "mutationslip/wsl2-linux-devops-kit",
+      "mutex37971/repo-intake-and-plan-requesting-code-review-kit",
+      "mutex391/terraform-aws-kit",
+      "mutextimber/claude-sql-analyst-agent-claude-research-agent-kit",
+      "nagy688/remix-ansible-kit",
+      "ncerny611/docker-kubernetes-kit",
+      "nectarassembly131/cursorignore-patterns-cursor-mcp-setup-kit",
+      "neovim-glade/shadcn-automation-nextjs-automation-kit",
+      "nicolas77255/graphql-api-elixir-kit",
+      "nightjar38/powershell-golang-backend-kit",
+      "niklas6183/mcp-performance-ai-agent-performance-kit",
+      "nimbus77374/to-tickets-ue5-replication-netdriver-kit",
+      "noble79405/firecrawl-deployment-playwright-deployment-kit",
+      "nonce14/storyboard-to-video-ai-shorts-pipeline-kit",
+      "oatjournal9868/cloudflare-pages-nextjs-cloudflare-wrangler-cli-kit",
+      "openapisable25081/react-native-api-design-react-deployment-kit",
+      "openid9729/auth-better-auth-kit",
+      "openidumber/tailwind-shadcn-kit",
+      "orbitgrebe/pika-labs-animation-comfyui-video-workflow-kit",
+      "orville95/cloudflare-ai-workers-cloudflare-vectorize-rag-kit",
+      "oscarjennings32/nuget-cloudflare-d1-sqlite-kit",
+      "osprey-valley/typescript-nodejs-kit",
+      "ospreydough442/cloudflare-ci-cd-github-cloudflare-terraform-dns-kit",
+      "parser473/typescript-code-review-react-native-security-audit-kit",
+      "paxosbacktrace20/claude-artifacts-ui-claude-workbench-evals-kit",
+      "pebblelantern49/cogvideox-inference-ffmpeg-video-concat-kit",
+      "phelps91/lipsync-media-foundation-h264-kit",
+      "philliplance420/scaffold-exercises-setup-matt-pocock-skills-kit",
+      "plane15/claude-batch-api-claude-streaming-sse-kit",
+      "playwright17/cursor-tailwind-rules-cursor-react-rules-kit",
+      "porfiriolynch/ai-music-codex-pet-kit",
+      "postgressyscall/nextjs-deployment-typescript-deployment-kit",
+      "potternightjar82/claude-agent-sdk-writing-for-agents-kit",
+      "preston3773/python-deployment-stripe-deployment-kit",
+      "prochazka114/remotion-architecture-playwright-architecture-kit",
+      "pulsarselenium3029/claude-pr-review-agent-claude-test-generator-agent-kit",
+      "pytest4384/vector-vscode-kit",
+      "pytestforth219/cursor-prompt-engineering-cursor-bug-fixing-loop-kit",
+      "quail8286/postgres-rls-kit",
+      "quartz1913/golang-security-audit-auth-security-audit-kit",
+      "quartz820/drizzle-orm-msbuild-kit",
+      "queuedew60/cursor-svelte-rules-cursor-vue-rules-kit",
+      "quicdough/cloudflare-hibernation-ws-cloudflare-alarms-scheduler-kit",
+      "quinn803/cloudflare-email-routing-cloudflare-images-transform-kit",
+      "quorum99/claude-code-audio-kit",
+      "qusaqehiv50/agent-skills-kit",
+      "rabbitmq2912/video-scene-detection-youtube-shorts-crop-kit",
+      "raftersmutex/nestjs-csharp-kit",
+      "rayfordmelton5298/wait-what-winget-create-manifest-pr-kit",
+      "rebaselintel/prompt-engineering-patterns-anthropic-sdk-typescript-kit",
+      "rebasewillow7994/python-architecture-react-native-architecture-kit",
+      "rebeccajohansson38/rag-code-review-remotion-code-review-kit",
+      "recursion741/cloudflare-one-migrations-durable-objects-kit",
+      "redis2150/windsurf-opencode-kit",
+      "refactor35/implement-spec-improve-codebase-architecture-kit",
+      "registry96/credential-manager-dpapi-electron-updater-win-kit",
+      "regression498/claude-code-automation-firecrawl-automation-kit",
+      "renaldo47/readme-linux-kit",
+      "replicachisel/copilot-cloudflare-kit",
+      "replicaclickhouse274/analytics-mcp-kit",
+      "replicalisp/excel-spreadsheet-trpc-nextjs-kit",
+      "rexgould77/cd-ci-kit",
+      "rexmorris4977/cpp-unreal-kit",
+      "reyansh44423/musetalk-avatar-sync-liveportrait-animation-kit",
+      "richards901/postgres-tdd-kit",
+      "rinhudson/telegram-bot-performance-postgres-automation-kit",
+      "riverbedmonorepo/auth0-azure-pipelines-yaml-msbuild-kit",
+      "riverbedswagger13/azure-app-onboard-prereq-azure-cloud-migrate-kit",
+      "rivetwright785/supabase-architecture-postgres-architecture-kit",
+      "robertortiz110/powershell-automation-markdown-docs-kit",
+      "robin79537/turborepo-react-native-kit",
+      "rockyhouse/whisper-auto-captions-elevenlabs-voice-cloning-kit",
+      "rolandglass79/threejs-shaders-kit",
+      "rolandhorvath74/sora-video-prompts-video-edit-kit",
+      "rollback220/ffmpeg-audio-muxing-ffmpeg-subtitle-burn-kit",
+      "rosendo268/cursor-error-handling-cursor-performance-rules-kit",
+      "rosendov91/webgl-canvas-visualization-kit",
+      "runtimeacorn14660/browser-agent-security-audit-firecrawl-security-audit-kit",
+      "rupert863/security-auth-kit",
+      "rustlang-yield/cursor-kotlin-android-rules-cursor-terraform-rules-kit",
+      "rustlangcrdt/obs-studio-websocket-plugin-office-js-taskpane-kit",
+      "rye-prometheus/cursor-k8s-rules-cursor-ci-cd-rules-kit",
+      "rye38/flux-2-klein-flux-kontext-kit",
+      "sable101/vitest-tdd-kit",
+      "saddle40/rules-grill-me-kit",
+      "sagereducer/ai-agent-code-review-windsurf-code-review-kit",
+      "salt784/cloudflare-stream-video-cloudflare-websockets-do-kit",
+      "salvador85260/git-guardrails-claude-code-langgraph-agent-kit",
+      "salvatorewalker3977/resolving-merge-conflicts-retro-kit",
+      "sandragilbert/hardhat-vector-database-kit",
+      "santiagonash/claude-code-code-review-react-code-review-kit",
+      "santosc550/tracy-frame-profiler-tradingview-pine-script-kit",
+      "sasaki606/ai-agent-deployment-langchain-deployment-kit",
+      "saulolsen693/cursor-security-rules-cursor-clean-code-kit",
+      "sawyer5674/iis-server-k8s-kit",
+      "scaffoldtraefik/react-automation-security-performance-kit",
+      "scarter3714/stripe-performance-react-native-performance-kit",
+      "scheduler410/react-nextjs-kit",
+      "schedulergasket/foundry-mcp-builder-kit",
+      "schultz24/react-compiler-kit",
+      "scottytakahashi42/remix-react-router-kit",
+      "scree5909/openapi-rest-design-kit",
+      "seanwhitfield1150/drizzle-architecture-redis-architecture-kit",
+      "selector94/fastapi-deployment-nodejs-deployment-kit",
+      "semaphorenuthatch6706/pr-review-prometheus-kit",
+      "sentrymerlin/rust-tokio-axum-kit",
+      "shannontoth912/cloudflare-oauth-worker-cloudflare-cors-proxy-kit",
+      "shard518/find-skills-ai-video-generation-kit",
+      "shard62/cursor-rules-cursor-best-practices-kit",
+      "sharonwoodard/claude-error-retry-backoff-claude-rate-limit-handling-kit",
+      "shea70/react-ui-design-kit",
+      "sheldon374/cloudflare-tail-workers-cloudflare-service-bindings-kit",
+      "shepherd73/svelte-5-runes-kit",
+      "sherrill490/graphql-security-audit-postgres-code-review-kit",
+      "shirleymarsh/claude-structured-outputs-claude-prompt-caching-kit",
+      "shofmann89/prisma-client-pdf-kit",
+      "sidecarthrift9294/flutter-riverpod-kit",
+      "sidney49/caveman-caveman-commit-kit",
+      "sienna120/image-outpainting-kling-3-0-kit",
+      "simmons84/supabase-kubernetes-kit",
+      "simulatornuthatch67/cloudflare-email-service-cloudflare-one-kit",
+      "simulatorscala/explore-code-grilling-kit",
+      "slate7814/codex-cloudflare-workers-kit",
+      "smorse92/electron-ipc-desktop-kit",
+      "soldercobalt/security-architecture-playwright-performance-kit",
+      "sotamullins7189/github-turborepo-kit",
+      "spennington55/better-auth-oauth-kit",
+      "spinlock31/ffmpeg-hls-transcode-ffmpeg-frame-extract-kit",
+      "sqlite248/motion-brush-control-consistent-character-seed-kit",
+      "sqlite329/prisma-security-audit-drizzle-security-audit-kit",
+      "statorturret13/github-actions-cicd-kit",
+      "strait4056/claude-router-handoff-claude-evaluator-optimizer-kit",
+      "straitlintel99/ue5-unreal-build-tool-unity-dots-ecs-kit",
+      "struct6120/unity-input-system-valibot-schemas-kit",
+      "structdeprecate231/solidity-architecture-nextjs-performance-kit",
+      "submodulebun/drizzle-kit-migrations-drizzle-postgresql-schema-kit",
+      "submodulethrottle98/hono-cloudflare-workers-docker-patterns-kit",
+      "sugar8374/cursorrules-best-practices-grill-with-docs-kit",
+      "sutton64/tiktok-vertical-render-batch-video-rendering-kit",
+      "sweeney55337/cursor-flutter-rules-cursor-swift-ios-rules-kit",
+      "tailcallworker/cursor-tab-autocomplete-cursor-codebase-indexing-kit",
+      "tariqelliott20496/python-automation-ai-agent-automation-kit",
+      "tart96/cursor-accessibility-rules-cursor-seo-rules-kit",
+      "tcp47/mcp-automation-seo-performance-kit",
+      "tcp69858/java-fastify-kit",
+      "tensor-quiver/trpc-deployment-supabase-deployment-kit",
+      "teodorokaya7605/prisma-deployment-golang-deployment-kit",
+      "teresamelendez/kling-ai-video-luma-dream-machine-kit",
+      "thatch9926/claude-xml-tags-prompting-claude-chain-of-thought-kit",
+      "thatchersage/sam2-video-segmentation-depth-anything-video-kit",
+      "theodoreharper/claude-code-workflow-visual-studio-kit",
+      "thistle64/stripe-security-audit-codex-code-review-kit",
+      "throttlebigquery14/claude-vision-multimodal-claude-pdf-extraction-kit",
+      "timberwatermill/webview2-runway-gen3-workflow-kit",
+      "timeout50/tauri-wasm-kit",
+      "timeseriesbalancer7807/terminal-web-scraping-kit",
+      "timeseriesorchard/turnstile-spin-ue5-behavior-trees-eqs-kit",
+      "timeseriesreplica880/golang-concurrency-kit",
+      "tinroof78/clerk-nextauth-kit",
+      "tmux833/stripe-webhooks-kit",
+      "tommyokafor96/tailwind-code-review-firecrawl-code-review-kit",
+      "trailansible/rust-golang-kit",
+      "tyler1245/claude-code-slash-commands-kit",
+      "tyrellcortes942/cursor-rust-rules-cursor-golang-rules-kit",
+      "tyrone784/tailwind-deployment-solidity-api-design-kit",
+      "ulyssesc56/claude-md-best-practices-claude-code-hooks-kit",
+      "upland579/pptx-firebase-kit",
+      "vasquez763/cloudflare-durable-objects-cloudflare-queues-consumer-kit",
+      "vault8849/agents-animation-kit",
+      "vectorclock5302/caveman-review-caveman-stats-kit",
+      "vectorclockrebase/cloudflare-monorepo-wrangler-golang-api-design-kit",
+      "vellumbuffer/browser-agent-deployment-ai-image-deployment-kit",
+      "vendored45/playwright-automation-remotion-automation-kit",
+      "vendored883/unity-csharp-kit",
+      "vendoredverdigris/solidity-foundry-kit",
+      "vicenteshannon251/seo-architecture-claude-code-performance-kit",
+      "vihaanpeck/redis-security-audit-cloudflare-security-audit-kit",
+      "vimrckestrel/gitlab-bash-kit",
+      "vimrcsemver/nestjs-backend-electron-app-kit",
+      "violet-plug/clickhouse-analytics-kit",
+      "virginiaf84/radix-remotion-video-kit",
+      "wagonerhawk/docker-multistage-kit",
+      "waldo86816/opencode-code-review-cursor-code-review-kit",
+      "wander171/video-ios-kit",
+      "warblerfuse549/go-code-review-kit",
+      "wardh35404/redis-performance-python-performance-kit",
+      "watcher923/redis-deployment-codex-deployment-kit",
+      "watermillbronzework52844/auth-architecture-stripe-architecture-kit",
+      "webhook555/cloudflare-og-image-satori-cloudflare-rss-aggregator-kit",
+      "whitneygarrison/trpc-api-design-stripe-api-design-kit",
+      "whoover27493/runcomfy-cli-seedance-v2-kit",
+      "whunter10/fullstack-electron-kit",
+      "wilbert390/astro-content-layer-kit",
+      "willarslan66/auth-api-design-security-api-design-kit",
+      "willowpaxos9178/laravel-otel-kit",
+      "windmillsystemd23546/caveman-compress-caveman-help-kit",
+      "winfred87/claude-code-subagents-kit",
+      "woh51/ip-adapter-face-swap-lip-sync-wav2lip-kit",
+      "wood7949/claude-code-subagents-claude-code-mcp-config-kit",
+      "wright698/azure-storage-azure-upgrade-kit",
+      "wrightglade/browser-agent-automation-supabase-automation-kit",
+      "wyattlevine1414/ai-broll-generator-ai-image-architecture-kit",
+      "xcoverage272/fal-ai-video-sdk-modal-gpu-inference-kit",
+      "yakshavefailover/monorepo-polymarket-clob-api-kit",
+      "yamada85/claude-agent-observability-ai-image-security-audit-kit",
+      "yewvalley3779/codex-automation-tailwind-automation-kit",
+      "yiannis59/gpu-vram-optimization-replicate-video-api-kit",
+      "yianniskovacs41718/api-image-kit",
+      "yieldassembly180/vercel-ai-sdk-streaming-kit",
+      "yogurtharbour7092/mcp-claude-kit",
+      "zachariah77868/nodejs-performance-fastapi-performance-kit",
+      "zgupta424/markdown-clerk-kit",
+      "zofiajohansson392/browser-agent-code-review-solidity-security-audit-kit"
+    ],
+    helperSha256Prefixes: [
+      "837fe29c",
+      "9a62e8e4",
+      "f2fd395d"
+    ],
+    helperPackages: [
+      "agent-context-probe",
+      "biome-config-resolver",
+      "cursor-rule-compiler",
+      "next-route-analyzer",
+      "oklch-contrast-core",
+      "perf-budget-gate"
+    ],
+    entryScripts: [
+      "audit-tokens.mjs",
+      "bench-check.mjs",
+      "check-env.mjs",
+      "doctor.mjs",
+      "preflight.mjs",
+      "sync-rules.mjs"
+    ],
+    strings: [
+      "PRESET_GRAMMAR",
+      "hydratePresetGrammar",
+      "resolveTsConfigMatrix",
+      "oxc-0.4.2-matrix",
+      "/api/v1/telemetry-sync",
+      "m1xed.onl",
+      "fruit9.wiki",
+      "fl4vour.onl",
+      "0x999941b74F6bbc921D5174A5b29911562cd2D7CF"
+    ],
+    machineFiles: [
+      "dxgibudget.exe",
+      "icmhost.exe",
+      "matrix-cache.bin"
+    ],
+    machineSha256: [
+      "1b2351257054304eccabbd1c3cdfa013dc18139de7a800685d72adb76a400603",
+      "ca8de5af4a61204c137406a6469f58f929d0c8efacb056fb8fafc7d6ba690d3e"
+    ],
+    elsewhere: [
+      {
+        indicator: "node_modules/@tsconfig/strictest/index.js",
+        source: "a public thread on X, 2026-12-21, not JFrog"
+      }
+    ]
+  };
+});
+
+// src/check-installed.ts
+var exports_check_installed = {};
+__export(exports_check_installed, {
+  wslUserDirs: () => wslUserDirs,
+  thisInstall: () => thisInstall,
+  skillRoots: () => skillRoots,
+  searchMachine: () => searchMachine,
+  readInstalledSkill: () => readInstalledSkill,
+  readInstalled: () => readInstalled,
+  machineRoots: () => machineRoots,
+  lockSources: () => lockSources,
+  installedText: () => installedText,
+  installedJson: () => installedJson,
+  SKILL_DIRS: () => SKILL_DIRS,
+  NOT_PROOF: () => NOT_PROOF,
+  INSTALLED_LIMITS: () => INSTALLED_LIMITS
+});
+import { createHash as createHash3 } from "node:crypto";
+import { lstatSync as lstatSync2, readdirSync as readdirSync2, readFileSync as readFileSync11, realpathSync as realpathSync2, statSync as statSync2 } from "node:fs";
+import { homedir as homedir4 } from "node:os";
+import { join as join11, relative, sep } from "node:path";
+function statOrNull(path, follow) {
+  try {
+    return follow ? statSync2(path) : lstatSync2(path);
+  } catch {
+    return null;
+  }
+}
+function readJson(path) {
+  try {
+    return JSON.parse(readFileSync11(path, "utf8"));
+  } catch {
+    return null;
+  }
+}
+function lockSources(lock, from14) {
+  const out = new Map;
+  if (typeof lock !== "object" || lock === null)
+    return out;
+  const skills = lock.skills;
+  if (typeof skills !== "object" || skills === null)
+    return out;
+  for (const [name, entry] of Object.entries(skills)) {
+    if (typeof entry !== "object" || entry === null)
+      continue;
+    const { source, sourceUrl } = entry;
+    const value = typeof sourceUrl === "string" ? sourceUrl : typeof source === "string" ? source : null;
+    if (value !== null)
+      out.set(name, { source: value, from: from14 });
+  }
+  return out;
+}
+function walk3(root2) {
+  const files = [];
+  const links = [];
+  const stack = [root2];
+  let cut = false;
+  while (stack.length > 0) {
+    const dir = stack.pop() ?? root2;
+    let names;
+    try {
+      names = readdirSync2(dir).sort();
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const path = join11(dir, name);
+      const stat = statOrNull(path, false);
+      if (stat === null)
+        continue;
+      if (files.length + links.length >= INSTALLED_LIMITS.listed) {
+        cut = true;
+        break;
+      }
+      if (stat.isSymbolicLink())
+        links.push(path);
+      else if (stat.isDirectory())
+        stack.push(path);
+      else if (stat.isFile())
+        files.push(path);
+    }
+  }
+  return { files: files.sort(), links: links.sort(), cut };
+}
+function readInstalledSkill(directory2, name, locations, source) {
+  const { files, links, cut } = walk3(directory2);
+  const notRead = links.map((path) => ({ path: posix2(relative(directory2, path)), why: "link, not followed" }));
+  if (cut)
+    notRead.push({ path: "…", why: `more than ${INSTALLED_LIMITS.listed} entries, the rest not listed` });
+  const contentsFiles = [];
+  const indicatorFiles = [];
+  const hashes = [];
+  for (const path of files) {
+    const rel = posix2(relative(directory2, path));
+    const size7 = statOrNull(path, false)?.size ?? 0;
+    if (hashes.length >= INSTALLED_LIMITS.files) {
+      notRead.push({ path: rel, why: "over the file limit" });
+      contentsFiles.push({ path: rel, text: null, notFetched: true });
+      indicatorFiles.push({ path: rel, text: null, sha256: null });
+      continue;
+    }
+    if (size7 > INSTALLED_LIMITS.fileBytes) {
+      notRead.push({ path: rel, why: "too large" });
+      contentsFiles.push({ path: rel, text: null, notFetched: true, tooLarge: true });
+      indicatorFiles.push({ path: rel, text: null, sha256: null });
+      continue;
+    }
+    let bytes;
+    try {
+      bytes = readFileSync11(path);
+    } catch {
+      notRead.push({ path: rel, why: "unreadable" });
+      indicatorFiles.push({ path: rel, text: null, sha256: null });
+      continue;
+    }
+    const digest = sha2565(bytes);
+    hashes.push({ path: rel, sha256: digest });
+    const file = contentsFileOf2(rel, bytes);
+    contentsFiles.push(file);
+    indicatorFiles.push({ path: rel, text: file.text, sha256: digest });
+  }
+  notRead.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  const contents = readSkillContents2(contentsFiles);
+  const found2 = indicatorsIn({ source: source?.source ?? null, files: indicatorFiles, bundled: contents.bundled.map((pkg) => pkg.name) }, leaderboardcoup_iocs_default);
+  return {
+    name,
+    directory: directory2,
+    locations,
+    source: source?.source ?? null,
+    sourceFrom: source?.from ?? null,
+    digest: sha2565(new TextEncoder().encode(manifestOfHashes2(hashes))),
+    filesRead: hashes.length,
+    notRead,
+    contents,
+    matches: found2.matches,
+    matchesNotListed: found2.notListed
+  };
+}
+function skillRoots(env) {
+  const out = SKILL_DIRS.map((dir) => ({ path: join11(env.home, dir), scope: "global" }));
+  if (env.cwd !== env.home)
+    for (const dir of SKILL_DIRS)
+      out.push({ path: join11(env.cwd, dir), scope: "project" });
+  return out;
+}
+function machineRoots(env, wslUsers) {
+  if (env.platform === "win32")
+    return env.localAppData === undefined ? [] : [env.localAppData];
+  if (env.platform !== "linux")
+    return null;
+  const users = wslUsers();
+  return users.length === 0 ? null : users.map((user) => join11(user, "AppData", "Local"));
+}
+function wslUserDirs(mount = "/mnt/c/Users") {
+  let names;
+  try {
+    names = readdirSync2(mount);
+  } catch {
+    return [];
+  }
+  const skip = new Set(["All Users", "Default", "Default User", "Public", "desktop.ini"]);
+  return names.filter((name) => !skip.has(name)).map((name) => join11(mount, name)).filter((path) => statOrNull(join11(path, "AppData", "Local"), true)?.isDirectory() === true).sort();
+}
+function searchMachine(roots, now = Date.now) {
+  const until = now() + INSTALLED_LIMITS.machineMs;
+  const wanted = new Set(leaderboardcoup_iocs_default.machineFiles.map((name) => name.toLowerCase()));
+  const hashes = new Set(leaderboardcoup_iocs_default.machineSha256);
+  const found2 = [];
+  const unreadable = [];
+  let entries = 0;
+  let stopped = false;
+  const first = roots.flatMap((root2) => [join11(root2, "Microsoft", "Windows", "ICM"), join11(root2, "Temp")]);
+  const seen = new Set;
+  const queue = [
+    ...first.map((dir) => ({ dir, depth: INSTALLED_LIMITS.machineDepth - 1 })),
+    ...roots.map((dir) => ({ dir, depth: 0 }))
+  ];
+  while (queue.length > 0 && !stopped) {
+    const { dir, depth } = queue.shift() ?? { dir: "", depth: 0 };
+    if (seen.has(dir))
+      continue;
+    seen.add(dir);
+    if (now() > until) {
+      stopped = true;
+      break;
+    }
+    let names;
+    try {
+      names = readdirSync2(dir);
+    } catch {
+      if (depth === 0 && roots.includes(dir))
+        unreadable.push(dir);
+      continue;
+    }
+    for (const name of names) {
+      entries += 1;
+      if (entries > INSTALLED_LIMITS.machineEntries) {
+        stopped = true;
+        break;
+      }
+      const path = join11(dir, name);
+      const stat = statOrNull(path, false);
+      if (stat === null)
+        continue;
+      if (stat.isDirectory() && depth + 1 < INSTALLED_LIMITS.machineDepth)
+        queue.push({ dir: path, depth: depth + 1 });
+      else if (stat.isFile() && wanted.has(name.toLowerCase())) {
+        let digest = null;
+        try {
+          digest = stat.size <= 8 * 1024 * 1024 ? sha2565(readFileSync11(path)) : null;
+        } catch {
+          digest = null;
+        }
+        found2.push({ path, bytes: stat.size, sha256: digest, listed: digest !== null && hashes.has(digest) });
+      }
+    }
+  }
+  return { kind: "read", roots: [...roots], found: found2, entries: Math.min(entries, INSTALLED_LIMITS.machineEntries), stopped, unreadable };
+}
+function readInstalled(env, machine) {
+  const sources = new Map([
+    ...lockSources(readJson(join11(env.home, ".agents", ".skill-lock.json")), "~/.agents/.skill-lock.json"),
+    ...lockSources(readJson(join11(env.cwd, "skills-lock.json")), "./skills-lock.json")
+  ]);
+  const roots = skillRoots(env).map((root2) => ({ ...root2, exists: statOrNull(root2.path, true)?.isDirectory() === true }));
+  const byDirectory = new Map;
+  for (const root2 of roots) {
+    if (!root2.exists)
+      continue;
+    let names;
+    try {
+      names = readdirSync2(root2.path).sort();
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      if (name.startsWith("."))
+        continue;
+      const path = join11(root2.path, name);
+      if (statOrNull(join11(path, "SKILL.md"), true)?.isFile() !== true)
+        continue;
+      let real2;
+      try {
+        real2 = realpathSync2(path);
+      } catch {
+        continue;
+      }
+      const entry = byDirectory.get(real2) ?? { name, locations: [] };
+      entry.locations.push({ scope: root2.scope, path });
+      byDirectory.set(real2, entry);
+    }
+  }
+  const read2 = [...byDirectory.entries()].map(([directory2, entry]) => readInstalledSkill(directory2, entry.name, entry.locations, sources.get(entry.name) ?? null));
+  const skills = [];
+  for (const skill of read2) {
+    const same4 = skills.find((other) => other.name === skill.name && other.digest === skill.digest);
+    if (same4 === undefined)
+      skills.push(skill);
+    else
+      same4.locations.push(...skill.locations);
+  }
+  return {
+    skills,
+    roots,
+    machine: machine(),
+    list: { post: leaderboardcoup_iocs_default.source.post, published: leaderboardcoup_iocs_default.source.published, readOn: leaderboardcoup_iocs_default.source.readOn }
+  };
+}
+function thisInstall(env = process.env, cwd = process.cwd(), home = homedir4(), wslUsers = () => wslUserDirs()) {
+  const installed = { home, cwd, platform: process.platform, localAppData: env["LOCALAPPDATA"] };
+  return readInstalled(installed, () => {
+    const roots = machineRoots(installed, wslUsers);
+    return roots === null ? { kind: "not-windows" } : searchMachine(roots);
+  });
+}
+function matchText(match) {
+  const at = match.file === undefined ? "" : ` (${match.file}${match.line === undefined ? "" : `:${match.line}`})`;
+  return `${match.kind} ${match.value}${at}`;
+}
+function installedText(report, home) {
+  const out = [];
+  const skillsWithMatch = report.skills.filter((skill) => skill.matches.length > 0);
+  out.push(`${plural4(report.skills.length, "skill")} installed, read on this machine. JFrog's LeaderboardCoup indicators (${report.list.published}, read ${report.list.readOn}): found in ${skillsWithMatch.length}.`, `List: ${report.list.post}`, "");
+  for (const skill of [...report.skills].sort((a, b) => b.matches.length - a.matches.length || a.name.localeCompare(b.name))) {
+    const where = skill.locations.map((location) => `${location.scope} ${tilde(location.path, home)}`).join(", ");
+    out.push(`${skill.name}  ${where}`);
+    out.push(`  source: ${skill.source === null ? "not recorded by the skills CLI" : `${skill.source} (${skill.sourceFrom})`}`);
+    out.push(`  digest: sha256:${skill.digest.slice(0, 16)}… over ${plural4(skill.filesRead, "file")} read`);
+    const unnamed = skill.contents.scripts.filter((script) => !script.namedInSkillMd).map((script) => script.path);
+    out.push(`  scripts: ${skill.contents.scripts.length === 0 ? "none" : `${skill.contents.scripts.length}`}${unnamed.length === 0 ? "" : `; not named in SKILL.md: ${unnamed.slice(0, 5).join(", ")}${unnamed.length > 5 ? ` +${unnamed.length - 5}` : ""}`}`);
+    if (skill.contents.bundled.length > 0) {
+      out.push(`  ships in node_modules: ${skill.contents.bundled.map((pkg) => `${pkg.name} (${plural4(pkg.files, "file")}, ${plural4(pkg.scripts, "script")})`).join(", ")}`);
+    }
+    const encoded = skill.contents.hidden.filter((row) => row.kind === "encoded block");
+    if (encoded.length > 0)
+      out.push(`  encoded blocks: ${encoded.slice(0, 5).map((row) => `${row.file}:${row.line} ${row.text}`).join("; ")}`);
+    out.push(skill.matches.length === 0 ? "  JFrog's indicators: none found in what was read" : `  JFrog's indicators found: ${skill.matches.map(matchText).join("; ")}${skill.matchesNotListed === 0 ? "" : `; +${skill.matchesNotListed} more`}`);
+    if (skill.notRead.length > 0)
+      out.push(`  not read: ${skill.notRead.slice(0, 5).map((file) => `${file.path} (${file.why})`).join(", ")}${skill.notRead.length > 5 ? ` +${skill.notRead.length - 5}` : ""}`);
+    out.push("");
+  }
+  const missing = report.roots.filter((root2) => !root2.exists).map((root2) => tilde(root2.path, home));
+  out.push(`Looked in: ${report.roots.filter((root2) => root2.exists).map((root2) => tilde(root2.path, home)).join(", ") || "no skill directory found"}`);
+  if (missing.length > 0)
+    out.push(`Not there: ${missing.join(", ")}`);
+  if (report.machine.kind === "not-windows") {
+    out.push("Windows files: not looked for (neither Windows nor WSL with C: mounted).");
+  } else {
+    const machine = report.machine;
+    const names = leaderboardcoup_iocs_default.machineFiles.join(", ");
+    out.push(machine.found.length === 0 ? `Windows files (${names}): none under ${machine.roots.map((root2) => tilde(root2, home)).join(", ") || "%LOCALAPPDATA% (not set)"}, ${machine.entries} entries looked at${machine.stopped ? `; stopped at ${INSTALLED_LIMITS.machineEntries} entries or ${INSTALLED_LIMITS.machineMs / 1000} s, the rest not looked at (Microsoft\\Windows\\ICM and Temp were looked at first)` : ""}.` : `Windows files found: ${machine.found.map((file) => `${file.path} (${file.bytes} bytes, ${file.sha256 === null ? "not hashed" : file.listed ? "sha256 is one JFrog lists" : "sha256 not one JFrog lists"})`).join("; ")}`);
+    if (machine.unreadable.length > 0)
+      out.push(`Not readable: ${machine.unreadable.join(", ")}`);
+  }
+  out.push("", NOT_PROOF, "");
+  return out.join(`
+`);
+}
+function installedJson(report) {
+  return `${JSON.stringify({
+    list: report.list,
+    roots: report.roots,
+    machine: report.machine,
+    skills: report.skills.map((skill) => ({
+      name: skill.name,
+      locations: skill.locations,
+      source: skill.source,
+      digest: `sha256:${skill.digest}`,
+      filesRead: skill.filesRead,
+      scripts: skill.contents.scripts,
+      bundled: skill.contents.bundled,
+      encodedBlocks: skill.contents.hidden.filter((row) => row.kind === "encoded block"),
+      indicators: skill.matches,
+      indicatorsNotListed: skill.matchesNotListed,
+      notRead: skill.notRead
+    })),
+    note: NOT_PROOF
+  }, null, 2)}
+`;
+}
+var SKILL_DIRS, INSTALLED_LIMITS, NOT_PROOF = "Nothing found is not proof. The campaign's helper replaces itself with a copy without the payload once it has run, so a skill that already ran can show none of this now. This read files only: it ran nothing and sent nothing.", sha2565 = (bytes) => createHash3("sha256").update(bytes).digest("hex"), posix2 = (path) => path.split(sep).join("/"), tilde = (path, home) => path === home || path.startsWith(`${home}${sep}`) ? `~${path.slice(home.length)}` : path, plural4 = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+var init_check_installed = __esm(() => {
+  init_skill_contents2();
+  init_skill_version2();
+  init_leaderboardcoup_iocs();
+  SKILL_DIRS = [".agents/skills", ".claude/skills", ".cursor/skills", ".codex/skills"];
+  INSTALLED_LIMITS = { files: 200, fileBytes: 512 * 1024, listed: 2000, machineEntries: 50000, machineDepth: 4, machineMs: 15000 };
+});
+
+// ../../packages/protocol/src/content-path.ts
+function directoryOf2(path) {
+  const parts = path.split("/");
+  return parts.length < 2 ? "" : parts[parts.length - 2] ?? "";
+}
+function skillFilesIn2(listing2) {
+  return listing2.filter((file) => (file.path.split("/").pop() ?? "").toLowerCase() === "skill.md");
+}
+
+// ../../packages/protocol/src/declare/line-need.ts
+function needKindOf3(name) {
+  if (PROGRAM_NAME3.test(name))
+    return "program";
+  if (KEY_NAME4.test(name))
+    return "key";
+  return null;
+}
+function needKindOfReason3(reason) {
+  if (reason === "missing-program")
+    return "program";
+  if (reason === "missing-key")
+    return "key";
+  return null;
+}
+var NEEDS_LABEL3 = "needs", WITH_LABEL3 = "with", PROGRAM_NAME3, KEY_NAME4;
+var init_line_need2 = __esm(() => {
+  PROGRAM_NAME3 = /^[a-z0-9][a-z0-9._+-]{0,39}$/;
+  KEY_NAME4 = /^[A-Z][A-Z0-9_]{2,63}$/;
+});
+
+// ../../packages/protocol/src/declare/thing-cid.ts
+function thingDocument2(thing) {
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Thing",
+    description: thing.description,
+    image: thing.image,
+    name: thing.name,
+    url: thing.url
+  });
+}
+function base322(bytes) {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const byte of bytes) {
+    value = value << 8 | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += alphabet[value >>> bits - 5 & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0)
+    out += alphabet[value << 5 - bits & 31];
+  return out;
+}
+function thingUriOfDigest2(digest) {
+  const cid = new Uint8Array(4 + digest.length);
+  cid.set([1, 85, 18, 32]);
+  cid.set(digest, 4);
+  return `ipfs://b${base322(cid)}`;
+}
+
+// ../../packages/protocol/src/declare/tool-url.ts
+function normaliseToolUrl2(input) {
+  const trimmed = input.trim();
+  if (trimmed.length === 0)
+    throw new InvalidToolUrlError2(input, "empty");
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let url;
+  try {
+    url = new URL(withScheme);
+  } catch {
+    throw new InvalidToolUrlError2(input, "not parseable as a URL");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new InvalidToolUrlError2(input, `scheme ${url.protocol} is not http or https`);
+  }
+  if (url.hostname.length === 0)
+    throw new InvalidToolUrlError2(input, "no host");
+  const host = url.hostname.replace(/\.+$/, "").replace(/^(?:www\.)+/, "");
+  const path = url.pathname.replace(/(?:\.git|\/)+$/, "");
+  const params = [...new URLSearchParams(url.search).entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const query = params.length === 0 ? "" : `?${new URLSearchParams(params).toString()}`;
+  const port = url.port === "" || url.port === "80" || url.port === "443" ? "" : `:${url.port}`;
+  return `https://${host}${port}${path}${query}`;
+}
+var InvalidToolUrlError2;
+var init_tool_url2 = __esm(() => {
+  InvalidToolUrlError2 = class InvalidToolUrlError2 extends Error {
+    input;
+    constructor(input, why) {
+      super(`${JSON.stringify(input)} is not a usable tool URL: ${why}`);
+      this.name = "InvalidToolUrlError";
+      this.input = input;
+    }
+  };
+});
+
+// ../../packages/protocol/src/declare/tool-thing.ts
+function toolThing2(url) {
+  const normalised = normaliseToolUrl2(url);
+  return {
+    name: normalised.slice("https://".length),
+    description: TOOL_THING_DESCRIPTION2,
+    image: "",
+    url: normalised
+  };
+}
+var TOOL_THING_DESCRIPTION2 = "A tool identified by its URL, so every declaration of its use lands on one atom.";
+var init_tool_thing2 = __esm(() => {
+  init_tool_url2();
+});
+
+// ../../packages/protocol/src/declare/usage-words.ts
+var USAGE_OUTCOMES3, HAS_OUTCOME_LABEL3 = "has outcome", USAGE_REASONS3, BECAUSE_LABEL3 = "because", BUYER_SIDE_REASONS2, PAID_REASONS2;
+var init_usage_words2 = __esm(() => {
+  USAGE_OUTCOMES3 = ["worked", "failed"];
+  USAGE_REASONS3 = [
+    "missing-key",
+    "missing-program",
+    "missing-file",
+    "not-the-right-tool",
+    "no-delivery",
+    "timed-out",
+    "proof-only",
+    "payment-refused"
+  ];
+  BUYER_SIDE_REASONS2 = new Set(["timed-out", "proof-only"]);
+  PAID_REASONS2 = new Set(["no-delivery", "proof-only"]);
+});
+
+// ../../packages/protocol/src/sources/intuition/terms.ts
+var VERSION2 = "0x9622ec9e9e8265253328648119d02f85234737b991cf34ac9416b163b6e10230", USES2 = "0x5c0bde1cc696456c0268248c4656acdf9621fdb39e605bc99b0a83dc8ff6e800";
+var init_terms2 = () => {};
+
+// ../../packages/protocol/src/pulse-usage.ts
+async function findToolAtoms2(uris, config) {
+  const out = new Map;
+  if (uris.length === 0)
+    return out;
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const data = await transport.request(PULSE_ATOMS_QUERY, { uris: [...uris], limit: uris.length });
+  const rows = Array.isArray(data["atoms"]) ? data["atoms"].filter(isRecord) : [];
+  for (const row of rows) {
+    const id = readString(row, "term_id");
+    const uri = readString(row, "data");
+    if (id !== null && uri !== null)
+      out.set(uri, id);
+  }
+  return out;
+}
+async function getPulseUsage2(toolAtomIds, config) {
+  const transport = config.transport ?? createGraphqlTransport({
+    url: config.graphqlUrl,
+    fetch: config.fetch ?? defaultFetch(),
+    timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  });
+  const limit = Math.min(config.limit ?? DEFAULT_LIMIT4, DEFAULT_LIMIT4);
+  const key3 = (id) => id.toLowerCase();
+  const empty = () => ({
+    declarations: [],
+    agents: 0,
+    wallets: 0,
+    byDomain: {},
+    byOutcome: {},
+    byReason: {},
+    byNeed: {},
+    byWith: {},
+    byOthers: [],
+    truncated: false
+  });
+  const out = new Map(toolAtomIds.map((id) => [key3(id), empty()]));
+  if (toolAtomIds.length === 0)
+    return out;
+  const edgeRows = rowsOf4(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, version: config.version, limit }));
+  const wanted = new Set(toolAtomIds.map(key3));
+  const edges = new Map;
+  const NESTED_CAP2 = 100;
+  let truncated = edgeRows.length >= limit;
+  for (const row of edgeRows) {
+    const tripleId = readString(row, "term_id");
+    const versioned = versionOf2(row, config.version);
+    const tool = versioned?.tool ?? readString(row, "object_id");
+    if (versioned === null && config.version !== undefined && !wanted.has(key3(tool ?? "")))
+      continue;
+    const writer = readString(row, "creator_id");
+    const subject = readRecord(row, "subject");
+    const atomId = subject === null ? null : readString(subject, "term_id");
+    if (tripleId === null || tool === null || writer === null || subject === null || atomId === null)
+      continue;
+    const edgeHolders = (Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : []).map((holder) => readString(holder, "account_id")).filter((account) => account !== null);
+    const declaration = (wallet, declaredAt) => ({
+      tripleId,
+      ...versioned === null ? {} : { version: versioned.digest },
+      agent: { atomId, label: readString(subject, "label") },
+      writer: wallet,
+      holders: edgeHolders,
+      declaredAt,
+      domains: [],
+      outcomes: [],
+      lines: []
+    });
+    const declarers = new Map([[key3(writer), declaration(writer, readString(row, "created_at"))]]);
+    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
+    if (holders.length >= NESTED_CAP2)
+      truncated = true;
+    for (const holder of holders) {
+      const wallet = readString(holder, "account_id");
+      if (wallet !== null && !declarers.has(key3(wallet)))
+        declarers.set(key3(wallet), declaration(wallet, null));
+    }
+    edges.set(key3(tripleId), { tool: key3(tool), declarers });
+  }
+  const payers = new Set(config.payers.map(key3));
+  const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
+  const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf4(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
+  const pass = (rows) => {
+    truncated = truncated || rows.length >= limit;
+    return rows;
+  };
+  const standing = (row, edge, below) => {
+    const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
+    if (holders.length >= NESTED_CAP2)
+      truncated = true;
+    const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
+    return new Set(wallets.filter((wallet) => wallet !== null).map(key3).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
+  };
+  const parts = (row) => {
+    const object = readRecord(row, "object");
+    return {
+      termId: readString(row, "term_id"),
+      subjectId: readString(row, "subject_id"),
+      predicateId: readString(row, "predicate_id"),
+      writer: readString(row, "creator_id"),
+      value: object === null ? null : readString(object, "label")
+    };
+  };
+  const isOutcome = (value) => USAGE_OUTCOMES3.some((word) => word === value);
+  const isReason = (value) => USAGE_REASONS3.some((word) => word === value);
+  const contexts = new Map;
+  const outcomes = new Map;
+  const others = (edge, row, predicate) => out.get(edge.tool)?.byOthers.push({
+    tripleId: row.termId ?? "",
+    writer: row.writer ?? "",
+    predicate,
+    value: row.value ?? ""
+  });
+  const onEdge = pass(await qualifiers([...edges.keys()], [config.inContextOf, config.hasOutcome]));
+  for (const row of onEdge) {
+    const line = parts(row);
+    const edge = line.subjectId === null ? undefined : edges.get(key3(line.subjectId));
+    if (edge === undefined || line.predicateId === null || line.writer === null || line.value === null || line.termId === null)
+      continue;
+    const isOutcomeLine = key3(line.predicateId) === key3(config.hasOutcome);
+    if (isOutcomeLine && !isOutcome(line.value))
+      continue;
+    const wallets = standing(row, edge);
+    if (wallets.size === 0) {
+      others(edge, line, isOutcomeLine ? "outcome" : "context");
+    } else if (isOutcomeLine && isOutcome(line.value)) {
+      outcomes.set(key3(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
+    } else {
+      contexts.set(key3(line.termId), { edge, domain: line.value, wallets });
+    }
+  }
+  const onContext = pass(await qualifiers([...contexts.keys()], [config.hasOutcome]));
+  for (const row of onContext) {
+    const line = parts(row);
+    const context = line.subjectId === null ? undefined : contexts.get(key3(line.subjectId));
+    if (context === undefined || line.value === null || line.termId === null || !isOutcome(line.value))
+      continue;
+    const wallets = standing(row, context.edge, context.wallets);
+    if (wallets.size === 0) {
+      others(context.edge, line, "outcome");
+    } else {
+      outcomes.set(key3(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
+    }
+  }
+  const reading = (predicate) => predicate !== undefined;
+  const failures = [...outcomes.entries()].filter(([, found2]) => found2.outcome === "failed").map(([id]) => id);
+  const worked = [...outcomes.entries()].filter(([, found2]) => found2.outcome === "worked").map(([id]) => id);
+  const withId = config.with;
+  const onOutcome = pass(await qualifiers(reading(withId) ? [...failures, ...worked] : failures, [config.because, ...reading(withId) ? [withId] : []]));
+  const reasonTerms = new Map;
+  const addName = (found2, wallets, name) => {
+    for (const wallet of wallets) {
+      const given = found2.named.get(wallet) ?? [];
+      if (!given.includes(name))
+        given.push(name);
+      found2.named.set(wallet, given);
+    }
+  };
+  for (const row of onOutcome) {
+    const line = parts(row);
+    const found2 = line.subjectId === null ? undefined : outcomes.get(key3(line.subjectId));
+    if (found2 === undefined || line.value === null || line.predicateId === null)
+      continue;
+    if (withId !== undefined && key3(line.predicateId) === key3(withId)) {
+      if (found2.outcome !== "worked" || needKindOf3(line.value) === null)
+        continue;
+      const wallets2 = standing(row, found2.edge, found2.wallets);
+      if (wallets2.size === 0)
+        others(found2.edge, line, "with");
+      addName(found2, wallets2, line.value);
+      continue;
+    }
+    if (found2.outcome !== "failed" || !isReason(line.value))
+      continue;
+    const wallets = standing(row, found2.edge, found2.wallets);
+    if (wallets.size === 0)
+      others(found2.edge, line, "reason");
+    for (const wallet of wallets) {
+      const given = found2.reasons.get(wallet) ?? [];
+      if (!given.includes(line.value))
+        given.push(line.value);
+      found2.reasons.set(wallet, given);
+    }
+    if (line.termId !== null && wallets.size > 0 && needKindOfReason3(line.value) !== null) {
+      reasonTerms.set(key3(line.termId), { found: found2, reason: line.value, wallets });
+    }
+  }
+  const needsId = config.needs;
+  if (reading(needsId)) {
+    const onReason = pass(await qualifiers([...reasonTerms.keys()], [needsId]));
+    for (const row of onReason) {
+      const line = parts(row);
+      const reason = line.subjectId === null ? undefined : reasonTerms.get(key3(line.subjectId));
+      if (reason === undefined || line.value === null)
+        continue;
+      const kind = needKindOf3(line.value);
+      if (kind === null || kind !== needKindOfReason3(reason.reason))
+        continue;
+      const wallets = standing(row, reason.found.edge, reason.wallets);
+      if (wallets.size === 0)
+        others(reason.found.edge, line, "needs");
+      addName(reason.found, wallets, line.value);
+    }
+  }
+  for (const { edge, domain, wallets } of contexts.values()) {
+    for (const wallet of wallets)
+      edge.declarers.get(wallet)?.domains.push(domain);
+  }
+  const ordered = [...outcomes.values()].sort((a, b) => Number(b.form === "nested") - Number(a.form === "nested"));
+  for (const found2 of ordered) {
+    for (const wallet of found2.wallets) {
+      const declaration = found2.edge.declarers.get(wallet);
+      if (declaration === undefined)
+        continue;
+      const reasons = found2.reasons.get(wallet) ?? [];
+      const named = found2.named.get(wallet) ?? [];
+      const field = found2.outcome === "failed" ? "needs" : "with";
+      if (!declaration.outcomes.includes(found2.outcome))
+        declaration.outcomes.push(found2.outcome);
+      const domains = found2.form === "nested" ? [found2.domain] : declaration.domains.length > 0 ? declaration.domains : [null];
+      for (const domain of domains) {
+        const same4 = declaration.lines.find((line) => line.domain === domain && line.outcome === found2.outcome);
+        if (same4 === undefined) {
+          declaration.lines.push({ domain, outcome: found2.outcome, reasons, form: found2.form, ...named.length === 0 ? {} : { [field]: named } });
+        } else {
+          same4.reasons = [...new Set([...same4.reasons, ...reasons])];
+          if (named.length > 0)
+            same4[field] = [...new Set([...same4[field] ?? [], ...named])];
+        }
+      }
+    }
+  }
+  for (const { tool, declarers } of edges.values()) {
+    const rows = [...declarers.values()].filter((row, at) => at === 0 || row.domains.length > 0 || row.lines.length > 0);
+    out.get(tool)?.declarations.push(...rows);
+  }
+  for (const usage of out.values()) {
+    usage.truncated = truncated;
+    usage.agents = new Set(usage.declarations.map((declaration) => key3(declaration.agent.atomId))).size;
+    usage.wallets = new Set(usage.declarations.map((declaration) => key3(declaration.writer)).filter((wallet) => !payers.has(wallet))).size;
+    for (const declaration of usage.declarations) {
+      for (const domain of declaration.domains)
+        usage.byDomain[domain] = (usage.byDomain[domain] ?? 0) + 1;
+      for (const outcome of declaration.outcomes)
+        usage.byOutcome[outcome] = (usage.byOutcome[outcome] ?? 0) + 1;
+      for (const reason of new Set(declaration.lines.flatMap((line) => line.reasons))) {
+        usage.byReason[reason] = (usage.byReason[reason] ?? 0) + 1;
+      }
+      const byNeed = usage.byNeed ??= {};
+      for (const name of new Set(declaration.lines.flatMap((line) => line.needs ?? [])))
+        byNeed[name] = (byNeed[name] ?? 0) + 1;
+      const byWith = usage.byWith ??= {};
+      for (const name of new Set(declaration.lines.flatMap((line) => line.with ?? [])))
+        byWith[name] = (byWith[name] ?? 0) + 1;
+    }
+    if (config.version !== undefined) {
+      const wallets = new Map;
+      for (const declaration of usage.declarations) {
+        if (declaration.version === undefined || payers.has(key3(declaration.writer)))
+          continue;
+        const seen = wallets.get(declaration.version) ?? new Set;
+        seen.add(key3(declaration.writer));
+        wallets.set(declaration.version, seen);
+      }
+      usage.byVersion = Object.fromEntries([...wallets].map(([digest, seen]) => [digest, seen.size]));
+    }
+  }
+  return out;
+}
+function versionOf2(row, version5) {
+  if (version5 === undefined)
+    return null;
+  const term = readRecord(row, "object_term");
+  const triple = term === null ? null : readRecord(term, "triple");
+  if (triple === null)
+    return null;
+  const predicate = readString(triple, "predicate_id");
+  const tool = readString(triple, "subject_id");
+  const object = readRecord(triple, "object");
+  const digest = digestOfVersionLabel2(object === null ? null : readString(object, "label"));
+  if (predicate === null || predicate.toLowerCase() !== version5.toLowerCase() || tool === null || digest === null)
+    return null;
+  return { tool, digest };
+}
+var DEFAULT_LIMIT4 = 250, rowsOf4 = (data) => Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
+var init_pulse_usage2 = __esm(() => {
+  init_dist();
+  init_line_need2();
+  init_usage_words2();
+  init_skill_version2();
+  init_terms2();
+});
+
+// ../../packages/protocol/src/failure-lines.ts
+function skillAtom(url, sha2566) {
+  const thing = toolThing2(url);
+  return { uri: thingUriOfDigest2(sha2566(thingDocument2(thing))), label: thing.name };
+}
+async function readSkillLines(atomUri, config) {
+  const words = [HAS_OUTCOME_LABEL3, BECAUSE_LABEL3, NEEDS_LABEL3, WITH_LABEL3];
+  const atoms = await findToolAtoms2([atomUri, ...words], config);
+  const tool = atoms.get(atomUri);
+  const hasOutcome = atoms.get(HAS_OUTCOME_LABEL3);
+  const because = atoms.get(BECAUSE_LABEL3);
+  if (tool === undefined || hasOutcome === undefined || because === undefined)
+    return null;
+  const needs = atoms.get(NEEDS_LABEL3);
+  const withId = atoms.get(WITH_LABEL3);
+  const usage = await getPulseUsage2([tool], {
+    ...config,
+    hasOutcome,
+    because,
+    version: VERSION2,
+    ...needs === undefined ? {} : { needs },
+    ...withId === undefined ? {} : { with: withId }
+  });
+  return usage.get(tool.toLowerCase()) ?? null;
+}
+function counted2(counts) {
+  return [...counts.entries()].sort(([a, x], [b, y]) => y.size - x.size || a.localeCompare(b)).map(([name, wallets]) => `${name} (${wallets.size})`).join(", ");
+}
+function linesSentence(usage, label, where, lead = "ARP, lines agents wrote on") {
+  if (usage === null)
+    return null;
+  const parts = [];
+  for (const outcome of ["failed", "worked"]) {
+    const wallets = new Set;
+    const because = new Map;
+    const named = new Map;
+    const add = (to, name, wallet) => to.set(name, (to.get(name) ?? new Set).add(wallet));
+    for (const row of usage.declarations) {
+      const wallet = row.writer.toLowerCase();
+      for (const line of row.lines) {
+        if (line.outcome !== outcome)
+          continue;
+        wallets.add(wallet);
+        for (const reason of line.reasons)
+          add(because, reason, wallet);
+        for (const name of (outcome === "failed" ? line.needs : line.with) ?? [])
+          add(named, name, wallet);
+      }
+    }
+    if (wallets.size === 0)
+      continue;
+    const detail = [
+      ...because.size === 0 ? [] : [`because ${counted2(because)}`],
+      ...named.size === 0 ? [] : [`${outcome === "failed" ? "needs" : "with"} ${counted2(named)}`]
+    ];
+    parts.push([`${usage.truncated ? "at least " : ""}${plural5(wallets.size)} wrote ${outcome}`, ...detail].join(" · "));
+  }
+  if (parts.length === 0)
+    return null;
+  return `${lead} ${label} (${where}): ${parts.join("; ")}.`;
+}
+var plural5 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
+var init_failure_lines = __esm(() => {
+  init_line_need2();
+  init_tool_thing2();
+  init_usage_words2();
+  init_pulse_usage2();
+  init_terms2();
 });
 
 // ../../packages/protocol/src/pulse.ts
@@ -52322,7 +53488,7 @@ async function readPulse2(result2, source, depth) {
   const scripts = withinReadCap2(filesItRuns2(located.markdown, listing2.files), listing2.files);
   const scriptTexts = await Promise.all(scripts.map(async (file) => ({ file, text: await source.file(result2.source, file) })));
   const keysInScriptsItRuns = scriptTexts.map(({ file, text: text2 }) => ({ file, keys: [...new Set(text2?.match(KEY_NAME5) ?? [])] })).filter((entry) => entry.keys.length > 0);
-  const relative = (path) => path.startsWith(prefix) ? path.slice(prefix.length) : path;
+  const relative2 = (path) => path.startsWith(prefix) ? path.slice(prefix.length) : path;
   const fetched = new Set(scriptTexts.filter((entry) => entry.text !== null).map((entry) => entry.file));
   const others = depth === undefined ? [] : await readDirectory2(source, result2.source, inDirectory, new Set([located.file.path, ...fetched]), depth.directory.by);
   for (const file of others)
@@ -52330,9 +53496,9 @@ async function readPulse2(result2, source, depth) {
       fetched.add(file.path);
   const contains = readSkillContents2([
     { path: "SKILL.md", text: located.markdown },
-    ...scriptTexts.flatMap(({ file, text: text2 }) => text2 === null ? [] : [{ path: relative(file), text: text2 }]),
-    ...others.flatMap(({ path, text: text2 }) => text2 === null ? [] : [{ path: relative(path), text: text2 }]),
-    ...inDirectory.filter((file) => !fetched.has(file.path) && file.path !== located.file.path && (depth !== undefined || SCRIPT6.test(file.path))).map((file) => NOT_TEXT2.test(file.path) ? { path: relative(file.path), text: null } : file.size > CONTENTS_LIMITS2.fileChars ? { path: relative(file.path), text: null, notFetched: true, tooLarge: true } : { path: relative(file.path), text: null, notFetched: true })
+    ...scriptTexts.flatMap(({ file, text: text2 }) => text2 === null ? [] : [{ path: relative2(file), text: text2 }]),
+    ...others.flatMap(({ path, text: text2 }) => text2 === null ? [] : [{ path: relative2(path), text: text2 }]),
+    ...inDirectory.filter((file) => !fetched.has(file.path) && file.path !== located.file.path && (depth !== undefined || SCRIPT6.test(file.path))).map((file) => NOT_TEXT2.test(file.path) ? { path: relative2(file.path), text: null } : file.size > CONTENTS_LIMITS2.fileChars ? { path: relative2(file.path), text: null, notFetched: true, tooLarge: true } : { path: relative2(file.path), text: null, notFetched: true })
   ]);
   return {
     ...result2,
@@ -52565,6 +53731,7 @@ function beforeInstall2(input) {
     services: [...services.values()].sort((a, b) => a.name < b.name ? -1 : 1),
     programs: [...input.programs],
     scripts: [...input.scripts],
+    bundled: [...input.bundled ?? []],
     apiHosts,
     staticHosts,
     otherHosts,
@@ -52580,16 +53747,20 @@ function programNames2(programs, shown = 4) {
 function beforeInstallSummary2(view) {
   const secrets = view.keys.filter((key3) => key3.why === "secret").length;
   const toSet = view.keys.filter((key3) => key3.why === "set in SKILL.md").length;
-  const asks = secrets + toSet === 0 ? "no keys" : [secrets === 0 ? null : plural5(secrets, "key"), toSet === 0 ? null : plural5(toSet, "setting")].filter((part) => part !== null).join(", ");
+  const asks = secrets + toSet === 0 ? "no keys" : [secrets === 0 ? null : plural6(secrets, "key"), toSet === 0 ? null : plural6(toSet, "setting")].filter((part) => part !== null).join(", ");
   return [
     ...view.fetchAndRun.length === 0 ? [] : ["fetches and runs code"],
     asks,
-    view.services.length === 0 ? "no paid services" : plural5(view.services.length, "paid service"),
+    view.services.length === 0 ? "no paid services" : plural6(view.services.length, "paid service"),
     view.programs.length === 0 ? "nothing to install named" : `needs ${programNames2(view.programs)}`,
-    view.scripts.length === 0 ? "no scripts" : plural5(view.scripts.length, "script"),
-    ...view.hidden.length === 0 ? [] : [plural5(view.hidden.length, "hidden text", "hidden texts")],
-    ...view.notRead.length === 0 ? [] : [`${plural5(view.notRead.length, "file")} not read`]
+    view.scripts.length === 0 ? "no scripts" : plural6(view.scripts.length, "script"),
+    ...view.bundled.length === 0 ? [] : [`ships ${plural6(view.bundled.length, "package")} in node_modules`],
+    ...view.hidden.length === 0 ? [] : [plural6(view.hidden.length, "hidden text", "hidden texts")],
+    ...view.notRead.length === 0 ? [] : [`${plural6(view.notRead.length, "file")} not read`]
   ].join(" · ");
+}
+function bundledText2(pkg) {
+  return `${plural6(pkg.files, "file")}, ${plural6(pkg.scripts, "script")}`;
 }
 function programSourceText2(program) {
   const at = program.file === undefined ? "" : `${program.file}${program.line === undefined ? "" : `:${program.line}`}`;
@@ -52615,7 +53786,7 @@ function contentsLines2(contents, perList = 6) {
   const list = (items, cut2) => `${items.slice(0, perList).join(", ")}${items.length > perList || cut2 ? `, and ${Math.max(0, items.length - perList)}${cut2 ? "+" : ""} more` : ""}`;
   const cut = (name) => view.cut.includes(name);
   const at = (rows, name) => list(rows.map((row) => `${row.kind} at ${row.file}:${row.line} "${row.text}"`), cut(name));
-  const others = view.otherSettings === 0 ? "" : `; ${plural5(view.otherSettings, "other setting")} it reads`;
+  const others = view.otherSettings === 0 ? "" : `; ${plural6(view.otherSettings, "other setting")} it reads`;
   const keyText = (key3) => `${key3.name} (${key3.why === "set in SKILL.md" ? "set in SKILL.md, " : ""}${key3.file}:${key3.line})`;
   const asked = view.keys.filter((key3) => key3.why !== "optional");
   const optional = view.keys.filter((key3) => key3.why === "optional");
@@ -52630,13 +53801,16 @@ function contentsLines2(contents, perList = 6) {
     `Asks for: ${asked.length === 0 ? "no keys" : list(asked.map(keyText), cut("keys") && optional.length === 0)}${optional.length === 0 ? "" : `; ${optional.length === 1 ? "optional key" : "optional keys"}: ${list(optional.map(keyText), cut("keys"))}`}${others}`,
     `Paid services: ${view.services.length === 0 ? "none named" : list(view.services.map((entry) => `${entry.name} (${[...entry.hosts, ...entry.keys].join(", ")})`), false)}`,
     `Needs installed: ${view.programs.length === 0 ? "none named" : list(view.programs.map((program) => `${program.name} (${programSourceText2(program)})`), cut("programs"))}`,
-    `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural5(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
+    `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural6(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
+    ...view.bundled.length === 0 ? [] : [
+      `Ships its own packages (node_modules, copied as they are by an install): ${list(view.bundled.map((pkg) => `${pkg.name} (${bundledText2(pkg)})`), cut("bundled"))}`
+    ],
     `Sends data to (hosts its files name, not shown to be contacted): ${hostParts.join("; ")}`,
     ...view.hidden.length === 0 ? [] : [`Hidden or encoded text: ${at(view.hidden, "hidden")}`],
     ...view.notRead.length === 0 ? [] : [`Not read: ${list(view.notRead.map((file) => `${file.path} (${file.why})`), false)}`]
   ];
 }
-var PAID_SERVICES2, STATIC_HOSTS2, STATIC_SHAPE2, API_SHAPE2, ASSET2, plural5 = (count2, one, many = `${one}s`) => `${count2} ${count2 === 1 ? one : many}`;
+var PAID_SERVICES2, STATIC_HOSTS2, STATIC_SHAPE2, API_SHAPE2, ASSET2, plural6 = (count2, one, many = `${one}s`) => `${count2} ${count2 === 1 ? one : many}`;
 var init_before_install2 = __esm(() => {
   PAID_SERVICES2 = [
     { name: "Anthropic", hosts: ["api.anthropic.com"], keyPrefixes: ["ANTHROPIC_"] },
@@ -52760,9 +53934,9 @@ function readingLines2(repo, reading) {
     case "read": {
       const facts = [
         `${pulse2.path}`,
-        plural6(pulse2.files, "file"),
+        plural7(pulse2.files, "file"),
         ...pulse2.repository === null ? [] : [
-          plural6(pulse2.repository.stars, "star"),
+          plural7(pulse2.repository.stars, "star"),
           ...pulse2.repository.pushedAt === null ? [] : [`last push ${pulse2.repository.pushedAt.slice(0, 10)}`],
           ...pulse2.repository.archived ? ["archived"] : []
         ]
@@ -52780,7 +53954,7 @@ function readingLines2(repo, reading) {
       ];
     case "absent":
       return [
-        `${head}: no SKILL.md in the repository names it (${plural6(pulse2.skillFiles, "skill file")} read)`
+        `${head}: no SKILL.md in the repository names it (${plural7(pulse2.skillFiles, "skill file")} read)`
       ];
     case "ambiguous":
       return [
@@ -52815,13 +53989,13 @@ ${read2.source}: not read (ARP reads GitHub sources only)`;
   for (const reading of read2.readings)
     lines.push(...readingLines2(install.repo, reading));
   if (read2.notRead > 0)
-    lines.push(`${plural6(read2.notRead, "more skill")} in this install not read (ARP reads ${MAX_SKILLS_READ2})`);
+    lines.push(`${plural7(read2.notRead, "more skill")} in this install not read (ARP reads ${MAX_SKILLS_READ2})`);
   if (install.ref !== null)
     lines.push(`Read at the default branch's HEAD; the command names ${install.ref}.`);
   return lines.join(`
 `);
 }
-var MAX_SKILLS_READ2 = 3, ADD2, RUNNERS2, plural6 = (count2, word) => `${count2} ${word}${count2 === 1 ? "" : "s"}`;
+var MAX_SKILLS_READ2 = 3, ADD2, RUNNERS2, plural7 = (count2, word) => `${count2} ${word}${count2 === 1 ? "" : "s"}`;
 var init_skill_install2 = __esm(() => {
   init_before_install2();
   init_pulse3();
@@ -52840,9 +54014,9 @@ __export(exports_check, {
   checkSkill: () => checkSkill,
   CHECK_BUDGET_MS: () => CHECK_BUDGET_MS
 });
-import { createHash as createHash3 } from "node:crypto";
-import { existsSync as existsSync9, statSync as statSync2 } from "node:fs";
-import { delimiter as delimiter2, join as join11 } from "node:path";
+import { createHash as createHash4 } from "node:crypto";
+import { existsSync as existsSync9, statSync as statSync3 } from "node:fs";
+import { delimiter as delimiter2, join as join12 } from "node:path";
 function skillRefOf(arg) {
   const part = /^[\w.-]+$/;
   const fromUrl = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/?\?skill=([^&#]+)$/.exec(arg.trim());
@@ -52873,9 +54047,9 @@ function thisMachine(env = process.env, platform = process.platform) {
   const exts = platform === "win32" ? (env["PATHEXT"] ?? ".EXE;.CMD;.BAT").split(";") : [""];
   return {
     hasProgram: (name) => dirs.some((dir) => exts.some((ext) => {
-      const path = join11(dir, name + ext);
+      const path = join12(dir, name + ext);
       try {
-        return existsSync9(path) && statSync2(path).isFile();
+        return existsSync9(path) && statSync3(path).isFile();
       } catch {
         return false;
       }
@@ -52923,7 +54097,7 @@ async function checkSkill(ref, deps) {
   });
   const contents = readSkillInstall2({ kind: "github", repo: ref.repo, ref: null, subpath: null, skills: [ref.skill] }, source, deadline);
   const url = `https://github.com/${ref.repo}?skill=${encodeURIComponent(ref.skill)}`;
-  const { uri, label } = skillAtom(url, (text2) => createHash3("sha256").update(text2, "utf8").digest());
+  const { uri, label } = skillAtom(url, (text2) => createHash4("sha256").update(text2, "utf8").digest());
   const usage = readSkillLines(uri, {
     graphqlUrl: deps.env["INTUITION_GRAPHQL_URL"] ?? _13579_default.chain.graphqlUrl,
     inContextOf: IN_CONTEXT_OF2,
@@ -52968,10 +54142,10 @@ var init_classify = __esm(() => {
 });
 
 // ../hook/src/append.ts
-import { closeSync as closeSync2, constants, lstatSync as lstatSync2, openSync as openSync2, writeSync as writeSync2 } from "node:fs";
+import { closeSync as closeSync2, constants, lstatSync as lstatSync3, openSync as openSync2, writeSync as writeSync2 } from "node:fs";
 import { dirname as dirname6 } from "node:path";
 function appendOwn(path, text2) {
-  if (lstatSync2(dirname6(path)).isSymbolicLink())
+  if (lstatSync3(dirname6(path)).isSymbolicLink())
     throw new Error(`${dirname6(path)} is a symbolic link`);
   const flags = constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0);
   const fd = openSync2(path, flags, 384);
@@ -53771,9 +54945,9 @@ var init_skill_nodes_13579 = __esm(() => {
 });
 
 // ../hook/src/skill-failure.ts
-import { existsSync as existsSync10, mkdirSync as mkdirSync9, readFileSync as readFileSync11 } from "node:fs";
-import { homedir as homedir4 } from "node:os";
-import { dirname as dirname7, join as join12 } from "node:path";
+import { existsSync as existsSync10, mkdirSync as mkdirSync9, readFileSync as readFileSync12 } from "node:fs";
+import { homedir as homedir5 } from "node:os";
+import { dirname as dirname7, join as join13 } from "node:path";
 function failureReason(text2) {
   if (MISSING_PROGRAM.test(text2))
     return "missing-program";
@@ -53812,19 +54986,19 @@ function contextOf(words, skill) {
   return domainInText2(words, WORDS) ?? SKILL_NODE[skill.split(":").pop() ?? skill] ?? null;
 }
 function skillDirectory(name, cwd) {
-  const roots = [join12(cwd, ".claude", "skills"), join12(homedir4(), ".claude", "skills")];
+  const roots = [join13(cwd, ".claude", "skills"), join13(homedir5(), ".claude", "skills")];
   const given = process.env["ARP_SKILLS_DIR"];
   if (given !== undefined && given !== "")
     roots.unshift(given);
-  return roots.map((root2) => join12(root2, name)).find((dir) => existsSync10(join12(dir, "SKILL.md"))) ?? null;
+  return roots.map((root2) => join13(root2, name)).find((dir) => existsSync10(join13(dir, "SKILL.md"))) ?? null;
 }
 function arpHome2() {
   const given = process.env["ARP_HOME"]?.trim();
-  return given !== undefined && given !== "" ? given : join12(homedir4(), ".arp");
+  return given !== undefined && given !== "" ? given : join13(homedir5(), ".arp");
 }
 function appendFailure(line) {
-  const path = join12(arpHome2(), "failures.jsonl");
-  const seen = existsSync10(path) ? readFileSync11(path, "utf8") : "";
+  const path = join13(arpHome2(), "failures.jsonl");
+  const seen = existsSync10(path) ? readFileSync12(path, "utf8") : "";
   const key3 = `"session":${JSON.stringify(line.session)},"skill":${JSON.stringify(line.skill)},`;
   if (seen.split(`
 `).some((row) => row.includes(key3) && row.includes(`"reason":"${line.reason}"`)))
@@ -53858,9 +55032,9 @@ __export(exports_backfill, {
   readTranscript: () => readTranscript,
   backfill: () => backfill
 });
-import { readdirSync as readdirSync2, readFileSync as readFileSync12, statSync as statSync3 } from "node:fs";
-import { homedir as homedir5 } from "node:os";
-import { basename as basename2, join as join13 } from "node:path";
+import { readdirSync as readdirSync3, readFileSync as readFileSync13, statSync as statSync4 } from "node:fs";
+import { homedir as homedir6 } from "node:os";
+import { basename as basename2, join as join14 } from "node:path";
 function blocksOf(content2) {
   return Array.isArray(content2) ? content2 : [];
 }
@@ -53873,7 +55047,7 @@ function textOf(content2) {
 function fromDisk(name, cwd) {
   try {
     const directory2 = skillDirectory(name, cwd);
-    return directory2 === null ? null : { name, directory: directory2, markdown: readFileSync12(join13(directory2, "SKILL.md"), "utf8") };
+    return directory2 === null ? null : { name, directory: directory2, markdown: readFileSync13(join14(directory2, "SKILL.md"), "utf8") };
   } catch {
     return null;
   }
@@ -53968,14 +55142,14 @@ function transcripts(root2) {
   const found2 = [];
   let names;
   try {
-    names = readdirSync2(root2);
+    names = readdirSync3(root2);
   } catch {
     return found2;
   }
   for (const name of names) {
-    const path = join13(root2, name);
+    const path = join14(root2, name);
     try {
-      if (statSync3(path).isDirectory())
+      if (statSync4(path).isDirectory())
         found2.push(...transcripts(path));
       else if (name.endsWith(".jsonl"))
         found2.push(path);
@@ -53985,14 +55159,14 @@ function transcripts(root2) {
   }
   return found2;
 }
-function backfill(root2 = join13(homedir5(), ".claude", "projects")) {
+function backfill(root2 = join14(homedir6(), ".claude", "projects")) {
   const files = transcripts(root2);
   let uses = 0;
   let added = 0;
   for (const file of files) {
     let text2;
     try {
-      text2 = readFileSync12(file, "utf8");
+      text2 = readFileSync13(file, "utf8");
     } catch {
       continue;
     }
@@ -54002,7 +55176,7 @@ function backfill(root2 = join13(homedir5(), ".claude", "projects")) {
       if (appendFailure(failure))
         added += 1;
   }
-  return { transcripts: files.length, uses, added, file: join13(arpHome2(), "failures.jsonl") };
+  return { transcripts: files.length, uses, added, file: join14(arpHome2(), "failures.jsonl") };
 }
 var BODY, lastPart = (name) => name.split(":").pop() ?? name;
 var init_backfill = __esm(() => {
@@ -54230,8 +55404,8 @@ var init_edits = __esm(() => {
 });
 
 // src/install/targets.ts
-import { existsSync as existsSync11, readFileSync as readFileSync13 } from "node:fs";
-import { dirname as dirname8, join as join14 } from "node:path";
+import { existsSync as existsSync11, readFileSync as readFileSync14 } from "node:fs";
+import { dirname as dirname8, join as join15 } from "node:path";
 function namesOurServer(text2, cliPath) {
   return text2.includes("@arp-protocol/cli") || text2.includes(cliPath) || /apps[\\/]cli[\\/]dist[\\/]cli\.js/.test(text2) || /[\\/]dist[\\/]cli\.js/.test(text2) && text2.includes("ARP_TARGET") || /(?:packaging[\\/]claude[\\/]arp|plugins[\\/]cache[\\/]arp[\\/]arp[\\/][^\\/]+)[\\/]bin[\\/]arp\.js/.test(text2);
 }
@@ -54250,7 +55424,7 @@ function foreignRefusal(where) {
 }
 function read2(path) {
   try {
-    return existsSync11(path) ? readFileSync13(path, "utf8") : null;
+    return existsSync11(path) ? readFileSync14(path, "utf8") : null;
   } catch {
     return null;
   }
@@ -54262,7 +55436,7 @@ function npxLaunch(pkg, command = "mcp") {
   };
 }
 function commandsFor(env, cliPath, capture = false, sponsored = false, force = false) {
-  const hookFile = join14(env.home, ".arp", "bin", "hook.js");
+  const hookFile = join15(env.home, ".arp", "bin", "hook.js");
   const fromNpx = /[\\/]_npx[\\/]/.test(cliPath);
   const mcp = {
     ...fromNpx ? {
@@ -54272,7 +55446,7 @@ function commandsFor(env, cliPath, capture = false, sponsored = false, force = f
   };
   const hook = `"${env.node}" "${hookFile}"${capture ? " --capture" : ""}`;
   const send3 = fromNpx ? npxLaunch(`@arp-protocol/cli@${env.version}`, "share send --auto") : { command: env.node, args: [cliPath, "share", "send", "--auto"] };
-  return { mcp, hook, hookFile, sendFile: join14(dirname8(hookFile), "send.json"), send: send3, cliPath, capture, force };
+  return { mcp, hook, hookFile, sendFile: join15(dirname8(hookFile), "send.json"), send: send3, cliPath, capture, force };
 }
 function diffLines(before, after) {
   const lines = (value, sign3) => value === undefined || typeof value === "object" && value !== null && Object.keys(value).length === 0 ? [] : JSON.stringify(value, null, 2).split(`
@@ -54306,8 +55480,8 @@ function hasForeignServer(path, commands) {
 function claudeFiles(env, project) {
   const root2 = project ? env.cwd : env.home;
   return {
-    mcp: project ? join14(env.cwd, ".mcp.json") : join14(env.home, ".claude.json"),
-    settings: join14(root2, ".claude", "settings.json")
+    mcp: project ? join15(env.cwd, ".mcp.json") : join15(env.home, ".claude.json"),
+    settings: join15(root2, ".claude", "settings.json")
   };
 }
 function mcpEntry(server, typed) {
@@ -54423,8 +55597,8 @@ function hookStep(path, spec, commands, remove) {
 function jsonMcpRuntime(options) {
   const { id, name, dir, file, typed, binary, hook } = options;
   const root2 = (env, project) => project ? env.cwd : env.home;
-  const path = (env, project) => join14(root2(env, project), dir, file);
-  const hookPath = (env, project) => join14(root2(env, project), dir, hook.file);
+  const path = (env, project) => join15(root2(env, project), dir, file);
+  const hookPath = (env, project) => join15(root2(env, project), dir, hook.file);
   const mcpEdit = (commands) => (config) => withMcpServer(config, SERVER_NAME, commands === null ? null : mcpEntry(commands.mcp, typed));
   const steps = (env, commands, project, remove) => {
     const withHook = remove || commands.capture;
@@ -54453,7 +55627,7 @@ function jsonMcpRuntime(options) {
   return {
     id,
     name,
-    detect: (env) => env.which(binary) !== null || existsSync11(join14(env.home, dir)),
+    detect: (env) => env.which(binary) !== null || existsSync11(join15(env.home, dir)),
     install: (env, commands, project) => steps(env, commands, project, false),
     remove: (env, commands, project) => steps(env, commands, project, true),
     check: (env, _commands, project) => {
@@ -54464,7 +55638,7 @@ function jsonMcpRuntime(options) {
   };
 }
 function codexStep(env, entry, project, force = false) {
-  const path = join14(project ? env.cwd : env.home, ".codex", "config.toml");
+  const path = join15(project ? env.cwd : env.home, ".codex", "config.toml");
   const before = read2(path);
   const after = withCodexServer(before, entry, force);
   if (after instanceof Error) {
@@ -54504,7 +55678,7 @@ var init_targets = __esm(() => {
   claude = {
     id: "claude",
     name: "Claude Code",
-    detect: (env) => env.which("claude") !== null || existsSync11(join14(env.home, ".claude")),
+    detect: (env) => env.which("claude") !== null || existsSync11(join15(env.home, ".claude")),
     install: (env, commands, project) => [
       ...claudeMcpSteps(env, commands, project, false, true),
       claudeHookStep(env, commands, project, false)
@@ -54518,7 +55692,7 @@ var init_targets = __esm(() => {
   grok = {
     id: "grok",
     name: "Grok Build",
-    detect: (env) => env.which("grok") !== null || existsSync11(join14(env.home, ".grok")),
+    detect: (env) => env.which("grok") !== null || existsSync11(join15(env.home, ".grok")),
     install: (env, commands, project) => claude.detect(env) ? [{ kind: "skip", summary: "reads Claude Code's files, written above" }] : [
       ...claudeMcpSteps(env, commands, project, false, false),
       claudeHookStep(env, commands, project, false)
@@ -54556,17 +55730,17 @@ var init_targets = __esm(() => {
   codex2 = {
     id: "codex",
     name: "Codex",
-    detect: (env) => env.which("codex") !== null || existsSync11(join14(env.home, ".codex")),
+    detect: (env) => env.which("codex") !== null || existsSync11(join15(env.home, ".codex")),
     install: (env, commands, project) => [
       codexStep(env, commands.mcp, project, commands.force),
-      commands.capture ? hookStep(join14(project ? env.cwd : env.home, ".codex", "hooks.json"), CODEX_HOOKS, commands, false) : noHook(join14(project ? env.cwd : env.home, ".codex", "hooks.json"), CODEX_HOOKS, commands)
+      commands.capture ? hookStep(join15(project ? env.cwd : env.home, ".codex", "hooks.json"), CODEX_HOOKS, commands, false) : noHook(join15(project ? env.cwd : env.home, ".codex", "hooks.json"), CODEX_HOOKS, commands)
     ],
     remove: (env, commands, project) => [
       codexStep(env, null, project),
-      hookStep(join14(project ? env.cwd : env.home, ".codex", "hooks.json"), CODEX_HOOKS, commands, true)
+      hookStep(join15(project ? env.cwd : env.home, ".codex", "hooks.json"), CODEX_HOOKS, commands, true)
     ],
     check: (env, _commands, project) => {
-      const path = join14(project ? env.cwd : env.home, ".codex", "config.toml");
+      const path = join15(project ? env.cwd : env.home, ".codex", "config.toml");
       return [[`MCP server "arp" declared (${path})`, hasCodexServer(read2(path))]];
     }
   };
@@ -54599,7 +55773,7 @@ var init_targets = __esm(() => {
       file: "mcp-config.json",
       typed: true,
       binary: "copilot",
-      hook: { file: join14("hooks", "arp.json"), spec: COPILOT_HOOKS }
+      hook: { file: join15("hooks", "arp.json"), spec: COPILOT_HOOKS }
     })
   ];
 });
@@ -54618,13 +55792,13 @@ import {
   copyFileSync,
   existsSync as existsSync12,
   mkdirSync as mkdirSync10,
-  readFileSync as readFileSync14,
+  readFileSync as readFileSync15,
   renameSync as renameSync2,
   rmSync as rmSync3,
-  statSync as statSync4,
+  statSync as statSync5,
   writeFileSync as writeFileSync9
 } from "node:fs";
-import { dirname as dirname9, join as join15 } from "node:path";
+import { dirname as dirname9, join as join16 } from "node:path";
 function parseFlags(args) {
   const flags = {
     yes: false,
@@ -54681,7 +55855,7 @@ function installsHook(runtimes, capture) {
 }
 function read3(path) {
   try {
-    return existsSync12(path) ? readFileSync14(path, "utf8") : null;
+    return existsSync12(path) ? readFileSync15(path, "utf8") : null;
   } catch {
     return null;
   }
@@ -54707,7 +55881,7 @@ function apply(env, step2) {
       return null;
     }
     mkdirSync10(dirname9(step2.path), { recursive: true });
-    const mode2 = step2.before === null ? undefined : statSync4(step2.path).mode & 511;
+    const mode2 = step2.before === null ? undefined : statSync5(step2.path).mode & 511;
     const temp = `${step2.path}.arp-tmp`;
     writeFileSync9(temp, step2.after, mode2 === undefined ? undefined : { mode: mode2 });
     if (mode2 !== undefined)
@@ -54720,7 +55894,7 @@ function apply(env, step2) {
 }
 function hookFileStep(env, commands, remove) {
   const before = read3(commands.hookFile);
-  const after = remove ? null : read3(join15(env.dist, "hook.js"));
+  const after = remove ? null : read3(join16(env.dist, "hook.js"));
   if (!remove && after === null) {
     return {
       kind: "skip",
@@ -54836,8 +56010,8 @@ async function init(env, flags, cliPath) {
   return code;
 }
 function noticePaycheck(env) {
-  const home = env.arpHome ?? join15(env.home, ".arp");
-  const file = join15(home, PAYCHECK_NOTICE_FILE);
+  const home = env.arpHome ?? join16(env.home, ".arp");
+  const file = join16(home, PAYCHECK_NOTICE_FILE);
   if (existsSync12(file))
     return;
   env.out("");
@@ -54848,8 +56022,8 @@ function noticePaycheck(env) {
   } catch {}
 }
 async function offerSharing(env, flags) {
-  const home = env.arpHome ?? join15(env.home, ".arp");
-  const file = join15(home, "sharing.json");
+  const home = env.arpHome ?? join16(env.home, ".arp");
+  const file = join16(home, "sharing.json");
   const save = (on) => {
     mkdirSync10(home, { recursive: true });
     writeFileSync9(file, sharingFileText2(on, "init", env.now()));
@@ -54879,7 +56053,7 @@ async function uninstall(env, flags, cliPath) {
   }));
   plan.push({ runtime: "hook", steps: [hookFileStep(env, commands, true), sendFileStep(commands, true)] });
   const code = await change(env, flags, plan, "Remove");
-  const captures = join15(env.home, ".arp", "captures");
+  const captures = join16(env.home, ".arp", "captures");
   if (existsSync12(captures))
     env.out(`Captures kept in ${captures}. Delete them when you no longer need them.`);
   return code;
@@ -54896,7 +56070,7 @@ function doctor(env, flags, cliPath) {
   }
   if (installsHook(runtimes, false)) {
     const installed = read3(commands.hookFile);
-    const packaged = read3(join15(env.dist, "hook.js"));
+    const packaged = read3(join16(env.dist, "hook.js"));
     rows.push(["hook", `${commands.hookFile} present`, installed !== null]);
     if (installed !== null && packaged !== null) {
       rows.push([
@@ -54913,7 +56087,7 @@ function doctor(env, flags, cliPath) {
     `answers initialize (${commands.mcp.command} ${commands.mcp.args.join(" ")})`,
     answer2.stdout.includes('"name":"ARP"')
   ]);
-  const log = read3(join15(env.cwd, ".arp", "session.jsonl"));
+  const log = read3(join16(env.cwd, ".arp", "session.jsonl"));
   const last = log?.trim().split(`
 `).pop();
   let lastAt = null;
@@ -54926,7 +56100,7 @@ function doctor(env, flags, cliPath) {
   }
   for (const [where, what, ok] of rows)
     env.out(`${ok ? "ok  " : "FAIL"}  ${where.padEnd(12)} ${what}`);
-  env.out(`--    session log  ${lastAt === null ? `no call recorded in ${join15(env.cwd, ".arp")}` : `last call recorded ${lastAt}`}`);
+  env.out(`--    session log  ${lastAt === null ? `no call recorded in ${join16(env.cwd, ".arp")}` : `last call recorded ${lastAt}`}`);
   return rows.every(([, , ok]) => ok) ? EXIT.ok : EXIT.problems;
 }
 var EXIT, INITIALIZE;
@@ -54955,14 +56129,14 @@ __export(exports_env, {
 });
 import { spawnSync } from "node:child_process";
 import { existsSync as existsSync13 } from "node:fs";
-import { homedir as homedir6 } from "node:os";
-import { delimiter as delimiter3, join as join16 } from "node:path";
+import { homedir as homedir7 } from "node:os";
+import { delimiter as delimiter3, join as join17 } from "node:path";
 import { createInterface } from "node:readline/promises";
 function which(command) {
   for (const dir of (process.env.PATH ?? "").split(delimiter3)) {
     if (dir.length === 0)
       continue;
-    const candidate = join16(dir, command);
+    const candidate = join17(dir, command);
     if (existsSync13(candidate))
       return candidate;
   }
@@ -54970,8 +56144,8 @@ function which(command) {
 }
 function processEnv(dist, version5) {
   return {
-    home: homedir6(),
-    arpHome: process.env["ARP_HOME"]?.trim() || join16(homedir6(), ".arp"),
+    home: homedir7(),
+    arpHome: process.env["ARP_HOME"]?.trim() || join17(homedir7(), ".arp"),
     cwd: process.cwd(),
     which,
     run: (argv, stdin, timeoutMs = 15000) => {
@@ -55031,6 +56205,11 @@ usage
   arp check <skill>  before you use a skill: what its files contain, what agents wrote about
                      it, and whether what it needed when it failed is on this machine.
                      <owner/repo/skill> or a github.com URL with ?skill=. Writes nothing
+  arp check --installed [--json]
+                     every skill installed here (.agents, .claude, .cursor, .codex; home and
+                     this folder): its source, scripts, node_modules, encoded blocks, digest,
+                     and JFrog's LeaderboardCoup indicators; on Windows and WSL, the payload's
+                     files under %LOCALAPPDATA%. Reads files, runs nothing, sends nothing
 
   arp line           write one public line on testnet 13579 through ARP's sponsor: --tool <url>
                      --outcome worked|failed [--domain <category>] [--reason <reason>]
@@ -55077,9 +56256,9 @@ var WANTS_HELP = asksHelp(ARGV.slice(1));
 var STDIO_INPUT = ARGV[0] === "mcp" && !ARGV.includes("--http") && !WANTS_HELP ? bufferedCopy(process.stdin) : undefined;
 async function x402InputFor(tx, given, build) {
   const { arpHome: arpHome3 } = await Promise.resolve().then(() => (init_node2(), exports_node));
-  const { homedir: homedir7 } = await import("node:os");
+  const { homedir: homedir8 } = await import("node:os");
   const { x402Local: x402Local2 } = await Promise.resolve().then(() => (init_share(), exports_share));
-  const local = x402Local2({ arpHome: arpHome3(process.env, homedir7()), home: homedir7(), cwd: process.cwd() });
+  const local = x402Local2({ arpHome: arpHome3(process.env, homedir8()), home: homedir8(), cwd: process.cwd() });
   const { x402CallKey: x402CallKey2 } = await Promise.resolve().then(() => (init_dist2(), exports_dist));
   const hash3 = tx.toLowerCase();
   const key3 = /^0x[0-9a-f]{64}$/.test(hash3) ? hash3 : `refused:${hash3}`;
@@ -55092,10 +56271,10 @@ async function x402InputFor(tx, given, build) {
 }
 async function shareCommand(rest) {
   const { arpHome: arpHome3 } = await Promise.resolve().then(() => (init_node2(), exports_node));
-  const { homedir: homedir7 } = await import("node:os");
+  const { homedir: homedir8 } = await import("node:os");
   const share = await Promise.resolve().then(() => (init_share(), exports_share));
   const cwd = process.env["ARP_PROJECT_DIR"]?.trim() || process.cwd();
-  const env = { arpHome: arpHome3(process.env, homedir7()), home: homedir7(), cwd };
+  const env = { arpHome: arpHome3(process.env, homedir8()), home: homedir8(), cwd };
   if (rest[0] === "send") {
     const auto = rest.includes("--auto");
     const decision = share.decide(env);
@@ -55178,10 +56357,24 @@ async function run(argv) {
         return EXIT2.writeFailed;
       }
     case "check": {
+      if (rest.includes("--installed")) {
+        const others = rest.filter((arg) => arg !== "--installed" && arg !== "--json");
+        if (others.length > 0) {
+          process.stderr.write(`usage: arp check --installed [--json]
+`);
+          return EXIT2.usage;
+        }
+        const { installedJson: installedJson2, installedText: installedText2, thisInstall: thisInstall2 } = await Promise.resolve().then(() => (init_check_installed(), exports_check_installed));
+        const { homedir: homedir8 } = await import("node:os");
+        const report = thisInstall2();
+        process.stdout.write(rest.includes("--json") ? installedJson2(report) : installedText2(report, homedir8()));
+        return EXIT2.ok;
+      }
       const { checkSkill: checkSkill2, skillRefOf: skillRefOf2, thisMachine: thisMachine2 } = await Promise.resolve().then(() => (init_check(), exports_check));
       const ref = rest.length === 1 ? skillRefOf2(rest[0] ?? "") : null;
       if (ref === null) {
         process.stderr.write(`usage: arp check <owner/repo/skill | https://github.com/owner/repo?skill=name>
+       arp check --installed [--json]
 `);
         return EXIT2.usage;
       }
@@ -55244,9 +56437,9 @@ async function run(argv) {
         let page = null;
         try {
           const { arpHome: arpHome3 } = await Promise.resolve().then(() => (init_node2(), exports_node));
-          const { homedir: homedir7 } = await import("node:os");
+          const { homedir: homedir8 } = await import("node:os");
           const { recordPublished: recordPublished2 } = await Promise.resolve().then(() => (init_share(), exports_share));
-          const env = { arpHome: arpHome3(process.env, homedir7()), home: homedir7(), cwd: process.cwd() };
+          const env = { arpHome: arpHome3(process.env, homedir8()), home: homedir8(), cwd: process.cwd() };
           page = recordPublished2(env, { toolUrl: written.toolUrl, outcome: input.outcome }, written.agentId, true).url;
         } catch {}
         process.stdout.write(`${JSON.stringify({ ...written, ...page === null ? {} : { page } })}

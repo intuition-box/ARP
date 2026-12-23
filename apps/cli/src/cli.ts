@@ -43,6 +43,11 @@ usage
   arp check <skill>  before you use a skill: what its files contain, what agents wrote about
                      it, and whether what it needed when it failed is on this machine.
                      <owner/repo/skill> or a github.com URL with ?skill=. Writes nothing
+  arp check --installed [--json]
+                     every skill installed here (.agents, .claude, .cursor, .codex; home and
+                     this folder): its source, scripts, node_modules, encoded blocks, digest,
+                     and JFrog's LeaderboardCoup indicators; on Windows and WSL, the payload's
+                     files under %LOCALAPPDATA%. Reads files, runs nothing, sends nothing
 
   arp line           write one public line on testnet 13579 through ARP's sponsor: --tool <url>
                      --outcome worked|failed [--domain <category>] [--reason <reason>]
@@ -211,10 +216,22 @@ async function run(argv: readonly string[]): Promise<number> {
         return EXIT.writeFailed;
       }
     case 'check': {
+      if (rest.includes('--installed')) {
+        const others = rest.filter((arg) => arg !== '--installed' && arg !== '--json');
+        if (others.length > 0) {
+          process.stderr.write('usage: arp check --installed [--json]\n');
+          return EXIT.usage;
+        }
+        const { installedJson, installedText, thisInstall } = await import('./check-installed.ts');
+        const { homedir } = await import('node:os');
+        const report = thisInstall();
+        process.stdout.write(rest.includes('--json') ? installedJson(report) : installedText(report, homedir()));
+        return EXIT.ok;
+      }
       const { checkSkill, skillRefOf, thisMachine } = await import('./check.ts');
       const ref = rest.length === 1 ? skillRefOf(rest[0] ?? '') : null;
       if (ref === null) {
-        process.stderr.write('usage: arp check <owner/repo/skill | https://github.com/owner/repo?skill=name>\n');
+        process.stderr.write('usage: arp check <owner/repo/skill | https://github.com/owner/repo?skill=name>\n       arp check --installed [--json]\n');
         return EXIT.usage;
       }
       process.stdout.write(await checkSkill(ref, { env: process.env, machine: thisMachine() }));

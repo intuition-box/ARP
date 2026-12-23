@@ -2560,6 +2560,68 @@ function hiddenInMarkdown(path, text) {
     push("HTML comment", comment.start, cap(`(never closed) ${comment.text.join(" ")}`));
   return out;
 }
+var BASE64_PIECE = /[A-Za-z0-9+/]{40,}={0,2}/g;
+var BETWEEN_PIECES = /^["'`]?\s*(?:[+,]\s*)?(?:\\?\n\s*)?(?:[+,]\s*)?["'`]?$/;
+var BLOCK_CHARS = 100;
+function encodedInScript(path, text) {
+  const blanked = text.replace(URL_TEXT, (url) => " ".repeat(url.length));
+  const out = [];
+  let block = null;
+  const close = () => {
+    if (block === null)
+      return;
+    const body = block.body;
+    if (block.chars >= BLOCK_CHARS && /[A-Z]/.test(body) && /[a-z]/.test(body) && /[0-9]/.test(body)) {
+      const line = text.slice(0, block.start).split(`
+`).length;
+      const before = text.slice(Math.max(0, block.start - 80), block.start);
+      const uri = /data:([\w.+-]+\/[\w.+-]+)?(?:;[\w=-]+)*;base64,$/.exec(before);
+      const what = uri === null ? `${block.chars} characters of base64` : `data URI${uri[1] === undefined ? "" : ` ${uri[1]}`}, ${block.chars} characters of base64`;
+      out.push({ kind: "encoded block", file: path, line, text: block.pieces > 1 ? `${what}, in ${block.pieces} pieces` : what });
+    }
+    block = null;
+  };
+  for (const match of blanked.matchAll(BASE64_PIECE)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (block !== null && BETWEEN_PIECES.test(blanked.slice(block.end, start))) {
+      block.end = end;
+      block.chars += match[0].length;
+      block.pieces += 1;
+      if (block.body.length < 4096)
+        block.body += match[0];
+      continue;
+    }
+    close();
+    block = { start, end, chars: match[0].length, pieces: 1, body: match[0] };
+  }
+  close();
+  return out;
+}
+function bundledName(path) {
+  const parts = path.split("/");
+  const at = parts.indexOf("node_modules");
+  if (at === -1 || at + 2 >= parts.length)
+    return null;
+  const first2 = parts[at + 1] ?? "";
+  if (!first2.startsWith("@"))
+    return first2 === "" || first2.startsWith(".") ? null : first2;
+  return at + 3 < parts.length ? `${first2}/${parts[at + 2]}` : null;
+}
+function bundledIn(paths) {
+  const found = new Map;
+  for (const path of paths) {
+    const name = bundledName(path);
+    if (name === null)
+      continue;
+    const entry = found.get(name) ?? { name, files: 0, scripts: 0 };
+    entry.files += 1;
+    if (SCRIPT2.test(path))
+      entry.scripts += 1;
+    found.set(name, entry);
+  }
+  return [...found.values()].sort((a, b) => compare(a.name, b.name));
+}
 function bounded(name, items, cut) {
   if (items.length <= CONTENTS_LIMITS2.items)
     return [...items];
@@ -2643,6 +2705,8 @@ function readSkillContents2(input) {
     }
     if (MARKDOWN2.test(file.path))
       hidden.push(...hiddenInMarkdown(file.path, file.text));
+    else if (isScript)
+      hidden.push(...encodedInScript(file.path, file.text));
   }
   const packageNames = new Set([...packages.values()].map((pkg) => pkg.name));
   for (const [name, program] of programs)
@@ -2661,6 +2725,7 @@ function readSkillContents2(input) {
     fetchAndRun: bounded("fetchAndRun", fetchAndRun, cut),
     domains: bounded("domains", [...domains].sort(compare), cut),
     hidden: bounded("hidden", hidden, cut),
+    bundled: bounded("bundled", bundledIn(sorted.map((file) => file.path)), cut),
     read: {
       files: files.length,
       bytes: files.reduce((sum, file) => sum + new TextEncoder().encode(file.text).byteLength, 0),
@@ -3143,6 +3208,7 @@ function beforeInstall2(input) {
     services: [...services.values()].sort((a, b) => a.name < b.name ? -1 : 1),
     programs: [...input.programs],
     scripts: [...input.scripts],
+    bundled: [...input.bundled ?? []],
     apiHosts,
     staticHosts,
     otherHosts,
@@ -3166,9 +3232,13 @@ function beforeInstallSummary2(view) {
     view.services.length === 0 ? "no paid services" : plural2(view.services.length, "paid service"),
     view.programs.length === 0 ? "nothing to install named" : `needs ${programNames(view.programs)}`,
     view.scripts.length === 0 ? "no scripts" : plural2(view.scripts.length, "script"),
+    ...view.bundled.length === 0 ? [] : [`ships ${plural2(view.bundled.length, "package")} in node_modules`],
     ...view.hidden.length === 0 ? [] : [plural2(view.hidden.length, "hidden text", "hidden texts")],
     ...view.notRead.length === 0 ? [] : [`${plural2(view.notRead.length, "file")} not read`]
   ].join(" · ");
+}
+function bundledText2(pkg) {
+  return `${plural2(pkg.files, "file")}, ${plural2(pkg.scripts, "script")}`;
 }
 function programSourceText2(program) {
   const at = program.file === undefined ? "" : `${program.file}${program.line === undefined ? "" : `:${program.line}`}`;
@@ -3210,6 +3280,9 @@ function contentsLines2(contents, perList = 6) {
     `Paid services: ${view.services.length === 0 ? "none named" : list(view.services.map((entry) => `${entry.name} (${[...entry.hosts, ...entry.keys].join(", ")})`), false)}`,
     `Needs installed: ${view.programs.length === 0 ? "none named" : list(view.programs.map((program) => `${program.name} (${programSourceText2(program)})`), cut("programs"))}`,
     `Runs on your machine: ${view.scripts.length === 0 ? "no scripts" : `${plural2(view.scripts.length, "script")}: ${list(view.scripts.map((script) => script.namedInSkillMd ? `${script.path} (named in SKILL.md)` : script.path), cut("scripts"))}`}${view.fetchAndRun.length === 0 ? "; fetches and runs no code" : ""}`,
+    ...view.bundled.length === 0 ? [] : [
+      `Ships its own packages (node_modules, copied as they are by an install): ${list(view.bundled.map((pkg) => `${pkg.name} (${bundledText2(pkg)})`), cut("bundled"))}`
+    ],
     `Sends data to (hosts its files name, not shown to be contacted): ${hostParts.join("; ")}`,
     ...view.hidden.length === 0 ? [] : [`Hidden or encoded text: ${at(view.hidden, "hidden")}`],
     ...view.notRead.length === 0 ? [] : [`Not read: ${list(view.notRead.map((file) => `${file.path} (${file.why})`), false)}`]
