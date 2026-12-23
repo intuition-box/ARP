@@ -43,6 +43,8 @@ export function useToolRegister() {
                 walletClient,
                 publicClient: registration.chain.client,
                 registration,
+                // An IPFS pin names no chain, and mainnet's service opens no pin route
+                // (`MAINNET_ROUTES`), so testnet's service pins for both (ADR `0235`).
                 publish: async (url) =>
                     SPONSOR_URL === undefined
                         ? {status: "unreachable", why: "no sponsoring service is configured"}

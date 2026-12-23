@@ -44,11 +44,12 @@ until Intuition had validated ARP. The user reported that validation on 2026-12-
 ## Consequences
 
 **Positive:**
-- Pulse, lines, Signals and payers read on mainnet with mainnet's own atoms and wallets.
+- Pulse, lines and payers read on mainnet with mainnet's own atoms and wallets. Signals reads mainnet's sponsor too.
 - A new testnet binding fails a gate instead of shipping silently.
 
 **Negative:**
 - Mainnet has no x402 feed, no agent sieve reading and no domain tags. Each is a build of its own, outside this task.
+- Signals stays empty on 1155. Its queries (`packages/graphql/src/queries/tool-listing.ts`) only count a sponsor deposit made for another account on a subject with a `same as` identity. A mainnet line (ADR `0232`) is about a `caip10:` account with no `same as`, and its positions are the service's own. The figure is empty, not wrong (intuition-integrator, 2026-12-23).
 - A deposit from the panel on the hosted site can now spend real TRUST. ADR `0017`'s safeguards apply.
 
 **Neutral (worth knowing):**

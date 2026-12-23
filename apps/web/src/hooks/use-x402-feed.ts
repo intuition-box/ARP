@@ -22,5 +22,6 @@ export function useX402Feed(enabled = true, refetchInterval: number | false = fa
         refetchInterval,
         retry: 1,
     });
+    // Not a spread: react-query tracks which fields a component reads, and a spread reads them all.
     return Object.assign(query, {onChain});
 }

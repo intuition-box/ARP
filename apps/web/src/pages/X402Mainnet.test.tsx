@@ -6,6 +6,8 @@ import {useX402Feed} from "../hooks/use-x402-feed";
 import {x402FeedPathFor, X402_FEED_PATH} from "../services/x402-endpoint";
 import {renderWithProviders} from "../test/render";
 
+import {X402Watch} from "../components/onboarding/X402Steps";
+
 import {X402EndpointPage} from "./X402EndpointPage";
 
 afterEach(() => {
@@ -42,5 +44,12 @@ describe("the x402 feed on mainnet (ADR 0235)", () => {
         vi.stubGlobal("fetch", vi.fn());
         renderWithProviders(<X402EndpointPage />, {mainnet: true, route: {path: "/x402", at}});
         expect(screen.getByRole("heading", {name: "No x402 feed on mainnet yet"})).toBeTruthy();
+    });
+
+    it("the try-it step says there is no feed on mainnet instead of reading forever", () => {
+        vi.stubGlobal("fetch", vi.fn());
+        renderWithProviders(<X402Watch address="0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9" />, {mainnet: true});
+        expect(screen.getByText("No x402 feed on mainnet yet. Switch to testnet to see this payment.")).toBeTruthy();
+        expect(screen.queryByText("reading the feed…")).toBeNull();
     });
 });
