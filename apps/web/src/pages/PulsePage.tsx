@@ -8,6 +8,7 @@ import {BeforeInstall} from "../components/atom/BeforeInstall";
 import {Hint} from "../components/brand/Hint";
 import {RingLoader} from "../components/brand/RingLoader";
 import {usePulse} from "../hooks/use-pulse";
+import {linkClass} from "../lib/control-class";
 import {outcomeLabel, TASK_DONE_HINT} from "../lib/outcome-words";
 import {WITHDRAWN_POST, WITHDRAWN_REASON} from "../services/withdrawn";
 
@@ -31,7 +32,7 @@ export function PulsePage() {
             {read.status === "withdrawn" ? (
                 <p className="mt-6 text-[color:var(--color-silver)]" role="status">
                     Withdrawn: its source is {WITHDRAWN_REASON}. Nothing of it is read here.{" "}
-                    <a className="underline" href={WITHDRAWN_POST} rel="noreferrer" target="_blank">
+                    <a className={linkClass} href={WITHDRAWN_POST} rel="noreferrer" target="_blank">
                         Read the report
                     </a>
                 </p>
