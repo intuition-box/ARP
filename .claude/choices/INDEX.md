@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-227 decisions. Newest last. `choices/README.md` says when to write one.
+228 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -286,3 +286,4 @@ Read these before relying on them.
 | [0235](0235-the-web-app-on-either-chain.md) | 2026-12-23 | Accepted; item 3's x402 feed amended 2026-12-23 by ADR `0237`: mainnet has its own feed. | The web app on either chain: one deployment record per chain, and the switch offered by default |
 | [0236](0236-one-word-decides-the-default-chain.md) | 2026-12-23 | Accepted | One word decides the clients' default chain, and it stays testnet until the launch |
 | [0237](0237-x402-on-mainnet.md) | 2026-12-23 | Accepted | x402 on mainnet 1155: a buyer's line, its own feed, its own service |
+| [0238](0238-the-skill-lines-feed-reads-1155-and-names-accounts.md) | 2026-12-23 | Accepted | The skill lines feed reads 1155 too, and a wallet's account line is the wallet's |

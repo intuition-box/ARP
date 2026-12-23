@@ -326,6 +326,7 @@ curl -s https://arp.intuition.box/feeds/skill-lines.json | jq '{schema, generate
 | Feed | Schema | Built by | Served, read 2026-12-04 |
 | --- | --- | --- | --- |
 | `/feeds/skill-lines.json` | `arp.skill-lines/1` | `build-skill-lines-feed.ts` | built 2026-11-10T10:44:54Z: 10 skills, 10 lines, 0 outside ARP's own tests |
+| `/feeds/skill-lines-1155.json` | `arp.skill-lines/1` | `build-skill-lines-feed.ts --mainnet` (task 201, ADR `0238`) | not served; built from 1155 on 2026-12-23: 0 skills |
 | `/feeds/arp-usage.json` | `arp.usage/1` | `build-arp-usage-feed.ts` | built 2026-11-10T14:46:42Z: 10 skills, 0 with a score |
 | `/feeds/x402-outcomes.json` | `arp.x402-outcomes/4` | `build-x402-feed.ts` | built 2026-11-11T13:47:03Z: reads Base 8453, 0 records |
 | `/feeds/x402-outcomes-test.json` | `arp.x402-outcomes/4`, `"test": true` | `build-x402-feed.ts --test` | built 2026-11-11T15:50:11Z: reads Base Sepolia 84532 only, 1 record, `signed_by_payer: true` |

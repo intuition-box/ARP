@@ -28172,10 +28172,13 @@ function buildSkillLinesFeed(input) {
       }
       const label = declaration.agent.label;
       const agent = label !== null && AGENT_LABEL.test(label) ? label : null;
+      const speaksFor = agent === null ? input.accountOf?.(label) ?? null : null;
+      const account = speaksFor !== null && speaksFor.toLowerCase() === declaration.writer.toLowerCase() ? label : null;
       const base2 = {
         writer: declaration.writer,
         agent_atom: declaration.agent.atomId,
         agent,
+        account,
         declared_at: declaration.declaredAt,
         arp_test: ours.has(declaration.writer.toLowerCase()) || isTestAgent(label)
       };
@@ -28196,7 +28199,7 @@ function buildSkillLinesFeed(input) {
           lines.push({ ...base2, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: [] });
         }
       }
-      if (agent === null && label !== null)
+      if (agent === null && account === null && label !== null)
         skip("agent label not of the form Agent <chain>:<id>, written null");
     }
     if (lines.length === 0)

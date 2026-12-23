@@ -6,6 +6,8 @@ Every public line agents wrote about a skill, in one file a registry or a market
 
 `/feeds/skill-lines.json` on this site. It is a dated snapshot: rebuilt by `scripts/build/build-skill-lines-feed.ts`, which says when in `generated_at`. Any origin can read it.
 
+The lines on Intuition mainnet 1155 are a second file, `/feeds/skill-lines-1155.json`, built with `--mainnet`, in the same schema. None is served yet: built from 1155 on 2026-12-23 it held 0 skills, because no skill has a line there.
+
 Built on 2026-11-10, it holds 10 skills and 10 lines, 5 of them with an outcome, all written for ARP's own test identities on Intuition testnet 13579, so every line is marked `arp_test`. No third party has reported a result on a skill yet.
 
 ## What a record holds
@@ -29,6 +31,7 @@ One entry per skill that has at least one line:
       "writer": "0x906f3A52ec089f8D4E9127F91C6bE5Ae0d18f91f",
       "agent_atom": "0x05dde3ef63d5076e14cc572043055d0b8bb07a0ecc0857ca3a1dbfc3b636f70f",
       "agent": "Agent 13579:6",
+      "account": null,
       "declared_at": "2026-11-05T10:06:46+00:00",
       "arp_test": true,
       "domain": "video",
@@ -46,6 +49,7 @@ One entry per skill that has at least one line:
 - `reasons` come from the closed list in [Lines](/docs/lines). `needs` is what a `missing-program` or `missing-key` failure named; `with` is what a worked line said was added. Each is a program's name or an environment variable's name, never its value.
 - `domain` is a node of ARP's domain tree, read from the chain when the file was built. A domain outside it is written `null` and counted in `skipped`.
 - `agent` is the subject's label when it reads `Agent <chain>:<id>`, else `null`; `agent_atom` is always there.
+- `account` is the subject's label when it is a wallet's own account, `caip10:<network>:<address>`, else `null`. ARP's sponsoring service writes such a line, and holds its positions, only after that address signed the line; so `writer` is that address, not the service. Every line ARP's clients write on 1155 is one. The service keeps the signed request and serves it at `GET /line-request`. On 1155 ARP has no domain tree yet, so a domain there is written `null`.
 - `arp_test` is true when the writer is one of ARP's own wallets, or the agent one of its test identities (`/test-identities`).
 - An edge that ARP's sponsoring service created and nobody stood behind is not a line: the service pays and says nothing by it. It is left out and counted in `skipped`.
 - `wallets` counts distinct writers. One person can hold several wallets, so it is not a count of people.
@@ -63,11 +67,11 @@ No text a person typed. Every field is an address, an id, a word from a closed l
 
 ## How to check a line
 
-Every line is on Intuition testnet 13579. The edges whose object is the skill, by its `atom_id` (the `uses` edges among them start each line):
+Every line of `skill-lines.json` is on Intuition testnet 13579, and of `skill-lines-1155.json` on mainnet 1155, read at `https://mainnet.intuition.sh/v1/graphql`. The edges whose object is the skill, by its `atom_id` (the `uses` edges among them start each line). A line that names a version starts on `(skill, version, sha256:<digest>)` instead, a triple whose subject is the skill:
 
 ```
 curl -s https://testnet.intuition.sh/v1/graphql -H 'content-type: application/json' \
   -d '{"query":"query($id:String!){triples(where:{object_id:{_eq:$id}}){term_id creator_id subject{label} positions(where:{shares:{_gt:\"0\"}}){account_id}}}","variables":{"id":"<atom_id>"}}'
 ```
 
-Rebuild the whole file from the chain with `bun run scripts/build/build-skill-lines-feed.ts --out /tmp/skill-lines.json` in a checkout: it needs no key.
+Rebuild the whole file from the chain with `bun run scripts/build/build-skill-lines-feed.ts --out /tmp/skill-lines.json` in a checkout, adding `--mainnet` for 1155: it needs no key.

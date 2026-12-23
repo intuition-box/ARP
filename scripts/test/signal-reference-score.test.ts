@@ -8,6 +8,7 @@ const line = (writer: string, outcome: "worked" | "failed" | null, extra: Partia
     writer,
     agent_atom: `0x${writer.slice(2).padStart(64, "0")}`,
     agent: null,
+    account: null,
     domain: null,
     outcome,
     reasons: [],
