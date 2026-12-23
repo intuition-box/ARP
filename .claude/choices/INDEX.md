@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-214 decisions. Newest last. `choices/README.md` says when to write one.
+215 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -267,3 +267,4 @@ Read these before relying on them.
 | [0222](0222-observed-first.md) | 2026-12-22 | Accepted | Observed first: ARP shows what is already on the record before any line exists, and lines are added on top |
 | [0223](0223-the-observed-record-on-the-endpoint-read.md) | 2026-12-22 | Accepted | The observed record is read off the request, on demand for the chain, and served on the endpoint read only |
 | [0224](0224-installed-skills-read-locally-against-a-published-list.md) | 2026-12-23 | Accepted | Installed skills are read on the machine, against a published list, and a skill is never called safe |
+| [0226](0226-withdrawn-sources-leave-the-results.md) | 2026-12-23 | Accepted | Withdrawn sources leave the results; an unreachable repository is set apart |

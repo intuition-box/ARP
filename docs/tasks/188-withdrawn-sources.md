@@ -1,6 +1,7 @@
 # Task 188 — JFrog's sources withdrawn from the results
 
-**Status:** in progress on `task/188-withdrawn-sources`. Maxime, 2026-12-23, « Urgent, avant toute com ».
+**Status:** complete 2026-12-23 on `task/188-withdrawn-sources`; `ui-reviewer` FAIL once (the report link's `underline` beaten by
+the unlayered `a` rule), fixed with `linkClass`; `task-verifier` PASS; post-mortem `.claude/learning/177-withdrawn-sources.md`. Maxime, 2026-12-23, « Urgent, avant toute com ».
 **Evidence ladder:** skill column, observed tier. JFrog's published reading of these sources is an observation by a
 third party, and the search stops ranking and linking what it names. It moves ARP up no tier; it takes rows out.
 **Rules:** `code.md`, `ui.md`, `claims.md`, `workflow.md`. Gates: `packages/protocol` lint and test; `apps/mcp` lint
