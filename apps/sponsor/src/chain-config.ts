@@ -35,6 +35,11 @@ export type SponsorChain = {
    * on 1155, and the receipt for it backs the line there (task 197, ADR `0234`).
    */
   spellingGraphs: readonly string[];
+  /**
+   * The graph whose domain tree a line's domain is copied from, when this chain's is written on demand (task 204, ADR
+   * `0240`): 13579's on 1155. `null` on testnet, where the tree is its own.
+   */
+  domainReferenceGraph: string | null;
   /** The `in context of` atom a line's domain is written with, read from that chain's graph (never copied across). */
   inContextOf: Hex;
   /** Former sponsor addresses whose x402 lines the feed still counts. None on mainnet. */
@@ -59,6 +64,7 @@ export function sponsorChainFrom(env: Record<string, string | undefined>): Spons
       rpcUrl: env['INTUITION_TESTNET_RPC_URL']?.trim() || testnetDeployment.chain.rpcUrl,
       graphqlUrl: testnetDeployment.chain.graphqlUrl,
       spellingGraphs: [testnetDeployment.chain.graphqlUrl],
+      domainReferenceGraph: null,
       inContextOf: testnetDeployment.arp.endpointBinding.inContextOf as Hex, // 32 bytes of hex in the record
       formerSponsors: [testnetDeployment.arp.sponsorV1 as Hex], // an address in the record
       defaultDailyBudget: 10n * TRUST,
@@ -78,6 +84,7 @@ export function sponsorChainFrom(env: Record<string, string | undefined>): Spons
       rpcUrl: env['INTUITION_MAINNET_RPC_URL']?.trim() || mainnetDeployment.chain.rpcUrl,
       graphqlUrl: mainnetDeployment.chain.graphqlUrl,
       spellingGraphs: [mainnetDeployment.chain.graphqlUrl, testnetDeployment.chain.graphqlUrl],
+      domainReferenceGraph: testnetDeployment.chain.graphqlUrl,
       inContextOf: mainnetDeployment.arp.lines.inContextOf as Hex, // 32 bytes of hex in the record
       formerSponsors: [],
       defaultDailyBudget: MAINNET_BUDGET_CEILING,

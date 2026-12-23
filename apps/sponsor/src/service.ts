@@ -69,6 +69,7 @@ import type {
   AgentKeyReads,
   AgentThing,
   DeclaredWalletList,
+  DomainTree,
   MultiVaultReads,
   PaymentReads,
   PreparedCall,
@@ -223,6 +224,17 @@ export type SponsorOptions = {
    */
   lines?: {
     inContextOf: Hex;
+    /**
+     * On a chain whose domain tree ARP writes on demand (mainnet 1155, task 204, ADR `0240`): the tree a line's domain
+     * is copied from (ARP's on testnet 13579) and this chain's own. A domain the reference places is accepted, and its
+     * path up to the first node `local` reaches is written after the line. Absent, a domain must be in `categories`'.
+     */
+    domainTrees?: {
+      reference(): Promise<Pick<DomainTree, 'pathToRoot'>>;
+      local(): Promise<Pick<DomainTree, 'pathToRoot'>>;
+      /** Forget the cached local tree, after a write. */
+      invalidate(): void;
+    } | null;
     subject(atomId: Hex): Promise<'github' | 'other' | 'unseen'>;
     /** The tool atom's URL as the index resolves it, or `null` before it does; needed for a payment (ADR `0162`). */
     toolUrl?(atomId: Hex): Promise<string | null>;

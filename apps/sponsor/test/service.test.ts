@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
-import { toolAtomUri as pinToolUri } from '@arp-protocol/core';
+import { INTUITION_IS_A_SUB_DOMAIN_OF, toolAtomUri as pinToolUri } from '@arp-protocol/core';
 import {
   hireDigest,
   signContentReceipt,
@@ -2485,6 +2485,80 @@ describe('POST /line', () => {
       );
       expect(served.status).toBe(200);
       expect(await served.json()).toMatchObject({ signature: signed.signature });
+    });
+
+    describe('with a domain, its path copied from the testnet tree on demand (task 204, ADR 0240)', () => {
+      /** A tree as parent links up to `tool`, as `readDomainTree` would read it. */
+      const tree = (parents: Record<string, string>) => ({
+        pathToRoot: (domain: string) => {
+          const path = [domain];
+          for (let at = domain; at !== 'tool'; ) {
+            const parent = parents[at];
+            if (parent === undefined) return { found: false as const, reason: 'unknown' as const, at, detail: 'no parent' };
+            path.push(parent);
+            at = parent;
+          }
+          return { found: true as const, path };
+        },
+      });
+      const REFERENCE = tree({ 'presentation authoring': 'office productivity', 'office productivity': 'tool' });
+      const SUB_DOMAIN = INTUITION_IS_A_SUB_DOMAIN_OF.slice(2).toLowerCase();
+      const withTrees = (w: World, local = tree({})) => {
+        let invalidated = 0;
+        const service = lineService(w, {
+          chainId: 1155,
+          reads: fakeReads(w, 1155),
+          lines: {
+            inContextOf: IN_CONTEXT,
+            subject: async () => 'github',
+            requests: new LineRequestStore(null),
+            domainTrees: { reference: async () => REFERENCE, local: async () => local, invalidate: () => (invalidated += 1) },
+          },
+        });
+        return { service, invalidated: () => invalidated };
+      };
+
+      test('writes the line with its domain, then the predicate, the ancestor and both edges, after the line', async () => {
+        const w = seeded();
+        const { service, invalidated } = withTrees(w);
+        const answer = await post(service, { request: await accountLine({ domain: 'presentation authoring' }) });
+        expect(answer.status).toBe(200);
+        const edges = w.sent.map((c, at) => ({ c, at })).filter(({ c }) => c.kind === 'create-triple' && c.data.toLowerCase().includes(SUB_DOMAIN));
+        expect(edges.map(({ c }) => c.why)).toEqual([
+          '"office productivity" is a sub-domain of "tool"',
+          '"presentation authoring" is a sub-domain of "office productivity"',
+        ]);
+        // After every call of the line itself: its context triple names the domain first.
+        const context = w.sent.findIndex((c) => c.kind === 'create-triple' && c.data.toLowerCase().includes(IN_CONTEXT.slice(2).toLowerCase()));
+        expect(context).toBeGreaterThanOrEqual(0);
+        expect(edges.every(({ at }) => at > context)).toBe(true);
+        expect(w.sent.some((c) => c.kind === 'create-atom' && c.why === 'the category "office productivity"')).toBe(true);
+        expect(invalidated()).toBe(1);
+      });
+
+      test('writes nothing more when this chain already reaches the domain', async () => {
+        const w = seeded();
+        const { service, invalidated } = withTrees(w, tree({ 'presentation authoring': 'office productivity', 'office productivity': 'tool' }));
+        const answer = await post(service, { request: await accountLine({ domain: 'presentation authoring' }) });
+        expect(answer.status).toBe(200);
+        expect(w.sent.some((c) => c.data.toLowerCase().includes(SUB_DOMAIN))).toBe(false);
+        expect(invalidated()).toBe(0);
+      });
+
+      test('places a domain written with capitals or spaces as the node it normalises to', async () => {
+        const w = seeded();
+        const answer = await post(withTrees(w).service, { request: await accountLine({ domain: ' Presentation Authoring' }) });
+        expect(answer.status).toBe(200);
+        expect(w.sent.some((c) => c.why === '"presentation authoring" is a sub-domain of "office productivity"')).toBe(true);
+      });
+
+      test('refuses a domain the testnet tree does not place, spending nothing', async () => {
+        const w = seeded();
+        const answer = await post(withTrees(w).service, { request: await accountLine({ domain: 'slides deck' }) });
+        expect(answer.status).toBe(422);
+        expect(answer.body).toMatchObject({ rule: 'unknown_domain' });
+        expect(w.sent).toEqual([]);
+      });
     });
 
     test('deposits, in its own name, only on a level that existed before and that it does not hold', async () => {

@@ -52,8 +52,9 @@ approval. The fees are paid by the [sponsoring service](../sponsor).
 `ARP_TARGET=mainnet` with `ARP_SPONSOR` set to the 1155 sponsoring service writes `arp line` and `arp share send` on
 mainnet (task 195, ADR `0233`). The line is about this machine's key as an account, `caip10:eip155:1155:<address>`:
 no agent is minted, nothing is approved, and the key signs two requests and nothing on chain. The 1155 service pays
-and holds the line's positions (ADR `0232`). No x402 line and no domain there yet: a domain is dropped and the answer
-says `domainDropped`. The line's page is Intuition's portal. Nothing answers until ARP hosts the 1155 service and the
+and holds the line's positions (ADR `0232`). No x402 line there yet. A domain is sent, and the service writes its path
+from ARP's testnet tree on 1155 on demand (ADR `0240`); one it does not place is dropped and the answer says
+`domainDropped`. The line's page is Intuition's portal. Nothing answers until ARP hosts the 1155 service and the
 user turns its sends on (ADR `0228`).
 
 In the sponsored modes the same target serves `arp_get_skill` and `arp_declare_used` on 1155 (task 197, ADR `0234`):

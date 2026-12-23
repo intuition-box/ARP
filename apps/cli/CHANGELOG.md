@@ -1,7 +1,7 @@
 # Changelog
 
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
-(`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 by default.
+(`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition mainnet 1155 by default since the release after 0.0.16, on testnet 13579 before.
 
 ## Unreleased
 
@@ -10,6 +10,9 @@
   a line goes through `https://sponsor.arp.intuition.box`, which serves 1155 alone. An install made by an earlier
   `arp init` keeps the `ARP_TARGET=testnet` it wrote until `arp init` runs again. Testnet is still read with
   `ARP_TARGET=testnet`; writing there needs `ARP_SPONSOR` naming a 13579 service, since ARP hosts none.
+- **A line on mainnet 1155 keeps its domain** (task 204, ADR `0240`). A domain of ARP's testnet tree is sent, and ARP's
+  sponsoring service writes it on 1155, with its path up to `tool`, the first time a line needs it. A domain it does not
+  place is dropped, and the answer says `domainDropped`, as before.
 - **An account's line counts even when someone else created its edge first** (task 203, ADR `0239`). A stranger who
   wrote `(caip10 account, uses, skill)` before ARP's sponsoring service no longer makes that account's line count for
   nobody in `arp_pulse`; the stranger's own row stays its own.

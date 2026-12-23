@@ -101,7 +101,7 @@ export async function desktopTool(id: JsonRpcId, name: string, args: Record<stri
     return fail(id, -32602, 'id must be the 0x + 32 bytes id from arp_find_tools');
   }
   if (name === 'arp_file_category') {
-    if (chainId !== DESKTOP_CHAIN_ID) return text(id, { refused: 'not_on_mainnet', detail: 'categories are filed on testnet 13579 only for now: 1155 has no domain tree yet.' });
+    if (chainId !== DESKTOP_CHAIN_ID) return text(id, { refused: 'not_on_mainnet', detail: 'a new category is filed on testnet 13579 only for now: on 1155 a line names a domain of the testnet tree, written there on demand.' });
     const asked = args['category'];
     if (typeof asked !== 'string' || asked.trim().length === 0) {
       return fail(id, -32602, 'category must be a category name');

@@ -36,7 +36,7 @@ export async function answerFailure(
   const url = skillUrlOf(failure.source, failure.skill);
   if (url === null) return null;
   const { uri, label } = skillAtom(url, sha256);
-  // The chain `ARP_TARGET` names, testnet by default (task 199, ADR `0236`); a name it cannot read says nothing.
+  // The chain `ARP_TARGET` names, mainnet by default (task 205, ADR `0241`); a name it cannot read says nothing.
   let chain;
   try {
     chain = lineChainFor(env);

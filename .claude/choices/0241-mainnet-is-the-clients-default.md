@@ -50,8 +50,8 @@ testnet loses its sponsor.
   are refused. Reads are unaffected.
 - **An install made before 0.0.17 keeps `ARP_TARGET=testnet`** written in its runtime config by `arp init`; it moves
   when `arp init` runs again. The plugin and the `.mcpb` move with their update.
-- On 1155 categories are refused (no domain tree; task 204 is adding domains on demand), and the hosted read-only MCP
-  endpoint still reads testnet (`apps/mcp/src/hosted.ts`).
+- On 1155 a line's domain is written on demand from testnet's tree (task 204, ADR `0240`), and `arp_file_category`
+  is still refused; the hosted read-only MCP endpoint still reads testnet (`apps/mcp/src/hosted.ts`).
 
 **Neutral (worth knowing):**
 

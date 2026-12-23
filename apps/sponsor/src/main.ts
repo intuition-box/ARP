@@ -419,6 +419,8 @@ const registryAbi = parseAbi([
 const ZERO: Address = '0x0000000000000000000000000000000000000000';
 
 const CATEGORY_TREE = categoryTree(CHAIN.graphqlUrl);
+// Task 204, ADR `0240`: on 1155 a line's domain is copied from ARP's testnet tree, its path written on demand.
+const REFERENCE_TREE = CHAIN.domainReferenceGraph === null ? null : categoryTree(CHAIN.domainReferenceGraph);
 
 const counts = sponsorCounts(STATS);
 
@@ -507,6 +509,10 @@ const service = createSponsor({
   // ADR `0135`, `0144`: the predicate a line's domain is written with.
   lines: {
     inContextOf: CHAIN.inContextOf,
+    domainTrees:
+      REFERENCE_TREE === null
+        ? null
+        : { reference: REFERENCE_TREE.tree, local: CATEGORY_TREE.tree, invalidate: CATEGORY_TREE.invalidate },
     subject: lineSubjectCheck(CHAIN.graphqlUrl),
     // ADR `0162`: the exact URL an x402 line names must normalise to this.
     toolUrl: lineToolUrl(CHAIN.graphqlUrl),
