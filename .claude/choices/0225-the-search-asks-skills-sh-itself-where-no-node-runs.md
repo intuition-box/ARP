@@ -28,6 +28,11 @@ count from `formatInstalls`. The package does nothing else for a `find`, apart f
    score read it unchanged and the rank a score is built on is the same. Measured by `scripts/measure/search-parity.ts`
    on 2026-12-23 08:11 UTC: 5 queries, identical row for row with install counts
    (`data/measurements/search-parity-2026-12-23T0811.json`; "video editing" 100 rows).
+   Each printed field goes through `sanitizeField`, the package's `sanitizeMetadata` (terminal sequences and control
+   characters out, line breaks to a space): a repository's author writes `name`, and a line break in it would
+   otherwise print a row of its own with any install count. Compared with the package's own function over 200,000
+   random strings of escapes, controls and letters on 2026-12-23: no difference. A numeric string count is counted as
+   the package's arithmetic counts it.
 3. **A failure is a cause, never an empty list.** A status other than 200, no network or a body that is not JSON is a
    `SearchFailure`, so the search says `unavailable` rather than "nothing exists for this need".
 4. **Not parsed through `parseSkillsIndex`.** That reader serves the site, caps at 50 rows and prefers `skillId` to
