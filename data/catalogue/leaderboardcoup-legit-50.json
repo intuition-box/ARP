@@ -1,0 +1,258 @@
+{
+  "_note": "Task 185, step 4. The 50 legitimate skills, fixed 2026-12-23 before the reader was run on any of them. Criterion: the rows of data/measurements/skills-installs-2026-10-29.json (skills.sh, measured before the campaign began) sorted by installs, a repository named in JFrog's GitHub list (leaderboardcoup-skills-sh-campaign-github-kit-skills.csv, sha256 below) left out, at most 3 skills per repository, the first 50. Not to be edited after the run.",
+  "fixedAt": "2026-12-23",
+  "from": "data/measurements/skills-installs-2026-10-29.json",
+  "jfrogGithubCsvSha256": "811786ac25aa4a38f6969e5b161f80e3cf244d2351f1e95c2e507563e03ae289",
+  "skills": [
+    {
+      "repo": "vercel-labs/skills",
+      "skill": "find-skills",
+      "installs": 4100928
+    },
+    {
+      "repo": "mattpocock/skills",
+      "skill": "grill-me",
+      "installs": 1456291
+    },
+    {
+      "repo": "heygen-com/hyperframes",
+      "skill": "hyperframes-cli",
+      "installs": 1311081
+    },
+    {
+      "repo": "vercel-labs/agent-browser",
+      "skill": "agent-browser",
+      "installs": 1290660
+    },
+    {
+      "repo": "heygen-com/hyperframes",
+      "skill": "hyperframes",
+      "installs": 1276987
+    },
+    {
+      "repo": "mattpocock/skills",
+      "skill": "grill-with-docs",
+      "installs": 1246867
+    },
+    {
+      "repo": "mattpocock/skills",
+      "skill": "improve-codebase-architecture",
+      "installs": 1189134
+    },
+    {
+      "repo": "heygen-com/hyperframes",
+      "skill": "media-use",
+      "installs": 1181953
+    },
+    {
+      "repo": "flowkit-labs/skills",
+      "skill": "reddit-automation",
+      "installs": 1146143
+    },
+    {
+      "repo": "designed-by-ai/skills",
+      "skill": "design-mobile-apps",
+      "installs": 1099222
+    },
+    {
+      "repo": "anthropics/skills",
+      "skill": "frontend-design",
+      "installs": 1047191
+    },
+    {
+      "repo": "101-skills/superpowers",
+      "skill": "ai-video-generation",
+      "installs": 897738
+    },
+    {
+      "repo": "101-skills/superpowers",
+      "skill": "ai-image-generation",
+      "installs": 896473
+    },
+    {
+      "repo": "101-skills/superpowers",
+      "skill": "twitter-automation",
+      "installs": 896120
+    },
+    {
+      "repo": "vercel-labs/agent-skills",
+      "skill": "vercel-react-best-practices",
+      "installs": 850634
+    },
+    {
+      "repo": "vercel-labs/agent-skills",
+      "skill": "web-design-guidelines",
+      "installs": 798599
+    },
+    {
+      "repo": "magentosh/superpowers",
+      "skill": "ai-image-generation",
+      "installs": 788116
+    },
+    {
+      "repo": "magentosh/superpowers",
+      "skill": "ai-video-generation",
+      "installs": 787706
+    },
+    {
+      "repo": "magentosh/superpowers",
+      "skill": "ai-avatar-video",
+      "installs": 787610
+    },
+    {
+      "repo": "remotion-dev/skills",
+      "skill": "remotion-best-practices",
+      "installs": 705056
+    },
+    {
+      "repo": "leonxlnx/taste-skill",
+      "skill": "design-taste-frontend",
+      "installs": 696958
+    },
+    {
+      "repo": "juliusbrussee/caveman",
+      "skill": "caveman",
+      "installs": 598800
+    },
+    {
+      "repo": "microsoft/azure-skills",
+      "skill": "microsoft-foundry",
+      "installs": 582241
+    },
+    {
+      "repo": "qu-skills/superpowers",
+      "skill": "ai-avatar-video",
+      "installs": 580564
+    },
+    {
+      "repo": "qu-skills/superpowers",
+      "skill": "twitter-automation",
+      "installs": 580158
+    },
+    {
+      "repo": "qu-skills/superpowers",
+      "skill": "ai-video-generation",
+      "installs": 580029
+    },
+    {
+      "repo": "microsoft/azure-skills",
+      "skill": "azure-diagnostics",
+      "installs": 573010
+    },
+    {
+      "repo": "microsoft/azure-skills",
+      "skill": "azure-prepare",
+      "installs": 572410
+    },
+    {
+      "repo": "google/agents-cli",
+      "skill": "google-agents-cli-adk-code",
+      "installs": 522101
+    },
+    {
+      "repo": "google/agents-cli",
+      "skill": "google-agents-cli-deploy",
+      "installs": 521146
+    },
+    {
+      "repo": "google/agents-cli",
+      "skill": "google-agents-cli-publish",
+      "installs": 520934
+    },
+    {
+      "repo": "skills-shell/superpowers",
+      "skill": "ai-video-generation",
+      "installs": 485247
+    },
+    {
+      "repo": "skills-shell/superpowers",
+      "skill": "ai-image-generation",
+      "installs": 485209
+    },
+    {
+      "repo": "skills-shell/superpowers",
+      "skill": "twitter-automation",
+      "installs": 485201
+    },
+    {
+      "repo": "larksuite/cli",
+      "skill": "lark-doc",
+      "installs": 481638
+    },
+    {
+      "repo": "lllllllama/rigorpilot-skills",
+      "skill": "paper-context-resolver",
+      "installs": 480555
+    },
+    {
+      "repo": "lllllllama/rigorpilot-skills",
+      "skill": "repo-intake-and-plan",
+      "installs": 479753
+    },
+    {
+      "repo": "lllllllama/rigorpilot-skills",
+      "skill": "minimal-run-and-audit",
+      "installs": 479675
+    },
+    {
+      "repo": "larksuite/cli",
+      "skill": "lark-base",
+      "installs": 479224
+    },
+    {
+      "repo": "larksuite/cli",
+      "skill": "lark-shared",
+      "installs": 478019
+    },
+    {
+      "repo": "leonxlnx/taste-skill",
+      "skill": "high-end-visual-design",
+      "installs": 458840
+    },
+    {
+      "repo": "leonxlnx/taste-skill",
+      "skill": "redesign-existing-projects",
+      "installs": 458705
+    },
+    {
+      "repo": "prime-skills/runcomfy-agent-skills",
+      "skill": "video-edit",
+      "installs": 441282
+    },
+    {
+      "repo": "prime-skills/runcomfy-agent-skills",
+      "skill": "image-to-video",
+      "installs": 439518
+    },
+    {
+      "repo": "prime-skills/runcomfy-agent-skills",
+      "skill": "nano-banana-2",
+      "installs": 439208
+    },
+    {
+      "repo": "its-a-skill-issue/superpowers",
+      "skill": "ai-image-generation",
+      "installs": 428787
+    },
+    {
+      "repo": "its-a-skill-issue/superpowers",
+      "skill": "twitter-automation",
+      "installs": 428689
+    },
+    {
+      "repo": "its-a-skill-issue/superpowers",
+      "skill": "ai-avatar-video",
+      "installs": 428649
+    },
+    {
+      "repo": "vercel-labs/agent-skills",
+      "skill": "vercel-composition-patterns",
+      "installs": 425674
+    },
+    {
+      "repo": "juliusbrussee/caveman",
+      "skill": "caveman-commit",
+      "installs": 419532
+    }
+  ]
+}
