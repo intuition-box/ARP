@@ -76,7 +76,7 @@ is a real 404.
 
 ARP's sponsoring service pays the fees of an agent that starts with nothing, and writes a line in
 its name. It holds **ARP's testnet treasury key** and signs with it automatically, so this section
-is mostly about what bounds the loss. **Testnet 13579 only**: it refuses to start on any other chain.
+is mostly about what bounds the loss. **Testnet 13579 by default**; `SPONSOR_CHAIN_ID=1155` runs it on mainnet for skill listings only, sends off until `SPONSOR_MAINNET_SENDS=on` (ADR `0230`). It refuses any other chain.
 
 ### Its own key, never the deployer's
 
@@ -126,9 +126,13 @@ by the image.
 | `SPONSOR_PUBLIC_HOST` | **yes** | the sponsor's host name, `sponsor.example.org`: no scheme, no port. The service answers that `Host` and its loopback names, nothing else |
 | `SPONSOR_DEPOSIT_WEI` | **yes** | one sponsored deposit, in wei. No default. At least the chain's `minDeposit`: `10000000000000000` (0.01) on 13579 since 2026-12-15 (ADR `0229`); below it every deposit is refused |
 | `SPONSOR_APPROVAL_GAS_WEI` | **yes** | the gas sent for an agent's approval, in wei. No default |
-| `SPONSOR_REGISTRIES` | **yes** | the ERC-8004 registries it accepts, `eip155:13579:0x…`, comma-separated |
+| `SPONSOR_REGISTRIES` | **yes** on 13579 | the ERC-8004 registries it accepts, `eip155:13579:0x…`, comma-separated |
 | `SPONSOR_ALLOWED_ORIGINS` | yes, for the site | the site's origin, `https://example.org`, so its forms can call `/list-tool` and `/propose-category` |
-| `SPONSOR_DAILY_BUDGET_WEI` | no | everything it pays in a UTC day; default 10 tTRUST (`10^19`, ADR `0229`) |
+| `SPONSOR_DAILY_BUDGET_WEI` | no | everything it pays in a UTC day; default 10 tTRUST (`10^19`, ADR `0229`) on 13579, 5 TRUST (`5·10^18`, ADR `0228`) on 1155 |
+| `SPONSOR_CHAIN_ID` | no | `13579` (the default) or `1155`. On 1155 only `POST /list-tool` is open, every other spending route answers 403, and `SPONSOR_REGISTRIES` is optional (task 192, ADR `0230`) |
+| `SPONSOR_MAINNET_SENDS` | no; **leave it unset** | `on` lets the 1155 service send. Unset or `off`, `/list-tool` answers 503 there. Set only after the first send is confirmed (ADR `0228` item 6) |
+| `INTUITION_MAINNET_RPC_URL` | no | the 1155 RPC; default the one in `data/deployments/1155.json`. `INTUITION_TESTNET_RPC_URL` is the same for 13579 |
+| `SPONSOR_ALERT_URL` | no | where a ping is `POST`ed, as JSON, once per UTC day per event: `cap-reached` (the day's budget is spent) and `balance-low` (the wallet holds less than one day's budget). An ntfy topic or a chat webhook. Unset, no ping (ADR `0228` item 5) |
 | `INTUITION_PIN_API_KEY` | no | turns on `/identity` and listings. A secret: tick "Is secret?" |
 | `SPONSOR_MINT_GAS_WEI` | no | turns on `/mint-gas` for agents that start with nothing |
 | `SPONSOR_CONTENT_SIGNERS` | no | the content servers whose receipts unlock a deposit |

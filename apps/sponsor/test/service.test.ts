@@ -1017,9 +1017,9 @@ describe('the key file and the chain', () => {
     expect(() => readKeyFile(path)).toThrow(/32-byte/);
   });
 
-  test('refuses any chain but 13579', () => {
-    expect(() => assertSponsorChain(13579)).not.toThrow();
-    expect(() => assertSponsorChain(1155)).toThrow(/testnet 13579 only/);
+  test('refuses an RPC on another chain than the one configured', () => {
+    expect(() => assertSponsorChain(13579, 13579)).not.toThrow();
+    expect(() => assertSponsorChain(13579, 1155)).toThrow(/configured for chain 13579; the RPC is on chain 1155/);
   });
 
   test('parses the registry list and refuses it whole on one bad or foreign entry', () => {

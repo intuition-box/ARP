@@ -34195,7 +34195,7 @@ function budget(records, value, now, limits) {
   if (spent + value > limits.dailyBudget) {
     return {
       ok: false,
-      reason: `the daily budget of ${limits.dailyBudget} wei is spent (${spent} today)`
+      reason: `the daily budget of ${limits.dailyBudget} wei is spent (${spent} today); it resets at 00:00 UTC`
     };
   }
   return null;
@@ -35385,7 +35385,11 @@ var init_1155 = __esm(() => {
     chain: {
       name: "Intuition",
       chainId: 1155,
-      nativeCurrency: { name: "Intuition", symbol: "TRUST", decimals: 18 },
+      nativeCurrency: {
+        name: "Intuition",
+        symbol: "TRUST",
+        decimals: 18
+      },
       rpcUrl: "https://rpc.intuition.systems/http",
       explorerUrl: "https://explorer.intuition.systems",
       graphqlUrl: "https://mainnet.intuition.sh/v1/graphql"
@@ -35417,7 +35421,11 @@ var init_1155 = __esm(() => {
       },
       moduleRegistry: null,
       identityRegistry: null,
-      _note: "ARP deploys no registry on mainnet. ERC-8004 identity lives in the Base registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432 (chain 8453); ARP reads it. A tool's domain is expressed on the graph as (tool, has category, domain). See ADR 0025 and docs/12."
+      _note: "ARP deploys no registry on mainnet. ERC-8004 identity lives in the Base registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432 (chain 8453); ARP reads it. A tool's domain is expressed on the graph as (tool, has category, domain). See ADR 0025 and docs/12.",
+      lines: {
+        _note: "Task 192, ADR 0230. The `in context of` atom a line's domain is written with on 1155, read from mainnet's graph (scripts/measure/nested-triples.ts); it differs from 13579's, so never copy it across chains.",
+        inContextOf: "0x892054b01d389bfe566166120470f572a56e3d4cd88c599b52c4708949625390"
+      }
     },
     deployedBy: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
     deployedAt: "2026-09-16",

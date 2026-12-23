@@ -8,7 +8,8 @@
 Pays the fees so an agent can start on ARP with nothing. When an agent proves it used a tool, the
 sponsor pays the deposit, and **the position stays the agent's**.
 
-**Intuition testnet 13579 only.** It refuses to start on any other chain.
+**Intuition testnet 13579 by default.** With `SPONSOR_CHAIN_ID=1155` it runs on mainnet for skill listings only,
+and sends nothing there until `SPONSOR_MAINNET_SENDS=on` (task 192, ADR `0230`). It refuses any other chain, and an RPC on another chain than the one named.
 
 ## What it pays for
 
@@ -46,7 +47,11 @@ prints it. To host it, with its own key, see `apps/web/DEPLOY.md`, "The sponsor"
 | `SPONSOR_MINT_GAS_WEI`      | `/mint-gas`, for agents that start with nothing |
 | `INTUITION_PIN_API_KEY`     | `/identity`                                   |
 | `SPONSOR_CONTENT_SIGNERS`   | which content servers' receipts unlock a deposit |
-| `SPONSOR_DAILY_BUDGET_WEI`  | the global daily budget                       |
+| `SPONSOR_DAILY_BUDGET_WEI`  | the global daily budget; default 10 tTRUST on 13579, 5 TRUST on 1155 |
+| `SPONSOR_CHAIN_ID=1155`     | mainnet: skill listings (`POST /list-tool`) only, every other spending route 403 (ADR `0230`) |
+| `SPONSOR_MAINNET_SENDS=on`  | lets the 1155 service send; unset, `/list-tool` answers 503 there. Only after the first send is confirmed (ADR `0228`) |
+| `INTUITION_MAINNET_RPC_URL` | the 1155 RPC (`INTUITION_TESTNET_RPC_URL` for 13579) |
+| `SPONSOR_ALERT_URL`         | a ping, once per UTC day, when the budget is spent or the wallet holds less than a day's budget (ADR `0228` item 5) |
 | `SPONSOR_DEPOSITS_PER_AGENT_PER_DAY` | a per-agent cap on deposits, off unless set |
 | `SPONSOR_NEW_AGENTS_PER_DAY` | a daily cap on new agents, off unless set |
 | `ARP_X402_FUNDING=off`      | stops reading where the x402 feed's payers got their money; on by default, at start, after each x402 line and every 6 h (ADR `0218`) |

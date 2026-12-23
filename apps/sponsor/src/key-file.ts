@@ -9,14 +9,11 @@
  */
 export { KeyFileError, readKeyFile } from '@arp-protocol/core/node';
 
-/** Intuition testnet. ADR `0092` item 1 and ADR `0094`: the service is testnet-only until a new ADR. */
+/**
+ * Intuition testnet, where every route runs (ADR `0092` item 1, ADR `0094`). Since task 192 the service may also run
+ * on mainnet 1155, where only `chain-config.ts`'s `MAINNET_ROUTES` are open (ADR `0228`, ADR `0230`); a route that
+ * compares its chain with this constant is a testnet-only route.
+ */
 export const SPONSOR_CHAIN_ID = 13579;
 
-/** Refuse any chain but testnet 13579, whatever the RPC answers. */
-export function assertSponsorChain(chainId: number): void {
-  if (chainId !== SPONSOR_CHAIN_ID) {
-    throw new Error(
-      `the sponsoring service runs on testnet ${SPONSOR_CHAIN_ID} only; the RPC is on chain ${chainId}`,
-    );
-  }
-}
+export { assertSponsorChain } from './chain-config.ts';

@@ -50,6 +50,9 @@ export function info(ctx: SponsorContext): Record<string, unknown> {
       (options.admitTool ?? null) === null
         ? 'disabled'
         : 'enabled',
-    note: 'Testnet 13579 only. Every deposit is made with the agent as receiver; the shares are the agent’s.',
+    note:
+      chainId === SPONSOR_CHAIN_ID
+        ? 'Testnet 13579. Every deposit is made with the agent as receiver; the shares are the agent’s.'
+        : `Mainnet ${chainId}: skill listings only (POST /list-tool); every other spending route answers 403, and /list-tool answers 503 until sends are on (ADR 0230).`,
   };
 }
