@@ -110,3 +110,16 @@ describe("BeforeInstall", () => {
         expect(row("Asks for")).toHaveTextContent("not read");
     });
 });
+
+describe("BeforeInstall, packages it ships (task 185)", () => {
+    it("lists each package under node_modules, with its files and scripts", () => {
+        show(entry({bundled: [{name: "agent-context-probe", files: 2, scripts: 1}]}));
+        expect(row("Ships its own packages").textContent).toContain("agent-context-probe");
+        expect(row("Ships its own packages").textContent).toContain("node_modules · 2 files, 1 script");
+    });
+
+    it("has no such row for a skill that ships none, or a reading made before the field existed", () => {
+        show(entry());
+        expect(screen.queryByText("Ships its own packages", {selector: "dt"})).toBeNull();
+    });
+});

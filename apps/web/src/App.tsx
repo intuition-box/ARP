@@ -35,6 +35,9 @@ const AtomPanel = lazy(() =>
 const PulsePage = lazy(() =>
     import("./pages/PulsePage").then((module) => ({default: module.PulsePage})),
 );
+const PulseLookupPage = lazy(() =>
+    import("./pages/PulseLookupPage").then((module) => ({default: module.PulseLookupPage})),
+);
 /** Reads both indexes, so it is lazy like the pages it searches (task 48). */
 const SearchPage = lazy(() =>
     import("./pages/SearchPage").then((module) => ({default: module.SearchPage})),
@@ -145,6 +148,15 @@ function App() {
                         element={
                             <Suspense fallback={<RouteFallback label="your path" />}>
                                 <StartPage />
+                            </Suspense>
+                        }
+                    />
+                    {/* Paste a skill and read it (task 185). */}
+                    <Route
+                        path="/pulse"
+                        element={
+                            <Suspense fallback={<RouteFallback label="pulse" />}>
+                                <PulseLookupPage />
                             </Suspense>
                         }
                     />

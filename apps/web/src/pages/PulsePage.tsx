@@ -23,6 +23,10 @@ export function PulsePage() {
         <article className="mt-8">
             <p className="font-mono text-[12px] text-[color:var(--color-steel)]">{source}</p>
             <h1 className="type-title mt-[18px] [overflow-wrap:anywhere]">{skill}</h1>
+            <Install command={shareUrl(source, skill)} prompt="link" />
+            <Link className="mt-2 inline-block font-mono text-[12px] text-[color:var(--color-silver)]" to="/pulse">
+                Read another skill
+            </Link>
             {read.status === "pending" ? (
                 <div className="mt-10" role="status" aria-label="Reading this skill">
                     <RingLoader />
@@ -60,6 +64,11 @@ export function PulsePage() {
             )}
         </article>
     );
+}
+
+/** This reading's address on this site: what a person shares. */
+function shareUrl(source: string, skill: string): string {
+    return `${window.location.origin}/pulse/${source}/${encodeURIComponent(skill)}`;
 }
 
 const NOT_READ: Record<Exclude<SkillPulse["status"], "read">, string> = {

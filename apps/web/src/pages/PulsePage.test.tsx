@@ -50,6 +50,12 @@ describe("PulsePage", () => {
         read = {status: "pending"};
     });
 
+    it("gives the reading's address to share, and a way to read another", () => {
+        open();
+        expect(screen.getByText(`${window.location.origin}/pulse/a/b/cut-silences`)).toBeTruthy();
+        expect(screen.getByRole("link", {name: "Read another skill"}).getAttribute("href")).toBe("/pulse");
+    });
+
     it("announces the read while it runs", () => {
         open();
         expect(screen.getByRole("status", {name: "Reading this skill"})).toBeTruthy();
