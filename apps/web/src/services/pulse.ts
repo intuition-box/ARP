@@ -47,12 +47,17 @@ export const DIRECTORY_MS = 8_000;
  */
 export async function loadPulse(source: string, skill: string, chain: PulseChain, directoryMs = DIRECTORY_MS): Promise<PulseView> {
     // The whole directory, as before an install (task 185): a package a skill ships in node_modules is read too.
-    const by = new Promise<void>((resolve) => setTimeout(resolve, directoryMs));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const by = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, directoryMs);
+    });
     const pulse = await readPulse(
         {source, skill, installs: null, installsText: null, url: null},
         githubPulseSource(),
         {directory: {by}},
-    ).catch((): SkillPulse => ({source, skill, installs: null, installsText: null, url: null, status: "repository_unreachable"}));
+    )
+        .finally(() => clearTimeout(timer))
+        .catch((): SkillPulse => ({source, skill, installs: null, installsText: null, url: null, status: "repository_unreachable"}));
     try {
         const reads = multiVaultReads({address: chain.multiVault, chainId: chain.chainId, rpcUrl: chain.rpcUrl});
         const url = `https://github.com/${source}?skill=${encodeURIComponent(skill)}`;

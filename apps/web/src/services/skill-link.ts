@@ -91,7 +91,7 @@ export function skillLinkProblem(link: Exclude<SkillLink, {kind: "github"}>): st
         case "repository":
             return `${link.repo} is a repository: add the skill, as owner/repo/skill or a link with ?skill=.`;
         case "elsewhere":
-            return `Not read: ARP reads skills from GitHub only, and this one is served from ${link.where}. Nothing about it is shown here, and nothing shown here vouches for it.`;
+            return `Not read: ARP reads skills from GitHub only, and this one is served from ${link.where}.`;
         case "unrecognised":
             return "Not a skill link: paste a github.com link to the skill, a skills.sh page, an npx skills add command, or owner/repo/skill.";
     }
