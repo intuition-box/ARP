@@ -96,7 +96,7 @@ It serves the same three read tools, with no hook. One difference with every oth
 
 ## Claude Desktop: the extension
 
-A one-file extension (`.mcpb`), in sponsored mode on mainnet 1155: you sign nothing and see no wallet. Download `arp-0.0.18.mcpb` from the [v0.0.18 release](https://github.com/intuition-box/ARP/releases/tag/v0.0.18) (sha256 `e89fa354c3258c04c7810bb765bc53349a9785f6369b4a84b933ace76dce5b06`), then open it, or drag it into Claude Desktop's Settings, then Extensions. Its search runs without Node.js: where Desktop cannot start the search the extension carries, it asks skills.sh's API directly, as `skills find` does (task 186).
+A one-file extension (`.mcpb`), in sponsored mode on mainnet 1155: you sign nothing and see no wallet. Download `arp-0.0.18.mcpb` from the [v0.0.18 release](https://github.com/intuition-box/ARP/releases/tag/v0.0.18) (sha256 `2a00595da9cdf55bcd12645a861709cd9111f0410411089e5ea1c4ded2ce98ae`), then open it, or drag it into Claude Desktop's Settings, then Extensions. Its search runs without Node.js: where Desktop cannot start the search the extension carries, it asks skills.sh's API directly, as `skills find` does (task 186).
 
 0.0.16 was tried in Claude Desktop on Windows on 2026-12-23; 0.0.17 and 0.0.18 not yet. Checked in detail with 0.0.7 on Windows on 2026-11-12: `arp_pulse` searched skills.sh with the copy of the search the extension carries, `arp_get_skill` showed a skill's `contains` lines then its SKILL.md, and `arp_declare_used` declared. **Not yet tried on macOS.** Claude Desktop runs no hook, so there is no question after use there.
 

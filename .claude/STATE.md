@@ -1,7 +1,8 @@
 # Project state
 
+**Updated** 2026-12-23 (0.0.18 rebuilt with task 214 folded in, the user's decision « intègre la 214 dans la 0.0.18 »; `arp-0.0.18.mcpb` sha256 `2a00595d…2ce98ae`, the v0.0.18 GitHub release replaced; npm and the MCP Registry for 0.0.18 still the user's). Before that
 **Updated** 2026-12-23 (task 214, on mainnet 1155 `arp_find_tools` and `arp_pulse` give a catalogued skill the id it is served under, so the sponsored loop can start there, ADR `0245`; found on the published 0.0.17, also in 0.0.18). Before that
-**Updated** 2026-12-23 (0.0.18 prepared on `release/0.0.18`, not published, ~~the first on npm since 0.0.16, 0.0.17 skipped there~~ (corrected: npm has 0.0.17, published 2026-12-23 16:05 UTC, `npm view @arp-protocol/cli time`; the MCP Registry lists 0.0.16): tasks 212 and 213 since 0.0.17; `arp-0.0.18.mcpb` sha256 `e89fa354c3258c04c7810bb765bc53349a9785f6369b4a84b933ace76dce5b06`). Before that
+**Updated** 2026-12-23 (0.0.18 prepared on `release/0.0.18`, not published, ~~the first on npm since 0.0.16, 0.0.17 skipped there~~ (corrected: npm has 0.0.17, published 2026-12-23 16:05 UTC, `npm view @arp-protocol/cli time`; the MCP Registry lists 0.0.16): tasks 212 and 213 since 0.0.17; `arp-0.0.18.mcpb` sha256 `2a00595da9cdf55bcd12645a861709cd9111f0410411089e5ea1c4ded2ce98ae`). Before that
 **Updated** 2026-12-23 (task 213, the skill lines feed lists an account line only beside the request its wallet signed, carried as `signed_request`, ADR `0244`; none exists on 1155 yet). Before that
 **Updated** 2026-12-23 (task 212, the clients' x402 paths on mainnet 1155, ADR `0243`). Before that
 **Updated** 2026-12-23 (task 210, the site's public docs say clients write on mainnet 1155 since 0.0.17, the hosted sponsor serves 1155 alone, and what stays testnet; docs only). Before that
