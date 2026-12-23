@@ -335,10 +335,6 @@ export const IN_CONTEXT_OF: Hex = (() => {
 })();
 
 /**
- * The sponsoring service's wallets, which pay for a line and say nothing by it (ADR `0144`): the
- * deployer, which sent for it until it was hosted, and its own key since (ADR `0149`).
- */
-/**
  * The hosted sponsoring service for this chain's lines when `ARP_SPONSOR` is unset, from the record, or null. On 1155
  * none is hosted yet, so a line there needs `ARP_SPONSOR` (task 199, ADR `0236`).
  */
@@ -347,6 +343,10 @@ export const RECORD_SPONSOR_URL: string | null = (() => {
   return typeof url === 'string' && url.trim() !== '' ? url.trim() : null;
 })();
 
+/**
+ * The sponsoring service's wallets, which pay for a line and say nothing by it (ADR `0144`): the
+ * deployer, which sent for it until it was hosted, and its own key since (ADR `0149`).
+ */
 export const LINE_PAYERS: readonly string[] = (() => {
   const arp = (record as { arp?: { deployer?: string; sponsor?: string } }).arp; // a JSON record this repo writes
   const wallets = [arp?.deployer, arp?.sponsor].filter((wallet): wallet is string => typeof wallet === 'string');

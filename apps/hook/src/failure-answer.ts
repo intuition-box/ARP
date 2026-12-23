@@ -17,7 +17,6 @@ type FetchLike = NonNullable<Parameters<typeof readSkillLines>[1]['fetch']>;
  */
 export const ANSWER_MS = 3_000;
 
-
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest();
 
 /**

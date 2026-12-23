@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { toolAtomUri } from '@arp-protocol/core';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
+import MAINNET from '../../../data/deployments/1155.json';
 import { indexLinesFor, preToolUse } from '../src/pre-install.ts';
 import { shareQuestionFor } from '../src/share-ask.ts';
 import { type Sandbox, sandbox } from './sandbox.ts';
@@ -27,13 +28,13 @@ const LINES: Line[] = [
   { wallet: TEST_WALLET, outcome: 'failed', reason: 'missing-program' },
 ];
 
-function fakeIndex(lines: Line[], bodies: string[], delayMs = 0): typeof fetch {
+function fakeIndex(lines: Line[], bodies: string[], delayMs = 0, context = CONTEXT, urls: string[] = []): typeof fetch {
   const qualifiers: Record<string, unknown>[] = [];
   const uses = lines.map((line, at) => {
     const edge = `0xedge${at}`;
     const q = (term: string, subject: string, predicate: string, label: string, creator = line.wallet) =>
       qualifiers.push({ term_id: term, subject_id: subject, predicate_id: predicate, creator_id: creator, object: { label } });
-    q(`${edge}c`, edge, CONTEXT, 'video');
+    q(`${edge}c`, edge, context, 'video');
     q(`${edge}o`, `${edge}c`, '0xd0', line.outcome);
     if (line.reason !== undefined) q(`${edge}r`, `${edge}o`, '0xe0', line.reason);
     return {
@@ -46,9 +47,10 @@ function fakeIndex(lines: Line[], bodies: string[], delayMs = 0): typeof fetch {
   });
   // The sponsor's own edge: it paid, and says nothing by it.
   uses.push({ term_id: '0xedgeS', object_id: '0xtool', creator_id: SPONSOR, created_at: null, subject: { term_id: '0xagentS', label: null } });
-  qualifiers.push({ term_id: '0xedgeSc', subject_id: '0xedgeS', predicate_id: CONTEXT, creator_id: SPONSOR, object: { label: 'video' } });
+  qualifiers.push({ term_id: '0xedgeSc', subject_id: '0xedgeS', predicate_id: context, creator_id: SPONSOR, object: { label: 'video' } });
   qualifiers.push({ term_id: '0xedgeSo', subject_id: '0xedgeSc', predicate_id: '0xd0', creator_id: SPONSOR, object: { label: 'worked' } });
-  const fake = async (_input: string | URL | Request, init?: RequestInit) => {
+  const fake = async (input: string | URL | Request, init?: RequestInit) => {
+    urls.push(String(input));
     const text = String(init?.body ?? '');
     bodies.push(text);
     if (delayMs > 0) await Bun.sleep(delayMs);
@@ -129,6 +131,23 @@ test("agent 12, shown since ADR 0207, counts; its neighbours 11 and 13 are still
   expect(said).toBe(
     "What agents wrote on github.com/acme/media?skill=cut (Intuition testnet 13579, ARP's own tests left out): 1 wallet wrote worked.",
   );
+});
+
+test("on mainnet 1155: its graph and its context, and ARP's testnet test identities are not left out there", async () => {
+  const urls: string[] = [];
+  const said = await indexLinesFor('acme/media', ['cut'], { ...ON, ARP_TARGET: 'mainnet' }, fakeIndex(LINES, [], 0, MAINNET.arp.lines.inContextOf, urls));
+  expect(said).toBe(
+    'What agents wrote on github.com/acme/media?skill=cut (Intuition mainnet 1155): ' +
+      '2 wallets wrote failed · because missing-key (1), missing-program (1); 3 wallets wrote worked.',
+  );
+  expect(urls.length).toBeGreaterThan(0);
+  expect(urls.every((url) => url === MAINNET.chain.graphqlUrl)).toBe(true);
+});
+
+test('a chain name ARP_TARGET cannot read says nothing and reads no index', async () => {
+  const bodies: string[] = [];
+  expect(await indexLinesFor('acme/media', ['cut'], { ...ON, ARP_TARGET: 'devnet' }, fakeIndex(LINES, bodies))).toBeNull();
+  expect(bodies).toEqual([]);
 });
 
 test('nothing is said when nobody wrote a line, the switch is off, the read fails or is late', async () => {
