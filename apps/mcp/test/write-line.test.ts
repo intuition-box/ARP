@@ -740,6 +740,25 @@ describe("writeAccountLine, on mainnet 1155 (task 195, ADR 0232)", () => {
         expect(bodies[3]?.receipt).toEqual(mainnet);
     });
 
+    it("names neither version nor receipt when the skill is listed under another atom than the one served (task 197)", async () => {
+        const digest = `0x${"cd".repeat(32)}` as Hex;
+        const node = privateKeyToAccount(`0x${"22".repeat(32)}`);
+        const bodies: {request: SignedLineRequest; receipt?: SignedContentReceipt}[] = [];
+        const {config, agent} = setup((body) => {
+            bodies.push(body as {request: SignedLineRequest; receipt?: SignedContentReceipt});
+            return answered;
+        });
+        const served = `0x${"99".repeat(32)}` as Hex;
+        const signed = await signContentReceipt({atom: ATOM, url: INPUT.toolUrl, path: "skills/s", digest, to: account.address, servedAt: 1, nonce: `0x${"00".repeat(32)}`}, 1155, node);
+        writeFileSync(join(config.stateDir, "receipts.jsonl"), `${JSON.stringify({atom: ATOM, url: INPUT.toolUrl, skill: "s", receipt: signed})}\n`);
+        const at = {sponsorUrl: config.sponsorUrl, fetch: config.fetch, chainId: 1155, stateDir: config.stateDir};
+        const written = await writeAccountLine(at, agent, {...INPUT, version: digest}, served);
+        expect(written).toMatchObject({listedAs: ATOM, backed: false, version: null});
+        expect(bodies[0]?.request.request).toMatchObject({version: "", evidence: ""});
+        expect(bodies[0]?.receipt).toBeUndefined();
+        expect((await writeAccountLine(at, agent, {...INPUT, version: digest}, ATOM)).backed).toBe(true);
+    });
+
     it("refuses an x402 line, a new domain, and says why the sponsor refused or would not list", async () => {
         const {config, agent} = setup(() => ({status: 403, body: {error: "not open", rule: "chain"}}));
         const at = {sponsorUrl: config.sponsorUrl, fetch: config.fetch, chainId: 1155};

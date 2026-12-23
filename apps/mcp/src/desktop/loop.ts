@@ -601,7 +601,13 @@ export type AccountLineConfig = Pick<LoopConfig, 'sponsorUrl' | 'fetch' | 'sleep
  * on chain; ARP's sponsoring service pays and holds the line's positions. No payment, no new domain and no domain:
  * x402 lines come later, and 1155 has no domain tree yet, so a domain is dropped and said so.
  */
-export async function writeAccountLine(config: AccountLineConfig, agent: AgentSender, input: LineInput): Promise<WrittenLine> {
+export async function writeAccountLine(
+  config: AccountLineConfig,
+  agent: AgentSender,
+  input: LineInput,
+  /** The atom `arp_get_skill` served. Listed under another id (a repository GitHub now redirects), no receipt backs it. */
+  servedAtom?: Hex,
+): Promise<WrittenLine & { listedAs?: Hex }> {
   if (input.payment !== undefined || input.refusal !== undefined) throw new Error('an x402 line is not written on mainnet yet');
   if (input.newDomain !== undefined) throw new Error('a domain is not filed on mainnet yet: write the line without --parent');
   const expiresAt = () => Math.floor(Date.now() / 1000) + 600;
@@ -618,7 +624,9 @@ export async function writeAccountLine(config: AccountLineConfig, agent: AgentSe
   const tool = listed.body['atomId'] as Hex; // a string, checked on the line above
   const wait = config.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const deadline = Date.now() + (config.indexerWaitMs ?? 120_000);
-  let version = input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
+  // The receipt is about the atom served; a line about another atom names neither its version nor its receipt.
+  const elsewhere = servedAtom !== undefined && servedAtom.toLowerCase() !== tool.toLowerCase();
+  let version = !elsewhere && input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
   let withReceipt = true;
   const stateDir = config.stateDir;
   for (;;) {
@@ -663,6 +671,7 @@ export async function writeAccountLine(config: AccountLineConfig, agent: AgentSe
         version: version === '' ? null : version,
         backed: receipt !== null,
         ...(input.domain === undefined || input.domain === '' ? {} : { domainDropped: input.domain }),
+        ...(elsewhere ? { listedAs: tool } : {}),
       };
     }
     if (answer.status === 422 && answer.body['rule'] === 'version' && version !== '') {

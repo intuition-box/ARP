@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { repoSpellingsOnGraph } from '../src/indexer.ts';
+import { repoSpellingsOnGraph, repoSpellingsOnGraphs } from '../src/indexer.ts';
 import { restoreFetch, stubFetch } from './fetch-stub.ts';
 
 afterEach(restoreFetch);
@@ -37,5 +37,25 @@ describe('the spellings of a repository already on the graph', () => {
     await expect(repoSpellingsOnGraph('https://index.test/graphql', 'a/b')).rejects.toThrow(
       'no atoms',
     );
+  });
+});
+
+describe('the spellings on several graphs (task 197, ADR 0234)', () => {
+  it("reads each graph in order and keeps a spelling once, this chain's first", async () => {
+    const asked: string[] = [];
+    const read = async (url: string) => {
+      asked.push(url);
+      return url === 'mainnet'
+        ? [{ spelling: 'JuliusBrussee/caveman', termId: '0x01' }]
+        : [
+            { spelling: 'JuliusBrussee/caveman', termId: '0x01' },
+            { spelling: 'juliusbrussee/caveman', termId: '0x02' },
+          ];
+    };
+    expect(await repoSpellingsOnGraphs(['mainnet', 'testnet'], 'juliusbrussee/caveman', read)).toEqual([
+      { spelling: 'JuliusBrussee/caveman', termId: '0x01' },
+      { spelling: 'juliusbrussee/caveman', termId: '0x02' },
+    ]);
+    expect(asked).toEqual(['mainnet', 'testnet']);
   });
 });

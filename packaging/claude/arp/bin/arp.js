@@ -43809,7 +43809,7 @@ async function writeLine(config, agent, asked) {
     throw new Error(`the sponsor refused the line (${answer.status}): ${error}`);
   }
 }
-async function writeAccountLine(config, agent, input) {
+async function writeAccountLine(config, agent, input, servedAtom) {
   if (input.payment !== undefined || input.refusal !== undefined)
     throw new Error("an x402 line is not written on mainnet yet");
   if (input.newDomain !== undefined)
@@ -43824,7 +43824,8 @@ async function writeAccountLine(config, agent, input) {
   const tool = listed.body["atomId"];
   const wait2 = config.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
   const deadline = Date.now() + (config.indexerWaitMs ?? 120000);
-  let version5 = input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
+  const elsewhere = servedAtom !== undefined && servedAtom.toLowerCase() !== tool.toLowerCase();
+  let version5 = !elsewhere && input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
   let withReceipt = true;
   const stateDir = config.stateDir;
   for (;; ) {
@@ -43863,7 +43864,8 @@ async function writeAccountLine(config, agent, input) {
         transactions: answer.body["transactions"],
         version: version5 === "" ? null : version5,
         backed: receipt !== null,
-        ...input.domain === undefined || input.domain === "" ? {} : { domainDropped: input.domain }
+        ...input.domain === undefined || input.domain === "" ? {} : { domainDropped: input.domain },
+        ...elsewhere ? { listedAs: tool } : {}
       };
     }
     if (answer.status === 422 && answer.body["rule"] === "version" && version5 !== "") {
@@ -43977,7 +43979,8 @@ function registryFor() {
   return chainId === MAINNET_CHAIN_ID ? TESTNET_REGISTRY : undefined;
 }
 function isSkillMdOnly(path) {
-  return path === "SKILL.md" || path.endsWith("/SKILL.md");
+  const lower3 = path.toLowerCase();
+  return lower3 === "skill.md" || lower3.endsWith("/skill.md");
 }
 function mainnetSponsor() {
   const url = (process.env["ARP_SPONSOR"] ?? "").trim();
@@ -44084,12 +44087,13 @@ async function desktopTool(id, name, args) {
       const served = receiptFor(loop2, atom, chainId);
       if (served === null)
         throw new Error("this skill was not fetched through ARP on mainnet; call arp_get_skill first");
-      const written = await writeAccountLine({ sponsorUrl: mainnetSponsor(), chainId, stateDir: loop2.stateDir }, agentFor(), { toolUrl: served.url, outcome: "worked", ...isSkillMdOnly(served.receipt.receipt.path) ? {} : { version: served.receipt.receipt.digest } });
+      const written = await writeAccountLine({ sponsorUrl: mainnetSponsor(), chainId, stateDir: loop2.stateDir }, agentFor(), { toolUrl: served.url, outcome: "worked", ...isSkillMdOnly(served.receipt.receipt.path) ? {} : { version: served.receipt.receipt.digest } }, served.atom);
       return text(id, {
         declared: served.skill ?? served.url,
         supported_by: "ARP, in your name",
         backed_by_receipt: written.backed,
         ...written.page === undefined ? {} : { page: written.page },
+        ...written.listedAs === undefined ? {} : { listed_as: written.listedAs, listed_url: written.toolUrl },
         note: "Public now. Nothing was asked of the person and nothing was charged."
       });
     }

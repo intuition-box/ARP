@@ -38,6 +38,7 @@ const {desktopTool, loopConfig} = await import("../src/desktop/handlers.js");
 
 let routes: string[];
 let servedPath = "skills/find-skills/SKILL.md";
+let listedAtom: Hex = ATOM;
 let lines: {request: SignedLineRequest; receipt?: SignedContentReceipt}[];
 beforeEach(() => {
     routes = [];
@@ -54,7 +55,7 @@ beforeEach(() => {
             );
             return new Response(bytes, {headers: {"x-arp-receipt": JSON.stringify(signed)}});
         }
-        if (url.pathname === "/list-tool") return Response.json({url: `https://${URL_OF_SKILL}`, atomId: ATOM});
+        if (url.pathname === "/list-tool") return Response.json({url: `https://${URL_OF_SKILL}`, atomId: listedAtom});
         if (url.pathname === "/line") {
             lines.push(JSON.parse(String(init?.body)) as {request: SignedLineRequest; receipt?: SignedContentReceipt}); // this module's own request
             return Response.json({termId: ATOM, levels: [ATOM], created: true, transactions: [], subject: {label: "caip10:eip155:1155:0x1"}});
@@ -99,6 +100,23 @@ describe("the sponsored tools on mainnet 1155", () => {
         }
         expect(lines[0]?.request.request).toMatchObject({version: contentDigest(bytes)});
         expect(lines[0]?.receipt?.chainId).toBe(1155);
+    });
+
+    it("says when 1155 lists the skill under another atom, and sends no receipt for it", async () => {
+        servedPath = "skills/find-skills";
+        listedAtom = `0x${"ee".repeat(32)}`;
+        try {
+            await desktopTool(1, "arp_get_skill", {id: ATOM});
+            expect(await answerOf(await desktopTool(1, "arp_declare_used", {id: ATOM}))).toMatchObject({
+                backed_by_receipt: false,
+                listed_as: listedAtom,
+                listed_url: `https://${URL_OF_SKILL}`,
+            });
+        } finally {
+            servedPath = "skills/find-skills/SKILL.md";
+            listedAtom = ATOM;
+        }
+        expect(lines[0]?.receipt).toBeUndefined();
     });
 
     it("names the 1155 sponsor or writes nothing", async () => {

@@ -17,7 +17,10 @@ and the content server is not redeployed, so it moves ARP up no tier today.
 3. `apps/mcp/src/desktop/loop.ts`, `handlers.ts`: with `ARP_TARGET=mainnet`, `arp_get_skill` asks a 1155 receipt,
    `arp_declare_used` writes the account line with the receipt when it is over the directory, `arp_file_category` is
    refused, nothing is minted; receipts kept per chain. `arp line` on 1155 sends a held receipt too.
-4. A sponsor test: the 1155 `/line` accepts a 1155 receipt as evidence and refuses a 13579 one.
+4. `apps/sponsor`: a test that the 1155 `/line` accepts a 1155 receipt as evidence and refuses a 13579 one; on 1155
+   `/list-tool` reads 13579's repository spellings after 1155's (`spellingGraphs`, `repoSpellingsOnGraphs`), measured by
+   `scripts/measure/catalogue-repo-spellings.ts`; a skill listed under another atom than the one served is written
+   without its receipt and said so (`listed_as`).
 5. ADR `0234` (amends `0102` and `0233`), `docs/27`, `.claude/rules/security.md`, `apps/web/DEPLOY.md`,
    `apps/mcp/README.md`, CHANGELOG.
 
@@ -34,4 +37,5 @@ and the content server is not redeployed, so it moves ARP up no tier today.
 cd apps/mcp && bunx vitest run test/content-server.test.ts test/content.test.ts test/desktop.test.ts test/desktop-handlers-mainnet.test.ts test/write-line.test.ts
 cd apps/sponsor && bun test test/service.test.ts -t "free content receipt"
 bun run scripts/measure/catalogue-ids-across-chains.ts
+bun run scripts/measure/catalogue-repo-spellings.ts
 ```

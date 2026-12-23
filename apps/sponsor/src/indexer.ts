@@ -37,3 +37,25 @@ export async function repoSpellingsOnGraph(
       termId: atom.term_id,
     }));
 }
+
+/**
+ * The spellings on several graphs, each once, in the order the graphs are given (task 197, ADR `0234`). `/list-tool`
+ * keeps one only when its id is the repository atom's own on this chain's MultiVault, so a spelling read on another
+ * chain's graph is accepted for the id it computes to, never for its term id there.
+ */
+export async function repoSpellingsOnGraphs(
+  graphqlUrls: readonly string[],
+  repo: string,
+  read: (graphqlUrl: string, repo: string) => Promise<RepoSpelling[]> = repoSpellingsOnGraph,
+): Promise<RepoSpelling[]> {
+  const seen = new Set<string>();
+  const out: RepoSpelling[] = [];
+  for (const url of graphqlUrls) {
+    for (const row of await read(url, repo)) {
+      if (seen.has(row.spelling)) continue;
+      seen.add(row.spelling);
+      out.push(row);
+    }
+  }
+  return out;
+}

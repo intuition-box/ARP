@@ -61,7 +61,8 @@ function registryFor(): string | undefined {
 
 /** Whether a receipt was signed over SKILL.md alone, as Chat is served, rather than over the skill's directory. */
 function isSkillMdOnly(path: string): boolean {
-  return path === 'SKILL.md' || path.endsWith('/SKILL.md');
+  const lower = path.toLowerCase();
+  return lower === 'skill.md' || lower.endsWith('/skill.md');
 }
 
 /** The 1155 sponsoring service, named by `ARP_SPONSOR`: the default is testnet's (task 195, ADR `0233`). */
@@ -197,12 +198,15 @@ export async function desktopTool(id: JsonRpcId, name: string, args: Record<stri
         // A receipt over the skill's directory names its version (ADR `0192`); one over SKILL.md alone, Chat's, names
         // other bytes than the directory, so the line goes without a version and without the receipt.
         { toolUrl: served.url, outcome: 'worked', ...(isSkillMdOnly(served.receipt.receipt.path) ? {} : { version: served.receipt.receipt.digest }) },
+        served.atom,
       );
       return text(id, {
         declared: served.skill ?? served.url,
         supported_by: 'ARP, in your name',
         backed_by_receipt: written.backed,
         ...(written.page === undefined ? {} : { page: written.page }),
+        // ARP lists this skill on 1155 under its repository's current name, so the receipt for the id served backs nothing.
+        ...(written.listedAs === undefined ? {} : { listed_as: written.listedAs, listed_url: written.toolUrl }),
         note: 'Public now. Nothing was asked of the person and nothing was charged.',
       });
     }

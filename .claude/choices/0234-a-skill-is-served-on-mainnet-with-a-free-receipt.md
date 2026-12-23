@@ -24,9 +24,19 @@ receipt for one chain does not verify as one for the other.
    free until x402 is built, not behind it. Free for a period, which ends when x402 is decided, and the user decides it.
 2. **On 1155 the server serves 13579's catalogue and pins.** An atom's id is `calculateAtomId` of its data, the same
    function on both chains: 25 of 25 catalogue rows, sampled over the 612 with a recorded id, read the same id on both
-   MultiVaults on 2026-12-23 (`scripts/measure/catalogue-ids-across-chains.ts`). So the id `/list-tool` gives a skill on
-   1155 is the one recorded on 13579. `catalogueFor(1155)` stays empty: nothing says a skill exists on 1155; the map
-   says which files that id is served from (`servedFrom`, `apps/mcp/src/content.ts`).
+   MultiVaults on 2026-12-23 (`scripts/measure/catalogue-ids-across-chains.ts`). `catalogueFor(1155)` stays empty:
+   nothing says a skill exists on 1155; the map says which files that id is served from (`servedFrom`,
+   `apps/mcp/src/content.ts`).
+2b. **`/list-tool` on 1155 reads 13579's spellings too.** The id `/list-tool` gives a skill depends on the repository's
+   spelling, which it takes from the graph and otherwise from GitHub's `full_name`. 1155's graph holds none of the
+   catalogue's, and GitHub spells 9 of its 40 repositories otherwise today, holding 189 of the 612 rows
+   (`scripts/measure/catalogue-repo-spellings.ts`, 2026-12-23). So on 1155 the service also reads 13579's graph, after
+   1155's (`spellingGraphs`, `apps/sponsor/src/chain-config.ts`), and keeps a spelling only when its id is the repository
+   atom's own, which does not depend on the chain. That covers the 3 repositories that differ only in case, 39 rows.
+   The other 6, 150 rows, are forks GitHub now redirects to `inference-sh/skills`: they list under that repository, on
+   1155 as a new listing would on 13579, so the line is about another atom than the one served. The client sees it
+   (`listedAs`), writes the line without a version or a receipt, and says so (`listed_as`); it does not create a
+   second atom for the served id.
 3. **With `ARP_TARGET=mainnet`, the sponsored tools ask for 1155.** `arp_get_skill` signs its content request for 1155,
    sends `chain=1155` and refuses a receipt signed for another chain. `arp_declare_used` writes the line of ADR `0233`
    (`writeAccountLine`): about this key's account, `worked`, through the sponsor `ARP_SPONSOR` names, which is required as
@@ -69,7 +79,14 @@ receipt for one chain does not verify as one for the other.
   its line caps and the 5 TRUST a day (ADR `0228`). ADR `0096`'s priced-proof rule still holds for `/deposit`, which
   1155 keeps closed.
 - A receipt shows the skill was served to this key, never that it was used (ADR `0192`).
-- Lines from Chat on 1155 are unbacked.
+- Lines from Chat on 1155 are unbacked, and so are lines about the 150 rows on redirected forks (item 2b).
+- **A backed line costs more.** Its evidence is one more level: a `content-receipt:<hash>` atom, new every time since
+  the hash covers a fresh nonce, and the `(outcome, has evidence, …)` triple, about 0.22 TRUST on 1155 at today's
+  figures (atom 0.11 and triple 0.11 with their minimum deposits, the way ADR `0232` counts), plus 0.11 once for
+  `has evidence`, which 1155 does not hold yet. With ADR `0232`'s 0.22 per line, a backed line is about 0.44, up to
+  about 1.21 with a new account, listing and version (1.32 the one time `has evidence` is created): some 4 to 11 backed
+  lines a day under the 5 TRUST ceiling, which
+  `dailyBudgetFor` enforces whatever the mix (ADR `0230`).
 - Until the content server is redeployed with this build, the hosted one ignores `chain=1155`, checks the request's
   signature as 13579's and refuses it: `arp_get_skill` fails on 1155 until then, and nothing is signed.
 

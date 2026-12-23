@@ -28,6 +28,12 @@ export type SponsorChain = {
   multiVault: Hex;
   rpcUrl: string;
   graphqlUrl: string;
+  /**
+   * The graphs whose repository spellings win over GitHub's at `/list-tool`, this chain's first. On 1155 also 13579's:
+   * an atom's id does not depend on the chain, so the spelling the catalogue was seeded with on 13579 gives the same id
+   * on 1155, and the receipt for it backs the line there (task 197, ADR `0234`).
+   */
+  spellingGraphs: readonly string[];
   /** The `in context of` atom a line's domain is written with, read from that chain's graph (never copied across). */
   inContextOf: Hex;
   /** Former sponsor addresses whose x402 lines the feed still counts. None on mainnet. */
@@ -51,6 +57,7 @@ export function sponsorChainFrom(env: Record<string, string | undefined>): Spons
       multiVault: testnetDeployment.intuition.multiVault as Hex, // checksummed in the deployment record
       rpcUrl: env['INTUITION_TESTNET_RPC_URL']?.trim() || testnetDeployment.chain.rpcUrl,
       graphqlUrl: testnetDeployment.chain.graphqlUrl,
+      spellingGraphs: [testnetDeployment.chain.graphqlUrl],
       inContextOf: testnetDeployment.arp.endpointBinding.inContextOf as Hex, // 32 bytes of hex in the record
       formerSponsors: [testnetDeployment.arp.sponsorV1 as Hex], // an address in the record
       defaultDailyBudget: 10n * TRUST,
@@ -69,6 +76,7 @@ export function sponsorChainFrom(env: Record<string, string | undefined>): Spons
       multiVault: mainnetDeployment.intuition.multiVault as Hex, // checksummed in the deployment record
       rpcUrl: env['INTUITION_MAINNET_RPC_URL']?.trim() || mainnetDeployment.chain.rpcUrl,
       graphqlUrl: mainnetDeployment.chain.graphqlUrl,
+      spellingGraphs: [mainnetDeployment.chain.graphqlUrl, testnetDeployment.chain.graphqlUrl],
       inContextOf: mainnetDeployment.arp.lines.inContextOf as Hex, // 32 bytes of hex in the record
       formerSponsors: [],
       defaultDailyBudget: MAINNET_BUDGET_CEILING,

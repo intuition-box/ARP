@@ -94,7 +94,7 @@ import { listenFrom, type Listen } from './listen.ts';
 import { categoryLog, categoryTree, compoundsFrom, lineSubjectCheck, lineToolUrl, toolCheck } from './categories.ts';
 import { resolveOnGitHubCached, skillDigestOnGitHub, skillMarkdownOnGitHub } from './github.ts';
 import { DEFAULT_ENDPOINT_CHECKS_PER_HOUR, pinnedAsk, toolAdmitter } from './admit-tool.ts';
-import { repoSpellingsOnGraph } from './indexer.ts';
+import { repoSpellingsOnGraphs } from './indexer.ts';
 import { intuitionPinner } from './pin.ts';
 import {
   addressList,
@@ -500,7 +500,7 @@ const service = createSponsor({
     ask: pinnedAsk({ allowPrivate: ALLOW_PRIVATE_TOOL_CHECK }),
     endpointChecksPerHour: ENDPOINT_CHECKS_PER_HOUR,
   }),
-  repoSpellings: (repo) => repoSpellingsOnGraph(CHAIN.graphqlUrl, repo),
+  repoSpellings: (repo) => repoSpellingsOnGraphs(CHAIN.spellingGraphs, repo),
   // ADR `0135`, `0144`: the predicate a line's domain is written with.
   lines: {
     inContextOf: CHAIN.inContextOf,
