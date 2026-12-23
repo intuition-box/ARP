@@ -224,6 +224,7 @@ export function intuitionSource(config: IntuitionSourceConfig): TrustSource {
                 registrationFile: null,
                 owner: null,
                 metadata,
+                atomLabel: readString(subject.atom, "label"),
                 provenance:
                     note === undefined
                         ? claimProvenance(subject.handle)

@@ -1,6 +1,6 @@
 # 0239 — An account line stands on its subject, not on who created its edge
 
-**Status:** Accepted
+**Status:** Accepted; a gap in its premise closed by ADR `0242` (an agent's identity atom labelled `caip10:` is refused)
 **Date:** 2026-12-23
 **Triggered by:** `docs/tasks/203-speaksfor-on-the-subject.md`; ADR `0232` Consequences (the pre-created edge)
 

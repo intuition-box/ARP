@@ -21865,6 +21865,7 @@ function intuitionSource(config) {
         registrationFile: null,
         owner: null,
         metadata,
+        atomLabel: readString(subject.atom, "label"),
         provenance: note === undefined ? claimProvenance(subject.handle) : derivedProvenance(subject.handle, note)
       };
     },
@@ -25339,6 +25340,13 @@ async function resolveIdentityAtomStrict(params) {
       reason: identity.provenance.note ?? `${caip19} has no single identity atom`
     };
   }
+  const label = identity.atomLabel ?? identity.metadata.name;
+  if (label !== null && ACCOUNT_LABEL.test(label)) {
+    return {
+      status: "ambiguous",
+      reason: `${caip19}'s identity atom ${identity.sourceHandle} is labelled as an account, not an agent`
+    };
+  }
   try {
     return { status: "found", atom: asAgentIdentityAtom(identity.sourceHandle, caip19) };
   } catch (error) {
@@ -25347,10 +25355,12 @@ async function resolveIdentityAtomStrict(params) {
     throw error;
   }
 }
+var ACCOUNT_LABEL;
 var init_resolve_subject = __esm(() => {
   init_caip();
   init_intuition();
   init_subject();
+  ACCOUNT_LABEL = /^\s*caip10:/i;
 });
 
 // ../../packages/protocol/dist/declare/identity-plan.js
@@ -54446,7 +54456,7 @@ function skillAtom(url, sha2566) {
   return { uri: thingUriOfDigest2(sha2566(thingDocument2(thing))), label: thing.name };
 }
 function accountOfLabel(label) {
-  const match = label === null ? null : ACCOUNT_LABEL.exec(label);
+  const match = label === null ? null : ACCOUNT_LABEL2.exec(label);
   return match === null ? null : match[1];
 }
 async function readSkillLines(atomUri, config) {
@@ -54506,14 +54516,14 @@ function linesSentence(usage, label, where, lead = "ARP, lines agents wrote on")
     return null;
   return `${lead} ${label} (${where}): ${parts.join("; ")}.`;
 }
-var ACCOUNT_LABEL, plural5 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
+var ACCOUNT_LABEL2, plural5 = (n) => `${n} wallet${n === 1 ? "" : "s"}`;
 var init_failure_lines = __esm(() => {
   init_line_need2();
   init_tool_thing2();
   init_usage_words2();
   init_pulse_usage2();
   init_terms2();
-  ACCOUNT_LABEL = /^caip10:eip155:[0-9]{1,20}:(0x[0-9a-fA-F]{40})$/;
+  ACCOUNT_LABEL2 = /^caip10:eip155:[0-9]{1,20}:(0x[0-9a-fA-F]{40})$/;
 });
 
 // ../../packages/protocol/src/pulse.ts

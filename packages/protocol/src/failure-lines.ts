@@ -46,8 +46,9 @@ const ACCOUNT_LABEL = /^caip10:eip155:[0-9]{1,20}:(0x[0-9a-fA-F]{40})$/;
 /**
  * The address a `caip10:` account subject stands for, viem-free (task 206, ADR `0242`). `arp_pulse` also checks the
  * address's checksum (`buyerOfSubjectLabel`), which needs keccak. Here it does not have to: since ADR `0239` only a
- * payer's rows are read as the account's, and the sponsoring service writes and deposits only on a checksummed label
- * it built from the signer (ADR `0232`), so a payer's row on any other spelling does not exist to be misread.
+ * payer's rows are read as the account's, and the sponsoring service writes and deposits on a `caip10:` subject only
+ * under a checksummed label it built from the signer (ADR `0232`): an agent's identity atom labelled `caip10:` is
+ * refused by `resolveIdentityAtomStrict`, so a payer's row on any other spelling does not exist to be misread.
  */
 export function accountOfLabel(label: string | null): string | null {
     const match = label === null ? null : ACCOUNT_LABEL.exec(label);

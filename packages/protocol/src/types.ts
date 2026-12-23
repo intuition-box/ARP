@@ -74,6 +74,8 @@ export type AgentIdentity = {
     owner: Address | null;
     metadata: AgentMetadata;
     provenance: Provenance;
+    /** The atom's own label, when the source is a graph; absent otherwise. */
+    atomLabel?: string | null;
 };
 
 /** Which edge of the trust pattern a claim came from. */

@@ -21,7 +21,15 @@ for that address, whatever its case. No checksum is checked, because none is nee
 - since ADR `0239` only a **payer's** rows on such an edge are read as the account's, and any other wallet's row
   stays its own;
 - the sponsoring service writes and deposits on a `caip10:` subject only under the checksummed label it builds from
-  the address that signed (`buyerSubjectLabel`, ADR `0232`).
+  the address that signed (`buyerSubjectLabel`, ADR `0232`);
+- on its two other paths that write on a subject it did not build, an agent's line at `/line` and a proof-gated
+  deposit at `/deposit`, the subject is the agent's identity atom, reached through a permissionless `same as`. Before
+  this task nothing stopped that atom from being a `caip10:`-labelled one, so a stranger who wrote
+  `(caip10:…:<victim>, same as, <their agent's caip19>)` could have had the service's rows read as the victim's — by
+  this reader and, since ADR `0239`, by `arp_pulse`'s too. `resolveIdentityAtomStrict`
+  (`packages/protocol/src/declare/resolve-subject.ts`) now answers `ambiguous` for an identity atom whose label
+  starts with `caip10:`, in any case, and both routes refuse it with a 409. That gap was latent: no payer row sits on a
+  `caip10:` subject on either chain (below), and on 1155 neither path is open.
 
 So a payer's row on a label spelled any other way does not exist to be misread. `arp_pulse` keeps its checksum check.
 
@@ -42,5 +50,8 @@ So a payer's row on a label spelled any other way does not exist to be misread. 
   read it as an account where `arp_pulse` would not.
 
 **Neutral (worth knowing):**
-- Reachability on 2026-12-23: no `caip10:` subject under `uses` on either chain (ADR `0239`'s read), so no answer
-  changes today.
+- Reachability on 2026-12-23: no `caip10:` subject under ARP's `uses` term (`INTUITION_USES_TERM_ID`) on either
+  chain (ADR `0239`'s read), so no answer changes today. Testnet 13579 has five lowercase `caip10:` subjects under
+  another `uses` atom, which no ARP reader reads.
+- The refusal of a `caip10:`-labelled identity atom also reaches the web app's line check and the agent pulse, which
+  resolve through the same function: such an agent reads as ambiguous there.

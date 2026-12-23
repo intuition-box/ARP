@@ -49,6 +49,8 @@ export async function resolveDeclarationSubject(
     return asAgentIdentityAtom(identity.sourceHandle as Hex, caip19);
 }
 
+const ACCOUNT_LABEL = /^\s*caip10:/i;
+
 /** An identity atom when exactly one atom claims the identity, and why not otherwise. */
 export type StrictIdentityAtom =
     | {status: "found"; atom: AgentIdentityAtom}
@@ -64,6 +66,10 @@ export type StrictIdentityAtom =
  * duplicates in its note. A declaration can still take the first atom and say so; a sponsored
  * deposit cannot, because the edge it pays for would then be chosen by whoever wrote the second
  * `same as`. So this answers `ambiguous` instead of picking.
+ *
+ * It refuses an atom labelled as an account (`caip10:`, in any case) the same way: that `same as`
+ * is as permissionless as the first, and a sponsored edge on it would be read as that wallet's own
+ * line by a reader that maps a `caip10:` subject to its account (ADR `0239`, `0242`).
  */
 export async function resolveIdentityAtomStrict(
     params: {
@@ -79,6 +85,13 @@ export async function resolveIdentityAtomStrict(
         return {
             status: "ambiguous",
             reason: identity.provenance.note ?? `${caip19} has no single identity atom`,
+        };
+    }
+    const label = identity.atomLabel ?? identity.metadata.name;
+    if (label !== null && ACCOUNT_LABEL.test(label)) {
+        return {
+            status: "ambiguous",
+            reason: `${caip19}'s identity atom ${identity.sourceHandle} is labelled as an account, not an agent`,
         };
     }
     try {

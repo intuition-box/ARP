@@ -11,10 +11,10 @@ const A = `0x${"5b".repeat(32)}`;
 const B = `0x${"5c".repeat(32)}`;
 
 /** The `same as` read answers with these subjects, in this order; nothing else is asked. */
-function source(subjects: string[]) {
+function source(subjects: string[], label = "agent") {
     const transport: GraphqlTransport = {
         request: async () => ({
-            triples: subjects.map((term_id) => ({subject: {term_id, label: "agent", data: null}})),
+            triples: subjects.map((term_id) => ({subject: {term_id, label, data: null}})),
         }),
     };
     return intuitionSource({graphqlUrl: INTUITION_URL, transport});
@@ -38,5 +38,42 @@ describe("resolveIdentityAtomStrict", () => {
         const verdict = await resolveIdentityAtomStrict({agent: AGENT, source: source([A, B])});
         expect(verdict.status).toBe("ambiguous");
         expect(verdict.status === "ambiguous" && verdict.reason).toContain(B);
+    });
+
+    it.each([
+        "caip10:eip155:1155:0xAbCdEf0123456789aBcDeF0123456789AbCdEf01",
+        "CAIP10:eip155:13579:0xabcdef0123456789abcdef0123456789abcdef01",
+        " caip10:anything",
+    ])("refuses an identity atom labelled as an account: %s", async (label) => {
+        const verdict = await resolveIdentityAtomStrict({agent: AGENT, source: source([A], label)});
+        expect(verdict.status).toBe("ambiguous");
+        expect(verdict.status === "ambiguous" && verdict.reason).toContain("labelled as an account");
+    });
+
+    it("refuses on the metadata name when the source gives no atom label", async () => {
+        const verdict = await resolveIdentityAtomStrict({
+            agent: AGENT,
+            source: {
+                ...source([A]),
+                resolveAgent: async () => ({
+                    chainId: 13579,
+                    tokenId: "7",
+                    registry: REGISTRY,
+                    caip19: `eip155:13579/erc721:${REGISTRY}/7`,
+                    sourceHandle: A,
+                    registrationFile: null,
+                    owner: null,
+                    metadata: {
+                        name: "caip10:eip155:1155:0xabcdef0123456789abcdef0123456789abcdef01",
+                        description: null,
+                        image: null,
+                        url: null,
+                        isFallback: false,
+                    },
+                    provenance: {kind: "claim", sourceId: "intuition", origin: A},
+                }),
+            },
+        });
+        expect(verdict.status).toBe("ambiguous");
     });
 });
