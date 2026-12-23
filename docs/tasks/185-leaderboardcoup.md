@@ -91,3 +91,53 @@ the run.
 - Send anything from `arp check --installed`, or write anything on chain.
 - Write that ARP would have stopped the campaign, name the testnet in the drafts, or criticise Vercel, Snyk, Socket or Gen.
 - The repository's creation date and the digest compared before and after a run: left for later, Maxime 2026-12-23.
+
+## What changed
+
+- `packages/protocol/src/skill-contents.ts`: `bundled` (packages under the skill's own `node_modules`, from every path
+  listed, read or not) and `encodedInScript` (long base64 in a script, also cut into lines or into literals joined
+  with `+` or `,`; URLs blanked; upper, lower and a digit required). `before-install.ts` says both: in the summary
+  (`ships N packages in node_modules`), on its own line, and under « Hidden or encoded text ».
+- `packages/protocol/src/skill-indicators.ts`: a skill's source, packages, file names, hashes, hosts and strings against
+  a published list. Pure, imported by path.
+- `scripts/build/build-leaderboardcoup-iocs.ts` → `data/catalogue/leaderboardcoup-iocs.json`: JFrog's two CSVs (sha256
+  kept) and the names and hashes the post quotes, read 2026-12-23: 34 hosts (the first CSV's 33 and the relay `relay-sync-oxc.surge.sh`), 488 repositories, 3 helper hash prefixes.
+- `apps/cli/src/check-installed.ts`, `arp check --installed [--json]`: the four runtimes' skill directories at home and
+  in the current folder, each skill once (linked or copied), links inside a skill named and not followed, 200 files of
+  512 KB at most. Source from the skills CLI's lock files. On Windows and WSL, the payload's names under
+  `%LOCALAPPDATA%`: `Microsoft\Windows\ICM` and `Temp` first, then four levels, 50,000 entries or 15 s. Every report
+  ends with `NOT_PROOF`. On this machine (WSL, 2026-12-23): 17 skills, none matching, 11,396 Windows entries in 15 s.
+- `apps/web`: `/pulse` takes a pasted link (`services/skill-link.ts`), names a source that is not GitHub and does not
+  read it; the skill's page shows its address to copy and reads the whole directory (8 s); « Ships its own packages ».
+- `data/catalogue/pulse-readings.json` redone with the new reader (`pulse-readings-2026-12-23T0753.json`: 515 of 521
+  read, 6 incomplete, 60 API requests), because `apps/mcp/test/pulse-readings.test.ts` requires it.
+- README « Check your installed skills ». Drafts outside the repository (private): the dev.to article and the reply
+  template, in `ARP-business-dev/outreach/drafts/2026-12-23-leaderboardcoup-*.md`.
+
+## Result of step 4 (run once, 2026-12-23T07:49Z)
+
+`bun run scripts/measure/leaderboardcoup.ts` → `data/measurements/leaderboardcoup-2026-12-23T0749.json`.
+
+| | flagged | threshold | |
+| --- | --- | --- | --- |
+| inert variants | **9 of 10** | at least 9 | met |
+| legitimate skills | **0 of 48 read** (2 not read: `leonxlnx/taste-skill`, listing incomplete) | fewer than 5 | met |
+
+- Variants 1 to 9 each showed both signals, the package and the encoded block. Variant 10 (helper in `lib/`, hex)
+  showed neither, as written before the run.
+- A script SKILL.md does not name: 8 of the 48 legitimate skills, which is why it does not flag on its own.
+- 6 of the 48 had files listed and not read (3,802 in all, binaries included).
+
+## arp_pulse in Claude Desktop
+
+Fixed before this task (task 166, ADR `0217`), published in CLI 0.0.12 (`npm view @arp-protocol/cli version` →
+0.0.12, 2026-12-23). What stays open is Maxime's run of the `.mcpb` in Claude Desktop on Windows. `STATE.md`'s row for
+166 said « never published »; corrected.
+
+## Not done
+
+- No release: `npx @arp-protocol/cli check --installed` works once a release carries it. The README and drafts say so.
+- Hex and other encodings are not detected (variant 10).
+- The repository's creation date and a digest compared before and after a run (Maxime, 2026-12-23: later).
+- The site's dated reading `apps/web/src/data/skill-contents.json` has no `bundled` until it is rebuilt; `/pulse`
+  reads live and is not affected.
