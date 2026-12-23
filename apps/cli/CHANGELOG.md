@@ -3,6 +3,33 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
+## 0.0.13 — not yet published
+
+- **`arp check --installed` reads every skill installed on this machine** (task 185, ADR `0224`).
+  - **Where it looks:** `.agents/skills`, `.claude/skills`, `.cursor/skills` and `.codex/skills`, in the home folder
+    and in the current one. A skill linked or copied to several of them is read once.
+  - **What it prints for each skill:**
+    - where the skills CLI's lock files say it came from;
+    - its scripts, and the ones SKILL.md does not name;
+    - any package it ships in its own `node_modules`;
+    - long encoded blocks in its scripts;
+    - a digest of its files;
+    - any of JFrog's published LeaderboardCoup indicators found in it (hosts, repositories, file and package names,
+      strings, hash prefixes, from a dated file in the package).
+  - **On Windows, and on WSL with `C:` mounted:** it also looks under `%LOCALAPPDATA%` for the payload's files, for
+    15 s at most.
+  - **What it does not do:** it runs nothing it finds and sends nothing anywhere.
+  - **What it always says:** finding nothing is not proof. `--json` gives the same report for a script.
+- **Before you install shows two more facts** (task 185). Both reach the hook's message before `npx skills add`,
+  `arp check <skill>` and `arp_pulse`.
+  - The packages a skill ships under its own `node_modules`, by name, read or not.
+  - Long base64 in a script, as well as in Markdown, also when it is cut into lines or into joined string literals.
+- **`arp_pulse` accepts the names callers guess for its phrases** (task 174): `queries`, `query`, `need`, `q`,
+  `search`, `keywords`, `text` and `prompt`, as a string or a list. A call with none of them is refused as before.
+- **The hosted server counts searches more finely** (tasks 174, 181, 183): a search that found skills, a failed one by
+  its reason, a refused one by the shape of its arguments. Read from the response's and the arguments' shape only.
+- **The bundled reading of catalogued skills is redone** (2026-12-23) with the reader above.
+
 ## 0.0.12 — published 2026-12-15
 
 - **A key the skill's code can do without is shown as optional** (task 168). Before an install, "Asks for" counted
