@@ -16,12 +16,14 @@ paid line is sent, so it moves ARP up no tier today; it opens the path that woul
    `checkedPayment` before any key, refuses a payment its key did not make, and `writeAccountLine` signs a buyer's
    request with the payment, the URL paid without values and the terms. A refused payment is still refused.
 3. `apps/sponsor/src/routes/line.ts`: the header comment says a buyer's paid line is taken on 1155.
-4. `apps/web/public/docs/x402-feed.md`, the two sentences task 211 wrote about these gaps; `apps/cli/CHANGELOG.md`
+4. `apps/web/public/docs/x402-feed.md`, the two sentences task 211 wrote about these gaps; `try-x402.md` and `cli.md`,
+   the sentences task 210 wrote that the client refuses an x402 line on 1155; `apps/cli/CHANGELOG.md`
    under Unreleased; `packaging/` regenerated; ADR `0243`.
 
 ## Do not do in this task
 
-- Edit `apps/web/public/docs/try-x402.md`, `cli.md` or `lines.md`: task 210 updates them after this one.
+- Edit other pages of `apps/web/public/docs` than `x402-feed.md`, `try-x402.md` and `cli.md`, whose sentences this task
+  makes false (the latter two only after task 210 merged, as agreed with the orchestrator).
 - Write a refused payment on 1155, send anything on chain, or touch the version, the root `package.json` or `server.json`.
 
 ## Check

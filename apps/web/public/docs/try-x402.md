@@ -47,7 +47,7 @@ Your answer is the sharing choice ARP already asks for (see [Local memory and sh
 
 At the end of the session, `arp share send` writes the line through ARP's sponsoring service. The service reads the payment on Base, checks it came from your agent's address and paid the endpoint's own payee, and writes the line.
 
-Since 0.0.17 the client writes on mainnet 1155, and this release does not send an x402 line there yet: it refuses one before anything is signed, although the hosted service accepts an x402 buyer's line on 1155. An x402 line is written on testnet 13579, with `ARP_TARGET=testnet` and `ARP_SPONSOR` naming a 13579 sponsoring service; ARP hosts none since 2026-12-23.
+Since 0.0.17 the client writes on mainnet 1155. 0.0.17 itself refuses an x402 line there before anything is signed; since task 212 (ADR `0243`, after 0.0.17) `arp line` sends it as a buyer's line, about this machine's key's own account on the network it paid on, so the key must be the wallet that paid. A refused payment is not written on mainnet. On testnet 13579 an x402 line needs `ARP_TARGET=testnet` and `ARP_SPONSOR` naming a 13579 sponsoring service; ARP hosts none since 2026-12-23.
 
 ### When the payment is refused
 

@@ -43982,7 +43982,7 @@ async function writeLine(config, agent, asked) {
 }
 async function writeAccountLine(config, agent, asked, servedAtom) {
   if (asked.refusal !== undefined)
-    throw new Error("a refused payment is not written on mainnet yet: it names an agent");
+    throw new Error("a refused payment is not written on mainnet yet: 1155 takes no agent line, and without one it does not verify");
   if (asked.newDomain !== undefined)
     throw new Error("a domain is not filed on mainnet yet: write the line without --parent");
   let paid = null;
@@ -44318,6 +44318,7 @@ __export(exports_line, {
   lineNetworks: () => lineNetworks,
   lineFromArgs: () => lineFromArgs,
   checkedPayment: () => checkedPayment,
+  buyerPaymentProblem: () => buyerPaymentProblem,
   agentAddressHere: () => agentAddressHere
 });
 function lineNetworks(env = process.env) {
@@ -44490,6 +44491,15 @@ function refusedLineInput(row, given, answer, env) {
 function matchesTerms(payment, terms) {
   return payment.transfers.some((transfer) => transfer.payTo.toLowerCase() === terms.payTo.toLowerCase() && transfer.asset.toLowerCase() === terms.asset.toLowerCase() && BigInt(transfer.amount) >= BigInt(terms.price));
 }
+function buyerPaymentProblem(payment, terms, address) {
+  const own = payment.transfers.filter((transfer) => transfer.payer.toLowerCase() === address.toLowerCase());
+  if (own.length === 0)
+    return `on mainnet a paid line is the payer's own: no transfer in ${payment.txHash} is from this key's address ${address}`;
+  if (terms !== undefined && !matchesTerms({ ...payment, transfers: own }, terms)) {
+    return `no transfer from ${address} in ${payment.txHash} pays ${terms.payTo} at least ${terms.price} of ${terms.asset}`;
+  }
+  return null;
+}
 async function readLinePayment(input, reading) {
   if (input.payment === undefined)
     return null;
@@ -44563,9 +44573,9 @@ async function writeLineHere(input) {
       throw new Error("a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL");
     const { line, payment } = await checkedPayment(input.payment === undefined ? undefined : x402Reading(x402FeedNetworks("main", process.env), process.env), input);
     const agent2 = agentFor();
-    if (payment !== null && !payment.transfers.some((transfer) => transfer.payer.toLowerCase() === agent2.address.toLowerCase())) {
-      throw new Error(`on mainnet a paid line is the payer's own: no transfer in ${payment.txHash} is from this key's address ${agent2.address}`);
-    }
+    const problem = payment === null ? null : buyerPaymentProblem(payment, line.terms, agent2.address);
+    if (problem !== null)
+      throw new Error(problem);
     const written = await writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agent2, line);
     return payment === null ? written : { ...written, payment };
   }

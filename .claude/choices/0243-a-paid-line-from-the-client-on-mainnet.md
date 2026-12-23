@@ -58,7 +58,7 @@ Since task 205 (ADR `0241`) the clients write on mainnet 1155 by default, and th
   because `share.ts` records only what it sent.
 
 **Neutral (worth knowing):**
-- The site's docs pages `try-x402.md`, `cli.md` and `lines.md` belong to task 210, which updates them after this task.
+- The site's `x402-feed.md`, `try-x402.md` and `cli.md` say it, naming 0.0.17 as the release that still refuses.
 
 ## References
 
