@@ -7,9 +7,10 @@
  *  under a mainnet label, and `tsc`, `eslint` and the tests are all green while it does: that is how
  *  Pulse, the line words and the x402 feed stayed on 13579 after the toggle shipped.
  *
- *  It reads import statements in `src`, static and dynamic, tests left out, and nothing else. A
- *  testnet-derived file whose name does not say `13579` (`src/data/skill-catalogue.json`) passes it: a chain id compared as a
- *  number (`chainId === 13579`) is not an import, and a comment naming a file is not one either.
+ *  It reads import statements in `src`, static and dynamic, tests left out, and nothing else: a chain
+ *  id compared as a number (`chainId === 13579`) is not an import, and a comment naming a file is not
+ *  one either. A testnet-derived file whose name does not say `13579` (`src/data/skill-catalogue.json`)
+ *  passes it too; that one is read on `RepoPage` only, behind `isMainnet`.
  *  Exits non-zero with the offending files and the import that put each there.
  */
 import {readFileSync, readdirSync, statSync} from "node:fs";
