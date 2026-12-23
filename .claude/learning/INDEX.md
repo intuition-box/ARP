@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-192 entries, one per completed task. Written by `task-verifier` on a pass.
+193 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -198,3 +198,4 @@
 | [186](186-skill-receipts-on-mainnet.md) | `docs/tasks/197-skill-receipts-on-mainnet.md` | PASS (second pass; the first failed on `docs/27:21`, claims | A skill is served on mainnet 1155 with a free receipt, and declared as the key's account |
 | [187](187-the-web-app-on-either-chain.md) | `docs/tasks/198-the-web-app-on-either-chain.md` | PASS (second pass; the first failed on stale wording only) | The web app on either chain, and everything follows the switch |
 | [188](188-mainnet-ready.md) | `docs/tasks/199-mainnet-ready.md` | PASS (second pass; the first failed on two small items) | Mainnet 1155 ready as the clients' default, the default unchanged |
+| [191](191-gitattributes.md) | `docs/tasks/202-gitattributes.md` | PASS (second pass; the first failed on a claim error) | GitHub's language bar shows the code, not the bundles |

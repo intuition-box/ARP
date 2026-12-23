@@ -1,6 +1,6 @@
 # Task 202 — GitHub's language bar shows the code, not the bundles
 
-**Status:** in progress. Maxime, 2026-12-23: « oui fais le .gitattributes », after asking why the repository shows so
+**Status:** done 2026-12-23, `f0e84231`, verified, post-mortem `.claude/learning/191-gitattributes.md`. Maxime, 2026-12-23: « oui fais le .gitattributes », after asking why the repository shows so
 many languages.
 **Evidence ladder:** no column, no tier. It changes how GitHub draws the repository page and nothing ARP states; it
 moves ARP up nothing, and that is the honest answer for a presentation change.
