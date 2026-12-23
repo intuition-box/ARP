@@ -1,6 +1,6 @@
 {
   "schema": "arp.x402-outcomes/7",
-  "generated_at": "2026-12-23T12:12:58.580Z",
+  "generated_at": "2026-12-23T12:32:44.361Z",
   "trace": {
     "chain": "eip155:1155",
     "graphql": "https://mainnet.intuition.sh/v1/graphql"
@@ -29,7 +29,7 @@
     "reasons": {}
   },
   "truncated": false,
-  "signed_requests_from": null,
+  "signed_requests_from": "https://sponsor-mainnet.arp.intuition.box/line-request",
   "verified_by": [
     "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9"
   ]
