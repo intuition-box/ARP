@@ -9,4 +9,4 @@
  */
 export {intuitionMainnet, intuitionTestnet} from "./chains.js";
 export {ARP_DOMAIN_ATTESTORS} from "./attestors.js";
-export {X402_DEFAULT_NETWORKS} from "./x402-networks.js";
+export {X402_DEFAULT_NETWORKS, x402FeedNetworks} from "./x402-networks.js";

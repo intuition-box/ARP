@@ -397,7 +397,7 @@ export type {
  * What stays is why the namespace exists at all: `rules/portability.md` makes this the one place in
  * the package allowed to name a chain, because an L3 is not in viem's registry.
  */
-export {ARP_DOMAIN_ATTESTORS, intuitionMainnet, intuitionTestnet, X402_DEFAULT_NETWORKS} from "./arp/index.js";
+export {ARP_DOMAIN_ATTESTORS, intuitionMainnet, intuitionTestnet, X402_DEFAULT_NETWORKS, x402FeedNetworks} from "./arp/index.js";
 
 /**
  * An x402 line's payment and the outcomes feed built from them (task 89, ADR `0159`). Reads the paying

@@ -25,6 +25,7 @@ and test; `apps/web` `tsc -b`, lint, test, `check:tokens`, `check:chain-binding`
 ## Check
 
 ```
+cd packages/protocol && bun run test
 cd apps/sponsor && bun run lint && bun test
 cd apps/web && bunx tsc -b && bun run lint && bun run test && bun run check:tokens && bun run check:chain-binding
 bun run check:scripts

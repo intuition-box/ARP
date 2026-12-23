@@ -2,6 +2,7 @@ import {Link} from "react-router-dom";
 
 import {useUsdcBalance} from "../../hooks/use-usdc-balance";
 import {useX402Feed} from "../../hooks/use-x402-feed";
+import {useChainChoice} from "../../lib/chain-choice";
 import {formatDay} from "../../lib/atom-page";
 import {linkClass} from "../../lib/control-class";
 import {isAddress, latestPaidBy, usdcOf} from "../../services/x402-start";
@@ -51,12 +52,16 @@ export function X402Fund({address, onAddress}: {address: string; onAddress: (add
 
 export function X402Watch({address}: {address: string}) {
     const valid = isAddress(address);
-    const feed = useX402Feed(valid, 30_000);
+    // ADR `0237`: the plugin writes an agent's line on testnet, and 1155 takes none, so mainnet's feed never gets it.
+    const {isMainnet} = useChainChoice();
+    const feed = useX402Feed(valid && !isMainnet, 30_000);
     const record = valid && feed.data !== undefined ? latestPaidBy(feed.data, address) : null;
     return (
         <p aria-live="polite" className={`mt-3 ${status}`}>
             {!valid ? (
                 "Type the agent address above, and the feed is read for it."
+            ) : isMainnet ? (
+                "This line is written on testnet. Switch to testnet to see this payment."
             ) : feed.isPending ? (
                 "reading the feed…"
             ) : feed.isError ? (

@@ -21,13 +21,21 @@ started with testnet's records.
    there. A refused payment names an agent (`verifyLineRequest`), so it is not written on mainnet either.
 2. **Each chain keeps its own feed.** The mainnet service seeds nothing from testnet's snapshot, unless
    `SPONSOR_X402_FEED_SEED` names a file. `build-x402-feed.ts --mainnet` builds 1155's snapshot (0 records on
-   2026-12-23).
+   2026-12-23). Every mainnet line is a buyer's, kept on its signed request alone (ADR `0215`), so `--mainnet` reads
+   the requests from `https://sponsor-mainnet.arp.intuition.box` unless `ARP_SPONSOR` names another. A request signed
+   for another chain is read as none (`requestChainId`), so a build pointed at the wrong instance keeps nothing.
+   "One payment, one line" holds per chain: each instance keeps its own ledger, so one Base payment can back one
+   line on 13579 and one on 1155. Each is a statement on its own chain, and no feed holds both.
 3. **The site serves `/feeds/x402-outcomes-1155.json`.** It forwards that path to `https://sponsor-mainnet.arp.intuition.box`,
    with that snapshot as the fallback. The web app reads the chosen chain's feed, and the "no feed on mainnet" state
    of ADR `0235` is gone.
 4. **One wallet, two instances.** The mainnet service is a second application with the same key file, its own volume
    and `SPONSOR_CHAIN_ID=1155` (`apps/web/DEPLOY.md`). Its sends stay off until the user turns them on (ADR `0228`).
-5. `security.md`'s mainnet row and its signature site name the buyer's paid line. Its spend counts against the same
+5. **No test network on 1155.** The mainnet service reads its payment networks through `x402FeedNetworks('main')`,
+   which refuses to start when `ARP_X402_NETWORKS` adds Base Sepolia: test USDC must not back a line paid in real TRUST.
+6. **The `/start` try-it step reads no feed on mainnet.** Its plugin writes an agent's line on testnet, which 1155
+   refuses, so it says the line is on testnet rather than wait on mainnet's feed.
+7. `security.md`'s mainnet row and its signature site name the buyer's paid line. Its spend counts against the same
    5 TRUST a day.
 
 ## Alternatives considered

@@ -51,6 +51,7 @@ import {
   readX402ChainObserved,
   readX402Listed,
   x402FundingReads,
+  x402FeedNetworks,
   x402NetworksFrom,
   refusedPlacement,
   x402Policy,
@@ -512,7 +513,8 @@ const service = createSponsor({
     // ADR `0166`: a `needs` or `with` name is written only when the skill's own SKILL.md names it.
     skillMarkdown: (url) => skillMarkdownOnGitHub(url),
     // ADR `0159`: an x402 line's payment, read on its own network. Read-only; this key never signs there.
-    payments: x402Reading(x402NetworksFrom(X402_DEFAULT_NETWORKS, process.env), process.env),
+    // ADR `0237`: on 1155 a line is paid in real TRUST, so a test network refuses to start rather than back one.
+    payments: x402Reading(ON_MAINNET ? x402FeedNetworks('main', process.env) : x402NetworksFrom(X402_DEFAULT_NETWORKS, process.env), process.env),
     requests: lineRequests,
     // ADR `0192`: a line's version is the skill's directory at HEAD, or one an accepted node's receipt names.
     receipts: lineReceipts,

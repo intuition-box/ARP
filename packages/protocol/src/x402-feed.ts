@@ -386,6 +386,11 @@ export type X402FeedConfig = {
     /** Absent, every record's `signed_request` is `null` and `signed_by_payer` false. */
     signedRequests?: X402SignedRequests;
     /**
+     * The chain the lines were written on (ADR `0237`): a kept request signed for another chain is not this line's, and is
+     * read as no request. Each chain's service keeps its own ledger, so one payment can back a line on each. Absent, any.
+     */
+    requestChainId?: number;
+    /**
      * ARP's sponsoring service's addresses (ADR `0206`): a payment level any other address created is left out.
      * Absent, every creator counts, as before task 154.
      */
@@ -510,12 +515,13 @@ export async function signedByPayer(
 /**
  * The service's answer as a published request, or `null` when it is not one. Read with `verifyLineRequest`
  * at a time just before its expiry: it was spent when the line was written, so only its shape and its
- * signature are in question here.
+ * signature are in question here. Given `chainId`, a request signed for another chain is not one (ADR `0237`).
  */
-export async function signedRequestOf(stored: unknown): Promise<{signed: X402SignedRequest; request: SignedLineRequest["request"]} | null> {
+export async function signedRequestOf(stored: unknown, chainId?: number): Promise<{signed: X402SignedRequest; request: SignedLineRequest["request"]} | null> {
     if (typeof stored !== "object" || stored === null) return null;
-    const {request} = stored as Partial<SignedLineRequest>; // checked by `verifyLineRequest` below
+    const {request, chainId: signedFor} = stored as Partial<SignedLineRequest>; // checked by `verifyLineRequest` below
     if (typeof request !== "object" || request === null || typeof request.expiresAt !== "number") return null;
+    if (chainId !== undefined && signedFor !== chainId) return null;
     // A version 5 request archived before version 6 (task 127) still reads as the one the payer signed.
     const read = await readArchivedLineRequest(stored, request.expiresAt - 1);
     if (read === null || read.verdict.status !== "valid") return null;
@@ -713,7 +719,7 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
             config.signedRequests === undefined
                 ? null
                 : await config.signedRequests.read(paymentAtomLabel({network: record.network, txHash: record.settlement_tx}));
-        const kept = await signedRequestOf(stored);
+        const kept = await signedRequestOf(stored, config.requestChainId);
         // ADR `0214`, `0215`: ARP alone stands behind it, so the buyer's own request must, signed by the account the line is about.
         const buyer = candidate.signatureOnly && kept !== null && isBuyerLineRequest(kept.request) ? getAddress(kept.request.agent) : null;
         if (candidate.signatureOnly && (buyer === null || candidate.subjectOwner === null || buyer !== candidate.subjectOwner)) {
@@ -893,7 +899,7 @@ async function refusedFromChain(
         }
         // An outage throws and no snapshot is written, as for a paid record.
         const stored = config.signedRequests?.readRefused === undefined ? null : await config.signedRequests.readRefused(key(reason.termId));
-        const read = await signedRequestOf(stored);
+        const read = await signedRequestOf(stored, config.requestChainId);
         const kept =
             read !== null &&
             isRefusedLineRequest(read.request) &&

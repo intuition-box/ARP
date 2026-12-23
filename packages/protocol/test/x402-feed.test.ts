@@ -333,6 +333,14 @@ describe("the request the payer signed (task 121, ADR 0188)", () => {
         expect(await verifyTypedData({...typedData, address: AGENT.address, signature: read.signature})).toBe(true);
     });
 
+    it("reads a request signed for another chain as none, when the feed names its chain (ADR 0237)", async () => {
+        const signed = await signLineRequest(request(AGENT.address), 13579, AGENT);
+        const build = (requestChainId: number) =>
+            buildX402Feed(config(line(0, AGENT.address.toLowerCase()), {readsFor: () => recordedReads(paidBy(AGENT.address)), signedRequests: store(signed), requestChainId}));
+        expect((await build(13579)).records.map((r) => r.signed_by_payer)).toEqual([true]);
+        expect((await build(1155)).records.map((r) => [r.signed_request, r.signed_by_payer])).toEqual([[null, false]]);
+    });
+
     it("still reads a version 5 request archived before version 6 (task 127)", async () => {
         const {version: _version, evidence: _evidence, ...v5} = request(AGENT.address);
         const typed = {
