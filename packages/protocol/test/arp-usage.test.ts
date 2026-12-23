@@ -7,6 +7,7 @@ const line = (writer: string, rest: Partial<SkillLineRecord> = {}): SkillLineRec
     writer,
     agent_atom: "0xagent",
     agent: null,
+    account: null,
     domain: null,
     outcome: "worked",
     reasons: [],

@@ -114,6 +114,19 @@ describe("buildSkillLinesFeed", () => {
         expect(feed.skipped.reasons).toEqual({"an edge a payer created, which says nothing": 1});
     });
 
+    it("names a wallet's own account line by its label, and counts no skip for it (task 201, ADR 0238)", () => {
+        const label = `caip10:eip155:1155:${OTHER}`;
+        const accountOf = (subject: string | null) => (subject === label ? OTHER : null);
+        const line = {domain: null, outcome: "worked" as const, reasons: [], form: "nested" as const};
+        const feed = buildSkillLinesFeed(input([declaration(OTHER, label, {lines: [line]})], {accountOf}));
+        expect(feed.skills[0]?.lines[0]).toMatchObject({writer: OTHER, agent: null, account: label, outcome: "worked", arp_test: false});
+        expect(feed.skipped.count).toBe(0);
+        // Without the rule the label is no agent's and no account's, and counted.
+        const without = buildSkillLinesFeed(input([declaration(OTHER, label, {lines: [line]})]));
+        expect(without.skills[0]?.lines[0]).toMatchObject({agent: null, account: null});
+        expect(without.skipped.reasons).toEqual({"agent label not of the form Agent <chain>:<id>, written null": 1});
+    });
+
     it("says when the read was cut", () => {
         const feed = buildSkillLinesFeed({...input([]), usage: new Map([[ATOM.toLowerCase(), usage([declaration(OTHER, null)], true)]])});
         expect(feed.truncated).toBe(true);

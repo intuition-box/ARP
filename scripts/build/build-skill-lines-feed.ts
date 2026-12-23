@@ -1,11 +1,18 @@
-/** Build the skill lines feed from testnet 13579 (task 102, ADR `0171`). Holds no key; reads only.
+/** Build the skill lines feed from testnet 13579 (task 102, ADR `0171`), or with `--mainnet` from 1155 (task 201, ADR `0238`).
+ *  Holds no key; reads only.
  *
  *      bun run scripts/build/build-skill-lines-feed.ts [--out apps/web/public/feeds/skill-lines.json]
+ *      bun run scripts/build/build-skill-lines-feed.ts --mainnet [--out apps/web/public/feeds/skill-lines-1155.json]
  *
  *  Reads every `(agent, uses, tool)` edge on Intuition testnet 13579 whose tool is a skill
  *  (`github.com/<owner>/<repo>?skill=<name>`), then each line on it the way `arp_pulse` reads it
  *  (`getPulseUsage`): domain, outcome, reasons, `needs` and `with`. A domain must be a node of ARP's tree
  *  as read from the chain now, or it is written `null`. Schema: `/docs/skill-lines-feed`.
+ *
+ *  A line the sponsoring service wrote about a wallet's own `caip10:` account, after that wallet signed it, is the
+ *  wallet's, as `arp_pulse` reads it (ADR `0215`, `0232`): its `writer` is the address and `account` the label. On
+ *  1155 every line from ARP's clients is one (ADR `0233`). 1155 has no domain tree of ARP's yet, so a domain there is
+ *  written `null` and counted.
  *
  *  The file is a dated snapshot (ADR `0154`): rerun it to refresh. A failed read writes nothing.
  */
@@ -15,7 +22,8 @@ import {dirname} from "node:path";
 import {createGraphqlTransport, defaultFetch, isRecord, readRecord, readString} from "../../packages/graphql/src/index.ts";
 import {stringToHex, type Hex} from "viem";
 
-import deployment from "../../data/deployments/13579.json";
+import mainnetRecord from "../../data/deployments/1155.json";
+import testnetRecord from "../../data/deployments/13579.json";
 import testIdentities from "../../apps/web/src/data/arp-test-identities.json";
 import {multiVaultReads} from "../../packages/protocol/src/declare/multivault.ts";
 import {BECAUSE_LABEL, HAS_OUTCOME_LABEL} from "../../packages/protocol/src/declare/usage-context.ts";
@@ -28,20 +36,28 @@ import {
     INTUITION_USES_TERM_ID,
     INTUITION_VERSION_TERM_ID,
     readDomainTree,
+    buyerOfSubjectLabel,
     readThingUrl,
     skillRefFromUrl,
     type PulseUsage,
 } from "../../packages/protocol/src/index.ts";
 import {buildSkillLinesFeed} from "../../packages/protocol/src/skill-lines-feed.ts";
 
+const mainnet = process.argv.includes("--mainnet");
 const at = process.argv.indexOf("--out");
-const out = at === -1 ? "apps/web/public/feeds/skill-lines.json" : (process.argv[at + 1] ?? "");
+const out = at === -1 ? `apps/web/public/feeds/skill-lines${mainnet ? "-1155" : ""}.json` : (process.argv[at + 1] ?? "");
 if (out === "") {
     console.error("--out takes a path");
     process.exit(1);
 }
 
+/** The two records differ in shape: 1155's `in context of` sits under `lines`, 13579's under `endpointBinding`. */
+const deployment = mainnet
+    ? {chain: mainnetRecord.chain, intuition: mainnetRecord.intuition, inContextOf: mainnetRecord.arp.lines.inContextOf, payers: [mainnetRecord.arp.sponsor]}
+    : {chain: testnetRecord.chain, intuition: testnetRecord.intuition, inContextOf: testnetRecord.arp.endpointBinding.inContextOf, payers: [testnetRecord.arp.deployer, testnetRecord.arp.sponsor]};
 const graphqlUrl = deployment.chain.graphqlUrl;
+// A line the service wrote for a wallet's own account, after it signed, is that wallet's (ADR `0215`, `0232`).
+const accountOf = (label: string | null) => buyerOfSubjectLabel(label)?.payer ?? null;
 const transport = createGraphqlTransport({url: graphqlUrl, fetch: defaultFetch(), timeoutMs: 20_000});
 const reads = multiVaultReads({address: deployment.intuition.multiVault as Hex, chainId: deployment.chain.chainId, rpcUrl: deployment.chain.rpcUrl}); // an address in this repo's record
 const [hasOutcome, because, needs, withAtom] = await Promise.all(
@@ -71,14 +87,15 @@ for (const [atomId, {label, data}] of objects) {
     if (url !== null && skillRefFromUrl(url) !== null) tools.push({atomId, url});
 }
 
-const payers = [deployment.arp.deployer, deployment.arp.sponsor];
+// 1155 has no deployer of ARP's: its sponsor is the one payer there.
+const payers = [...new Set(deployment.payers)];
 const usage = new Map<string, PulseUsage>();
 // Small batches, so no read reaches the index's 250-row ceiling unseen (`getPulseUsage` flags it anyway).
 for (let index = 0; index < tools.length; index += 20) {
     const batch = await getPulseUsage(
         tools.slice(index, index + 20).map((tool) => tool.atomId),
         // `version`: a line on a version of a skill is a line about the skill (ADR `0192`).
-        {graphqlUrl, inContextOf: deployment.arp.endpointBinding.inContextOf, hasOutcome, because, needs, with: withAtom, version: INTUITION_VERSION_TERM_ID, payers, transport},
+        {graphqlUrl, inContextOf: deployment.inContextOf, hasOutcome, because, needs, with: withAtom, version: INTUITION_VERSION_TERM_ID, payers, accountOf, transport},
     );
     for (const [key, value] of batch) usage.set(key, value);
 }
@@ -101,6 +118,7 @@ const feed = buildSkillLinesFeed({
     arpWallets: [...payers, ...testIdentities.addresses.map((row) => row.address)],
     // Agent 12 is shown (ADR `0207`): its lines are the user's own use, not ARP's rehearsal.
     testAgents: {chainId: testIdentities.chainId, from: testIdentities.agents.from, to: testIdentities.agents.to, shown: testIdentities.agents.shown},
+    accountOf,
     trace: {chain: `eip155:${deployment.chain.chainId}`, graphql: graphqlUrl},
     generatedAt: new Date().toISOString(),
 });

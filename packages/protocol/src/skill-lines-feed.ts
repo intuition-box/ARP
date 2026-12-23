@@ -28,6 +28,11 @@ export type SkillLineRecord = {
     agent_atom: string;
     /** `Agent <chain>:<id>` when the subject reads so, else `null`. */
     agent: string | null;
+    /**
+     * `caip10:<network>:<address>` when the subject is a wallet's own account (ADR `0215`, `0232`): the sponsoring service
+     * wrote the line after that address signed it, and `writer` is that address. Else `null` (task 201, ADR `0238`).
+     */
+    account: string | null;
     /** A node of ARP's domain tree, or `null`. */
     domain: string | null;
     /** `null` when the wallet named a use, or a domain, and no outcome. */
@@ -84,6 +89,11 @@ export type SkillLinesInput = {
      * in `shown` (agent 12, the user's own since 2026-12-05, ADR `0207`).
      */
     testAgents: {chainId: number; from: number; to: number; shown?: readonly {id: number}[]};
+    /**
+     * The address a subject label stands for when it is a wallet's own account, as `getPulseUsage` was given it: such a
+     * line is the account's, so its label is no agent's and is not counted as skipped (task 201, ADR `0238`).
+     */
+    accountOf?: (subjectLabel: string | null) => string | null;
     trace: {chain: string; graphql: string};
     generatedAt: string;
 };
@@ -129,10 +139,12 @@ export function buildSkillLinesFeed(input: SkillLinesInput): SkillLinesFeed {
             }
             const label = declaration.agent.label;
             const agent = label !== null && AGENT_LABEL.test(label) ? label : null;
+            const account = agent === null && (input.accountOf?.(label) ?? null) !== null ? label : null;
             const base = {
                 writer: declaration.writer,
                 agent_atom: declaration.agent.atomId,
                 agent,
+                account,
                 declared_at: declaration.declaredAt,
                 arp_test: ours.has(declaration.writer.toLowerCase()) || isTestAgent(label),
             };
@@ -153,7 +165,7 @@ export function buildSkillLinesFeed(input: SkillLinesInput): SkillLinesFeed {
                     lines.push({...base, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: []});
                 }
             }
-            if (agent === null && label !== null) skip("agent label not of the form Agent <chain>:<id>, written null");
+            if (agent === null && account === null && label !== null) skip("agent label not of the form Agent <chain>:<id>, written null");
         }
         if (lines.length === 0) continue;
         const count = (values: Iterable<string>) => {
