@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-193 entries, one per completed task. Written by `task-verifier` on a pass.
+194 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -199,3 +199,4 @@
 | [187](187-the-web-app-on-either-chain.md) | `docs/tasks/198-the-web-app-on-either-chain.md` | PASS (second pass; the first failed on stale wording only) | The web app on either chain, and everything follows the switch |
 | [188](188-mainnet-ready.md) | `docs/tasks/199-mainnet-ready.md` | PASS (second pass; the first failed on two small items) | Mainnet 1155 ready as the clients' default, the default unchanged |
 | [189](189-x402-on-mainnet.md) | `docs/tasks/200-x402-on-mainnet.md` | PASS (second pass; the first failed on a stale snapshot) | x402 on mainnet 1155: a buyer's line, its own feed, its own service |
+| [191](191-gitattributes.md) | `docs/tasks/202-gitattributes.md` | PASS (second pass; the first failed on a claim error) | GitHub's language bar shows the code, not the bundles |

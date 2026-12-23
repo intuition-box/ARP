@@ -1,0 +1,5 @@
+# GitHub's language bar (linguist). packaging/ and .claude-plugin/ are written by `bun run --cwd apps/cli packages`:
+# three bundles of about 4.6 MB of JavaScript, shown as a third of the repository. Marked generated, they leave the bar
+# and their diffs collapse in a pull request. docs/ is already left out as documentation.
+packaging/** linguist-generated
+.claude-plugin/** linguist-generated
