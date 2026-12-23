@@ -51,6 +51,37 @@ Each route and its current state: [Install](https://arp.intuition.box/docs/insta
 
 To remove it: [Uninstall](https://arp.intuition.box/docs/uninstall).
 
+## Check your installed skills
+
+After JFrog's [LeaderboardCoup](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/)
+report (21 December 2026), one command reads every skill installed on your machine:
+
+```bash
+npx -y @arp-protocol/cli check --installed
+```
+
+It looks in `.agents/skills`, `.claude/skills`, `.cursor/skills` and `.codex/skills`, in your home folder and in the
+current one. For each skill it prints:
+
+- where the skills CLI says it came from;
+- its scripts, and the ones SKILL.md does not mention;
+- any package it ships in its own `node_modules`;
+- long encoded blocks in its scripts;
+- a digest of its files;
+- any of JFrog's published indicators found in it: hosts, repositories, file and package names, strings, hashes.
+
+On Windows, and on WSL with `C:` mounted, it also looks under `%LOCALAPPDATA%` for the files the payload writes
+(`dxgibudget.exe`, `icmhost.exe`, `matrix-cache.bin`).
+
+It reads files only. It runs nothing it finds and sends nothing anywhere. Add `--json` for a script.
+
+**Nothing found is not proof.** The campaign's helper replaces itself with a copy without the payload once it has
+run, so a skill that already ran can show none of this now.
+
+To read one skill before you install it, paste its GitHub link at
+[arp.intuition.box/pulse](https://arp.intuition.box/pulse). The page's address is a link you can share. Skills
+served from anywhere but GitHub are not read, and the page says so.
+
 ## Read more
 
 The web app is [arp.intuition.box](https://arp.intuition.box), and its documentation is at
