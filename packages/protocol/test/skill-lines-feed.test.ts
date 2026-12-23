@@ -2,7 +2,9 @@ import {describe, expect, it} from "vitest";
 
 import {buildAgentSieveFeed, type AgentSieveRow} from "../src/agent-sieve-feed.js";
 import type {PulseDeclaration, PulseUsage} from "../src/pulse-usage.js";
+import type {KeptAccountRequest} from "../src/skill-line-requests.js";
 import {buildSkillLinesFeed, SKILL_LINES_SCHEMA, type SkillLinesInput} from "../src/skill-lines-feed.js";
+import {lineRequestTypedDataJson, type LineRequest} from "../src/sponsor/line.js";
 
 const ATOM = "0xAA";
 const ARP = "0x906f3A52ec089f8D4E9127F91C6bE5Ae0d18f91f";
@@ -114,17 +116,76 @@ describe("buildSkillLinesFeed", () => {
         expect(feed.skipped.reasons).toEqual({"an edge a payer created, which says nothing": 1});
     });
 
+    const LEVEL = `0x${"ab".repeat(32)}`;
+    const kept = (over: Partial<LineRequest> = {}): KeptAccountRequest => {
+        const request: LineRequest = {
+            agent: OTHER,
+            agentRegistry: "",
+            agentId: "",
+            tool: ATOM,
+            domain: "",
+            outcome: "worked",
+            reason: "",
+            payment: "",
+            endpoint: "",
+            need: "",
+            payTo: "",
+            asset: "",
+            price: "",
+            termsAt: 0,
+            version: "",
+            evidence: "",
+            nonce: "0x01",
+            expiresAt: 1,
+            ...over,
+        };
+        return {signed: {typed_data: lineRequestTypedDataJson(request, 1155), signature: "0x5151"}, request};
+    };
+
     it("names a wallet's own account line by its label, and counts no skip for it (task 201, ADR 0238)", () => {
         const label = `caip10:eip155:1155:${OTHER}`;
         const accountOf = (subject: string | null) => (subject === label ? OTHER : null);
-        const line = {domain: null, outcome: "worked" as const, reasons: [], form: "nested" as const};
-        const feed = buildSkillLinesFeed(input([declaration(OTHER, label, {lines: [line]})], {accountOf}));
+        const line = {domain: null, outcome: "worked" as const, reasons: [], form: "nested" as const, levels: [LEVEL]};
+        const accountRequests = new Map([[LEVEL, kept()]]);
+        const feed = buildSkillLinesFeed(input([declaration(OTHER, label, {lines: [line]})], {accountOf, accountRequests}));
         expect(feed.skills[0]?.lines[0]).toMatchObject({writer: OTHER, agent: null, account: label, outcome: "worked", arp_test: false});
+        expect(feed.skills[0]?.lines[0]?.signed_request?.signature).toBe("0x5151");
         expect(feed.skipped.count).toBe(0);
         // Without the rule the label is no agent's and no account's, and counted.
         const without = buildSkillLinesFeed(input([declaration(OTHER, label, {lines: [line]})]));
         expect(without.skills[0]?.lines[0]).toMatchObject({agent: null, account: null});
         expect(without.skipped.reasons).toEqual({"agent label not of the form Agent <chain>:<id>, written null": 1});
+    });
+
+    it("lists an account line only beside a kept request that matches it (task 213, ADR 0244)", () => {
+        const label = `caip10:eip155:1155:${OTHER}`;
+        const accountOf = (subject: string | null) => (subject === label ? OTHER : null);
+        const line = {domain: "video", outcome: "failed" as const, reasons: ["missing-key" as const], form: "nested" as const, levels: [LEVEL]};
+        const build = (accountRequests?: ReadonlyMap<string, KeptAccountRequest>) =>
+            buildSkillLinesFeed(input([declaration(OTHER, label, {lines: [line]})], {accountOf, domains: new Set(["video"]), ...(accountRequests === undefined ? {} : {accountRequests})}));
+        const skippedOnly = {"an account line with no signed request that checks": 1};
+        expect(build().skills).toEqual([]);
+        expect(build().skipped.reasons).toEqual(skippedOnly);
+        const wrongs: Partial<LineRequest>[] = [{outcome: "worked"}, {reason: "no-delivery"}, {domain: "audio"}, {agent: ARP}, {tool: "0xBB"}];
+        for (const wrong of wrongs) {
+            expect(build(new Map([[LEVEL, kept({outcome: "failed", reason: "missing-key", domain: "video", ...wrong})]])).skipped.reasons).toEqual(skippedOnly);
+        }
+        const right = build(new Map([[LEVEL, kept({outcome: "failed", reason: "missing-key", domain: "Video"})]]));
+        expect(right.skills[0]?.lines[0]).toMatchObject({account: label, domain: "video", outcome: "failed"});
+        expect(right.skipped.count).toBe(0);
+    });
+
+    it("finds a kept request under the edge when the line names no level, and gives every other line none", () => {
+        const label = `caip10:eip155:1155:${OTHER}`;
+        const accountOf = (subject: string | null) => (subject === label ? OTHER : null);
+        const line = {domain: null, outcome: "worked" as const, reasons: [], form: "sibling" as const};
+        const feed = buildSkillLinesFeed(
+            input([declaration(OTHER, label, {lines: [line]}), declaration(OTHER, "Agent 8453:7", {tripleId: "0x02", lines: [line]})], {
+                accountOf,
+                accountRequests: new Map([["0x01", kept()]]),
+            }),
+        );
+        expect(feed.skills[0]?.lines.map((row) => row.signed_request?.signature ?? null)).toEqual(["0x5151", null]);
     });
 
     it("gives no account to a stranger's line on an account atom: its writer is not that account", () => {

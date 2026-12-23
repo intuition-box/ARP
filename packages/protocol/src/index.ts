@@ -603,6 +603,7 @@ export {
     type SkillLinesFeed,
     type SkillLinesInput,
 } from "./skill-lines-feed.js";
+export {readAccountLineRequests, requestMatchesLine, type KeptAccountRequest} from "./skill-line-requests.js";
 export {
     ARP_USAGE_ADAPTER,
     ARP_USAGE_NOTE,

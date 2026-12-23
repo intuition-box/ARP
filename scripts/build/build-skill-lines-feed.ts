@@ -14,6 +14,10 @@
  *  1155 every line from ARP's clients is one (ADR `0233`). On 1155 ARP's tree holds the domains lines have named, each
  *  written there on demand (ADR `0240`); a domain outside it is written `null` and counted.
  *
+ *  Such a line is listed only beside the request its account signed, read back from the sponsoring service's
+ *  `GET /line-request?line=<outcome level>` and checked here, and carried as `signed_request` (task 213, ADR `0244`).
+ *  The service is `ARP_SPONSOR`, or with `--mainnet` the one 1155's record names; with neither, no account line is listed.
+ *
  *  The file is a dated snapshot (ADR `0154`): rerun it to refresh. A failed read writes nothing.
  */
 import {mkdirSync, writeFileSync} from "node:fs";
@@ -37,6 +41,7 @@ import {
     INTUITION_VERSION_TERM_ID,
     readDomainTree,
     buyerOfSubjectLabel,
+    readAccountLineRequests,
     readThingUrl,
     skillRefFromUrl,
     type PulseUsage,
@@ -99,10 +104,31 @@ for (let index = 0; index < tools.length; index += 20) {
     const batch = await getPulseUsage(
         tools.slice(index, index + 20).map((tool) => tool.atomId),
         // `version`: a line on a version of a skill is a line about the skill (ADR `0192`).
-        {graphqlUrl, inContextOf: deployment.inContextOf, hasOutcome, because, needs, with: withAtom, version: INTUITION_VERSION_TERM_ID, payers, accountOf, transport},
+        {graphqlUrl, inContextOf: deployment.inContextOf, hasOutcome, because, needs, with: withAtom, version: INTUITION_VERSION_TERM_ID, payers, accountOf, levels: true, transport},
     );
     for (const [key, value] of batch) usage.set(key, value);
 }
+
+// ADR `0244`: an account line's request, by its outcome level, or by its edge when the line names none.
+const sponsor = (process.env["ARP_SPONSOR"] ?? (mainnet ? (mainnetRecord.arp.sponsorUrl ?? "") : "")).trim().replace(/\/+$/, "");
+const accountLevels = [...usage.values()].flatMap((entry) =>
+    entry.declarations
+        .filter((declaration) => accountOf(declaration.agent.label)?.toLowerCase() === declaration.writer.toLowerCase())
+        .flatMap((declaration) => [declaration.tripleId, ...declaration.lines.flatMap((line) => line.levels ?? [])]),
+);
+const accountRequests =
+    sponsor === ""
+        ? new Map()
+        : await readAccountLineRequests(
+              accountLevels,
+              async (lineId) => {
+                  const response = await fetch(`${sponsor}/line-request?line=${encodeURIComponent(lineId)}`, {signal: AbortSignal.timeout(20_000)});
+                  if (response.status === 404) return null;
+                  if (!response.ok) throw new Error(`${sponsor}/line-request answered ${response.status}`);
+                  return response.json();
+              },
+              deployment.chain.chainId,
+          );
 
 const tree = await readDomainTree({
     graphqlUrl,
@@ -123,6 +149,7 @@ const feed = buildSkillLinesFeed({
     // Agent 12 is shown (ADR `0207`): its lines are the user's own use, not ARP's rehearsal.
     testAgents: {chainId: testIdentities.chainId, from: testIdentities.agents.from, to: testIdentities.agents.to, shown: testIdentities.agents.shown},
     accountOf,
+    accountRequests,
     trace: {chain: `eip155:${deployment.chain.chainId}`, graphql: graphqlUrl},
     generatedAt: new Date().toISOString(),
 });

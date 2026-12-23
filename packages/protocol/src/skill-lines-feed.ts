@@ -13,6 +13,8 @@
  */
 import {skillRefFromUrl} from "./content-path.js";
 import type {PulseUsage} from "./pulse-usage.js";
+import {requestMatchesLine, type KeptAccountRequest} from "./skill-line-requests.js";
+import type {X402SignedRequest} from "./x402-feed.js";
 
 export const SKILL_LINES_SCHEMA = "arp.skill-lines/1";
 
@@ -33,6 +35,12 @@ export type SkillLineRecord = {
      * wrote the line after that address signed it, and `writer` is that address. Else `null` (task 201, ADR `0238`).
      */
     account: string | null;
+    /**
+     * On an account line, the request its writer signed, as the service kept it: EIP-712 typed data and signature, so a
+     * reader recovers `writer` itself (task 213, ADR `0244`). An account line whose request does not check is not listed.
+     * `null` on every other line.
+     */
+    signed_request: X402SignedRequest | null;
     /** A node of ARP's domain tree, or `null`. */
     domain: string | null;
     /** `null` when the wallet named a use, or a domain, and no outcome. */
@@ -94,6 +102,11 @@ export type SkillLinesInput = {
      * line is the account's, so its label is no agent's and is not counted as skipped (task 201, ADR `0238`).
      */
     accountOf?: (subjectLabel: string | null) => string | null;
+    /**
+     * The kept requests that check, by lower-cased outcome level id (`readAccountLineRequests`). An account line is listed
+     * only with one that matches it; absent, none is (task 213, ADR `0244`).
+     */
+    accountRequests?: ReadonlyMap<string, KeptAccountRequest>;
     trace: {chain: string; graphql: string};
     generatedAt: string;
 };
@@ -142,6 +155,23 @@ export function buildSkillLinesFeed(input: SkillLinesInput): SkillLinesFeed {
             // Only the account's own row: a stranger can write on a `caip10:` atom too, and keeps its own name.
             const speaksFor = agent === null ? (input.accountOf?.(label) ?? null) : null;
             const account = speaksFor !== null && speaksFor.toLowerCase() === declaration.writer.toLowerCase() ? label : null;
+            const signedFor = (line: {outcome: "worked" | "failed" | null; reasons: readonly string[]; domain: string | null; levels?: readonly string[]}) => {
+                const candidates = [...(line.levels ?? []), declaration.tripleId];
+                for (const level of candidates) {
+                    const kept = input.accountRequests?.get(level.toLowerCase());
+                    if (kept !== undefined && requestMatchesLine(kept.request, {...line, writer: declaration.writer, tool: tool.atomId})) return kept.signed;
+                }
+                return null;
+            };
+            const push = (record: Omit<SkillLineRecord, "signed_request">, line: Parameters<typeof signedFor>[0]) => {
+                if (account === null) {
+                    lines.push({...record, signed_request: null});
+                    return;
+                }
+                const signed = signedFor(line);
+                if (signed === null) skip("an account line with no signed request that checks");
+                else lines.push({...record, signed_request: signed});
+            };
             const base = {
                 writer: declaration.writer,
                 agent_atom: declaration.agent.atomId,
@@ -152,19 +182,22 @@ export function buildSkillLinesFeed(input: SkillLinesInput): SkillLinesFeed {
             };
             if (declaration.lines.length > 0) {
                 for (const line of declaration.lines) {
-                    lines.push({
-                        ...base,
-                        domain: inTree(line.domain),
-                        outcome: line.outcome,
-                        reasons: [...line.reasons],
-                        needs: [...(line.needs ?? [])],
-                        with: [...(line.with ?? [])],
-                    });
+                    push(
+                        {
+                            ...base,
+                            domain: inTree(line.domain),
+                            outcome: line.outcome,
+                            reasons: [...line.reasons],
+                            needs: [...(line.needs ?? [])],
+                            with: [...(line.with ?? [])],
+                        },
+                        line,
+                    );
                 }
             } else {
                 const domains = declaration.domains.length > 0 ? declaration.domains : [null];
                 for (const domain of domains) {
-                    lines.push({...base, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: []});
+                    push({...base, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: []}, {outcome: null, reasons: [], domain});
                 }
             }
             if (agent === null && account === null && label !== null) skip("agent label not of the form Agent <chain>:<id>, written null");

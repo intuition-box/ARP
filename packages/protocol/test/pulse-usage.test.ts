@@ -257,7 +257,7 @@ describe("a line the paying wallet wrote for a caip10 account (ADR 0215, ADR 023
         subject: {term_id: "acct", label},
         positions: [{account_id: by}],
     });
-    const read = (edge: unknown, rows: unknown[]) =>
+    const read = (edge: unknown, rows: unknown[], levels?: true) =>
         getPulseUsage([TOOL], {
             graphqlUrl: "unused",
             inContextOf: CONTEXT,
@@ -266,7 +266,30 @@ describe("a line the paying wallet wrote for a caip10 account (ADR 0215, ADR 023
             payers: ["0xTREASURY"],
             accountOf: (label) => buyerOfSubjectLabel(label)?.payer ?? null,
             transport: transport([edge], rows),
+            ...(levels === undefined ? {} : {levels}),
         });
+
+    it("names each line's outcome level when asked, the one `GET /line-request?line=` keys it by (task 213)", async () => {
+        const form = (await read(accountEdge(`caip10:eip155:1155:${ACCOUNT}`), [qualifier("0x1", OUTCOME, "worked", "0xTreasury")], true)).get(TOOL);
+        expect(form?.declarations[0]?.lines).toEqual([{domain: null, outcome: "worked", reasons: [], form: "sibling", levels: ["0x1-worked"]}]);
+        const nested = (
+            await read(
+                accountEdge(`caip10:eip155:1155:${ACCOUNT}`),
+                [qualifier("0x1", CONTEXT, "video", "0xTreasury"), qualifier("0x1-video", OUTCOME, "failed", "0xTreasury")],
+                true,
+            )
+        ).get(TOOL);
+        expect(nested?.declarations[0]?.lines[0]?.levels).toEqual(["0x1-video-failed"]);
+    });
+
+    it("joins the levels of one line written by the account and read again through the service's rows", async () => {
+        const edge = {...accountEdge(`caip10:eip155:1155:${ACCOUNT}`, ACCOUNT), positions: [{account_id: ACCOUNT}, {account_id: "0xTreasury"}]};
+        const mine = qualifier("0x1", OUTCOME, "worked", ACCOUNT);
+        const theirs = {...qualifier("0x1", OUTCOME, "worked", "0xTreasury"), term_id: "0x1-worked-again"};
+        const usage = (await read(edge, [mine, theirs], true)).get(TOOL);
+        expect(usage?.declarations).toHaveLength(1);
+        expect(usage?.declarations[0]?.lines[0]?.levels?.sort()).toEqual(["0x1-worked", "0x1-worked-again"]);
+    });
 
     it("is the account's word, shown under the account that signed it", async () => {
         const usage = (

@@ -23949,7 +23949,7 @@ async function getPulseUsage(toolAtomIds, config) {
     if (wallets.size === 0) {
       others(edge, line, isOutcomeLine ? "outcome" : "context");
     } else if (isOutcomeLine && isOutcome(line.value)) {
-      outcomes.set(key(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
+      outcomes.set(key(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, levelId: line.termId, wallets, reasons: new Map, named: new Map });
     } else {
       contexts.set(key(line.termId), { edge, domain: line.value, wallets });
     }
@@ -23964,7 +23964,7 @@ async function getPulseUsage(toolAtomIds, config) {
     if (wallets.size === 0) {
       others(context.edge, line, "outcome");
     } else {
-      outcomes.set(key(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
+      outcomes.set(key(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, levelId: line.termId, wallets, reasons: new Map, named: new Map });
     }
   }
   const reading = (predicate) => predicate !== undefined;
@@ -24046,9 +24046,11 @@ async function getPulseUsage(toolAtomIds, config) {
       for (const domain of domains) {
         const same = declaration.lines.find((line) => line.domain === domain && line.outcome === found.outcome);
         if (same === undefined) {
-          declaration.lines.push({ domain, outcome: found.outcome, reasons, form: found.form, ...named.length === 0 ? {} : { [field]: named } });
+          declaration.lines.push({ domain, outcome: found.outcome, reasons, form: found.form, ...config.levels === true ? { levels: [found.levelId] } : {}, ...named.length === 0 ? {} : { [field]: named } });
         } else {
           same.reasons = [...new Set([...same.reasons, ...reasons])];
+          if (config.levels === true)
+            same.levels = [...new Set([...same.levels ?? [], found.levelId])];
           if (named.length > 0)
             same[field] = [...new Set([...same[field] ?? [], ...named])];
         }
@@ -24124,6 +24126,9 @@ function oneRowPerWriter(rows) {
         continue;
       }
       same.reasons = [...new Set([...same.reasons, ...line.reasons])];
+      const levels = [...new Set([...same.levels ?? [], ...line.levels ?? []])];
+      if (levels.length > 0)
+        same.levels = levels;
       for (const field of ["needs", "with"]) {
         const joined = [...new Set([...same[field] ?? [], ...line[field] ?? []])];
         if (joined.length > 0)
@@ -28244,6 +28249,44 @@ function rawContentUrl(ref, path, commit = "HEAD") {
   return `https://raw.githubusercontent.com/${ref.repo}/${commit}/${encoded}`;
 }
 
+// ../../packages/protocol/dist/skill-line-requests.js
+async function readAccountLineRequests(levelIds, read, chainId) {
+  const out = new Map;
+  for (const id of new Set([...levelIds].map((level) => level.toLowerCase()))) {
+    const kept = await accountRequestOf(await read(id), chainId);
+    if (kept !== null)
+      out.set(id, kept);
+  }
+  return out;
+}
+async function accountRequestOf(stored, chainId) {
+  if (typeof stored !== "object" || stored === null)
+    return null;
+  const { request, chainId: signedFor, signature } = stored;
+  if (signedFor !== chainId || typeof request !== "object" || request === null || typeof request.expiresAt !== "number")
+    return null;
+  const verdict = await verifyLineRequest(stored, request.expiresAt - 1, { unpaidAccount: true });
+  if (verdict.status !== "valid" || signature === undefined)
+    return null;
+  if (request.agentRegistry !== "" || request.agentId !== "" || request.payment !== "")
+    return null;
+  return { signed: { typed_data: lineRequestTypedDataJson(request, chainId), signature }, request };
+}
+function requestMatchesLine(request, line) {
+  if (request.agent.toLowerCase() !== line.writer.toLowerCase())
+    return false;
+  if (request.tool.toLowerCase() !== line.tool.toLowerCase())
+    return false;
+  if (request.outcome !== line.outcome)
+    return false;
+  if (request.reason !== "" && !line.reasons.includes(request.reason))
+    return false;
+  return line.domain === null || request.domain.trim().toLowerCase() === line.domain;
+}
+var init_skill_line_requests = __esm(() => {
+  init_line();
+});
+
 // ../../packages/protocol/dist/skill-lines-feed.js
 function buildSkillLinesFeed(input) {
   const ours = new Set(input.arpWallets.map((wallet) => wallet.toLowerCase()));
@@ -28291,6 +28334,26 @@ function buildSkillLinesFeed(input) {
       const agent = label !== null && AGENT_LABEL.test(label) ? label : null;
       const speaksFor = agent === null ? input.accountOf?.(label) ?? null : null;
       const account = speaksFor !== null && speaksFor.toLowerCase() === declaration.writer.toLowerCase() ? label : null;
+      const signedFor = (line) => {
+        const candidates = [...line.levels ?? [], declaration.tripleId];
+        for (const level of candidates) {
+          const kept = input.accountRequests?.get(level.toLowerCase());
+          if (kept !== undefined && requestMatchesLine(kept.request, { ...line, writer: declaration.writer, tool: tool.atomId }))
+            return kept.signed;
+        }
+        return null;
+      };
+      const push = (record, line) => {
+        if (account === null) {
+          lines.push({ ...record, signed_request: null });
+          return;
+        }
+        const signed = signedFor(line);
+        if (signed === null)
+          skip("an account line with no signed request that checks");
+        else
+          lines.push({ ...record, signed_request: signed });
+      };
       const base2 = {
         writer: declaration.writer,
         agent_atom: declaration.agent.atomId,
@@ -28301,19 +28364,19 @@ function buildSkillLinesFeed(input) {
       };
       if (declaration.lines.length > 0) {
         for (const line of declaration.lines) {
-          lines.push({
+          push({
             ...base2,
             domain: inTree(line.domain),
             outcome: line.outcome,
             reasons: [...line.reasons],
             needs: [...line.needs ?? []],
             with: [...line.with ?? []]
-          });
+          }, line);
         }
       } else {
         const domains = declaration.domains.length > 0 ? declaration.domains : [null];
         for (const domain of domains) {
-          lines.push({ ...base2, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: [] });
+          push({ ...base2, domain: inTree(domain), outcome: null, reasons: [], needs: [], with: [] }, { outcome: null, reasons: [], domain });
         }
       }
       if (agent === null && account === null && label !== null)
@@ -28356,6 +28419,7 @@ function buildSkillLinesFeed(input) {
 }
 var SKILL_LINES_SCHEMA = "arp.skill-lines/1", SKILL_LINES_NOTE, AGENT_LABEL;
 var init_skill_lines_feed = __esm(() => {
+  init_skill_line_requests();
   SKILL_LINES_NOTE = "Each line is one wallet's public declaration about one skill, written on Intuition. It is the writer's word: " + "nothing in it proves the use happened. ARP's own ranking counts an outcome only once 3 distinct wallets say it " + "(ADR 0143); this feed lists every line and leaves the counting to the reader. Lines marked arp_test are ARP's own rehearsals.";
   AGENT_LABEL = /^Agent ([0-9]{1,10}):([0-9]{1,20})$/;
 });
@@ -35066,6 +35130,7 @@ __export(exports_dist, {
   resolveAgentRefForAtom: () => resolveAgentRefForAtom,
   resolveAgentAtom: () => resolveAgentAtom,
   resolveAgent: () => resolveAgent,
+  requestMatchesLine: () => requestMatchesLine,
   repositoryForms: () => repositoryForms,
   repoLabelOf: () => repoLabelOf,
   repoFacts: () => repoFacts,
@@ -35102,6 +35167,7 @@ __export(exports_dist, {
   readDeclaredEndpoints: () => readDeclaredEndpoints,
   readArchivedLineRequest: () => readArchivedLineRequest,
   readAgentContents: () => readAgentContents,
+  readAccountLineRequests: () => readAccountLineRequests,
   rawContentUrl: () => rawContentUrl,
   publishedSentence: () => publishedSentence,
   publishedRowsOf: () => publishedRowsOf,
@@ -35554,6 +35620,7 @@ var init_dist2 = __esm(() => {
   init_x402_observed();
   init_x402_funding();
   init_skill_lines_feed();
+  init_skill_line_requests();
   init_arp_usage();
   init_agent_sieve_feed();
   init_term_shape();
@@ -54277,7 +54344,7 @@ async function getPulseUsage2(toolAtomIds, config) {
     if (wallets.size === 0) {
       others(edge, line, isOutcomeLine ? "outcome" : "context");
     } else if (isOutcomeLine && isOutcome(line.value)) {
-      outcomes.set(key3(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map, named: new Map });
+      outcomes.set(key3(line.termId), { edge, domain: null, form: "sibling", outcome: line.value, levelId: line.termId, wallets, reasons: new Map, named: new Map });
     } else {
       contexts.set(key3(line.termId), { edge, domain: line.value, wallets });
     }
@@ -54292,7 +54359,7 @@ async function getPulseUsage2(toolAtomIds, config) {
     if (wallets.size === 0) {
       others(context.edge, line, "outcome");
     } else {
-      outcomes.set(key3(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map, named: new Map });
+      outcomes.set(key3(line.termId), { edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, levelId: line.termId, wallets, reasons: new Map, named: new Map });
     }
   }
   const reading = (predicate) => predicate !== undefined;
@@ -54374,9 +54441,11 @@ async function getPulseUsage2(toolAtomIds, config) {
       for (const domain of domains) {
         const same4 = declaration.lines.find((line) => line.domain === domain && line.outcome === found2.outcome);
         if (same4 === undefined) {
-          declaration.lines.push({ domain, outcome: found2.outcome, reasons, form: found2.form, ...named.length === 0 ? {} : { [field]: named } });
+          declaration.lines.push({ domain, outcome: found2.outcome, reasons, form: found2.form, ...config.levels === true ? { levels: [found2.levelId] } : {}, ...named.length === 0 ? {} : { [field]: named } });
         } else {
           same4.reasons = [...new Set([...same4.reasons, ...reasons])];
+          if (config.levels === true)
+            same4.levels = [...new Set([...same4.levels ?? [], found2.levelId])];
           if (named.length > 0)
             same4[field] = [...new Set([...same4[field] ?? [], ...named])];
         }
@@ -54442,6 +54511,9 @@ function oneRowPerWriter2(rows) {
         continue;
       }
       same4.reasons = [...new Set([...same4.reasons, ...line.reasons])];
+      const levels = [...new Set([...same4.levels ?? [], ...line.levels ?? []])];
+      if (levels.length > 0)
+        same4.levels = levels;
       for (const field of ["needs", "with"]) {
         const joined = [...new Set([...same4[field] ?? [], ...line[field] ?? []])];
         if (joined.length > 0)

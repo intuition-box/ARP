@@ -1,6 +1,6 @@
 # 0238 — The skill lines feed reads 1155 too, and a wallet's account line is the wallet's
 
-**Status:** Accepted
+**Status:** Accepted; its first alternative taken by ADR `0244`
 **Date:** 2026-12-23
 **Triggered by:** `docs/tasks/201-skill-lines-mainnet.md`; `docs/27` §3 row 7 (the feed for aggregators)
 
@@ -35,7 +35,7 @@ did not pass that rule.
 
 ## Alternatives considered
 
-- **Read and verify each account line's signed request**, as the x402 feed does on 1155 (ADR `0237`): not now.
+- **Read and verify each account line's signed request**, as the x402 feed does on 1155 (ADR `0237`): ~~not now.~~ done by ADR `0244` (task 213).
   `getPulseUsage` returns no level ids, and `GET /line-request?line=` is keyed by the outcome level, so it needs a
   change to the shared reader. This is the same open item as reading `speaksFor` from the kept request (`STATE.md`).
   Until then the feed and the pulse stand on the same rule.

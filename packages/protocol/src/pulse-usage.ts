@@ -56,6 +56,12 @@ export type PulseLine = {
      * every real line reads as unproven, and the simulation is what sets it (`docs/tasks/66`).
      */
     proven?: boolean;
+    /**
+     * The outcome levels this line stands on, by term id: `(domain level, has outcome, …)` in form B, `(edge, has
+     * outcome, …)` in form A. What `GET /line-request?line=` keys an account's line by on 1155 (ADR `0232`, task 213).
+     * Present only when `PulseUsageConfig.levels` asks for it.
+     */
+    levels?: string[];
 };
 
 export type PulseDeclaration = {
@@ -129,6 +135,8 @@ export type PulseUsageConfig = {
      * import, because the hook reads this module and must start with no dependency installed.
      */
     accountOf?: (subjectLabel: string | null) => string | null;
+    /** Give each line its outcome levels' ids (`PulseLine.levels`, task 213). Absent, no line carries them. */
+    levels?: boolean;
     limit?: number;
     fetch?: FetchLike;
     timeoutMs?: number;
@@ -386,6 +394,7 @@ export async function getPulseUsage(
         domain: string | null;
         form: PulseLine["form"];
         outcome: UsageOutcome;
+        levelId: string;
         wallets: Set<string>;
         reasons: Map<string, UsageReason[]>;
         /** Per wallet, what a reason said was missing, or what a worked line said was added. */
@@ -414,7 +423,7 @@ export async function getPulseUsage(
         if (wallets.size === 0) {
             others(edge, line, isOutcomeLine ? "outcome" : "context");
         } else if (isOutcomeLine && isOutcome(line.value)) {
-            outcomes.set(key(line.termId), {edge, domain: null, form: "sibling", outcome: line.value, wallets, reasons: new Map(), named: new Map()});
+            outcomes.set(key(line.termId), {edge, domain: null, form: "sibling", outcome: line.value, levelId: line.termId, wallets, reasons: new Map(), named: new Map()});
         } else {
             contexts.set(key(line.termId), {edge, domain: line.value, wallets});
         }
@@ -430,7 +439,7 @@ export async function getPulseUsage(
         if (wallets.size === 0) {
             others(context.edge, line, "outcome");
         } else {
-            outcomes.set(key(line.termId), {edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, wallets, reasons: new Map(), named: new Map()});
+            outcomes.set(key(line.termId), {edge: context.edge, domain: context.domain, form: "nested", outcome: line.value, levelId: line.termId, wallets, reasons: new Map(), named: new Map()});
         }
     }
 
@@ -509,9 +518,10 @@ export async function getPulseUsage(
             for (const domain of domains) {
                 const same = declaration.lines.find((line) => line.domain === domain && line.outcome === found.outcome);
                 if (same === undefined) {
-                    declaration.lines.push({domain, outcome: found.outcome, reasons, form: found.form, ...(named.length === 0 ? {} : {[field]: named})});
+                    declaration.lines.push({domain, outcome: found.outcome, reasons, form: found.form, ...(config.levels === true ? {levels: [found.levelId]} : {}), ...(named.length === 0 ? {} : {[field]: named})});
                 } else {
                     same.reasons = [...new Set([...same.reasons, ...reasons])];
+                    if (config.levels === true) same.levels = [...new Set([...(same.levels ?? []), found.levelId])];
                     if (named.length > 0) same[field] = [...new Set([...(same[field] ?? []), ...named])];
                 }
             }
@@ -592,6 +602,8 @@ function oneRowPerWriter(rows: readonly PulseDeclaration[]): PulseDeclaration[] 
                 continue;
             }
             same.reasons = [...new Set([...same.reasons, ...line.reasons])];
+            const levels = [...new Set([...(same.levels ?? []), ...(line.levels ?? [])])];
+            if (levels.length > 0) same.levels = levels;
             for (const field of ["needs", "with"] as const) {
                 const joined = [...new Set([...(same[field] ?? []), ...(line[field] ?? [])])];
                 if (joined.length > 0) same[field] = joined;

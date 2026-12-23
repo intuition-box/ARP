@@ -32,6 +32,7 @@ One entry per skill that has at least one line:
       "agent_atom": "0x05dde3ef63d5076e14cc572043055d0b8bb07a0ecc0857ca3a1dbfc3b636f70f",
       "agent": "Agent 13579:6",
       "account": null,
+      "signed_request": null,
       "declared_at": "2026-11-05T10:06:46+00:00",
       "arp_test": true,
       "domain": "video",
@@ -50,6 +51,7 @@ One entry per skill that has at least one line:
 - `domain` is a node of ARP's domain tree, read from the chain when the file was built. A domain outside it is written `null` and counted in `skipped`.
 - `agent` is the subject's label when it reads `Agent <chain>:<id>`, else `null`; `agent_atom` is always there.
 - `account` is the subject's label when it is a wallet's own account, `caip10:<network>:<address>`, else `null`. ARP's sponsoring service writes such a line, and holds its positions, only after that address signed the line; so `writer` is that address, not the service. Every line ARP's clients write on 1155 is one. The service keeps the signed request and serves it at `GET /line-request`. On 1155 ARP's tree holds the domains lines have named, each written there the first time a line needs it; a domain outside it is written `null`.
+- `signed_request`, on an account line, is the request that address signed, as the service kept it: `typed_data` (EIP-712) and `signature`. Recover the signer from them and compare it with `writer`, so that a wallet signed this line does not rest on ARP's word. An account line whose kept request is missing, does not verify, or names another writer, skill, outcome, reason or domain is not listed, and is counted in `skipped`. On every other line it is `null`.
 - `arp_test` is true when the writer is one of ARP's own wallets, or the agent one of its test identities (`/test-identities`).
 - An edge that ARP's sponsoring service created and nobody stood behind is not a line: the service pays and says nothing by it. It is left out and counted in `skipped`.
 - `wallets` counts distinct writers. One person can hold several wallets, so it is not a count of people.
