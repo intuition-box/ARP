@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-200 entries, one per completed task. Written by `task-verifier` on a pass.
+201 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -206,3 +206,4 @@
 | [194](194-mainnet-default.md) | `docs/tasks/205-mainnet-default.md` | PASS (second pass; the first failed on claims | Mainnet 1155 the clients' default, for 0.0.17 |
 | [195](195-hook-account-lines.md) | `docs/tasks/206-hook-account-lines.md` | PASS (second round; first round failed on the evidence-ladder sentence only) | The hook, the pre-install read and `arp check` count account lines |
 | [196](196-docs27-after-205.md) | `docs/tasks/207-docs27-after-205.md` | PASS | `docs/27` says where the hook, the installer and the sponsor stand after task 205 |
+| [197](197-docs27-sends-on.md) | `docs/tasks/208-docs27-sends-on.md` | PASS | `docs/27` says the hosted sponsor's mainnet sends are on |
