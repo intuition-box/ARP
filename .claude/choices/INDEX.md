@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-226 decisions. Newest last. `choices/README.md` says when to write one.
+227 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -284,3 +284,4 @@ Read these before relying on them.
 | [0234](0234-a-skill-is-served-on-mainnet-with-a-free-receipt.md) | 2026-12-23 | Accepted | A skill is served on mainnet with a free receipt, and declared as the key's account |
 | [0235](0235-the-web-app-on-either-chain.md) | 2026-12-23 | Accepted | The web app on either chain: one deployment record per chain, and the switch offered by default |
 | [0236](0236-one-word-decides-the-default-chain.md) | 2026-12-23 | Accepted | One word decides the clients' default chain, and it stays testnet until the launch |
+| [0238](0238-the-skill-lines-feed-reads-1155-and-names-accounts.md) | 2026-12-23 | Accepted | The skill lines feed reads 1155 too, and a wallet's account line is the wallet's |

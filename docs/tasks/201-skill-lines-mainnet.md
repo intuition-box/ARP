@@ -1,6 +1,6 @@
 # Task 201 — The skill lines feed on mainnet 1155
 
-**Status:** in progress 2026-12-23 on `task/201-skill-lines-mainnet`.
+**Status:** done 2026-12-23, `task/201-skill-lines-mainnet` (679a965b, c704312b, 4d3fe73d). intuition-integrator FAIL then PASS, task-verifier PASS, post-mortem `.claude/learning/190-skill-lines-mainnet.md`.
 **Evidence ladder:** skill column, declared tier. The 1155 lines become readable by a registry beside its own
 listing. No line exists there yet, so this moves ARP up no tier today.
 
