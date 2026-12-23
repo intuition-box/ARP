@@ -85,13 +85,16 @@ const provenance = provenanceFor(ERC8004_REGISTRY_SOURCE_ID);
  * `atob` gives latin-1, so the bytes go back through `TextDecoder` to survive UTF-8: one real
  * agent's name is "\u{1F99E} Clawnch \u{1F99E}" and `atob` alone renders it as mojibake.
  */
+/** The one member of Node's `Buffer` this file calls. */
+type NodeBufferGlobal = {Buffer: {from(data: string, encoding: "base64"): {toString(encoding: "binary"): string}}};
+
 function decodeBase64(payload: string): string {
     const binary =
         typeof atob === "function"
             ? atob(payload)
-            : // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Node-only global, absent in a browser; guarded by the branch above.
-              (globalThis as any).Buffer.from(payload, "base64").toString("binary");
-    const bytes = Uint8Array.from(binary as string, (char: string) => char.charCodeAt(0));
+            : // Node's `Buffer`, absent from the DOM lib this package compiles against; reached only where `atob` is not.
+              (globalThis as unknown as NodeBufferGlobal).Buffer.from(payload, "base64").toString("binary");
+    const bytes = Uint8Array.from(binary, (char: string) => char.charCodeAt(0));
     return new TextDecoder().decode(bytes);
 }
 
