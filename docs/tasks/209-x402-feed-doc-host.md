@@ -1,6 +1,6 @@
 # Task 209 — the x402 feed page names the sponsor that serves it
 
-**Status:** in progress. Maxime, 2026-12-23: « corrige la page x402-feed.md ».
+**Status:** done 2026-12-23, commit `ce02ea71`, verified, post-mortem `.claude/learning/198-x402-feed-doc-host.md`. Maxime, 2026-12-23: « corrige la page x402-feed.md ».
 **Evidence ladder:** hire column, observed tier. It corrects where a reader fetches the 1155 x402 feed, and moves ARP
 up no tier: it changes what the site says, not what is recorded.
 **Rules:** `workflow.md`, `claims.md`.

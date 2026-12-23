@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-201 entries, one per completed task. Written by `task-verifier` on a pass.
+202 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -207,3 +207,4 @@
 | [195](195-hook-account-lines.md) | `docs/tasks/206-hook-account-lines.md` | PASS (second round; first round failed on the evidence-ladder sentence only) | The hook, the pre-install read and `arp check` count account lines |
 | [196](196-docs27-after-205.md) | `docs/tasks/207-docs27-after-205.md` | PASS | `docs/27` says where the hook, the installer and the sponsor stand after task 205 |
 | [197](197-docs27-sends-on.md) | `docs/tasks/208-docs27-sends-on.md` | PASS | `docs/27` says the hosted sponsor's mainnet sends are on |
+| [198](198-x402-feed-doc-host.md) | `docs/tasks/209-x402-feed-doc-host.md` | PASS | The x402 feed page names the sponsor that serves 1155 |
