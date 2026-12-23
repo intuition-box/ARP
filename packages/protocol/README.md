@@ -333,8 +333,8 @@ const stake = await prepareStakeOnUsed({
 ```
 
 `stake.minDeposit` is the protocol's floor on that chain, read per plan — **1e16 (0.01 TRUST) on
-mainnet 1155 against 1e15 (0.001) on testnet 13579**, so an amount tuned on testnet is a tenth of
-what mainnet accepts. An amount below it is refused with `BelowMinDepositError` rather than sent.
+both chains since 2026-12-15**; testnet's was 1e15 (0.001) before, a tenth of what mainnet accepts, and it can
+move again. An amount below it is refused with `BelowMinDepositError` rather than sent.
 
 **The deposit lands on the edge, not on the tool's atom.** The edge is the claim _you_ made, so a
 reader can attribute the position back to you, and it is the vault a tool-reputation read prices. The
@@ -415,7 +415,7 @@ one case left that mints a bare URI atom, and `plannedTool.bareUrlWarning` says 
 ### What it costs
 
 Read from the chain on every plan, never hardcoded, because it is governance-configurable and
-differs by two orders of magnitude between chains. Measured 2026-10-19:
+differed by two orders of magnitude between chains until 2026-12-15. Measured 2026-10-19:
 
 | chain           | `getAtomCost()` | `getTripleCost()` |
 | --------------- | --------------- | ----------------- |

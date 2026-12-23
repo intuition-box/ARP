@@ -77,7 +77,7 @@ export type MarketPositionPlan = {
     shares: bigint;
     /** What reaches the vault. The difference from {@link amount} is what the fees take. */
     assetsAfterFees: bigint;
-    /** The protocol's floor on this chain. 10x apart between 1155 and 13579. */
+    /** The protocol's floor on this chain, read per plan: 10× apart between 1155 and 13579 until 2026-12-15, the same since. */
     minDeposit: bigint;
     calls: PreparedCall[];
     chainId: number;

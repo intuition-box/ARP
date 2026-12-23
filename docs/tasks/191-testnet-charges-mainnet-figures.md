@@ -4,7 +4,7 @@
 0.0.14 », then « faut tout adapté au mainnet ». The three were the deposit at 0.01, the testnet budget at 10 tTRUST a
 day, and the tool description.
 **Evidence ladder:** skill and agent columns, declared tier. A sponsored declaration's position is a declared fact.
-Since 2026-12-15 every sponsored deposit was refused below the chain's floor, and this puts the declared tier back
+Since 2026-12-15 every sponsored deposit would be refused below the chain's floor (none was attempted: the sponsor's nonce has not moved), and this puts the declared tier back
 within reach on testnet. It moves ARP up no tier.
 **Rules:** `code.md`, `portability.md` (rewritten, ADR `0229`), `claims.md`, `workflow.md`. Gates: `packages/protocol`
 lint and test; `apps/mcp` lint and test; `apps/sponsor` lint and test; `apps/web` `tsc -b`, lint, test,
@@ -31,7 +31,16 @@ lint and test; `apps/mcp` lint and test; `apps/sponsor` lint and test; `apps/web
 git grep -n -e "100× apart" -e "100x apart" -e "100 times" -e "against 0.001" -e "0.001 on 13579" -e "0.001 on testnet" -- ':!.claude/choices' ':!.claude/learning' ':!docs/tasks' ':!packaging' ':!data'
 ```
 
-Every hit is now dated history, like "100× apart until 2026-12-15", or the false positive `docs/34:460`.
+Every hit is now dated history, like "100× apart until 2026-12-15", or the false positive `docs/34:460`. The same for
+the other spellings of the gap:
+
+```
+git grep -n -E "10× |10x |a tenth|two orders of magnitude|1e15 \(0\.001\)|from 0\.001 on|about 1 tTRUST|3 tTRUST" -- ':!.claude/choices' ':!.claude/learning' ':!docs/tasks' ':!packaging' ':!data'
+```
+
+Its unrelated hits: `ToolCatalogControls.tsx:83` and `tool-catalog.ts:52` (a tenth of the market),
+`scripts/measure/cohort-callable.ts:4`, `scripts/measure/position-substance.ts:87`, `STATE.md:365`, `:369`, `:697`,
+`contracts/SECURITY_REVIEW.md:463` and `import-results.test.tsx:89` (other figures, dated or not about the gap).
 
 ## For Maxime, on Coolify (no agent session has access)
 

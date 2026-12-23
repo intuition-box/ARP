@@ -381,9 +381,9 @@ export type MultiVaultReads = {
     /**
      * The smallest deposit the protocol accepts, from `getGeneralConfig()`.
      *
-     * Read rather than assumed because it differs **10×** between chains: 1e16 (0.01 TRUST) on
-     * mainnet 1155 against 1e15 (0.001) on testnet 13579, measured 2026-10-19. An amount tuned on
-     * testnet is a tenth of the mainnet floor — `rules/portability.md` rule 3 exactly.
+     * Read rather than assumed because it is chain state that moves: 1e16 (0.01 TRUST) on mainnet 1155
+     * against 1e15 (0.001) on testnet 13579 when measured 2026-10-19, 1e16 on both since 2026-12-15 —
+     * `rules/portability.md` rule 3 exactly.
      *
      * `previewDeposit` does **not** catch an amount below it: it returns a value for 0.001 TRUST on
      * mainnet. Reading this does.
@@ -473,7 +473,7 @@ export type MultiVaultReadsConfig = {
  *
  * Costs are read **per plan**, never cached across plans and never copied from `data/deployments/`.
  * `getAtomCost`, `getTripleCost` and `defaultCurveId` are governance-configurable, and the triple
- * cost is 100× higher on mainnet than on testnet.
+ * cost was 100× higher on mainnet than on testnet until 2026-12-15, the same since.
  */
 export function multiVaultReads(config: MultiVaultReadsConfig): MultiVaultReads {
     const client =

@@ -42,7 +42,7 @@ describe("prepareMarketPosition", () => {
         expect(plan.calls[0]!.kind).toBe("deposit");
         expect(plan.calls[0]!.value).toBe(parseEther("0.01"));
         expect(plan.shares).toBe(parseEther("0.01"));
-        // Read per plan, never carried as a constant: `minDeposit` is 10x apart between chains and
+        // Read per plan, never carried as a constant: `minDeposit` was 10× apart between chains until 2026-12-15 and
         // the curve is governance-configurable (`rules/portability.md` rule 3).
         // The fake records the **contract call**, not the reader's method name, which is the
         // right thing to assert: what matters is that the chain was asked, not what we called it.

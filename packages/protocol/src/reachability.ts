@@ -152,8 +152,8 @@ function countLeading(verdicts: readonly Verdict[], value: Verdict): number {
 /**
  * What a transition costs to write, so a caller can refuse a flip that is not worth it.
  *
- * Both numbers are read from the chain by the caller, never assumed: `minDeposit` differs 10×
- * between chains and the term costs 100× (`rules/portability.md` rule 3).
+ * Both numbers are read from the chain by the caller, never assumed: `minDeposit` and the term costs
+ * differed 10× and 100× between chains until 2026-12-15, and governance can move them (`rules/portability.md` rule 3).
  */
 export type FlipCost = {
     /** Leaving the side currently held. Zero when nothing is held yet. */

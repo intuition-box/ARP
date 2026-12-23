@@ -25002,7 +25002,7 @@ var init_plan = __esm(() => {
   BelowMinDepositError = class BelowMinDepositError extends Error {
     tripleId;
     constructor(tripleId, amount, minDeposit) {
-      super(`a deposit of ${amount} wei on ${tripleId} is below the protocol's minimum of ` + `${minDeposit} wei on this chain. The floor is chain state and differs 10× between ` + `mainnet and testnet, so an amount that works on one may not on the other.`);
+      super(`a deposit of ${amount} wei on ${tripleId} is below the protocol's minimum of ` + `${minDeposit} wei on this chain. The floor is chain state that governance can change, ` + `so an amount that worked once may not now.`);
       this.name = "BelowMinDepositError";
       this.tripleId = tripleId;
     }

@@ -119,7 +119,7 @@ const ethCallReturns: Record<string, Hex> = {
         ),
     // `minDeposit` is 1000 wei here so the stake tests below sit exactly ON the floor — the
     // boundary case, which is the one an off-by-one breaks. Real values are 1e16 on mainnet 1155
-    // and 1e15 on testnet 13579.
+    // and on testnet 13579 since 2026-12-15 (1e15 before).
     [selector(
         "function getGeneralConfig() view returns ((address,address,uint256,address,uint256,uint256,uint256,uint256))",
     )]: encodeAbiParameters(

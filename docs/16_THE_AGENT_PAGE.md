@@ -113,8 +113,8 @@ Exists elsewhere in the product and moves here.
 
 - **Back it** — put TRUST on its atom. Anyone, any reason, withdrawable. It stays yours; it is not a
   payment to the agent.
-- **Declare you used it** — write the edge. Costs from 0.1 TRUST on mainnet and from 0.001 on
-  testnet, gone, with your address on it. **This is the product.**
+- **Declare you used it** — write the edge. Costs from 0.1 TRUST on mainnet, and on testnet since
+  2026-12-15 (from 0.001 before), gone, with your address on it. **This is the product.**
 
 - **Take a side on an assessment** — back or contest what a trust provider published about it.
   That one lives with section 9, beside the claim it is about.

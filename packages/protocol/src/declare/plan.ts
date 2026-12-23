@@ -68,8 +68,8 @@ export class AmbiguousToolAtomError extends Error {
  * An amount below the protocol's configured floor.
  *
  * Separate from {@link NonPositiveAmountError} because the floor is **chain state, not zero**:
- * 1e16 (0.01 TRUST) on mainnet 1155 against 1e15 (0.001) on testnet 13579, measured 2026-10-19. An
- * amount tuned on testnet is a tenth of the mainnet floor.
+ * 1e16 (0.01 TRUST) on mainnet 1155 against 1e15 (0.001) on testnet 13579 when measured 2026-10-19, and
+ * 1e16 on both since 2026-12-15. It has moved, so it is read.
  *
  * The floor is `getGeneralConfig().minDeposit`, read per plan. `previewDeposit` does not catch an
  * amount below it — it returns a value for 0.001 TRUST on mainnet — so this read is the check.
@@ -80,8 +80,8 @@ export class BelowMinDepositError extends Error {
     constructor(tripleId: Hex, amount: bigint, minDeposit: bigint) {
         super(
             `a deposit of ${amount} wei on ${tripleId} is below the protocol's minimum of ` +
-                `${minDeposit} wei on this chain. The floor is chain state and differs 10× between ` +
-                `mainnet and testnet, so an amount that works on one may not on the other.`,
+                `${minDeposit} wei on this chain. The floor is chain state that governance can change, ` +
+                `so an amount that worked once may not now.`,
         );
         this.name = "BelowMinDepositError";
         this.tripleId = tripleId;

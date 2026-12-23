@@ -83,7 +83,7 @@ const OWNER = DEFAULT_TEST_ACCOUNT.address;
 /**
  * Testnet 13579's measured figures (`DeclarePlan.totalValue`'s own table).
  *
- * **100x below mainnet's**, which is the whole reason a cost is read per plan and never carried as
+ * **100x below mainnet's** when measured (testnet charges mainnet's figures since 2026-12-15), which is the whole reason a cost is read per plan and never carried as
  * a constant (`rules/portability.md` rule 3). A budget tuned on these numbers does not transfer.
  */
 const TRIPLE_COST = parseEther("0.001000000002");

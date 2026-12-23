@@ -149,7 +149,7 @@ The per-address and per-day caps (`SPONSOR_LINES_PER_DAY` and the rest) keep the
 | If… | the loss is bounded by |
 | --- | --- |
 | a request abuses the service, the key safe | the caps and the **daily budget**: 10 tTRUST a day by default (ADR `0229`), counted in the ledger on the volume |
-| the server or Coolify is compromised, the key taken | **the address's balance, and nothing else**: the caps live in the service, a stolen key ignores them. Keep a few days of budget on it, 3 tTRUST or less, and top it up from a wallet that is not on the server |
+| the server or Coolify is compromised, the key taken | **the address's balance, and nothing else**: the caps live in the service, a stolen key ignores them. Keep about a day of budget on it, 10 tTRUST or a little more (ADR `0229`), and top it up from a wallet that is not on the server |
 | the key is taken | also: it can file categories as one of ARP's attestors until its address leaves `ARP_DOMAIN_ATTESTORS` |
 
 ### Rotating the key

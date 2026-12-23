@@ -5,7 +5,7 @@ import {getAddress, type Address, type Hex} from "viem";
  * records come from the service's ledger and the clock is a parameter.
  *
  * ADR `0092` item 3 set three of them, and ADR `0094` §3 extends them from publications to
- * deposits: 2 per delegator (or agent) per day, about 1 tTRUST a day overall, registered ERC-8004
+ * deposits: 2 per delegator (or agent) per day, about 1 tTRUST a day overall (10 since ADR `0229`), registered ERC-8004
  * agents only (the last is a chain read, so it lives in the service). The **global budget** is what
  * protects the treasury; the per-subject count keeps one operator from using all of it; the
  * service's own balance is the hard limit behind both.

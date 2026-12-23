@@ -116,8 +116,8 @@ export async function recordReachable(id: JsonRpcId, args: Record<string, unknow
     curveId,
   );
 
-  // `minDeposit` read per call, never copied: it is 10x apart between chains and governance may
-  // move it (`rules/portability.md` rule 3).
+  // `minDeposit` read per call, never copied: it was 10× apart between chains until 2026-12-15, and
+  // governance may move it again (`rules/portability.md` rule 3).
   const stake = await reads.minDeposit();
   // Read for the same reason as `stake`, and spent only when the claim is not on chain yet — which
   // is the common case for a tool nobody has reported on before.

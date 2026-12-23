@@ -196,7 +196,7 @@ describe("prepareDeclareUsed", () => {
         expect(plan.totalValue).toBe(parseEther("0.22") + 4n);
     });
 
-    it("reads the costs from the chain, so testnet's 100× cheaper fees carry through", async () => {
+    it("reads the costs from the chain, so testnet's fees, 100× cheaper until 2026-12-15, carry through", async () => {
         // rules/portability.md rule 3. Measured 2026-10-19: getTripleCost() is 0.001000000002 on
         // 13579 against 0.100000000002 on 1155, and getAtomCost() 0.001000000001 against
         // 0.100000000001. A constant would make a budget tuned on testnet wrong by 100× on
@@ -610,8 +610,8 @@ describe("prepareStakeOnUsed", () => {
 
     it("refuses an amount below the protocol's floor, which is chain state", async () => {
         // Measured 2026-10-19: getGeneralConfig().minDeposit is 1e16 on mainnet 1155 and 1e15 on
-        // testnet 13579 — 10× apart, so an amount tuned on testnet is a tenth of the mainnet
-        // floor. previewDeposit does not catch it; reading the floor does.
+        // testnet 13579 — 10× apart until 2026-12-15 (1e16 on both since), so an amount tuned on testnet was a tenth
+        // of the mainnet floor. previewDeposit does not catch it; reading the floor does.
         const reads = fakeReads({existing, minDeposit: parseEther("0.01")});
         await expect(
             prepareStakeOnUsed({

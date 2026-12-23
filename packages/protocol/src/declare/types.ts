@@ -197,7 +197,7 @@ export type StakePlan = {
     chainId: number;
     /** The bonding curve the deposits price on, read from the chain, not assumed. */
     curveId: bigint;
-    /** The protocol's minimum deposit on this chain, read per plan. 10× apart between chains. */
+    /** The protocol's minimum deposit on this chain, read per plan. It has moved (ADR `0229`). */
     minDeposit: bigint;
 };
 
