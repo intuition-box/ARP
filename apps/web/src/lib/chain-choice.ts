@@ -123,7 +123,7 @@ export const CHAIN_STORAGE_KEY = "arp.chain.v1";
  *
  * It was mainnet by default because the cohort is there — 30,913 identities against 768 on testnet,
  * measured 2026-10-27. But a first visit then landed on an empty `/tools` and an empty `/activity`,
- * since ARP's own loop runs on 13579 only, and every demo is on 13579 until Intuition validates ARP.
+ * since ARP's own loop ran on 13579 only. Intuition validated ARP on 2026-12-23 and the switch is offered unless a build turns it off (ADR `0235`); the default stays testnet.
  * The agent index is the page that pays for it: smaller on testnet, never empty.
  */
 export function readStored(): boolean {

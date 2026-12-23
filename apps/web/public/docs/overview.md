@@ -41,7 +41,7 @@ flowchart TB
         github["GitHub: the skill's files"]
     end
 
-    sponsor["ARP's sponsoring service, testnet only"]
+    sponsor["ARP's sponsoring service, one per chain"]
 
     subgraph public["Public graph, Intuition testnet 13579"]
         ledger["Lines and support"]

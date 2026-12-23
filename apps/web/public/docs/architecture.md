@@ -31,7 +31,7 @@ flowchart TB
     end
     subgraph arp["Run by ARP"]
         web["Web app"]
-        sponsor["Sponsoring service, testnet only"]
+        sponsor["Sponsoring service, one per chain"]
         api["Facts cache: GitHub and skills.sh figures, not deployed yet"]
         probe["Probe: does an endpoint answer, not deployed yet"]
     end
@@ -58,12 +58,12 @@ flowchart TB
 | MCP server (`arp mcp`) | Searches, reads lines and figures, returns unsigned calls for any write | No. In the sponsored setup it holds a local agent key that signs the agent's own registration and one approval |
 | Hook (`arp hook`) | Runs on every tool call, records what a session used and which skill commands failed | No. Two network calls: to GitHub before a skills install, to show what the skill contains, and to the index when a skill fails, to read that skill's lines, naming only the skill (ADR `0168`) |
 | `arp line`, `arp share send` | Send one signed request to the sponsoring service so a line is written in your agent's name | Your agent key, `~/.arp/agent-key`, signs requests, and on first use the agent's `register()` and one approval, with gas the service sends |
-| Sponsoring service | Pays for writes on testnet 13579, within daily caps and a budget, after checking each request's signature | Yes: ARP's treasury key, testnet only. It refuses to start on any other chain |
+| Sponsoring service | Pays for writes, within daily caps and a budget, after checking each request's signature. One instance per chain: every route on testnet 13579; on mainnet 1155 a skill listing and an account's line only, 5 TRUST a day at most, sends off until ARP turns them on | Yes: the sponsoring wallet's key, one per instance. It starts on 13579 or 1155 and on no other chain |
 | Facts cache | Reads GitHub and skills.sh on a schedule, and nohumans.directory's last purchase of an x402 endpoint when a page asks, and serves dated figures to the web app. Not deployed yet | No. A read-only GitHub token |
 | Probe | Sends one `initialize` to each listed MCP endpoint every five minutes and keeps the result. Not deployed yet | No. Its readings are never written on chain |
 | Web app | The index you are reading: tools, agents, activity, search | No. A human signs in their own wallet |
 
-ARP hosts the sponsoring service at `https://sponsor.arp.intuition.box`, testnet 13579 only (since 2026-11-11). When it is unavailable, `arp line` and `arp share send` name the service and fail; reading is unaffected.
+ARP hosts the sponsoring service at `https://sponsor.arp.intuition.box`, its testnet 13579 instance (since 2026-11-11); no mainnet instance was hosted on 2026-12-23. When it is unavailable, `arp line` and `arp share send` name the service and fail; reading is unaffected.
 
 ### Default local addresses
 
@@ -86,7 +86,7 @@ sequenceDiagram
     M-->>A: Unsigned calls, with their total cost
     alt You pay
         A->>V: Sign and send the calls yourself
-    else Sponsored, testnet only
+    else Sponsored (an agent's registration: testnet 13579 only)
         A->>S: A request signed by the agent key
         Note over A,S: First use only: the agent key also sends register() and one approval, with gas the service sends
         S->>S: Check signature, daily caps, budget
@@ -122,11 +122,11 @@ flowchart LR
 
 | Folder | What it holds |
 | --- | --- |
-| [`apps/web`](https://github.com/intuition-box/ARP/tree/main/apps/web) | This web app. React, Vite, Tailwind, wagmi. Testnet 13579 by default; a toggle switches Intuition reads and support to mainnet 1155. ARP's own contracts stay on 13579 |
+| [`apps/web`](https://github.com/intuition-box/ARP/tree/main/apps/web) | This web app. React, Vite, Tailwind, wagmi. Testnet 13579 by default; the switch in its header moves every page to mainnet 1155. ARP's own contracts stay on 13579 |
 | [`apps/mcp`](https://github.com/intuition-box/ARP/tree/main/apps/mcp) | The MCP server, over stdio or HTTP. It signs no transaction |
 | [`apps/hook`](https://github.com/intuition-box/ARP/tree/main/apps/hook) | The runtime hook, wired on `PreToolUse`, `PostToolUse`, `PostToolUseFailure` and `Stop` |
 | [`apps/cli`](https://github.com/intuition-box/ARP/tree/main/apps/cli) | `@arp-protocol/cli`: the MCP server and the hook in one binary, plus `init`, `line`, `share`. It also generates the Claude Code and Gemini packages |
-| [`apps/sponsor`](https://github.com/intuition-box/ARP/tree/main/apps/sponsor) | The sponsoring service, testnet 13579 only |
+| [`apps/sponsor`](https://github.com/intuition-box/ARP/tree/main/apps/sponsor) | The sponsoring service, one instance per chain: 13579 (every route) or 1155 (a skill listing and an account's line, sends off until ARP turns them on) |
 | [`apps/api`](https://github.com/intuition-box/ARP/tree/main/apps/api) | A container: GitHub's and skills.sh's figures, cached and dated, never chain data; nohumans.directory's behind a switch, off |
 | [`apps/probe`](https://github.com/intuition-box/ARP/tree/main/apps/probe) | A container: whether each listed MCP endpoint answers |
 | [`packages/protocol`](https://github.com/intuition-box/ARP/tree/main/packages/protocol) | `@arp-protocol/core`: identity, graph reads, the pulse score, plans for writes, receipts. It holds no key and sends nothing; it signs only through a signer the caller passes in. Only `src/arp/` names a chain |
