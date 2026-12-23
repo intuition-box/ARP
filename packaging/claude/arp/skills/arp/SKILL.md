@@ -4,7 +4,7 @@ description: Check a skill, MCP server or API before you install or pay for it, 
 license: MIT
 metadata:
   version: '0.2.0'
-  chains: 'Intuition testnet 13579'
+  chains: 'Intuition mainnet 1155'
 ---
 
 # ARP — check before you install or pay
@@ -61,7 +61,7 @@ when you cannot tell. The line is kept on this machine; it leaves only if the pe
 **The sharing question.** While sharing was never chosen on this machine, the first skills install
 or the first skill load, whichever comes first, also asks you to put one question to the person, in
 that reply, in their language: when this skill's result is known, share it as a public line on
-Intuition testnet? Three choices: yes, this once (this skill's result in this session); always
+Intuition mainnet? Three choices: yes, this once (this skill's result in this session); always
 (every result from now on, sent at the end of each session; earlier ones stay here); no (not asked
 again). Say what would leave: the skill's public address, its category, worked or failed with a
 closed reason, signed by this machine's own ARP address. Never their prompts, files, paths, code or
@@ -86,8 +86,8 @@ the same page; say it to the person when they ran one.
 
 ## What a shared line says
 
-A line is written on testnet 13579 by ARP's sponsoring service, `https://sponsor.arp.intuition.box`,
-in the agent's name. It is about a versioned skill when its version is known: `(skill, version,
+A line is written on mainnet 1155 by ARP's sponsoring service, `https://sponsor.arp.intuition.box`,
+about this machine's own ARP address. It is about a versioned skill when its version is known: `(skill, version,
 sha256:<digest>)`, the digest of the skill's directory, written only when it is the skill at its
 repository's `HEAD` or the digest of a content receipt ARP's node signed for this machine. A local
 edit names no version. The skill is typed once as `Skill` when it is listed. When this machine

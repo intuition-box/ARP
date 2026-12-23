@@ -4342,8 +4342,8 @@ var _1155_default = {
       inContextOf: "0x892054b01d389bfe566166120470f572a56e3d4cd88c599b52c4708949625390"
     },
     sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
-    sponsorUrl: null,
-    _sponsorUrlNote: "The hosted 1155 sponsoring service a client writes through when ARP_SPONSOR is unset (task 199, ADR 0236). null until it is hosted: until then a line on 1155 needs ARP_SPONSOR.",
+    sponsorUrl: "https://sponsor.arp.intuition.box",
+    _sponsorUrlNote: "The hosted 1155 sponsoring service a client writes through when ARP_SPONSOR is unset (task 199, ADR 0236). Since task 205 (ADR 0241) the hosted service, which serves 1155 alone.",
     _sponsorNote: "The sponsoring service's wallet on 1155: for now the testnet sponsor's own key, one key with two balances (ADR 0228 item 1 as amended, 2026-12-23). Readers count it among the line payers (ADR 0232)."
   },
   deployedBy: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
@@ -4522,7 +4522,7 @@ var _13579_default = {
 };
 
 // ../hook/src/line-chain.ts
-var DEFAULT_TARGET = "testnet";
+var DEFAULT_TARGET = "mainnet";
 function chainOf(target) {
   const record = target === "mainnet" ? _1155_default : _13579_default;
   const arp = record.arp;

@@ -350,7 +350,7 @@ function status(decision: Decided): string {
 /** `arp share` lists the latest lines sent, not the whole history. */
 const PUBLISHED_SHOWN = 10;
 
-/** The chain a line is written on, as the person reads it: `ARP_TARGET`'s, testnet 13579 by default (task 199). */
+/** The chain a line is written on, as the person reads it: `ARP_TARGET`'s, mainnet 1155 by default (task 205). */
 function whereFor(env: Readonly<Record<string, string | undefined>>): string {
   try {
     return lineChainFor(env).where.replace(/^Intuition /, '');

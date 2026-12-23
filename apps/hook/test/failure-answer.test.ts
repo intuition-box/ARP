@@ -93,6 +93,8 @@ async function fire(payload: Record<string, unknown>, graphqlUrl: string, extra:
       ARP_SESSION_LOG: join(dir, 'session.jsonl'),
       INTUITION_GRAPHQL_URL: graphqlUrl,
       ARP_FAILURE_LINES: 'on',
+      // Testnet named: the fake index answers 13579's vocabulary, and mainnet is the default since task 205.
+      ARP_TARGET: 'testnet',
       ...extra,
     },
   });
@@ -178,11 +180,11 @@ test('no line, an unreachable index or a slow one: silence, and the failure is s
   index = serveIndex([]);
   expect(await failSkill(index.url)).toBe('');
   expect(readFileSync(join(dir, 'home', 'failures.jsonl'), 'utf8')).toContain('"reason":"missing-program"');
-  expect(await answerFailure({ skill: 'gadget', source: 'a/b' }, { INTUITION_GRAPHQL_URL: 'http://127.0.0.1:9/' })).toBeNull();
+  expect(await answerFailure({ skill: 'gadget', source: 'a/b' }, { ARP_TARGET: 'testnet', INTUITION_GRAPHQL_URL: 'http://127.0.0.1:9/' })).toBeNull();
 
   const slow = serveIndex(LINES, ANSWER_MS + 2_000);
   const started = Date.now();
-  expect(await answerFailure({ skill: 'gadget', source: 'a/b' }, { INTUITION_GRAPHQL_URL: slow.url })).toBeNull();
+  expect(await answerFailure({ skill: 'gadget', source: 'a/b' }, { ARP_TARGET: 'testnet', INTUITION_GRAPHQL_URL: slow.url })).toBeNull();
   expect(Date.now() - started).toBeLessThan(ANSWER_MS + 1_000);
   slow.stop();
 });

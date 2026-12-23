@@ -119,18 +119,17 @@ describe("the sponsored tools on mainnet 1155", () => {
         expect(lines[0]?.receipt).toBeUndefined();
     });
 
-    it("names the 1155 sponsor or writes nothing", async () => {
+    it("writes the line through ARP_SPONSOR, or the record's hosted 1155 sponsor when it is unset (task 205)", async () => {
         await desktopTool(1, "arp_get_skill", {id: ATOM});
         const named = process.env["ARP_SPONSOR"];
         delete process.env["ARP_SPONSOR"];
         try {
-            expect(await answerOf(await desktopTool(1, "arp_declare_used", {id: ATOM}))).toEqual({
-                error: "a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL",
-            });
+            expect(await answerOf(await desktopTool(1, "arp_declare_used", {id: ATOM}))).toMatchObject({declared: "find-skills"});
         } finally {
             process.env["ARP_SPONSOR"] = named;
         }
-        expect(lines).toEqual([]);
+        expect(routes.filter((route) => route.endsWith("/line"))).toEqual(["POST sponsor.arp.intuition.box/line"]);
+        expect(lines).toHaveLength(1);
     });
 
     it("files no category on mainnet", async () => {

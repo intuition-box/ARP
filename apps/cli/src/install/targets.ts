@@ -140,9 +140,9 @@ export function npxLaunch(pkg: string, command = 'mcp'): { command: string; args
 }
 
 /**
- * Everything runs on testnet 13579 for now, declarations included (the user's decision,
- * 2026-11-02, task 38): the server's own default stays mainnet, so the install says so. The word is
- * `DEFAULT_TARGET`, shared with the hook and the CLI's line paths, so the launch switches it once (task 199, ADR `0236`).
+ * The chain every installed runtime targets, written into its config so the server, the hook and the CLI agree. It is
+ * `DEFAULT_TARGET`, shared with the hook and the CLI's line paths: mainnet 1155 since task 205 (ADR `0241`); testnet
+ * 13579 from task 38 (2026-11-02) until then.
  */
 export const SERVER_ENV: Record<string, string> = { ARP_TARGET: DEFAULT_TARGET };
 

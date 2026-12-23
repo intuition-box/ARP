@@ -79,20 +79,24 @@ ARP's sponsoring service pays the fees of an agent that starts with nothing, and
 its name. It holds **ARP's testnet treasury key** and signs with it automatically, so this section
 is mostly about what bounds the loss. **Testnet 13579 by default**; `SPONSOR_CHAIN_ID=1155` runs it on mainnet for skill listings, an account's skill lines (ADR `0232`) and an x402 buyer's line (ADR `0237`) only, sends off until `SPONSOR_MAINNET_SENDS=on` (ADR `0230`). It refuses any other chain.
 
-### The mainnet instance
+### Mainnet 1155
 
-One process serves one chain, so mainnet 1155 is a second application, beside the testnet one (ADR `0237`):
+One process serves one chain. Since task 205 (ADR `0241`) the hosted sponsor serves **1155 alone**, at the same
+domain, and testnet has none. Moving the testnet application to 1155:
 
 | Setting | Value |
 | --- | --- |
-| Everything in [Coolify settings](#coolify-settings-1) | the same, with the **same key file** in the same file mount: one wallet, `0x7793…7ec9`, with a balance on each chain (ADR `0228` as amended) |
-| Domain | `https://sponsor-mainnet.arp.intuition.box`. The site forwards `/feeds/x402-outcomes-1155.json` there (`nginx.conf`) |
-| **Persistent storage, volume** | **its own** volume on `/data`, never the testnet one's: the files keep the same names, so a shared volume would put two chains in one ledger |
+| Everything in [Coolify settings](#coolify-settings-1) | unchanged, the **same key file**: one wallet, `0x7793…7ec9`, with a balance on 1155 (ADR `0228` as amended) |
+| Domain | unchanged, `https://sponsor.arp.intuition.box`. The site forwards `/feeds/x402-outcomes-1155.json` there (`nginx.conf`) |
+| **Persistent storage, volume** | **a new volume** on `/data`, never the testnet one's: the files keep the same names, so the old volume would put testnet's ledger under 1155's writes |
 | `SPONSOR_CHAIN_ID` | `1155` |
 | `SPONSOR_MAINNET_SENDS` | unset until the first send is confirmed; then `on` |
-| `SPONSOR_REGISTRIES` | unset: mainnet reads no ERC-8004 registry |
+| `SPONSOR_REGISTRIES` | removed: mainnet reads no ERC-8004 registry |
+| `SPONSOR_DAILY_BUDGET_WEI` | removed, or at most `5000000000000000000`: above 5 TRUST the service does not start |
+| `SPONSOR_DEPOSIT_WEI` | `10000000000000000`, 1155's `minDeposit` |
 
-Then the site's build variable `VITE_ARP_SPONSOR_URL_MAINNET=https://sponsor-mainnet.arp.intuition.box`, and a redeploy of the site.
+Then the site's build variables: `VITE_ARP_SPONSOR_URL_MAINNET=https://sponsor.arp.intuition.box`, and
+`VITE_ARP_SPONSOR_URL` removed, since no testnet service answers; then a redeploy of the site.
 
 ### Its own key, never the deployer's
 

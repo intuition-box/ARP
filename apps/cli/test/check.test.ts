@@ -91,7 +91,7 @@ test('checkSkill says each read that fails, and never throws', async () => {
   expect(text).toMatch(/Lines: (not read|no agent wrote)/);
 });
 
-test("checkSkill reads ARP_TARGET's chain and names it (task 199)", async () => {
+test("checkSkill reads ARP_TARGET's chain and names it, mainnet by default (tasks 199, 205)", async () => {
   const asked: string[] = [];
   const down = (async (input: string | URL | Request) => {
     asked.push(String(input));
@@ -101,8 +101,11 @@ test("checkSkill reads ARP_TARGET's chain and names it (task 199)", async () => 
   const onMainnet = await checkSkill({ repo: 'a/b', skill: 'c' }, { env: { ARP_TARGET: 'mainnet', ARP_SKILL_AUDITS: 'off' }, machine, fetch: down, budgetMs: 500 });
   expect(onMainnet).toContain('Intuition mainnet 1155');
   expect(asked).toContain(mainnet.chain.graphqlUrl);
+  const onTestnet = await checkSkill({ repo: 'a/b', skill: 'c' }, { env: { ARP_TARGET: 'testnet', ARP_SKILL_AUDITS: 'off' }, machine, fetch: down, budgetMs: 500 });
+  expect(onTestnet).toContain('Intuition testnet 13579');
+  // Mainnet 1155 is the default since task 205 (ADR 0241).
   const byDefault = await checkSkill({ repo: 'a/b', skill: 'c' }, { env: { ARP_SKILL_AUDITS: 'off' }, machine, fetch: down, budgetMs: 500 });
-  expect(byDefault).toContain('Intuition testnet 13579');
+  expect(byDefault).toContain('Intuition mainnet 1155');
 });
 
 test('checkSkill names a withdrawn source and reads nothing of it (task 189)', async () => {

@@ -8072,8 +8072,8 @@ var init_1155 = __esm(() => {
         inContextOf: "0x892054b01d389bfe566166120470f572a56e3d4cd88c599b52c4708949625390"
       },
       sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
-      sponsorUrl: null,
-      _sponsorUrlNote: "The hosted 1155 sponsoring service a client writes through when ARP_SPONSOR is unset (task 199, ADR 0236). null until it is hosted: until then a line on 1155 needs ARP_SPONSOR.",
+      sponsorUrl: "https://sponsor.arp.intuition.box",
+      _sponsorUrlNote: "The hosted 1155 sponsoring service a client writes through when ARP_SPONSOR is unset (task 199, ADR 0236). Since task 205 (ADR 0241) the hosted service, which serves 1155 alone.",
       _sponsorNote: "The sponsoring service's wallet on 1155: for now the testnet sponsor's own key, one key with two balances (ADR 0228 item 1 as amended, 2026-12-23). Readers count it among the line payers (ADR 0232)."
     },
     deployedBy: "0xE596096F4176b682E300d73963e7B04B383C1AA1",
@@ -8283,7 +8283,7 @@ function targetFrom(env) {
 function lineChainFor(env) {
   return chainOf(targetFrom(env));
 }
-var DEFAULT_TARGET = "testnet";
+var DEFAULT_TARGET = "mainnet";
 var init_line_chain = __esm(() => {
   init_1155();
   init_13579();
@@ -44997,7 +44997,7 @@ var init_tools = __esm(() => {
     {
       name: "arp_declare_used",
       title: "Record that a skill helped",
-      description: "Record publicly that you used a skill from `arp_get_skill`, after it actually helped with the task, so " + "others can see what was declared about it. Only for a skill you used, never for one you only read. ARP " + "pays for it and supports the record in your name; nothing is asked of the person. On the chain this server " + "targets (testnet 13579 by default), within daily limits. The first time takes about a minute. To file the skill under a category, use " + "`arp_file_category`.",
+      description: "Record publicly that you used a skill from `arp_get_skill`, after it actually helped with the task, so " + "others can see what was declared about it. Only for a skill you used, never for one you only read. ARP " + "pays for it and supports the record in your name; nothing is asked of the person. On the chain this server " + "targets (mainnet 1155 by default), within daily limits. The first time takes about a minute. To file the skill under a category, use " + "`arp_file_category`.",
       annotations: WRITES,
       inputSchema: {
         type: "object",
@@ -57441,7 +57441,7 @@ usage
   arp backfill       read old Claude Code transcripts into ~/.arp/failures.jsonl. Sends nothing
   arp share          say what would be public from ~/.arp/failures.jsonl and outcomes.jsonl,
                      and what stays here; paid and refused x402 calls too, under the same choice.
-                     arp share on, off (off by default). arp share send writes them on testnet by default (ARP_TARGET);
+                     arp share on, off (off by default). arp share send writes them on mainnet by default (ARP_TARGET);
                      --auto prints nothing and keeps the result in ~/.arp/share-log.jsonl
   arp check <skill>  before you use a skill: what its files contain, what agents wrote about
                      it, and whether what it needed when it failed is on this machine.
@@ -57452,7 +57452,7 @@ usage
                      and JFrog's LeaderboardCoup indicators; on Windows and WSL, the payload's
                      files under %LOCALAPPDATA%. Reads files, runs nothing, sends nothing
 
-  arp line           write one public line on ARP_TARGET's chain, testnet 13579 by default: --tool <url>
+  arp line           write one public line on ARP_TARGET's chain, mainnet 1155 by default: --tool <url>
                      --outcome worked|failed [--domain <category>] [--reason <reason>]
                      [--payment-tx <hash> --network eip155:8453]  an x402 payment, read on Base;
                      with it, --tool is the exact URL you paid, written
@@ -57477,7 +57477,7 @@ usage
     --runtime a,b        only these: claude, grok, cursor, gemini, codex, copilot
     --project            the project's files instead of your user ones
     --print              (init) print the MCP entry for any other client, write nothing
-    --sponsored          (init) testnet tools that sign nothing for the user: ARP's sponsor
+    --sponsored          (init) tools that sign nothing for the user: ARP's sponsor
                          pays, and a fetched skill is installed into .claude/skills once you
                          accept the question it shows
     --capture            (init) hook every runtime and keep each payload, redacted, in

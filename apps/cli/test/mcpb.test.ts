@@ -10,12 +10,12 @@ import { DESKTOP_ENV, build, manifest, runInherit, sha256 } from '../scripts/mcp
 /** The Claude Desktop extension's manifest (task 135, ADR `0110`). */
 const built = manifest(pkg.version);
 
-test('the extension runs the Desktop mode on testnet, from the bundled arp.js', () => {
+test('the extension runs the Desktop mode on mainnet 1155 since task 205, from the bundled arp.js', () => {
   expect(built.version).toBe(pkg.version);
   expect(built.server.entry_point).toBe('server/arp.js');
   expect(built.server.mcp_config.args).toEqual(['${__dirname}/server/arp.js', 'mcp']);
   expect(Object.entries(built.server.mcp_config.env)).toEqual([
-    ['ARP_TARGET', 'testnet'],
+    ['ARP_TARGET', 'mainnet'],
     ['ARP_TOOLS', 'desktop'],
     ['ARP_SHARE', '${user_config.share_failures}'],
   ]);

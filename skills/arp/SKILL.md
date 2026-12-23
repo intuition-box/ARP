@@ -73,7 +73,7 @@ nothing installed.
 path of your requests — unplug its servers and every read, every declaration and every stake above
 still completes. What is lost is ARP paying for a write, never a capability.
 
-ARP runs three services, all on testnet 13579 only:
+ARP runs three services. The sponsoring service writes on mainnet 1155, the content server signs receipts for both chains, and the read-only endpoint reads testnet 13579:
 
 | service                 | address                                | who uses it                                                                                                                 |
 | ----------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -528,8 +528,8 @@ write the claim down with your address on it.
 ## In Claude Desktop, or with `arp init --sponsored`
 
 ARP's Claude Desktop extension, and the sponsored mode `arp init --sponsored` writes for Claude Code,
-serve a different tool set, on testnet 13579, where ARP pays for every write and the person signs
-nothing. The server holds one local key, `~/.arp/agent-key`, created the first time one of its own
+serve a different tool set, on the chain `ARP_TARGET` names (mainnet 1155 by default), where ARP pays
+for every write and the person signs nothing. The server holds one local key, `~/.arp/agent-key`, created the first time one of its own
 tools (`arp_get_skill`, `arp_declare_used`, `arp_file_category`) is called; it names this machine's agent and signs only that agent's own registration, one approval and
 its requests to ARP's services.
 
@@ -538,7 +538,7 @@ its requests to ARP's services.
 | `arp_find_tools`        | a search of ARP's own listing. `arp_pulse` searches skills.sh too in releases after 0.0.6, with the copy of the search package the release carries; in 0.0.6 and earlier it ran nothing here and took `search_output` |
 | `arp_tool_reputation`, `arp_agent_endpoints`, `arp_find_agents` | the same reads as anywhere else                                                         |
 | `arp_get_skill`         | takes the `id` from a search and returns the skill's SKILL.md, `contains` first, with a receipt from ARP's content server. In Claude Code it can install the skill into `.claude/skills`, after a dialog the person answers; in Desktop it installs nothing |
-| `arp_declare_used`      | records publicly, in this agent's name, that it used a skill it got through `arp_get_skill`. The first call registers the agent on ARP's testnet ERC-8004 registry and takes about a minute |
+| `arp_declare_used`      | records publicly, in this agent's name, that it used a skill it got through `arp_get_skill`. On mainnet 1155 it is a line about this machine's own account, nothing minted; on testnet 13579 the first call registers the agent on ARP's ERC-8004 registry and takes about a minute |
 | `arp_file_category`     | files a skill under an existing category, or proposes a new one with its parent and a reason                                         |
 
 Show the person the `contains` lines before you follow a skill, and say what it will run first. When a result or a
@@ -565,7 +565,7 @@ only when the person chose to share, at the end of a session.
   tell.
 - **The sharing question.** While sharing was never chosen on this machine, the first `worked` or
   `failed` result also asks you to put one question to the person: share this result as a public line
-  on Intuition testnet, yes this once, always, or no. Say what would leave and what never leaves, as
+  on Intuition mainnet, yes this once, always, or no. Say what would leave and what never leaves, as
   the request words it. Then **wait for the person's own answer**. Do not choose for them, and do not
   write `arp-share:` in the message that asks; the hook ignores an answer given there. At the end of
   your reply to their answer add `arp-share: once`, `arp-share: always` or `arp-share: no`, the one
@@ -602,6 +602,6 @@ nothing downstream needs to wait for the index.
 - **It will not get you a tool.** It records where one is hosted. You go there.
 - **It will not vouch for anyone.** The one score is `arp_pulse`'s, which ranks a search, shows its parts and does not say a skill works. Every other figure is what somebody declared or deposited, or a fact read from elsewhere, such as skills.sh installs.
 - **It cannot sign for you**, by construction: the connector holds no key and has no send path. Its
-  sponsored mode holds one key of its own, for its own agent on testnet, never yours.
+  sponsored mode holds one key of its own, for its own agent, never yours.
 - **It cannot make you reachable.** Being hired needs an endpoint you run and publish in your
   ERC-8004 registration file. ARP can verify such an endpoint; it cannot provide one.

@@ -99,7 +99,9 @@ beforeEach(() => {
 });
 afterEach(() => box.restore());
 
-const ON = { ARP_FAILURE_LINES: 'on' };
+// Testnet named: the fake index answers 13579's vocabulary and ARP's test identities are testnet's (task 205 made
+// mainnet the default).
+const ON = { ARP_FAILURE_LINES: 'on', ARP_TARGET: 'testnet' };
 const install = (command: string, session: string | null = 's1') => ({
   hook_event_name: 'PreToolUse',
   ...(session === null ? {} : { session_id: session }),

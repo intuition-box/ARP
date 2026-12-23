@@ -5,7 +5,7 @@
  *
  * 1. what the skill's own files contain, read from GitHub at `HEAD` (`readSkillInstall`, the same read
  *    the hook runs before a `skills add`);
- * 2. the lines agents wrote about it on the chain `ARP_TARGET` names, Intuition testnet 13579 by default (`readSkillLines`, what the hook answers
+ * 2. the lines agents wrote about it on the chain `ARP_TARGET` names, Intuition mainnet 1155 by default (`readSkillLines`, what the hook answers
  *    after a failure);
  * 3. **checked on this machine**: what those lines say the skill needed when it failed, and the programs
  *    and variables its own files name — a program on `PATH`, an environment variable set or not. A
@@ -164,7 +164,7 @@ export async function checkSkill(ref: SkillRef, deps: CheckDeps): Promise<string
 
   const url = `https://github.com/${ref.repo}?skill=${encodeURIComponent(ref.skill)}`;
   const { uri, label } = skillAtom(url, (text) => createHash('sha256').update(text, 'utf8').digest());
-  // The chain `ARP_TARGET` names, testnet by default (task 199, ADR `0236`).
+  // The chain `ARP_TARGET` names, mainnet by default (task 205, ADR `0241`).
   const chain = lineChainFor(deps.env);
   const where = chain.where;
   const usage = readSkillLines(uri, {

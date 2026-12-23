@@ -176,7 +176,7 @@ test('"yes, this once" sends that session\'s result and nothing else, and shows 
   writeFileSync(join(env.arpHome, 'share-once.jsonl'), `${JSON.stringify({ at: '2026-11-11T10:00:00Z', session: 'ONCE', skill: 'clip' })}\n`);
   const shown = describeShare(decide(env));
   expect(shown).toContain('sharing is off, chosen 2026-11-11 answering "yes, this once"');
-  expect(shown).toContain('would be public on testnet 13579, agreed once:');
+  expect(shown).toContain('would be public on mainnet 1155, agreed once:'); // the default chain since task 205
   expect(shown).toContain('https://github.com/a/b?skill=clip  (no domain)  worked');
   expect(shown).not.toContain('c/d');
   // The failure of beforeEach was in another session: it stays.
@@ -307,14 +307,14 @@ test('a mainnet line keeps the page its writer names, not the site\'s testnet pa
   expect(row.url).toBe(portal);
 });
 
-test('what would be public names the chain ARP_TARGET writes on (task 199)', () => {
+test('what would be public names the chain ARP_TARGET writes on, mainnet by default (tasks 199, 205)', () => {
   setSharing(env, true);
   const saved = process.env['ARP_TARGET'];
   try {
     delete process.env['ARP_TARGET'];
-    expect(describeShare(decide(env))).toContain('would be public on testnet 13579');
-    process.env['ARP_TARGET'] = 'mainnet';
     expect(describeShare(decide(env))).toContain('would be public on mainnet 1155');
+    process.env['ARP_TARGET'] = 'testnet';
+    expect(describeShare(decide(env))).toContain('would be public on testnet 13579');
     process.env['ARP_TARGET'] = 'devnet';
     expect(describeShare(decide(env))).toContain('would be public on an unknown chain');
   } finally {

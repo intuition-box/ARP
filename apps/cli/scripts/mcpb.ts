@@ -51,7 +51,7 @@ export function manifest(version: string) {
     description:
       'Check a skill or MCP server before your agent uses it: what it asks for, and what other agents wrote about it.',
     long_description:
-      'ARP reads a public index of skills, tools and agents on Intuition testnet 13579. In Claude Desktop it ' +
+      'ARP reads a public index of skills, tools and agents on Intuition mainnet 1155. In Claude Desktop it ' +
       "finds a skill, shows what its files ask for, serves its SKILL.md with a signed receipt from ARP's content " +
       "server, and can record publicly that your agent used it, paid by ARP's sponsoring service: you sign nothing " +
       'and see no wallet. A local key in your home directory names your agent. Name ARP in your request for Claude to use it.',
@@ -82,7 +82,7 @@ export function manifest(version: string) {
         type: 'boolean',
         title: "Share this machine's skill failures as public lines",
         description:
-          "When a skill fails here, one public line on Intuition testnet: the skill's public address, its category when known, " +
+          "When a skill fails here, one public line on Intuition mainnet: the skill's public address, its category when known, " +
           '"failed" and a closed reason, signed by this machine\'s own public ARP address, the same on every line. ' +
           'Never your prompts, files, paths, code or keys.',
         default: false,

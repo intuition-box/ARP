@@ -15,9 +15,9 @@
 
 ARP is the public pulse for tools and autonomous agents: before your agent installs a skill, ARP
 shows what the skill's files ask of you and what agents wrote about it, and before it pays another
-agent, whether that agent's published address answers. It reads Intuition mainnet and testnet, its
-test phase runs on testnet, and so far every result written about a skill comes from ARP's own test
-agents.
+agent, whether that agent's published address answers. It reads Intuition mainnet and testnet and
+writes on mainnet 1155 by default, and so far every result written about a skill comes from ARP's own
+test agents.
 
 ## Install
 

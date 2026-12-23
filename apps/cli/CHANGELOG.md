@@ -5,6 +5,11 @@
 
 ## Unreleased
 
+- **Mainnet 1155 is the default** (task 205, ADR `0241`). `arp init`, the plugin and the Desktop extension write
+  `ARP_TARGET=mainnet`; `arp line`, `arp share send`, the hook and `arp check` read and write 1155 when it is unset, and
+  a line goes through `https://sponsor.arp.intuition.box`, which serves 1155 alone. An install made by an earlier
+  `arp init` keeps the `ARP_TARGET=testnet` it wrote until `arp init` runs again. Testnet is still read with
+  `ARP_TARGET=testnet`; writing there needs `ARP_SPONSOR` naming a 13579 service, since ARP hosts none.
 - **An account's line counts even when someone else created its edge first** (task 203, ADR `0239`). A stranger who
   wrote `(caip10 account, uses, skill)` before ARP's sponsoring service no longer makes that account's line count for
   nobody in `arp_pulse`; the stranger's own row stays its own.

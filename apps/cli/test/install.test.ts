@@ -158,7 +158,7 @@ describe('init', () => {
     mkdirSync(join(home, '.claude'));
     expect(await init({ ...env(), cwd: home }, flags(['--yes', '--project', '--sponsored', '--runtime', 'claude']), CLI)).toBe(EXIT.ok);
     expect(at(json(join(home, '.mcp.json')), 'mcpServers', 'arp', 'env')).toEqual({
-      ARP_TARGET: 'testnet',
+      ARP_TARGET: 'mainnet',
       ARP_TOOLS: 'sponsored',
       ARP_SKILLS_DIR: '.claude/skills',
     });
@@ -177,7 +177,7 @@ describe('init', () => {
     expect(at(json(join(home, '.claude.json')), 'mcpServers', 'arp')).toEqual({
       command: '/usr/bin/node',
       args: [CLI, 'mcp'],
-      env: { ARP_TARGET: 'testnet' },
+      env: { ARP_TARGET: 'mainnet' },
     });
     const hooks = at(json(join(home, '.claude', 'settings.json')), 'hooks');
     // Every tool but Skill in the background; Skill waited on, so its request reaches the model (task 109).
@@ -351,7 +351,7 @@ describe('init', () => {
     );
     expect(at(json(join(home, '.gemini', 'settings.json')), 'mcpServers', 'arp')).toEqual({
       ...npxLaunch('@arp-protocol/cli@0.0.1'),
-      env: { ARP_TARGET: 'testnet' },
+      env: { ARP_TARGET: 'mainnet' },
     });
   });
 

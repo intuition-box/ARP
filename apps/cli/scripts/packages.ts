@@ -148,13 +148,13 @@ const PLUGIN_COMMANDS: readonly {
   },
   {
     file: 'share-send',
-    description: 'Write the shared results now as public, permanent lines on testnet 13579. Needs sharing on, and a sponsoring service',
+    description: 'Write the shared results now as public, permanent lines on Intuition mainnet 1155. Needs sharing on, and a sponsoring service',
     args: 'share send',
     after: 'Say what the output above says, briefly. In this plugin, `/arp:share-on` is what the output calls `arp share on`. Run nothing else.',
   },
   {
     file: 'line',
-    description: 'Write one public, permanent line on testnet 13579. Needs a sponsoring service',
+    description: 'Write one public, permanent line on Intuition mainnet 1155. Needs a sponsoring service',
     args: 'line $ARGUMENTS',
     hint: '--tool <url> --outcome worked|failed [--domain <category>] [--reason <reason>]',
     after: 'Say what the output above says, briefly. Run nothing else.',

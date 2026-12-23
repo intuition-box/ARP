@@ -3,8 +3,8 @@
  * paths read it here, so one constant decides the default. Pure: two JSON records and no dependency, so the published
  * hook can import it by path (ADR `0145`).
  *
- * The default stays testnet 13579 until the launch (the user, 2026-12-23): no 1155 sponsor is hosted yet, and a
- * release carries whatever is on `dev`. Switching it is {@link DEFAULT_TARGET}, one word.
+ * The default is mainnet 1155 since task 205 (the user, 2026-12-23, ADR `0241`): the hosted sponsor serves 1155 and
+ * testnet is no longer served. {@link DEFAULT_TARGET} is the one word that decides it.
  */
 import mainnet from '../../../data/deployments/1155.json';
 import testnet from '../../../data/deployments/13579.json';
@@ -12,7 +12,7 @@ import testnet from '../../../data/deployments/13579.json';
 export type TargetName = 'mainnet' | 'testnet';
 
 /** The chain a client writes on when `ARP_TARGET` is unset. */
-export const DEFAULT_TARGET: TargetName = 'testnet';
+export const DEFAULT_TARGET: TargetName = 'mainnet';
 
 export type LineChain = {
   target: TargetName;
@@ -24,7 +24,7 @@ export type LineChain = {
   inContextOf: string;
   /** The sponsoring service's wallets, which pay for a line and say nothing by it (ADR `0144`). */
   payers: readonly string[];
-  /** The hosted sponsoring service for this chain, or null where none is hosted yet (1155 today). */
+  /** The hosted sponsoring service for this chain, or null where none is hosted. */
   sponsorUrl: string | null;
 };
 
