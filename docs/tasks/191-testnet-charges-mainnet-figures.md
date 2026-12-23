@@ -1,6 +1,6 @@
 # Task 191 — Testnet charges mainnet's figures: the sponsor's amounts and every text follow
 
-**Status:** in review 2026-12-23 on `task/191-testnet-costs`. Maxime, 2026-12-23: « oui fais les trois avant la
+**Status:** complete 2026-12-23 on `task/191-testnet-costs`; `task-verifier` FAIL once (the gap's other spellings, among them `BelowMinDepositError`'s message), PASS on the second round; post-mortem `.claude/learning/180-testnet-charges-mainnet-figures.md`. Maxime, 2026-12-23: « oui fais les trois avant la
 0.0.14 », then « faut tout adapté au mainnet ». The three were the deposit at 0.01, the testnet budget at 10 tTRUST a
 day, and the tool description.
 **Evidence ladder:** skill and agent columns, declared tier. A sponsored declaration's position is a declared fact.

@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-183 entries, one per completed task. Written by `task-verifier` on a pass.
+184 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -189,3 +189,4 @@
 | [177](177-withdrawn-sources.md) | `docs/tasks/188-withdrawn-sources.md` | PASS | JFrog's sources withdrawn from the results |
 | [178](178-withdrawn-at-install.md) | `docs/tasks/189-withdrawn-at-install.md` | PASS | The withdrawn list at install, in `arp check` and in `arp_get_skill` |
 | [179](179-preview-triple-create.md) | `docs/tasks/190-preview-triple-create.md` | PASS (third round) | Why `previewTripleCreate` reverts on 1155, and its callers fixed |
+| [180](180-testnet-charges-mainnet-figures.md) | `docs/tasks/191-testnet-charges-mainnet-figures.md` | PASS (second round) | Testnet charges mainnet's figures: the sponsor's amounts and every text follow |
