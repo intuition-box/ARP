@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-202 entries, one per completed task. Written by `task-verifier` on a pass.
+203 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -208,3 +208,4 @@
 | [196](196-docs27-after-205.md) | `docs/tasks/207-docs27-after-205.md` | PASS | `docs/27` says where the hook, the installer and the sponsor stand after task 205 |
 | [197](197-docs27-sends-on.md) | `docs/tasks/208-docs27-sends-on.md` | PASS | `docs/27` says the hosted sponsor's mainnet sends are on |
 | [198](198-x402-feed-doc-host.md) | `docs/tasks/209-x402-feed-doc-host.md` | PASS | The x402 feed page names the sponsor that serves 1155 |
+| [199](199-site-docs-mainnet.md) | `docs/tasks/210-site-docs-mainnet.md` | PASS (second pass; the first failed on three items) | The site's public docs after the switch to mainnet 1155 |

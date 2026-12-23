@@ -128,7 +128,7 @@ The same install with `ARP_TOOLS=sponsored`: tools that walk the loop with nothi
 
 ## The npm package and the MCP Registry
 
-The CLI is on npm as [`@arp-protocol/cli`](https://www.npmjs.com/package/@arp-protocol/cli), and in the official MCP Registry as `io.github.Wieedze/arp`. A client that installs from the registry gets `npx @arp-protocol/cli mcp` with `ARP_TOOLS=read` and, in the 0.0.7 entry, `ARP_TARGET=testnet`; from 0.0.17 the entry defaults to `ARP_TARGET=mainnet`, the plugin's three read tools, and no hook.
+The CLI is on npm as [`@arp-protocol/cli`](https://www.npmjs.com/package/@arp-protocol/cli), and in the official MCP Registry as `io.github.Wieedze/arp`. A client that installs from the registry gets `npx @arp-protocol/cli mcp` with `ARP_TOOLS=read`, the plugin's three read tools, and no hook; the 0.0.7 entry sets `ARP_TARGET=testnet`, and from 0.0.17 the entry defaults to `ARP_TARGET=mainnet`.
 
 Check both yourself:
 
