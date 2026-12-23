@@ -30,7 +30,7 @@ sequenceDiagram
     participant P as You
     participant S as arp share send
     participant V as Sponsoring service
-    participant C as Testnet 13579
+    participant C as Intuition, mainnet 1155 by default
     participant O as Another machine
 
     A->>H: A command fails, in a session that used a skill
@@ -45,7 +45,7 @@ sequenceDiagram
     P->>S: always or once: the hook starts arp share send when the session ends
     S->>V: A request signed by the local agent key
     V->>V: Checks the signature, the daily caps, the budget
-    V->>C: Writes the line, with a position in the agent's name
+    V->>C: Writes the line, with a position on each level
     A-->>P: At the next session start: your result on the skill is public, with the agent page
     O->>C: Its next search reads the line
     Note over O,C: Below 3 wallets it is shown as unconfirmed and moves no order
@@ -116,13 +116,13 @@ When a session ends with sharing on, or with a "yes, this once" from that sessio
 
 ### Where your line is public
 
-A line is written in your agent's name, so the page that lists it is your agent's page on the site, `https://arp.intuition.box/agent/13579/<id>`. Each send keeps that address in `~/.arp/share-log.jsonl`, one row per line. At the next session start, the `SessionStart` hook reads the rows you were not told yet and has the agent say, once per line, "Your result on <skill> is public: <url>". A row it told goes to `~/.arp/share-shown.jsonl` and is never told again. `arp share send` prints the pages itself, and `arp line` adds `page` to its output, so neither is told again later. Both files are local: the hook makes no request at session start.
+On mainnet 1155 the page that lists a line is the line on Intuition's portal, `https://portal.intuition.systems/explore/triple/<id>`. On testnet 13579 a line is written in your agent's name, so the page is your agent's page on the site, `https://arp.intuition.box/agent/13579/<id>`. Each send keeps that address in `~/.arp/share-log.jsonl`, one row per line. At the next session start, the `SessionStart` hook reads the rows you were not told yet and has the agent say, once per line, "Your result on <skill> is public: <url>". A row it told goes to `~/.arp/share-shown.jsonl` and is never told again. `arp share send` prints the pages itself, and `arp line` adds `page` to its output, so neither is told again later. Both files are local: the hook makes no request at session start.
 
 ```bash
 arp share        # what would be public, what stays here, and how sharing was chosen
 arp share on     # turn sharing on: lines go at the end of each session
 arp share off    # turn it off again
-arp share send   # write the lines on testnet 13579 now
+arp share send   # write the lines now, on mainnet 1155 by default
 ```
 
 In Claude Code the plugin offers the same as `/arp:share`, `/arp:share-on`, `/arp:share-off` and `/arp:share-send`. With sharing off and no "yes, this once", `arp share send` sends nothing and says so; the test that checks the writer is never called is [share.test.ts](https://github.com/intuition-box/ARP/blob/main/apps/cli/test/share.test.ts).
@@ -132,7 +132,7 @@ In Claude Code the plugin offers the same as `/arp:share`, `/arp:share-on`, `/ar
 ```
 sharing is on, chosen 2026-11-11 answering "always"
 
-would be public on testnet 13579:
+would be public on mainnet 1155:
   https://github.com/<owner>/<repo>?skill=<name>  document  failed  missing-program
 
 stays on this machine:
@@ -141,11 +141,11 @@ stays on this machine:
 
 Once lines were sent, `arp share` also lists the latest ten under `public, on the agent page that lists each:`, with each page's address.
 
-After "yes, this once", the heading reads `would be public on testnet 13579, agreed once:` and lists that session's result alone.
+After "yes, this once", the heading reads `would be public on mainnet 1155, agreed once:` and lists that session's result alone.
 
 A skill stays local when it has no known public source, or when several sources carry its name. Each line is sent once; a line that failed to send is tried again next time.
 
-`arp share send` needs ARP's sponsoring service, which pays for the line. Its address is `ARP_SPONSOR`, `https://sponsor.arp.intuition.box` by default since 0.0.4 (`http://127.0.0.1:3200` in 0.0.3). When it does not answer, the command fails and names it; the background send writes the same to `share-log.jsonl`.
+`arp share send` needs ARP's sponsoring service, which pays for the line. Its address is `ARP_SPONSOR`, `https://sponsor.arp.intuition.box` by default since 0.0.4 (`http://127.0.0.1:3200` in 0.0.3), which serves mainnet 1155 alone since 2026-12-23. When it does not answer, the command fails and names it; the background send writes the same to `share-log.jsonl`.
 
 ## What stays and what leaves
 
@@ -155,13 +155,13 @@ A skill stays local when it has no known public source, or when several sources 
 | Your words: matched against fixed words, never copied | The domain, a category that already exists |
 | The session id, the date in the memory, any path | `failed` |
 | A skill with no known public source, or several | The reason: `missing-key`, `missing-program` or `missing-file` |
-| A failure of a command no skill asked for: not recorded | An agent address and id on testnet, and the time, as with any transaction |
+| A failure of a command no skill asked for: not recorded | This machine's ARP address (on testnet, an agent id too), and the time, as with any transaction |
 
 When a skill fails, the hook also **reads** that skill's lines from the index and hands them to the agent beside the error. The request names the skill's atom, a hash of its public URL, and nothing else: the index sees your IP address, the time and which skill, and since the read happens only when a skill fails, it can infer that this skill just failed here. It never gets the reason, the command, its output or your words. Once per session, skill and reason. `ARP_FAILURE_LINES=off` stops it (ADR `0168`).
 
 Before a skills install, the hook makes the same read for each skill the install names (at most three), within 3 seconds, and adds what it finds to what the skill's files contain: how many distinct wallets wrote `worked` or `failed`, and why. ARP's own test identities and the positions its sponsoring service holds are left out, as on the site. The request names each skill's atom and nothing else; the index can infer that this skill is about to be installed here. Nothing is added when nobody wrote a line. `ARP_FAILURE_LINES=off` stops this read too (task 147).
 
-**Before a call that names a URL, and when a `402` comes back** (task 157), the hook reads ARP's x402 outcomes feed, `https://arp.intuition.box/feeds/x402-outcomes.json`: the **whole** file, the same for everyone, kept in `~/.arp/x402-feed.json` and asked again at most every ten minutes, with its `ETag`. It matches on your machine: every URL in the call's arguments is reduced the way a line reduces it, values removed, and looked up in the copy. The URL you are about to pay, the call's arguments and the `402` are never sent. The site sees your IP address and the time of a download, and since the download happens only when a call names a URL and the copy is older than ten minutes, it can infer that a call named some URL here, never which. When the feed holds records for that endpoint the agent gets one sentence: records, worked, failed, no-delivery, buyer-side, distinct payers, the payee the index last checked, and the endpoint's page. After a `402`, it gets what the feed holds on the payee asked for, and one sentence when that is not the payee the index last checked. It never blocks or asks, gives up at 3 s and adds nothing on any failure. `ARP_X402=off` stops the read.
+**Before a call that names a URL, and when a `402` comes back** (task 157), the hook reads ARP's x402 outcomes feed, `https://arp.intuition.box/feeds/x402-outcomes.json`, testnet 13579's records as a committed snapshot: the **whole** file, the same for everyone, kept in `~/.arp/x402-feed.json` and asked again at most every ten minutes, with its `ETag`. It matches on your machine: every URL in the call's arguments is reduced the way a line reduces it, values removed, and looked up in the copy. The URL you are about to pay, the call's arguments and the `402` are never sent. The site sees your IP address and the time of a download, and since the download happens only when a call names a URL and the copy is older than ten minutes, it can infer that a call named some URL here, never which. When the feed holds records for that endpoint the agent gets one sentence: records, worked, failed, no-delivery, buyer-side, distinct payers, the payee the index last checked, and the endpoint's page. After a `402`, it gets what the feed holds on the payee asked for, and one sentence when that is not the payee the index last checked. It never blocks or asks, gives up at 3 s and adds nothing on any failure. `ARP_X402=off` stops the read.
 
 **Beside it, PayCheck's grade** (task 164): the hook asks Lumière PayCheck, an independent service that tests x402 endpoints, for its grade of each URL the call names, at most three. Only the first 3 hex characters of the SHA-256 of the URL, in PayCheck's canonical form (lowercase scheme and host, no query, no fragment, no trailing slash), are sent, in `GET https://lumierepaycheck.org/v1/range/{prefix}`: not the URL, the full hash, a wallet, an amount or an agent id, and nothing but what any HTTPS request carries (your IP address, the runtime's default User-Agent). PayCheck answers with every endpoint it grades in that range (50 and 59 in the two ranges read on 2026-12-06), and the match is made on your machine. Each answer is kept five minutes in `~/.arp/paycheck-ranges.json`. PayCheck's line comes on its own, after ARP's, with a link to its page, where its signed per-test receipts are; its range answers are not signed. Gives up at 1.5 s. `ARP_PAYCHECK=off` stops this read alone.
 

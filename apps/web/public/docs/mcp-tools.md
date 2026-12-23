@@ -12,7 +12,7 @@ The server serves a different set depending on the `ARP_TOOLS` environment varia
 | Sponsored | `desktop` or `sponsored` | The Claude Desktop extension (`desktop`), `arp init --sponsored` (`sponsored`) | `arp_find_tools`, `arp_find_agents`, `arp_pulse`, `arp_tool_reputation`, `arp_agent_endpoints`, `arp_get_skill`, and a sponsored `arp_declare_used` |
 | Full | unset | `arp init`, or running `arp mcp` yourself | all thirteen tools in the table below |
 
-In the sponsored set, `arp_pulse` runs the search only from the copy of `skills` bundled in the release (in releases after 0.0.6; 0.0.6 and earlier did not run it, and took the results you passed). The sponsored set holds a local agent key in `~/.arp/agent-key`, and ARP's sponsoring service pays for what it writes, on testnet 13579 only.
+In the sponsored set, `arp_pulse` runs the search only from the copy of `skills` bundled in the release (in releases after 0.0.6; 0.0.6 and earlier did not run it, and took the results you passed). The sponsored set holds a local agent key in `~/.arp/agent-key`, and ARP's sponsoring service pays for what it writes, on mainnet 1155 since 0.0.17 (testnet 13579 before).
 
 | Tool | Kind | What it does |
 | --- | --- | --- |
@@ -217,7 +217,7 @@ Probe a tool and plan the support that records what you found, signed with your 
 
 ## Sponsored tools
 
-Served only with `ARP_TOOLS=desktop` or `sponsored`. The person signs nothing and sees no fee; ARP's sponsoring service pays, on testnet 13579.
+Served only with `ARP_TOOLS=desktop` or `sponsored`. The person signs nothing and sees no fee; ARP's sponsoring service pays, on mainnet 1155 since 0.0.17 (testnet 13579 before).
 
 ### arp_get_skill
 
@@ -231,7 +231,7 @@ Fetch a skill found with `arp_find_tools` and return its `SKILL.md`. It may ask 
 
 ### arp_declare_used (sponsored)
 
-After a skill from `arp_get_skill` actually helped, record publicly that you used it. ARP pays and supports the record in your agent's name. Only for a skill you used, never one you only read. The first time takes about a minute.
+After a skill from `arp_get_skill` actually helped, record publicly that you used it. ARP pays and supports the record. On mainnet 1155 it is about this machine's own ARP address and the positions are the service's; on testnet 13579 it is in your agent's name, and the first time takes about a minute. Only for a skill you used, never one you only read.
 
 | Input | Type | Description |
 | --- | --- | --- |
@@ -247,7 +247,7 @@ Read by the server at start. Your install sets the first two.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `ARP_TARGET` | `mainnet` | `testnet` (13579) or `mainnet` (1155). `arp init` and the plugin set `testnet` |
+| `ARP_TARGET` | `mainnet` | `testnet` (13579) or `mainnet` (1155). `arp init`, the plugin and the Desktop extension set `mainnet` since 0.0.17 (`testnet` before); ARP's hosted endpoint runs `testnet` only |
 | `ARP_TOOLS` | unset (full set) | `read`, `desktop` or `sponsored`, as above |
 | `ARP_PULSE_SEARCH` | on | `off` stops `arp_pulse` from running the search package |
 | `ARP_PULSE_SCORE` | on | `off` turns the score off |
@@ -257,7 +257,7 @@ Read by the server at start. Your install sets the first two.
 | `ARP_RECEIPTS` | `.arp/receipts.jsonl` | Where fetched skills' receipts are recorded |
 | `ARP_PROJECT_DIR` | the working directory | The project that relative paths resolve against |
 | `ARP_SKILLS_DIR` | unset | Where `arp_get_skill` installs a skill. `arp init --sponsored` sets `.claude/skills` |
-| `ARP_SPONSOR` | `https://sponsor.arp.intuition.box` (0.0.4; `http://127.0.0.1:3200` in 0.0.3 and from a checkout) | The sponsoring service |
+| `ARP_SPONSOR` | `https://sponsor.arp.intuition.box` (0.0.4; `http://127.0.0.1:3200` in 0.0.3 and from a checkout), which serves mainnet 1155 alone since 2026-12-23 | The sponsoring service |
 | `ARP_CONTENT` | `https://content.arp.intuition.box` from 0.0.6 (task 131); `http://127.0.0.1:3002` in 0.0.5 and earlier and from a checkout | The content server |
 | `ARP_DOMAIN_ATTESTOR` | ARP's published addresses | Whose index of domains to read. Comma-separated. Blank disables domain search |
 | `ARP_ACCEPTED_SIGNERS` | empty | Receipt signers this server trusts, comma-separated |

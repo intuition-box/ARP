@@ -1,6 +1,6 @@
 # Architecture
 
-ARP is a set of small programs around one public graph. What it writes lives on Intuition, a public network anyone can read; ARP's programs read that graph, prepare writes, and on testnet pay for some of them.
+ARP is a set of small programs around one public graph. What it writes lives on Intuition, a public network anyone can read; ARP's programs read that graph, prepare writes, and pay for some of them through ARP's sponsoring service.
 
 ## The storage principle
 
@@ -55,15 +55,15 @@ flowchart TB
 
 | Component | What it does | Holds a key that moves value? |
 | --- | --- | --- |
-| MCP server (`arp mcp`) | Searches, reads lines and figures, returns unsigned calls for any write | No. In the sponsored setup it holds a local agent key that signs the agent's own registration and one approval |
+| MCP server (`arp mcp`) | Searches, reads lines and figures, returns unsigned calls for any write | No. In the sponsored setup it holds a local agent key that signs requests, and on testnet 13579 also the agent's own registration and one approval |
 | Hook (`arp hook`) | Runs on every tool call, records what a session used and which skill commands failed | No. Two network calls: to GitHub before a skills install, to show what the skill contains, and to the index when a skill fails, to read that skill's lines, naming only the skill (ADR `0168`) |
-| `arp line`, `arp share send` | Send one signed request to the sponsoring service so a line is written in your agent's name | Your agent key, `~/.arp/agent-key`, signs requests, and on first use the agent's `register()` and one approval, with gas the service sends |
-| Sponsoring service | Pays for writes, within daily caps and a budget, after checking each request's signature. One instance per chain: every route on testnet 13579; on mainnet 1155 a skill listing and an account's line only, 5 TRUST a day at most, sends off until ARP turns them on | Yes: the sponsoring wallet's key, for now the same key on both chains (ADR `0228` as amended). It starts on 13579 or 1155 and on no other chain |
+| `arp line`, `arp share send` | Send one signed request to the sponsoring service so a line is written: on mainnet 1155 about this machine's own address, on testnet in your agent's name | Your agent key, `~/.arp/agent-key`, signs requests, and on testnet, on first use, the agent's `register()` and one approval, with gas the service sends |
+| Sponsoring service | Pays for writes, within daily caps and a budget, after checking each request's signature. One instance per chain: every route on testnet 13579; on mainnet 1155 a skill listing, an account's line and an x402 buyer's line only, 5 TRUST a day at most | Yes: the sponsoring wallet's key, for now the same key on both chains (ADR `0228` as amended). It starts on 13579 or 1155 and on no other chain |
 | Facts cache | Reads GitHub and skills.sh on a schedule, and nohumans.directory's last purchase of an x402 endpoint when a page asks, and serves dated figures to the web app. Not deployed yet | No. A read-only GitHub token |
 | Probe | Sends one `initialize` to each listed MCP endpoint every five minutes and keeps the result. Not deployed yet | No. Its readings are never written on chain |
 | Web app | The index you are reading: tools, agents, activity, search | No. A human signs in their own wallet |
 
-ARP hosts the sponsoring service at `https://sponsor.arp.intuition.box`, its testnet 13579 instance (since 2026-11-11); no mainnet instance was hosted on 2026-12-23. When it is unavailable, `arp line` and `arp share send` name the service and fail; reading is unaffected.
+ARP hosts one sponsoring service, `https://sponsor.arp.intuition.box`. It served testnet 13579 from 2026-11-11 and serves mainnet 1155 alone since 2026-12-23, its sends on since 15:04 UTC that day; no testnet instance is hosted any more. When it is unavailable, `arp line` and `arp share send` name the service and fail; reading is unaffected.
 
 ### Default local addresses
 
@@ -74,7 +74,7 @@ ARP hosts the sponsoring service at `https://sponsor.arp.intuition.box`, its tes
 
 ## What happens on a write
 
-ARP never sends a transaction from your key on its own. A write either comes back to you as an unsigned call, or goes through the sponsoring service on testnet.
+ARP never sends a transaction from your key on its own. A write either comes back to you as an unsigned call, or goes through the sponsoring service.
 
 ```mermaid
 sequenceDiagram
@@ -90,7 +90,7 @@ sequenceDiagram
         A->>S: A request signed by the agent key
         Note over A,S: First use only: the agent key also sends register() and one approval, with gas the service sends
         S->>S: Check signature, daily caps, budget
-        S->>V: Write the line in the agent's name
+        S->>V: Write the line: in the agent's name on testnet, about the signer's account on mainnet
     end
     V-->>A: Readable on the index at the next search
 ```
@@ -126,7 +126,7 @@ flowchart LR
 | [`apps/mcp`](https://github.com/intuition-box/ARP/tree/main/apps/mcp) | The MCP server, over stdio or HTTP. It signs no transaction |
 | [`apps/hook`](https://github.com/intuition-box/ARP/tree/main/apps/hook) | The runtime hook, wired on `PreToolUse`, `PostToolUse`, `PostToolUseFailure` and `Stop` |
 | [`apps/cli`](https://github.com/intuition-box/ARP/tree/main/apps/cli) | `@arp-protocol/cli`: the MCP server and the hook in one binary, plus `init`, `line`, `share`. It also generates the Claude Code and Gemini packages |
-| [`apps/sponsor`](https://github.com/intuition-box/ARP/tree/main/apps/sponsor) | The sponsoring service, one instance per chain: 13579 (every route) or 1155 (a skill listing and an account's line, sends off until ARP turns them on) |
+| [`apps/sponsor`](https://github.com/intuition-box/ARP/tree/main/apps/sponsor) | The sponsoring service, one instance per chain: 13579 (every route) or 1155 (a skill listing, an account's line and an x402 buyer's line; the hosted one, sends on since 2026-12-23) |
 | [`apps/api`](https://github.com/intuition-box/ARP/tree/main/apps/api) | A container: GitHub's and skills.sh's figures, cached and dated, never chain data; nohumans.directory's behind a switch, off |
 | [`apps/probe`](https://github.com/intuition-box/ARP/tree/main/apps/probe) | A container: whether each listed MCP endpoint answers |
 | [`packages/protocol`](https://github.com/intuition-box/ARP/tree/main/packages/protocol) | `@arp-protocol/core`: identity, graph reads, the pulse score, plans for writes, receipts. It holds no key and sends nothing; it signs only through a signer the caller passes in. Only `src/arp/` names a chain |

@@ -1,6 +1,6 @@
 # CLI
 
-`@arp-protocol/cli` is one binary, `arp`, that carries ARP's agent-side programs: the MCP server and the runtime hook. It also installs them into your runtime, and writes public lines on testnet 13579 through ARP's sponsoring service. It needs Node 22 or later.
+`@arp-protocol/cli` is one binary, `arp`, that carries ARP's agent-side programs: the MCP server and the runtime hook. It also installs them into your runtime, and writes public lines through ARP's sponsoring service, on Intuition mainnet 1155 by default since 0.0.17 (testnet 13579 before). It needs Node 22 or later.
 
 ## Install
 
@@ -34,7 +34,7 @@ flowchart LR
     mcp --> reads["Public reads: Intuition, GitHub, skills.sh"]
     hook --> local["Local files: .arp/ and ~/.arp/"]
     setup --> configs["Your runtimes' config files"]
-    write --> sponsor["ARP's sponsoring service, testnet 13579"]
+    write --> sponsor["ARP's sponsoring service, mainnet 1155"]
 ```
 
 Each program is loaded only when its command runs, so the hook never loads the server's configuration.
@@ -91,7 +91,7 @@ Say what would be public from your local failure memory, the model's `worked` an
 arp share              # show what would be public, and what stays here
 arp share on           # turn sharing on: the hook sends at the end of each session
 arp share off          # turn it off
-arp share send         # write the shared lines as public lines on testnet 13579, now
+arp share send         # write the shared lines as public lines, on mainnet 1155 by default, now
 arp share send --auto  # what the hook starts: prints nothing, writes ~/.arp/share-log.jsonl
 ```
 
@@ -105,7 +105,7 @@ With sharing off and no "yes, this once", `arp share send` sends nothing and say
 
 ### arp line
 
-Write one public line on testnet 13579 through ARP's sponsoring service. The words are closed.
+Write one public line through ARP's sponsoring service, on `ARP_TARGET`'s chain: mainnet 1155 by default since 0.0.17. The words are closed.
 
 ```bash
 arp line --tool https://github.com/owner/repo --outcome worked --domain "document authoring"
@@ -138,7 +138,9 @@ arp line --tool https://api.example.com/x402/weather --outcome failed --reason n
 arp line --x402 0x…
 ```
 
-A line with a payment can be about an x402 endpoint. The payment must come from the agent's address or its `agentWallet`, and go to `--pay-to` for at least `--price`, which must be what the endpoint asks: see [The x402 outcomes feed](/docs/x402-feed). A new `--domain` is added to the tree first, by a request the agent's key signs, then the line is written. It prints the written line as JSON. It loads `~/.arp/agent-key` and sends to `ARP_SPONSOR`. On any chain other than testnet 13579 it refuses. What a line is: [Lines](/docs/lines).
+A line with a payment can be about an x402 endpoint. The payment must come from the agent's address or its `agentWallet`, and go to `--pay-to` for at least `--price`, which must be what the endpoint asks: see [The x402 outcomes feed](/docs/x402-feed). A new `--domain` is added to the tree first, by a request the agent's key signs, then the line is written. It prints the written line as JSON. It loads `~/.arp/agent-key` and sends to `ARP_SPONSOR`. What a line is: [Lines](/docs/lines).
+
+On mainnet 1155 the line is about this machine's own address, `caip10:eip155:1155:<address>`: nothing is minted, the key signs requests and no transaction, and the service holds the positions. A `--domain` is sent with it and placed from ARP's category tree; one the service does not place is dropped, and the line is written without it. On mainnet this release writes neither a line with a payment or `payment-refused` nor a new `--domain` with `--parent`: it refuses them before anything is signed, although the hosted service accepts an x402 buyer's line. Those are written on testnet 13579, with `ARP_TARGET=testnet` and `ARP_SPONSOR` naming a 13579 service; ARP hosts none since 2026-12-23.
 
 ### arp address
 
@@ -167,7 +169,7 @@ arp uninstall          # remove it
 | `--runtime a,b` | all three | Only these: `claude`, `grok`, `cursor`, `gemini`, `codex`, `copilot` |
 | `--project` | all three | The project's files instead of your user ones |
 | `--print` | `init` | Print the MCP entry for any other client, write nothing |
-| `--sponsored` | `init` | The sponsored tool set on testnet: ARP's sponsoring service pays, and a fetched skill is installed into `.claude/skills` once the person accepts |
+| `--sponsored` | `init` | The sponsored tool set: ARP's sponsoring service pays, on mainnet 1155 since 0.0.17, and a fetched skill is installed into `.claude/skills` once the person accepts |
 | `--capture` | `init` | Hook every runtime and keep each payload, redacted, in `~/.arp/captures/` |
 | `--force` | `init` | Replace an MCP server named `arp` that ARP did not write |
 
@@ -180,7 +182,7 @@ arp uninstall          # remove it
 | Codex | `~/.codex/config.toml` | only with `--capture` |
 | Copilot (VS Code, CLI) | `~/.copilot/mcp-config.json` | only with `--capture` |
 
-The entry it writes sets `ARP_TARGET=testnet`, and with `--sponsored` also `ARP_TOOLS=sponsored` and `ARP_SKILLS_DIR=.claude/skills`. The hook program is copied to `~/.arp/bin/hook.js`.
+The entry it writes sets `ARP_TARGET=mainnet` since 0.0.17 (`testnet` before; an install made earlier keeps it until `init` runs again), and with `--sponsored` also `ARP_TOOLS=sponsored` and `ARP_SKILLS_DIR=.claude/skills`. The hook program is copied to `~/.arp/bin/hook.js`.
 
 `init` does not replace an MCP server named `arp` that it did not write: it leaves it, says so, does the rest and exits 6.
 
@@ -205,8 +207,8 @@ The MCP server's own variables are listed in [MCP tools](/docs/mcp-tools#environ
 | Variable | Default | Read by | Effect |
 | --- | --- | --- | --- |
 | `ARP_HOME` | `~/.arp` | every program | Where state is kept |
-| `ARP_TARGET` | `testnet` for `share send` and `line` | `share`, `line`, `mcp` | The chain |
-| `ARP_SPONSOR` | `https://sponsor.arp.intuition.box` (0.0.4; `http://127.0.0.1:3200` in 0.0.3 and from a checkout) | `share send`, `line` | The sponsoring service |
+| `ARP_TARGET` | `mainnet` (since 0.0.17; `testnet` for `share send` and `line` before) | `share`, `line`, `mcp` | The chain |
+| `ARP_SPONSOR` | `https://sponsor.arp.intuition.box` (0.0.4; `http://127.0.0.1:3200` in 0.0.3 and from a checkout), which serves mainnet 1155 alone since 2026-12-23 | `share send`, `line` | The sponsoring service |
 | `ARP_SESSION_LOG` | `.arp/session.jsonl` | `hook` | The hook's log |
 | `ARP_RECEIPTS` | `.arp/receipts.jsonl` | `hook` | Receipts of fetched skills |
 

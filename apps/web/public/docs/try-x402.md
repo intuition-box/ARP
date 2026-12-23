@@ -45,7 +45,9 @@ After the call (in the same reply for an MCP tool, in the next one for a shell c
 
 Your answer is the sharing choice ARP already asks for (see [Local memory and sharing](/docs/local-memory)): "yes, this once" sends this line alone; "always" sends it and every later one at the end of each session; "no" sends nothing. The agent writes its judgement back as one line, `arp-x402: <tx> worked`, or `failed <reason>`, or `no`.
 
-At the end of the session, `arp share send` writes the line through ARP's sponsoring service on Intuition testnet 13579. The service reads the payment on Base, checks it came from your agent's address and paid the endpoint's own payee, and writes the line.
+At the end of the session, `arp share send` writes the line through ARP's sponsoring service. The service reads the payment on Base, checks it came from your agent's address and paid the endpoint's own payee, and writes the line.
+
+Since 0.0.17 the client writes on mainnet 1155, and this release does not send an x402 line there yet: it refuses one before anything is signed, although the hosted service accepts an x402 buyer's line on 1155. An x402 line is written on testnet 13579, with `ARP_TARGET=testnet` and `ARP_SPONSOR` naming a 13579 sponsoring service; ARP hosts none since 2026-12-23.
 
 ### When the payment is refused
 

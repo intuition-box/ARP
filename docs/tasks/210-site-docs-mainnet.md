@@ -28,3 +28,12 @@ check it; nothing moves up a tier by the docs alone.
 grep -n -i "testnet" apps/web/public/docs/*.md
 cd apps/web && bun run test && bun run build
 ```
+
+## Found while revising (outside this task's files)
+
+- `server.json`, the MCP Registry entry, still sets `ARP_TARGET` to `testnet` by default, described as "until the tester
+  round ends". `install.md` says so, since it is what a registry client gets.
+- On 1155 the client refuses an x402 line and a new `--domain` with `--parent` before signing
+  (`writeAccountLine`, `apps/mcp/src/desktop/loop.ts`), although the hosted service accepts an x402 buyer's line there
+  (ADR `0237`). With the 0.0.17 default, the flow on `try-x402.md` therefore writes nothing unless `ARP_TARGET=testnet`
+  and a 13579 `ARP_SPONSOR` are set; the page now says so.

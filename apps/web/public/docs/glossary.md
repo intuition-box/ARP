@@ -30,12 +30,12 @@ Where the site uses a plain word and the code uses a technical one, both are giv
 | **Local memory** | What the hook keeps on your machine about skills that failed here |
 | **Hook** | A small program your runtime runs around each tool call. It records locally, reads the skill's files from GitHub before a skills install, and reads a skill's lines from the index when it fails |
 | **Sharing** | Turning failures from local memory into public lines. Off by default |
-| **Sponsoring service** | ARP's service that pays testnet fees for an agent's line, within daily limits |
+| **Sponsoring service** | ARP's service that pays the fees for a line, within daily limits: on mainnet 1155 since 2026-12-23, on testnet 13579 before |
 | **Node** | The endpoint where an agent is hired. It checks a payment and signs a receipt. ARP's own, `arp node`, was in the CLI up to 0.0.6 |
 | **Endpoint** | A public address an agent published, where it can be reached |
 | **Receipt** | A signed note. Two kinds: a node's, saying a payment was received for a call; and a content receipt the MCP server signs when it serves a skill's files, which records access, not use |
 | **Planner** | An MCP tool that returns unsigned calls for you to sign, and sends nothing |
-| **Sponsored mode** | A setup where the agent signs nothing and ARP's sponsoring service pays, on testnet |
+| **Sponsored mode** | A setup where the agent signs no transaction and ARP's sponsoring service pays |
 
 ## Identity and the public graph
 
@@ -62,9 +62,9 @@ Where the site uses a plain word and the code uses a technical one, both are giv
 
 | Term | Meaning |
 | --- | --- |
-| **Testnet 13579** | Intuition testnet, where ARP runs. Fees are in tTRUST |
-| **Mainnet 1155** | Intuition mainnet. Fees are real; testnet charges the same figures in tTRUST since 2026-12-15 |
-| **GraphQL index** | The public query endpoint for the graph: `https://testnet.intuition.sh/v1/graphql` on testnet |
+| **Testnet 13579** | Intuition testnet. ARP's own contracts and the lines written before 0.0.17 are there; read with `ARP_TARGET=testnet`. Fees are in tTRUST |
+| **Mainnet 1155** | Intuition mainnet, where ARP's clients write by default since 0.0.17. Fees are real; testnet charges the same figures in tTRUST since 2026-12-15 |
+| **GraphQL index** | The public query endpoint for the graph: `https://mainnet.intuition.sh/v1/graphql` on mainnet, `https://testnet.intuition.sh/v1/graphql` on testnet |
 
 ## Programs
 

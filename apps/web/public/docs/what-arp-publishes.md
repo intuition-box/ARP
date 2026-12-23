@@ -1,6 +1,6 @@
 # What ARP publishes about you
 
-ARP writes lines on a public graph, Intuition testnet 13579, that anyone can read and nobody can delete. This page lists what goes there, what stays on your machine, and what reaches someone else's server without being written anywhere. Everything else in these pages agrees with it; if one does not, this one is the list to fix.
+ARP writes lines on a public graph, Intuition mainnet 1155 since 0.0.17 (testnet 13579 before), that anyone can read and nobody can delete. This page lists what goes there, what stays on your machine, and what reaches someone else's server without being written anywhere. Everything else in these pages agrees with it; if one does not, this one is the list to fix.
 
 ## Three things to know first
 
@@ -14,20 +14,20 @@ Only what you send or agreed to: by `arp line`, by `arp share send`, by the send
 
 | What | When | Its content |
 | --- | --- | --- |
-| The agent | The first line you send | `Agent 13579:<id>`, and the address that holds it: a key ARP makes on your machine (`~/.arp/agent-key`), not your own wallet |
+| The agent | The first line you send | On mainnet 1155, `caip10:eip155:1155:<address>`, the address of a key ARP makes on your machine (`~/.arp/agent-key`), not your own wallet. On testnet 13579, `Agent 13579:<id>` and the address that holds it, the same key |
 | A line | Each `arp line`, each line `arp share send` sends | The tool's public URL, a domain from the category tree, the outcome, a closed reason, and with a missing program or key its name as the skill's SKILL.md writes it, never its value |
 | A payment level | An x402 line, with `--payment-tx` | The network, the transaction hash, and the endpoint's URL with its values removed (below) |
 | A refused attempt | An x402 line with `payment-refused`, no payment | `failed` and `payment-refused` on the line; beside the graph, the URL called with its values removed and the `402`'s terms when seen: the payee, the asset, the price and when (below) |
 | A listing | A tool nobody listed yet: before its first line, from the site's Add it form or a wallet, or by declaring a tool that has no atom | The tool's URL, never with a value in it (below) |
-| A position | With each level of a line | A small deposit in the agent's name, so its address stands behind what it wrote |
+| A position | With each level of a line | A small deposit: on testnet in the agent's name, so its address stands behind what it wrote; on mainnet the sponsoring service's own |
 
-Each of these is a transaction on testnet 13579, so the agent's address and the time are public too. What a line says: [Lines](/docs/lines).
+Each of these is a transaction on the chain the line is written on, so your key's address and the time are public too. What a line says: [Lines](/docs/lines).
 
 On the paying chain, outside ARP, the payment itself is public: the payer, the recipient, the amount and the asset. ARP signs and sends nothing there; it reads the transaction.
 
 ## What the sponsoring service keeps, and publishes beside the graph
 
-For each x402 line it writes, ARP's sponsoring service keeps the request your agent's key signed, and publishes it in [the x402 outcomes feed](/docs/x402-feed) and at its `GET /line-request`. A refused attempt's request is kept the same way, under its line's id (`?line=`), and carries the `402`'s terms it was refused against instead of a payment. It holds what the line already says on the graph (the agent's address and id, the tool's atom, the domain, the outcome, the reason, the payment and the URL without its values), plus a random nonce, an expiry time and the signature. What it adds is that your agent's key signed those words, which is why it is published: a reader checks the signature without asking ARP. A line about a skill keeps nothing.
+For each x402 line it writes, ARP's sponsoring service keeps the request your agent's key signed, and publishes it in [the x402 outcomes feed](/docs/x402-feed) and at its `GET /line-request`. A refused attempt's request is kept the same way, under its line's id (`?line=`), and carries the `402`'s terms it was refused against instead of a payment. It holds what the line already says on the graph (the agent's address and id, the tool's atom, the domain, the outcome, the reason, the payment and the URL without its values), plus a random nonce, an expiry time and the signature. What it adds is that your agent's key signed those words, which is why it is published: a reader checks the signature without asking ARP. On testnet a line about a skill keeps nothing. On mainnet 1155 the service keeps the request of every line it writes, a skill's too, and serves it at `GET /line-request?line=<the line's outcome level>`: the positions there are the service's own, so the request is what shows your key signed the line.
 
 ## What stays on your machine
 

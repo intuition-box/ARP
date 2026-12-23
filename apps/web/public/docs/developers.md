@@ -141,7 +141,7 @@ Every variable read in `apps/*/src` and `packages/*/src`, found by a grep of `pr
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `ARP_TARGET` | `mainnet` | `testnet` (13579) or `mainnet` (1155). The plugin and `arp init` set `testnet` |
+| `ARP_TARGET` | `mainnet` | `testnet` (13579) or `mainnet` (1155). The plugin, the Desktop extension and `arp init` set `mainnet` since 0.0.17 (`testnet` before) |
 | `ARP_TOOLS` | unset, the full set | `read`, `desktop` or `sponsored` |
 | `ARP_TRANSPORT` | | `stdio`, same as `--stdio` |
 | `ARP_HOME` | `~/.arp` | where every program keeps its state |
@@ -157,7 +157,7 @@ Every variable read in `apps/*/src` and `packages/*/src`, found by a grep of `pr
 | `ARP_NO_RECEIPTS` | unset | `1`: run with no receipt key |
 | `ARP_ACCEPTED_SIGNERS` | empty | receipt signers this server accepts, comma-separated |
 | `ARP_CONTENT` | `https://content.arp.intuition.box` from 0.0.6 (task 131); `http://127.0.0.1:3002` in 0.0.5 and earlier and from a checkout | sponsored only: the content server |
-| `ARP_SPONSOR` | `https://sponsor.arp.intuition.box` (0.0.4; `http://127.0.0.1:3200` in 0.0.3 and from a checkout) | the sponsoring service, for the sponsored setup, `arp line` and `arp share send` |
+| `ARP_SPONSOR` | `https://sponsor.arp.intuition.box` (0.0.4; `http://127.0.0.1:3200` in 0.0.3 and from a checkout), which serves mainnet 1155 alone since 2026-12-23 | the sponsoring service, for the sponsored setup, `arp line` and `arp share send` |
 | `ARP_ALLOW_PRIVATE_PROBE` | unset | `1`: let a probe reach a private address |
 | `PORT`, `ARP_HOST`, `ARP_ALLOWED_HOSTS` | `3002`, `127.0.0.1`, none | `arp mcp --http` only |
 | `ARP_CHAIN_ID` | `13579` | which chain's catalogue `apps/mcp/src/session-log.ts` reads |
@@ -174,15 +174,17 @@ Every variable read in `apps/*/src` and `packages/*/src`, found by a grep of `pr
 
 | Variable | What |
 | --- | --- |
-| `ARP_TARGET` | `arp share send` and `arp line` set `testnet` when it is unset |
+| `ARP_TARGET` | `arp share send` and `arp line` set `mainnet` when it is unset, since 0.0.17 (`testnet` before) |
 
 ### The sponsoring service (`apps/sponsor`, testnet 13579 or mainnet 1155)
 
 | Variable | What |
 | --- | --- |
+| `SPONSOR_CHAIN_ID` | `13579` by default, or `1155`: the one chain this instance serves. ARP's hosted one runs `1155` |
+| `SPONSOR_MAINNET_SENDS` | `1155` only: `on` lets the spending routes send; otherwise they answer `503` |
 | `SPONSOR_KEY_FILE` | required: the file holding the service's key |
 | `SPONSOR_DEPOSIT_WEI`, `SPONSOR_APPROVAL_GAS_WEI`, `SPONSOR_MINT_GAS_WEI` | the amounts it pays |
-| `SPONSOR_DAILY_BUDGET_WEI` | the global daily budget |
+| `SPONSOR_DAILY_BUDGET_WEI` | the global daily budget: by default 10 tTRUST on 13579 and 5 TRUST on 1155, which it may lower there, never raise |
 | `SPONSOR_REGISTRIES` | the ERC-8004 registries it accepts |
 | `SPONSOR_CONTENT_SIGNERS` | which content servers' receipts unlock a deposit |
 | `SPONSOR_PORT` | default `3200` |
@@ -190,7 +192,7 @@ Every variable read in `apps/*/src` and `packages/*/src`, found by a grep of `pr
 | `SPONSOR_DEPOSITS_PER_AGENT_PER_DAY`, `SPONSOR_NEW_AGENTS_PER_DAY`, `SPONSOR_LINES_PER_DAY`, `SPONSOR_LINES_PER_AGENT_PER_DAY`, `SPONSOR_LISTINGS_PER_DAY`, `SPONSOR_LISTINGS_PER_ADDRESS_PER_DAY`, `SPONSOR_ANONYMOUS_LISTINGS_PER_DAY`, `SPONSOR_CATEGORIES_PER_DAY`, `SPONSOR_CATEGORY_TAGS_PER_DAY` | its daily caps |
 | `SPONSOR_WITHDRAWAL_THRESHOLD_BPS` | when it takes deposits back |
 | `SPONSOR_ALLOWED_ORIGINS` | extra browser origins allowed to call it |
-| `INTUITION_TESTNET_RPC_URL` | the RPC, default from `data/deployments/13579.json` |
+| `INTUITION_TESTNET_RPC_URL`, `INTUITION_MAINNET_RPC_URL` | the RPC, default from `data/deployments/13579.json` or `1155.json` |
 | `INTUITION_PIN_API_KEY`, `INTUITION_PIN_API_KEY_HEADER` | Intuition's pinning service. Unset, the routes that pin answer `503` |
 | `GITHUB_TOKEN`, `ARP_HOME` | as above |
 
@@ -198,7 +200,7 @@ Every variable read in `apps/*/src` and `packages/*/src`, found by a grep of `pr
 
 ### The web app (`apps/web`, read at build time)
 
-`VITE_INTUITION_TESTNET_RPC_URL`, `VITE_INTUITION_TESTNET_EXPLORER`, `VITE_WALLETCONNECT_PROJECT_ID`, `VITE_MAX_STAKE_TRUST`, `VITE_ARP_API_URL`, `VITE_ARP_ACTIVITY_URL`, `VITE_ARP_SPONSOR_ADDRESS`, `VITE_ARP_SPONSOR_URL`, each explained in `.env.example`. A `VITE_` variable ends up in the page every visitor loads: never put a key in one.
+`VITE_INTUITION_TESTNET_RPC_URL`, `VITE_INTUITION_TESTNET_EXPLORER`, `VITE_WALLETCONNECT_PROJECT_ID`, `VITE_MAX_STAKE_TRUST`, `VITE_ARP_API_URL`, `VITE_ARP_ACTIVITY_URL`, `VITE_ARP_SPONSOR_ADDRESS`, `VITE_ARP_SPONSOR_URL`, each explained in `.env.example`, and `VITE_ARP_SPONSOR_URL_MAINNET`, the 1155 sponsoring service, read in `apps/web/src/services/sponsor-url.ts`. A `VITE_` variable ends up in the page every visitor loads: never put a key in one.
 
 ### The API and the probe (`apps/api`, `apps/probe`)
 

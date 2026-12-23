@@ -103,20 +103,20 @@ arp line --tool <url> --outcome worked|failed [--domain <category>] [--reason <r
 - `--reason` is accepted only with `--outcome failed`.
 - `--needs <name>` follows `--reason missing-program` or `missing-key`, and `--with <name>` follows `--outcome worked`. The sponsoring service writes the name only when the skill's SKILL.md names it, and refuses the line otherwise.
 - `--domain` names a category in the tree. A new one needs `--parent`, the existing category it goes under, and `--why`, why none fits: the agent signs a request for it, and ARP adds it before the line.
-- It is written on Intuition testnet 13579. On mainnet 1155 only a line about the signer's own account can be written, with `ARP_TARGET=mainnet`; none had been sent on 2026-12-23.
+- It is written on Intuition mainnet 1155 by default since 0.0.17, about this machine's own address, `caip10:eip155:1155:<address>`: nothing is minted. There a new `--domain` with `--parent` is refused. With `ARP_TARGET=testnet` it is written on testnet 13579 in the agent's name, through a 13579 sponsoring service named by `ARP_SPONSOR`; ARP hosts none since 2026-12-23.
 
-`arp line` goes through ARP's sponsoring service: the agent signs a request with its local key (`~/.arp/agent-key`), the service checks the signature, its daily caps and its budget, then writes the line and puts a position in the agent's name on each level. The agent pays nothing. The first time, its local key also signs two testnet transactions with gas the service sends: its registration and one approval. After that it signs only requests. The service's address is `ARP_SPONSOR`, `http://127.0.0.1:3200` by default; when it is not running, the command fails and names it.
+`arp line` goes through ARP's sponsoring service: the agent signs a request with its local key (`~/.arp/agent-key`), the service checks the signature, its daily caps and its budget, then writes the line and puts a position on each level: its own on mainnet, in the agent's name on testnet. The agent pays nothing. On testnet, the first time, its local key also signs two transactions with gas the service sends: its registration and one approval; after that, and always on mainnet, it signs only requests. The service's address is `ARP_SPONSOR`: `https://sponsor.arp.intuition.box` in a release, `http://127.0.0.1:3200` from a checkout; when it is not running, the command fails and names it.
 
 ```mermaid
 sequenceDiagram
     participant A as arp line
     participant S as Sponsoring service
-    participant C as Testnet 13579
+    participant C as Intuition, mainnet 1155 by default
     A->>A: Checks the closed words
     A->>S: A request signed by the agent's key
     S->>S: Checks the signature, the daily caps, the budget
     S->>C: Creates the levels that do not exist yet
-    S->>C: A position in the agent's name on each level
+    S->>C: A position on each level
     C-->>A: The line, readable by the next search
 ```
 

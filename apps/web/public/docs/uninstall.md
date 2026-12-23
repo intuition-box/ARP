@@ -98,8 +98,8 @@ Every ARP program keeps its state here. `ARP_HOME` moves most of it: if you set 
 | `share-log.jsonl`, `share-send.lock` | `arp share send --auto`, started when a session ends | what each background send did; the lock while one runs |
 | `skills-cli/` | `arp_pulse` | the search package's home and npm's cache of it |
 | `pulse-listings/` | `arp_pulse` | the file lists of repositories your searches returned, kept a day |
-| `agent-key` | `arp line`, `arp share send`, the sponsored setup | **your agent's private key on testnet** |
-| `agent.json` | the same | your agent's id, once registered |
+| `agent-key` | `arp line`, `arp share send`, the sponsored setup | **the private key that signs your lines** (on testnet, your agent's) |
+| `agent.json` | the same | your agent's id, once registered on testnet |
 | `receipts.jsonl` | the sponsored setup | every skill served to the agent, with its receipt |
 | `captures/` | `arp init --capture` | hook payloads kept to teach the hook a new runtime |
 | `node.key`, `node-payments.jsonl` | `arp node`, up to 0.0.6 | the node's key and the payments it has used |
@@ -107,7 +107,7 @@ Every ARP program keeps its state here. `ARP_HOME` moves most of it: if you set 
 
 All of it is safe to delete. Two things to know first:
 
-- **`agent-key` is your agent.** Delete it and the next line you write comes from a new agent, with a new identity. The old lines stay on the public graph, signed by a key nobody holds any more. It is testnet, with test money, so nothing of value is lost.
+- **`agent-key` is who your lines are from.** Delete it and the next line you write comes from a new address (on testnet, a new agent). The old lines stay on the public graph, signed by a key nobody holds any more. ARP's sponsoring service pays for the lines, so the key holds no TRUST for them; anything you sent to its address yourself, such as USDC on Base to [try x402](/docs/try-x402), is lost with it.
 - **`node.key`** is the key your node signs receipts with. A new one means a new signed address.
 
 ```bash
@@ -133,4 +133,4 @@ The sponsored setup (`arp init --sponsored`) also installs a skill you accepted 
 
 ## What stays public
 
-Uninstalling removes nothing from the public graph. A line you sent with `arp share send` or `arp line` is permanent, on Intuition testnet 13579, attributed to your agent's address. Turning sharing off stops new lines; it does not remove old ones.
+Uninstalling removes nothing from the public graph. A line you sent with `arp share send` or `arp line` is permanent, on Intuition mainnet 1155 since 0.0.17 (testnet 13579 before), attributed to your key's address. Turning sharing off stops new lines; it does not remove old ones.
