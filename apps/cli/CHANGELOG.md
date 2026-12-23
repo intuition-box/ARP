@@ -24,6 +24,8 @@
   `arp check <skill>` and `arp_pulse`.
   - The packages a skill ships under its own `node_modules`, by name, read or not.
   - Long base64 in a script, as well as in Markdown, also when it is cut into lines or into joined string literals.
+- **A key is no longer read as a login** (task 187). A line that only names an API key or an access token, such as
+  one reading `ELEVENLABS_API_KEY`, was shown as a login under `no_login`. Keys stay their own reading.
 - **`arp_pulse` accepts the names callers guess for its phrases** (task 174): `queries`, `query`, `need`, `q`,
   `search`, `keywords`, `text` and `prompt`, as a string or a list. A call with none of them is refused as before.
 - **The hosted server counts searches more finely** (tasks 174, 181, 183): a search that found skills, a failed one by
