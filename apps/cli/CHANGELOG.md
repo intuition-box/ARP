@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition mainnet 1155 by default since the release after 0.0.16, on testnet 13579 before.
 
-## 0.0.18 — not yet published
+## 0.0.18 — published 2026-12-23 on npm (19:42 UTC), the MCP Registry (19:49 UTC) and GitHub
 
 - **On mainnet a search gives a skill its id** (task 214, ADR `0245`). `arp_find_tools` and `arp_pulse` gave `id: null`
   for every skill on 1155, where a skill has no atom until a line lists it, so `arp_get_skill` could not be called. A
@@ -16,7 +16,7 @@
 - **The hook reads the chain's x402 feed at pay time** (task 212). Mainnet's `/feeds/x402-outcomes-1155.json` by
   default, testnet's committed copy with `ARP_TARGET=testnet`; it read testnet's copy whatever the chain before.
 
-## 0.0.17 — published 2026-12-23 on npm (16:05 UTC) and GitHub; the MCP Registry still lists 0.0.16
+## 0.0.17 — published 2026-12-23 on npm (16:05 UTC) and GitHub; never listed in the MCP Registry, which went from 0.0.16 to 0.0.18
 
 - **Mainnet 1155 is the default** (task 205, ADR `0241`). `arp init`, the plugin and the Desktop extension write
   `ARP_TARGET=mainnet`; `arp line`, `arp share send`, the hook and `arp check` read and write 1155 when it is unset, and
