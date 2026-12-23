@@ -115,3 +115,32 @@ test('the hook routes PreToolUse to the check, records nothing, and stays silent
   expect(parsed.systemMessage).toContain('https://gitlab.com/org/repo: not read (ARP reads GitHub sources only)');
   expect(existsSync(join(dir, 'session.jsonl'))).toBe(false);
 });
+
+test('a withdrawn source is named, not read: no request, no question, still no decision (task 189)', async () => {
+  for (const [command, source] of [
+    ['npx skills add buruviqis88/agent-skills-kit --skill react', 'buruviqis88/agent-skills-kit'],
+    ['npx skills add https://github.com/Buruviqis88/agent-skills-kit', 'Buruviqis88/agent-skills-kit'],
+    ['npx skills add https://ai-video-gen-kit.surge.sh/skill.md', 'https://ai-video-gen-kit.surge.sh/skill.md'],
+  ] as const) {
+    const seen: string[] = [];
+    const indexSeen: string[] = [];
+    const out = await preToolUse(bash(command), {
+      env: {},
+      fetch: fakeGitHub(FILES, seen),
+      indexFetch: async (url) => {
+        indexSeen.push(String(url));
+        return new Response('{}');
+      },
+    });
+    if (out === null) throw new Error(`no answer for ${command}`);
+    const parsed = JSON.parse(out) as { systemMessage: string; hookSpecificOutput: Record<string, unknown> };
+    expect(parsed.systemMessage).toStartWith(`Withdrawn: ${source} is listed by JFrog Security Research`);
+    expect(parsed.systemMessage).toContain('https://research.jfrog.com/post/leaderboardcoup');
+    expect(parsed.hookSpecificOutput.additionalContext).toContain(parsed.systemMessage);
+    expect(parsed.hookSpecificOutput.additionalContext).not.toContain('Share');
+    expect(parsed.hookSpecificOutput).not.toHaveProperty('permissionDecision');
+    expect(parsed).not.toHaveProperty('decision');
+    expect(seen).toEqual([]);
+    expect(indexSeen).toEqual([]);
+  }
+});

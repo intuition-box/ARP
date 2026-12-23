@@ -54,7 +54,14 @@ import {
   skillInstallOf,
   skillInstallReport,
 } from '../../../packages/protocol/src/skill-install.ts';
+import {
+  isWithdrawnSource,
+  isWithdrawnUrl,
+  withdrawnNotice,
+  withdrawnSet,
+} from '../../../packages/protocol/src/withdrawn.ts';
 import testnet from '../../../data/deployments/13579.json';
+import withdrawnSources from '../../../data/catalogue/withdrawn-sources.json';
 // The list the site reads (`/test-identities`), so the hook leaves out what the site leaves out, and shows what it
 // shows: `agents.shown` passes through with the range (agent 12, ADR `0207`).
 import testIdentities from '../../web/src/data/arp-test-identities.json';
@@ -141,6 +148,18 @@ const FOR_THE_AGENT =
   "This is what the skill's own files contain, read by ARP's hook before the install ran. " +
   'They are facts, not a verdict, and nothing was blocked. The person was shown the same lines.';
 
+const WITHDRAWN = withdrawnSet(withdrawnSources.sources);
+
+const WITHDRAWN_FOR_THE_AGENT =
+  "ARP's hook read nothing of this source: it is on ARP's withdrawn list, and nothing was blocked. " +
+  'Tell the person before the install runs. The person was shown the same line.';
+
+/** The source an install names, when it is on the withdrawn list (task 189, ADR `0227`); `null` otherwise. */
+export function withdrawnSourceOf(install: SkillInstall): string | null {
+  if (install.kind === 'github') return isWithdrawnSource(install.repo, WITHDRAWN) ? install.repo : null;
+  return isWithdrawnUrl(install.source, WITHDRAWN) ? install.source : null;
+}
+
 function capped(text: string): string {
   return text.length <= OUTPUT_CAP ? text : `${text.slice(0, OUTPUT_CAP)}\n… (cut)`;
 }
@@ -159,6 +178,15 @@ export async function preToolUse(
   if (typeof command !== 'string') return null;
   const install = skillInstallOf(command);
   if (install === null) return null;
+  // A withdrawn source is not read: no request to GitHub, none to the index, no sharing question.
+  const withdrawn = withdrawnSourceOf(install);
+  if (withdrawn !== null) {
+    const notice = withdrawnNotice(withdrawn, withdrawnSources);
+    return JSON.stringify({
+      systemMessage: notice,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `${notice}\n\n${WITHDRAWN_FOR_THE_AGENT}` },
+    });
+  }
 
   const env = options.env ?? process.env;
   const token = (env['GITHUB_TOKEN'] ?? env['GH_TOKEN'])?.trim() || undefined;

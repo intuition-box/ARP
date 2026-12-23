@@ -64,7 +64,12 @@ group('the agent key', () => {
 });
 
 /** A content server and a sponsor in one fake fetch, answering in the order a new agent meets them. */
-function services(agentAddress: Address, node = privateKeyToAccount(generatePrivateKey()), approveData: Hex = encodeApproveDeposit(SPONSOR)) {
+function services(
+  agentAddress: Address,
+  node = privateKeyToAccount(generatePrivateKey()),
+  approveData: Hex = encodeApproveDeposit(SPONSOR),
+  skillUrl = 'github.com/acme/skills?skill=thumbs',
+) {
   const calls: string[] = [];
   let deposits = 0;
   const bytes = new TextEncoder().encode('# A skill\n');
@@ -80,7 +85,7 @@ function services(agentAddress: Address, node = privateKeyToAccount(generatePriv
       const signed = await signContentReceipt(
         {
           atom: ATOM,
-          url: 'github.com/acme/skills?skill=thumbs',
+          url: skillUrl,
           path: 'skills/thumbs',
           digest: contentDigest(new TextEncoder().encode(bundleManifest(files))),
           to: agentAddress,
@@ -99,7 +104,7 @@ function services(agentAddress: Address, node = privateKeyToAccount(generatePriv
       const signed = await signContentReceipt(
         {
           atom: ATOM,
-          url: 'github.com/acme/skills?skill=thumbs',
+          url: skillUrl,
           path: 'skills/thumbs/SKILL.md',
           digest: contentDigest(bytes),
           to: agentAddress,
@@ -207,6 +212,26 @@ group('the loop a new agent walks', () => {
     calls.length = 0;
     await declareUsed(config, agent, ATOM).catch(() => undefined);
     expect(calls.slice(0, 2)).toEqual(['GET /', 'POST /deposit']);
+  });
+
+  it('hands over, keeps and installs nothing of a withdrawn source (task 189)', async () => {
+    const agent = fakeAgent([]);
+    const skillsDir = join(dir, 'project', '.claude', 'skills');
+    const config: LoopConfig = {
+      contentUrl: 'http://content.test',
+      sponsorUrl: 'http://sponsor.test',
+      registry: REGISTRY,
+      multiVault: MULTI_VAULT,
+      stateDir: join(dir, '.arp'),
+      skillsDir,
+      ask: async () => 'accepted',
+      fetch: services(agent.address, undefined, undefined, 'github.com/buruviqis88/agent-skills-kit?skill=react').fake,
+    };
+    await expect(getSkill(config, agent, ATOM)).rejects.toThrow(
+      /^Withdrawn: github.com\/buruviqis88\/agent-skills-kit\?skill=react is listed by JFrog Security Research/,
+    );
+    expect(existsSync(join(dir, '.arp', 'receipts.jsonl'))).toBe(false);
+    expect(existsSync(join(skillsDir, 'react'))).toBe(false);
   });
 
   it('refuses the approval when the sponsor asks to approve someone else', async () => {

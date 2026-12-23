@@ -32,3 +32,25 @@ export function splitWithdrawn<T extends {source: string}>(rows: readonly T[], w
     for (const row of rows) (isWithdrawnSource(row.source, withdrawn) ? out : kept).push(row);
     return {kept, withdrawn: out};
 }
+
+/**
+ * Whether a URL is on a withdrawn source (task 189): a GitHub URL by its `owner/repo`, any other URL by its host,
+ * the two forms skills.sh names a source by. `false` for what does not parse as a URL.
+ */
+export function isWithdrawnUrl(url: string, withdrawn: ReadonlySet<string>): boolean {
+    let parsed: URL;
+    try {
+        parsed = new URL(url.includes("://") ? url : `https://${url}`);
+    } catch {
+        return false;
+    }
+    const host = parsed.hostname.replace(/^www\./, "");
+    if (host !== "github.com") return withdrawn.has(normal(host));
+    const [owner, repo] = parsed.pathname.split("/").filter((part) => part !== "");
+    return owner !== undefined && repo !== undefined && isWithdrawnSource(`${owner}/${repo}`, withdrawn);
+}
+
+/** What the hook, `arp check` and `arp_get_skill` say for a withdrawn source, the same sentence in all three. */
+export function withdrawnNotice(source: string, list: {reason: string; post: string}): string {
+    return `Withdrawn: ${source} is ${list.reason}. ARP read none of its files. The report: ${list.post}`;
+}

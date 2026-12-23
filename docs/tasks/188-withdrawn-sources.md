@@ -21,5 +21,5 @@ and test; `apps/web` `tsc -b`, lint, test, `check:tokens`; `check:scripts`; `app
 
 ## Not done, on purpose
 
-`arp check`, `arp_get_skill` and the hook do not consult the list. The hosts of Update #2 outside the CSVs are not
+~~`arp check`, `arp_get_skill` and the hook do not consult the list.~~ They do since task 189 (ADR `0227`). The hosts of Update #2 outside the CSVs are not
 withdrawn. The product panels are not reworded: none said « alert ».

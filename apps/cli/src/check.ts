@@ -31,7 +31,9 @@ import {
   skillInstallReport,
   type InstallRead,
 } from '../../../packages/protocol/src/skill-install.ts';
+import { isWithdrawnSource, withdrawnNotice, withdrawnSet } from '../../../packages/protocol/src/withdrawn.ts';
 import testnet from '../../../data/deployments/13579.json';
+import withdrawnSources from '../../../data/catalogue/withdrawn-sources.json';
 
 /** GitHub's and the index's budget, each. */
 export const CHECK_BUDGET_MS = 8_000;
@@ -39,6 +41,7 @@ export const CHECK_BUDGET_MS = 8_000;
 const WHERE = 'Intuition testnet 13579';
 const IN_CONTEXT_OF = testnet.arp.endpointBinding.inContextOf;
 const PAYERS = [testnet.arp.deployer, testnet.arp.sponsor];
+const WITHDRAWN = withdrawnSet(withdrawnSources.sources);
 
 export type SkillRef = { repo: string; skill: string };
 
@@ -142,6 +145,8 @@ export type CheckDeps = {
 
 /** The whole report for one skill. Every read that fails says so in its own block. */
 export async function checkSkill(ref: SkillRef, deps: CheckDeps): Promise<string> {
+  // A withdrawn source is not read, from GitHub or the index (task 189, ADR `0227`).
+  if (isWithdrawnSource(ref.repo, WITHDRAWN)) return `${withdrawnNotice(ref.repo, withdrawnSources)}\n`;
   const budgetMs = deps.budgetMs ?? CHECK_BUDGET_MS;
   const token = (deps.env['GITHUB_TOKEN'] ?? deps.env['GH_TOKEN'])?.trim() || undefined;
   const deadline = new Promise<void>((resolve) => setTimeout(resolve, budgetMs).unref?.());

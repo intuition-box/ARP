@@ -3,6 +3,12 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
+## Unreleased
+
+- **A withdrawn source is named at install, in `arp check` and in `arp_get_skill`** (task 189, ADR `0227`). Before
+  `npx skills add`, the hook says the source is listed in JFrog's LeaderboardCoup report and reads nothing of it;
+  nothing is blocked. `arp check` says the same and reads nothing; `arp_get_skill` hands over and installs nothing.
+
 ## 0.0.13 — published 2026-12-23
 
 - **`arp check --installed` reads every skill installed on this machine** (task 185, ADR `0224`).

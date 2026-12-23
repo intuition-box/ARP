@@ -1281,7 +1281,7 @@ export {
     type SkillsIndexAnswer,
     type SkillsIndexOptions,
 } from "./skills-index.js";
-export {isWithdrawnSource, splitWithdrawn, withdrawnSet} from "./withdrawn.js";
+export {isWithdrawnSource, isWithdrawnUrl, splitWithdrawn, withdrawnNotice, withdrawnSet} from "./withdrawn.js";
 export {
     isCallable,
     RUNG_NAMES,

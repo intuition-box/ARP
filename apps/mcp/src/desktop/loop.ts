@@ -56,7 +56,12 @@ import {
   type UsageOutcome,
   type UsageReason,
   type X402PaymentRef,
+  isWithdrawnUrl,
+  withdrawnNotice,
+  withdrawnSet,
 } from '@arp-protocol/core';
+
+import withdrawnSources from '../../../../data/catalogue/withdrawn-sources.json';
 
 import { DESKTOP_CHAIN_ID, type AgentSender } from './agent-key.js';
 
@@ -220,6 +225,8 @@ function receiptOver(config: LoopConfig, atom: Hex, digest: string, agent: Addre
   return null;
 }
 
+const WITHDRAWN = withdrawnSet(withdrawnSources.sources);
+
 /** The skill's files, served to this agent with a receipt that names it, verified before it is kept. */
 export async function getSkill(config: LoopConfig, agent: AgentSender, atom: Hex): Promise<ServedSkill> {
   const nonce = keccak256(stringToBytes(`${atom}-${Date.now()}`));
@@ -247,6 +254,8 @@ export async function getSkill(config: LoopConfig, agent: AgentSender, atom: Hex
     : [{ path: 'SKILL.md', bytes: raw ?? new Uint8Array() }];
   if (header === null) throw new Error('the content server sent no receipt');
   const signed = JSON.parse(header) as SignedContentReceipt; // checked by the verifications below
+  // A withdrawn source is not handed over, kept or installed (task 189, ADR `0227`).
+  if (isWithdrawnUrl(signed.receipt.url, WITHDRAWN)) throw new Error(withdrawnNotice(signed.receipt.url, withdrawnSources));
   const verdict = await verifyContentReceipt(signed);
   if (verdict.status !== 'valid') throw new Error(`the receipt does not verify (${verdict.status})`);
   const matches = bundle ? bundleMatchesReceipt(signed.receipt, files) : receiptMatchesContent(signed.receipt, raw ?? new Uint8Array());

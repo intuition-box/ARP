@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 
 import withdrawnSources from "../../../data/catalogue/withdrawn-sources.json";
-import {isWithdrawnSource, splitWithdrawn, withdrawnSet} from "../src/withdrawn.js";
+import {isWithdrawnSource, isWithdrawnUrl, splitWithdrawn, withdrawnNotice, withdrawnSet} from "../src/withdrawn.js";
 
 describe("withdrawn sources (task 188)", () => {
     const set = withdrawnSet(["Buruviqis88/agent-skills-kit", "ai-video-gen-kit.surge.sh"]);
@@ -13,6 +13,23 @@ describe("withdrawn sources (task 188)", () => {
         expect(isWithdrawnSource("AI-video-gen-kit.surge.sh", set)).toBe(true);
         expect(isWithdrawnSource("buruviqis88/other-kit", set)).toBe(false);
         expect(isWithdrawnSource("affaan-m/ecc", set)).toBe(false);
+    });
+
+    it("reads a URL's source the way skills.sh names it: owner/repo on GitHub, the host elsewhere (task 189)", () => {
+        expect(isWithdrawnUrl("https://github.com/Buruviqis88/agent-skills-kit?skill=react", set)).toBe(true);
+        expect(isWithdrawnUrl("https://www.github.com/buruviqis88/agent-skills-kit/tree/main/skills/x", set)).toBe(true);
+        expect(isWithdrawnUrl("github.com/buruviqis88/agent-skills-kit", set)).toBe(true);
+        expect(isWithdrawnUrl("https://ai-video-gen-kit.surge.sh/skill.md", set)).toBe(true);
+        expect(isWithdrawnUrl("https://github.com/buruviqis88", set)).toBe(false);
+        expect(isWithdrawnUrl("https://github.com/affaan-m/ecc?skill=video-editing", set)).toBe(false);
+        expect(isWithdrawnUrl("https://surge.sh/ai-video-gen-kit", set)).toBe(false);
+        expect(isWithdrawnUrl("http://[bad", set)).toBe(false);
+    });
+
+    it("says the same sentence wherever a withdrawn source is met", () => {
+        expect(withdrawnNotice("buruviqis88/agent-skills-kit", withdrawnSources)).toBe(
+            `Withdrawn: buruviqis88/agent-skills-kit is listed by JFrog Security Research in its LeaderboardCoup report (2026-12-21). ARP read none of its files. The report: ${withdrawnSources.post}`,
+        );
     });
 
     it("splits rows in their given order", () => {

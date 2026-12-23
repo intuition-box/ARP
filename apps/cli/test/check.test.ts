@@ -89,3 +89,17 @@ test('checkSkill says each read that fails, and never throws', async () => {
   expect(text).toContain('a/b');
   expect(text).toMatch(/Lines: (not read|no agent wrote)/);
 });
+
+test('checkSkill names a withdrawn source and reads nothing of it (task 189)', async () => {
+  const seen: string[] = [];
+  // The same stub shape as above, recording each URL asked for.
+  const record = (async (input: string | URL | Request) => {
+    seen.push(String(input));
+    return new Response('', { status: 503 });
+  }) as unknown as typeof fetch;
+  const machine: Machine = { hasProgram: () => false, hasVariable: () => false };
+  const text = await checkSkill({ repo: 'Buruviqis88/agent-skills-kit', skill: 'react' }, { env: {}, machine, fetch: record });
+  expect(text).toStartWith('Withdrawn: Buruviqis88/agent-skills-kit is listed by JFrog Security Research');
+  expect(text).toContain('https://research.jfrog.com/post/leaderboardcoup');
+  expect(seen).toEqual([]);
+});

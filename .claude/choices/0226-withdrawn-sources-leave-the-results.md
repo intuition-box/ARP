@@ -38,7 +38,7 @@ JFrog's two CSVs (`data/catalogue/leaderboardcoup-iocs.json`, sha256 kept) hold 
 - A source JFrog lists later is not withdrawn until the indicator file and this list are rebuilt.
 - The 16 hosts and the staging hosts of the post's Update #2 that are in neither CSV are not withdrawn: Maxime named
   the CSVs and one repository.
-- `arp check <skill>`, `arp_get_skill` and the hook's check before `npx skills add` do not consult this list.
+- ~~`arp check <skill>`, `arp_get_skill` and the hook's check before `npx skills add` do not consult this list.~~ They do since task 189, ADR `0227`.
 - Maxime's figures for the rule, 44 of 472 public skills with an unnamed script and 0 of 472 with a bundled
   `node_modules`, are his (2026-12-23) and not re-derived here; the repository's own reading is 47 of 518
   (`apps/web/src/data/skill-contents.json`, 2026-12-15).
