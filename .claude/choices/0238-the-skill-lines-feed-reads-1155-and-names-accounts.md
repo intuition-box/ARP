@@ -32,8 +32,9 @@ did not pass that rule.
   `getPulseUsage` returns no level ids, and `GET /line-request?line=` is keyed by the outcome level, so it needs a
   change to the shared reader. This is the same open item as reading `speaksFor` from the kept request (`STATE.md`).
   Until then the feed and the pulse stand on the same rule.
-- **A `/2` schema**: rejected. No field changed meaning, and the two committed consumers (`arp-usage.ts`,
-  `signal-reference-score.ts`) do not read the subject.
+- **A `/2` schema**: rejected. No field changed meaning. The committed consumers that read the subject
+  (`scripts/measure/signal-reference-score.ts:68`, `scripts/helpers/funnel.ts:49`) read `agent`, which an account line
+  leaves `null` as before; `arp-usage.ts` does not read it.
 - **Read 13579's domain tree for 1155's domains**: rejected. A tree is ARP's reading on the chain it is written on,
   and 1155 refuses a line with a domain for now (ADR `0232` item 6), so there is nothing to place yet.
 
