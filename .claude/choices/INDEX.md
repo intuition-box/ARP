@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-229 decisions. Newest last. `choices/README.md` says when to write one.
+230 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -52,7 +52,7 @@ Read these before relying on them.
 - **0217** (Accepted. Amended by ADR `0225`, 2026-12-23: with no `node` on `PATH` either, the server makes the request `skills find` makes itself.) — The bundled search starts with a `node` on `PATH` where the host refuses its own runtime
 - **0228** (Accepted; item 1 amended 2026-12-23 (below)) — On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day
 - **0230** (Accepted; item 2 amended 2026-12-23 by ADR `0232` (below)) — The sponsoring service runs on mainnet, skill listings first, sends off until confirmed
-- **0232** (Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge)) — On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it
+- **0232** (Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge); item 6 lifted 2026-12-23 by ADR `0240`) — On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it
 - **0233** (Accepted; Consequences amended 2026-12-23 by ADR `0234` (below)) — A client writes a mainnet line as its key's account, opted into, through a named sponsor
 - **0235** (Accepted; item 3's x402 feed amended 2026-12-23 by ADR `0237`: mainnet has its own feed.) — The web app on either chain: one deployment record per chain, and the switch offered by default
 
@@ -281,7 +281,7 @@ Read these before relying on them.
 | [0229](0229-testnet-charges-mainnet-figures-and-arp-follows.md) | 2026-12-23 | Accepted | Testnet charges mainnet's figures, and ARP's amounts and texts follow |
 | [0230](0230-the-sponsor-runs-on-mainnet-for-skill-listings-first.md) | 2026-12-23 | Accepted; item 2 amended 2026-12-23 by ADR `0232` (below) | The sponsoring service runs on mainnet, skill listings first, sends off until confirmed |
 | [0231](0231-skills-sh-security-audits-are-shown-everywhere-a-skill-is-chosen.md) | 2026-12-23 | Accepted | skills.sh's security audits are shown wherever a skill is chosen, and block nothing |
-| [0232](0232-on-mainnet-a-line-is-the-signers-account-and-its-signature-backs-it.md) | 2026-12-23 | Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge) | On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it |
+| [0232](0232-on-mainnet-a-line-is-the-signers-account-and-its-signature-backs-it.md) | 2026-12-23 | Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge); item 6 lifted 2026-12-23 by ADR `0240` | On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it |
 | [0233](0233-a-client-writes-a-mainnet-line-as-its-keys-account.md) | 2026-12-23 | Accepted; Consequences amended 2026-12-23 by ADR `0234` (below) | A client writes a mainnet line as its key's account, opted into, through a named sponsor |
 | [0234](0234-a-skill-is-served-on-mainnet-with-a-free-receipt.md) | 2026-12-23 | Accepted | A skill is served on mainnet with a free receipt, and declared as the key's account |
 | [0235](0235-the-web-app-on-either-chain.md) | 2026-12-23 | Accepted; item 3's x402 feed amended 2026-12-23 by ADR `0237`: mainnet has its own feed. | The web app on either chain: one deployment record per chain, and the switch offered by default |
@@ -289,3 +289,4 @@ Read these before relying on them.
 | [0237](0237-x402-on-mainnet.md) | 2026-12-23 | Accepted | x402 on mainnet 1155: a buyer's line, its own feed, its own service |
 | [0238](0238-the-skill-lines-feed-reads-1155-and-names-accounts.md) | 2026-12-23 | Accepted | The skill lines feed reads 1155 too, and a wallet's account line is the wallet's |
 | [0239](0239-an-account-line-stands-on-its-subject-not-its-edge-creator.md) | 2026-12-23 | Accepted | An account line stands on its subject, not on who created its edge |
+| [0240](0240-domains-on-mainnet-on-demand.md) | 2026-12-23 | Accepted | On mainnet a line's domain is written on demand, its path copied from ARP's testnet tree |

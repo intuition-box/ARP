@@ -1,6 +1,6 @@
 # Task 204 — Domains on mainnet 1155, on demand
 
-**Status:** in progress 2026-12-23 on `task/204-domains-on-demand`. The user, 2026-12-23: « À la demande (Recommandé) ».
+**Status:** done 2026-12-23, `task/204-domains-on-demand` (22856d96, 3ee82114). intuition-integrator PASS, task-verifier PASS, post-mortem `.claude/learning/193-domains-on-demand.md`. The user, 2026-12-23: « À la demande (Recommandé) ».
 **Evidence ladder:** skill column, declared tier. A declared line on 1155 can name its domain, so a search places it.
 Nothing is sent yet, so it moves ARP up no tier today.
 

@@ -58,4 +58,9 @@ no domain cannot be placed by a search. Skills already get their atom on 1155 on
 **Neutral (worth knowing):**
 - The client sends the domain word as given; testnet's client resolves a free word to a node first. On 1155 a word
   that is not a node's label is refused and dropped.
+- 1155's tree reaches what the service writes because its wallet, `0x77939A4c…`, is in `ARP_DOMAIN_ATTESTORS`
+  (`packages/protocol/src/arp/attestors.ts`). A mainnet sponsor with a key of its own must be added there, or the
+  paths it writes stay invisible to every reader.
+- Two first lines naming the same new branch at once plan the same edge, and the second's send reverts; the next line
+  plans only what is missing.
 - Nothing has been sent: the 1155 service is not hosted and its sends are off.
