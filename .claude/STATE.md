@@ -1,5 +1,6 @@
 # Project state
 
+**Updated** 2026-12-23 (0.0.18 prepared on `release/0.0.18`, not published: tasks 212 and 213 since 0.0.17; `arp-0.0.18.mcpb` sha256 `e89fa354c3258c04c7810bb765bc53349a9785f6369b4a84b933ace76dce5b06`). Before that
 **Updated** 2026-12-23 (task 213, the skill lines feed lists an account line only beside the request its wallet signed, carried as `signed_request`, ADR `0244`; none exists on 1155 yet). Before that
 **Updated** 2026-12-23 (task 212, the clients' x402 paths on mainnet 1155, ADR `0243`). Before that
 **Updated** 2026-12-23 (task 210, the site's public docs say clients write on mainnet 1155 since 0.0.17, the hosted sponsor serves 1155 alone, and what stays testnet; docs only). Before that
