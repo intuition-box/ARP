@@ -19,6 +19,7 @@
 - **`arp_find_tools` leaves out the sources JFrog listed for LeaderboardCoup** (task 196), as `arp_pulse` does since
   0.0.13: a result on one of the 523 sources is not listed, and the answer counts them under `withdrawn`, with the
   reason and the report's address. Before, a search for `docker` returned two skills from `buruviqis88/agent-skills-kit`.
+  The npm package 0.0.15 already carried it (its `server` chunk holds the filter); the 0.0.15 `.mcpb` did not.
 
 ## 0.0.15 — published 2026-12-23
 
