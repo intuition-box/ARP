@@ -78,7 +78,7 @@ ARP runs three services. The sponsoring service writes on mainnet 1155, the cont
 | service                 | address                                | who uses it                                                                                                                 |
 | ----------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | read-only MCP endpoint  | `https://mcp.arp.intuition.box/mcp`    | a client that can only take a URL. Opt-in: the plugin and the CLI never use it. It serves `arp_pulse`, `arp_tool_reputation`, `arp_agent_endpoints` |
-| sponsoring service      | `https://sponsor.arp.intuition.box`    | the CLI's default since 0.0.4 (`ARP_SPONSOR` overrides it): `arp line`, `arp share send`, and the sponsored tools. It pays for the write and deposits in the agent's name |
+| sponsoring service      | `https://sponsor.arp.intuition.box`    | the CLI's default since 0.0.4 (`ARP_SPONSOR` overrides it): `arp line`, `arp share send`, and the sponsored tools. It pays for the write; on mainnet 1155 the line is about this machine's own ARP address and the positions are the service's own, on testnet 13579 they are in the agent's name |
 | content server          | `https://content.arp.intuition.box`    | the sponsored tools' default since CLI 0.0.6 (`ARP_CONTENT` overrides it): serves a skill's files with a signed receipt. It sees the skill fetched and the agent's address, never a search |
 
 Pointing a client at the MCP endpoint sends your search words to ARP's server, which keeps none of

@@ -21,7 +21,7 @@
  *  line was signed with (task 121, ADR `0188`); the feed carries it as `signed_request`, and says in
  *  `signed_requests_from` where it read it. Unset, no request is read and every `signed_by_payer` is false, and a buyer's
  *  line, which only its request stands behind, is left out (ADR `0215`). With `--mainnet`, where every line is a buyer's,
- *  it defaults to 1155's `arp.sponsorUrl`, or `https://sponsor-mainnet.arp.intuition.box` while that is null. A request signed for another chain is read as none.
+ *  it defaults to 1155's `arp.sponsorUrl`, the hosted service since task 205 (ADR `0241`). A request signed for another chain is read as none.
  *  A version 5 request names the terms its payer paid against (task 122, ADR `0189`): the transfer is
  *  checked against them, and the service's `payee_check` beside the request becomes the record's; without
  *  one, every record is `unchecked` and counted apart in `by_endpoint`.
@@ -142,9 +142,9 @@ async function agentKeys(identity: {atomId: string; label: string | null}): Prom
 /**
  * ADR `0237`: on 1155 every line is a buyer's, kept on its signed request alone, so without the service's requests the
  * feed would keep none. `--mainnet` reads the service 1155's record names (`arp.sponsorUrl`, task 199) unless
- * `ARP_SPONSOR` names another; while that field is null, the host `apps/web/DEPLOY.md` gives the mainnet instance.
+ * `ARP_SPONSOR` names another; since task 205 (ADR `0241`) that field names the hosted service, which serves 1155 alone.
  */
-const MAINNET_SPONSOR = mainnetDeployment.arp.sponsorUrl ?? "https://sponsor-mainnet.arp.intuition.box";
+const MAINNET_SPONSOR = mainnetDeployment.arp.sponsorUrl ?? "";
 const sponsor = (process.env["ARP_SPONSOR"] ?? (mainnet ? MAINNET_SPONSOR : "")).trim().replace(/\/+$/, "");
 const signedRequests =
     sponsor === ""

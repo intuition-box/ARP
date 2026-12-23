@@ -79,7 +79,7 @@ describe("the sponsored tools on mainnet 1155", () => {
     it("gets a skill with a 1155 receipt, then writes a line about this key's account, the receipt beside it", async () => {
         await desktopTool(1, "arp_get_skill", {id: ATOM});
         const out = await answerOf(await desktopTool(1, "arp_declare_used", {id: ATOM}));
-        expect(out).toMatchObject({declared: "find-skills", supported_by: "ARP, in your name", backed_by_receipt: false, page: `https://portal.intuition.systems/explore/triple/${ATOM}`});
+        expect(out).toMatchObject({declared: "find-skills", supported_by: "ARP, about this machine's own ARP address", backed_by_receipt: false, page: `https://portal.intuition.systems/explore/triple/${ATOM}`});
         expect(routes).toEqual([`GET content.test/content/${ATOM}?chain=1155`, "POST sponsor1155.test/list-tool", "POST sponsor1155.test/line"]);
         const sent = lines[0];
         expect(sent?.request.chainId).toBe(1155);

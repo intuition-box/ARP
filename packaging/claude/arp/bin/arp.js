@@ -44256,7 +44256,7 @@ async function desktopTool(id, name, args) {
       const written = await writeAccountLine({ sponsorUrl: mainnetSponsor(), chainId, stateDir: loop2.stateDir }, agentFor(), { toolUrl: served.url, outcome: "worked", ...isSkillMdOnly(served.receipt.receipt.path) ? {} : { version: served.receipt.receipt.digest } }, served.atom);
       return text(id, {
         declared: served.skill ?? served.url,
-        supported_by: "ARP, in your name",
+        supported_by: "ARP, about this machine's own ARP address",
         backed_by_receipt: written.backed,
         ...written.page === undefined ? {} : { page: written.page },
         ...written.listedAs === undefined ? {} : { listed_as: written.listedAs, listed_url: written.toolUrl },
@@ -45071,7 +45071,7 @@ var init_tools = __esm(() => {
     {
       name: "arp_declare_used",
       title: "Record that a skill helped",
-      description: "Record publicly that you used a skill from `arp_get_skill`, after it actually helped with the task, so " + "others can see what was declared about it. Only for a skill you used, never for one you only read. ARP " + "pays for it and supports the record in your name; nothing is asked of the person. On the chain this server " + "targets (mainnet 1155 by default), within daily limits. The first time takes about a minute. To file the skill under a category, use " + "`arp_file_category`.",
+      description: "Record publicly that you used a skill from `arp_get_skill`, after it actually helped with the task, so " + "others can see what was declared about it. Only for a skill you used, never for one you only read. ARP " + "pays for it; nothing is asked of the person. On the chain this server targets (mainnet 1155 by default, where " + "the record is about this machine's own ARP address; on testnet 13579 it is in your agent's name), within daily limits. The first time takes about a minute. To file the skill under a category, use " + "`arp_file_category`.",
       annotations: WRITES,
       inputSchema: {
         type: "object",

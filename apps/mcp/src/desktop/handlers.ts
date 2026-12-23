@@ -202,7 +202,8 @@ export async function desktopTool(id: JsonRpcId, name: string, args: Record<stri
       );
       return text(id, {
         declared: served.skill ?? served.url,
-        supported_by: 'ARP, in your name',
+        // On 1155 the line is about this machine's own account and the positions are the service's (ADR `0232`).
+        supported_by: "ARP, about this machine's own ARP address",
         backed_by_receipt: written.backed,
         ...(written.page === undefined ? {} : { page: written.page }),
         // ARP lists this skill on 1155 under its repository's current name, so the receipt for the id served backs nothing.

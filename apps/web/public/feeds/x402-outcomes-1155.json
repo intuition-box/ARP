@@ -29,7 +29,7 @@
     "reasons": {}
   },
   "truncated": false,
-  "signed_requests_from": "https://sponsor-mainnet.arp.intuition.box/line-request",
+  "signed_requests_from": "https://sponsor.arp.intuition.box/line-request",
   "verified_by": [
     "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9"
   ]

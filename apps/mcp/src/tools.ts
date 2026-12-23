@@ -699,8 +699,8 @@ export const DESKTOP_TOOLS = [
     description:
       'Record publicly that you used a skill from `arp_get_skill`, after it actually helped with the task, so ' +
       'others can see what was declared about it. Only for a skill you used, never for one you only read. ARP ' +
-      'pays for it and supports the record in your name; nothing is asked of the person. On the chain this server ' +
-      'targets (mainnet 1155 by default), within daily limits. The first time takes about a minute. To file the skill under a category, use ' +
+      'pays for it; nothing is asked of the person. On the chain this server targets (mainnet 1155 by default, where ' +
+      'the record is about this machine\'s own ARP address; on testnet 13579 it is in your agent\'s name), within daily limits. The first time takes about a minute. To file the skill under a category, use ' +
       '`arp_file_category`.',
     annotations: WRITES,
     inputSchema: {
