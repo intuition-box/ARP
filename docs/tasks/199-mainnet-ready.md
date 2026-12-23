@@ -1,6 +1,6 @@
 # Task 199 — Mainnet 1155 ready as the clients' default, the default unchanged
 
-**Status:** in progress 2026-12-23 on `task/199-mainnet-ready`. Maxime, 2026-12-23: « Cible par défaut », then
+**Status:** done 2026-12-23, `task/199-mainnet-ready` (1193876b, ee05cedd), verified on the second pass, post-mortem `.claude/learning/188-mainnet-ready.md`. Maxime, 2026-12-23: « Cible par défaut », then
 « Préparer, défaut inchangé ».
 **Evidence ladder:** skill column, declared tier. It makes the reads beside a line follow the chain it is written on;
 nothing is sent and the default does not change, so it moves ARP up no tier today.
