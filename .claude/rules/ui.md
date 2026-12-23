@@ -150,14 +150,19 @@ Strip these reflexes. If you find yourself reaching for one, stop.
 
 ## Gates
 
-Four, and the fourth exists because the other three cannot see it:
+Five. The fourth and fifth exist because the first three cannot see what they catch:
 
 ```
 cd apps/web && bunx tsc -b
 cd apps/web && bun run lint
 cd apps/web && bun run test
 cd apps/web && bun run check:tokens
+cd apps/web && bun run check:chain-binding
 ```
+
+`check:chain-binding` (ADR `0235`) fails when a file imports testnet's deployment record, `intuitionTestnet` or a
+`-13579.json` reading outside the list it names. A page reads its chain from `useChainChoice()`; a testnet import
+puts a testnet fact under a mainnet label, and the other gates stay green while it does.
 
 `check:tokens` checks that every `var(--…)` resolves to a token `index.css` defines. It is also what
 made ADR `0057`'s rename of 286 colour call sites safe in one pass, and it is literal about the text

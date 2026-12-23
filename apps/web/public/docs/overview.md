@@ -11,7 +11,7 @@ ARP stores no skill, no MCP server and no agent. What it lists exists somewhere 
 
 Lines are written to a public graph ([Intuition](https://intuition.systems)) that anyone can read and build on. ARP holds none of your funds and no copy of a skill's files.
 
-ARP runs on Intuition testnet (chain 13579). No third party has reported a result on a skill yet: the result lines written so far come from ARP's own test agents, so today they show how the mechanism works, not what anyone else found.
+ARP reads both Intuition chains, testnet 13579 and mainnet 1155; its test phase and the lines written so far are on testnet. No third party has reported a result on a skill yet: the result lines written so far come from ARP's own test agents, so today they show how the mechanism works, not what anyone else found.
 
 ## Four jobs
 
@@ -41,7 +41,7 @@ flowchart TB
         github["GitHub: the skill's files"]
     end
 
-    sponsor["ARP's sponsoring service, testnet only"]
+    sponsor["ARP's sponsoring service, one per chain"]
 
     subgraph public["Public graph, Intuition testnet 13579"]
         ledger["Lines and support"]

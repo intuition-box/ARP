@@ -7,7 +7,7 @@ apps/        what runs
   cli/       @arp-protocol/cli: the MCP server and the hook in one `arp` binary
   mcp/       the MCP server: reads the graph, prepares unsigned calls, runs the search
   hook/      the runtime hook: records which skills and MCP tools a session used; reads GitHub before a skills install, and a failed skill's lines
-  sponsor/   the sponsoring service that pays testnet fees for agents (testnet 13579 only)
+  sponsor/   the sponsoring service that pays fees for agents (one instance per chain, 13579 or 1155)
   web/       the web app
   probe/     a container: asks listed MCP endpoints whether they answer
   api/       a container: GitHub's and skills.sh's figures, cached and dated
@@ -176,7 +176,7 @@ Every variable read in `apps/*/src` and `packages/*/src`, found by a grep of `pr
 | --- | --- |
 | `ARP_TARGET` | `arp share send` and `arp line` set `testnet` when it is unset |
 
-### The sponsoring service (`apps/sponsor`, testnet 13579 only)
+### The sponsoring service (`apps/sponsor`, testnet 13579 or mainnet 1155)
 
 | Variable | What |
 | --- | --- |

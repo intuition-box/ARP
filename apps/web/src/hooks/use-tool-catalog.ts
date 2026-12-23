@@ -9,7 +9,6 @@ import {
 
 import {buildToolCatalogView, type ToolCatalogView} from "../services/tool-catalog";
 import {useChainChoice} from "../lib/chain-choice";
-import {deployments} from "../lib/deployments";
 import {sponsorAddressFor} from "../lib/sponsor";
 import {hiddenAtomIds} from "../services/test-identities";
 
@@ -123,7 +122,7 @@ export function useSponsorAddress(): string | null {
     // Vite types every `import.meta.env` key through an index signature, so the value arrives as
     // `any`; annotating it here keeps that from crossing into a typed parameter.
     const configured: string | undefined = import.meta.env.VITE_ARP_SPONSOR_ADDRESS;
-    return sponsorAddressFor(chain.chainId, configured, deployments.arp.sponsor);
+    return sponsorAddressFor(chain.chainId, configured, chain.deployment.sponsor);
 }
 
 /** Whether Signals can be read on this chain. Known without a read, so a control is right while one runs. */

@@ -56,7 +56,7 @@ describe("llms.txt", () => {
         const index = buildLlmsIndex(DOC_SECTIONS);
         const head = index.slice(0, index.indexOf(`## ${DOC_SECTIONS[0]!.title}`));
         expect(head).toContain("The public pulse for tools and autonomous agents.");
-        expect(head).toContain("Intuition testnet (chain 13579)");
+        expect(head).toContain("Intuition mainnet (chain 1155) and testnet (chain 13579)");
         expect(head).toContain("https://mcp.arp.intuition.box/mcp");
         expect(head).toContain("claude plugin install arp@arp");
         expect(head).toContain("npx -y @arp-protocol/cli mcp");

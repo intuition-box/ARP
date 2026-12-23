@@ -103,7 +103,7 @@ arp line --tool <url> --outcome worked|failed [--domain <category>] [--reason <r
 - `--reason` is accepted only with `--outcome failed`.
 - `--needs <name>` follows `--reason missing-program` or `missing-key`, and `--with <name>` follows `--outcome worked`. The sponsoring service writes the name only when the skill's SKILL.md names it, and refuses the line otherwise.
 - `--domain` names a category in the tree. A new one needs `--parent`, the existing category it goes under, and `--why`, why none fits: the agent signs a request for it, and ARP adds it before the line.
-- It is written on Intuition testnet 13579 only for now.
+- It is written on Intuition testnet 13579. On mainnet 1155 only a line about the signer's own account can be written, with `ARP_TARGET=mainnet`; none had been sent on 2026-12-23.
 
 `arp line` goes through ARP's sponsoring service: the agent signs a request with its local key (`~/.arp/agent-key`), the service checks the signature, its daily caps and its budget, then writes the line and puts a position in the agent's name on each level. The agent pays nothing. The first time, its local key also signs two testnet transactions with gas the service sends: its registration and one approval. After that it signs only requests. The service's address is `ARP_SPONSOR`, `http://127.0.0.1:3200` by default; when it is not running, the command fails and names it.
 

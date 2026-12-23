@@ -57,8 +57,8 @@ export type LandingField = {
 };
 
 /**
- * ARP's line vocabulary, read once. An atom's id is `calculateAtomId` of its data and does not
- * depend on the chain, so it is read from testnet 13579, where ARP's line words were made.
+ * ARP's line vocabulary on one chain (`lib/line-vocabulary.ts`). A word's atom id is
+ * `calculateAtomId` of its data; `inContextOf` and `payers` are the chain's own (ADR `0235`).
  */
 export type LineVocabulary = {
     rpcUrl: string;

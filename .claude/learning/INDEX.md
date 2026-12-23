@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-190 entries, one per completed task. Written by `task-verifier` on a pass.
+191 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -196,3 +196,4 @@
 | [184](184-clients-on-mainnet.md) | `docs/tasks/195-clients-on-mainnet.md` | PASS (second round; the first returned five items, all fixed in the amended commit) | The clients write a line on mainnet 1155, opted into |
 | [185](185-find-tools-withdrawn.md) | `docs/tasks/196-find-tools-withdrawn.md` | PASS | `arp_find_tools` leaves out the withdrawn sources |
 | [186](186-skill-receipts-on-mainnet.md) | `docs/tasks/197-skill-receipts-on-mainnet.md` | PASS (second pass; the first failed on `docs/27:21`, claims | A skill is served on mainnet 1155 with a free receipt, and declared as the key's account |
+| [187](187-the-web-app-on-either-chain.md) | `docs/tasks/198-the-web-app-on-either-chain.md` | PASS (second pass; the first failed on stale wording only) | The web app on either chain, and everything follows the switch |

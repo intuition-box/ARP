@@ -14,10 +14,14 @@ describe("sponsorAddressFor", () => {
         expect(sponsorAddressFor(13579, ` ${SPONSOR} `)).toBe(SPONSOR);
     });
 
-    it("has none on mainnet, whatever the environment says", () => {
-        // The sponsoring service is testnet-only; a mainnet figure read off a testnet
-        // key would be two chains in one number.
+    it("reads mainnet's from its record only, never from testnet's override (ADR 0235)", () => {
+        const RECORDED = "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9";
         expect(sponsorAddressFor(1155, SPONSOR)).toBeNull();
+        expect(sponsorAddressFor(1155, SPONSOR, RECORDED)).toBe(RECORDED);
+    });
+
+    it("has none on a chain ARP does not address", () => {
+        expect(sponsorAddressFor(8453, SPONSOR, SPONSOR)).toBeNull();
     });
 
     it("falls back to the recorded address when the environment leaves it unset or blank (task 58)", () => {
@@ -26,7 +30,6 @@ describe("sponsorAddressFor", () => {
         expect(sponsorAddressFor(13579, "", RECORDED)).toBe(RECORDED);
         expect(sponsorAddressFor(13579, "   ", RECORDED)).toBe(RECORDED);
         expect(sponsorAddressFor(13579, SPONSOR, RECORDED)).toBe(SPONSOR);
-        expect(sponsorAddressFor(1155, undefined, RECORDED)).toBeNull();
     });
 
     it("drops a malformed value rather than guessing", () => {
@@ -37,7 +40,7 @@ describe("sponsorAddressFor", () => {
 
 describe("arpPayersFor", () => {
     const recorded = {
-        deployer: "0xe596096f4176b682e300d73963e7b04b383c1aa1",
+        linePayers: ["0xe596096f4176b682e300d73963e7b04b383c1aa1", "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9"],
         sponsor: "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
     };
 
@@ -53,12 +56,19 @@ describe("arpPayersFor", () => {
     });
 
     it("drops a malformed address rather than passing it to a query", () => {
-        expect(arpPayersFor(13579, undefined, {...recorded, deployer: "not an address"})).toEqual([
+        expect(arpPayersFor(13579, undefined, {...recorded, linePayers: ["not an address", recorded.sponsor]})).toEqual([
             "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
         ]);
     });
 
-    it("names nobody on mainnet, where the service does not run", () => {
-        expect(arpPayersFor(1155, undefined, recorded)).toEqual([]);
+    it("names mainnet's recorded payers and ignores testnet's override there (ADR 0235)", () => {
+        const mainnet = {linePayers: [recorded.sponsor], sponsor: recorded.sponsor};
+        expect(arpPayersFor(1155, "0x906f3a52ec089f8d4e9127f91c6be5ae0d18f91f", mainnet)).toEqual([
+            "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9",
+        ]);
+    });
+
+    it("names nobody on a chain ARP does not address", () => {
+        expect(arpPayersFor(8453, undefined, recorded)).toEqual([]);
     });
 });

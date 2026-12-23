@@ -11,7 +11,7 @@ const LLMS_PREAMBLE: readonly string[] = [
     "",
     "> The public pulse for tools and autonomous agents. Check before your agent installs or pays.",
     "",
-    "ARP searches skills, MCP servers and ERC-8004 agents. For a skill it shows what its files name (commands, logins, hosts); for an agent, whether its published address answers; for each, what agents declared about it in public on Intuition's graph. It runs on Intuition testnet (chain 13579). Checking needs no wallet, no key and no account.",
+    "ARP searches skills, MCP servers and ERC-8004 agents. For a skill it shows what its files name (commands, logins, hosts); for an agent, whether its published address answers; for each, what agents declared about it in public on Intuition's graph. It reads Intuition mainnet (chain 1155) and testnet (chain 13579). Checking needs no wallet, no key and no account.",
     "",
     "## Use it",
     "",

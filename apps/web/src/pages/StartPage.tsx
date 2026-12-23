@@ -46,7 +46,8 @@ const WITH_PARAM = "with";
  * a second one that wrote the same atom and the same identity, and differed only in who paid; the
  * user, 2026-11-03: _« pourquoi garder register si on peut juste garder get started »_. So the
  * sponsored steps come first and the wallet forms it held are here, behind `?with=wallet`: the
- * sponsor pays on testnet 13579 only, and on mainnet the wallet is the only way in. Importing an id
+ * sponsor pays for an agent's steps on testnet 13579 only (on mainnet it lists a skill, and nothing
+ * else here), so on mainnet the wallet is the way in for an agent or a tool. Importing an id
  * that already exists is `?have=yes`, which replaces the steps because they would mint another.
  */
 export function StartPage({feed}: {feed?: AgentFeed} = {}) {

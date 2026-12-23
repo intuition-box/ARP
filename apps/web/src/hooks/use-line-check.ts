@@ -3,7 +3,7 @@ import {getAgentLines, getWalletLineAgents, resolveAgentRefForAtom, resolveIdent
 
 import {useChainChoice} from "../lib/chain-choice";
 import {identityRegistryFor} from "../lib/deployments";
-import {LINE_VOCABULARY} from "../lib/line-vocabulary";
+import {lineVocabularyFor} from "../lib/line-vocabulary";
 import {readVocabularyIds} from "../services/landing-field";
 import {loadLineCheck, type LineCheckReads, type LineCheckSubject} from "../services/line-check";
 import {hiddenAtomIds} from "../services/test-identities";
@@ -27,7 +27,7 @@ export function useLineCheck(subject: LineCheckSubject | null, reads: LineCheckR
             // `enabled` keeps this from running without a subject.
             if (subject === null) throw new Error("nothing to check");
             const registry = subject.kind === "agent" ? identityRegistryFor(subject.chainId) : undefined;
-            return loadLineCheck(subject, chain, LINE_VOCABULARY, registry, reads);
+            return loadLineCheck(subject, chain, lineVocabularyFor(chain.deployment), registry, reads);
         },
         enabled: subject !== null,
         staleTime: 60_000,

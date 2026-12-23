@@ -40,7 +40,7 @@ The header has the same links on every page: **Agents**, **Tools**, **Activity**
 
 ## The network switch
 
-Every read follows the network chosen in the header. **Intuition testnet (chain 13579) is the default**, and it is where ARP's own contracts and the test phase live. The other choice is Intuition mainnet (chain 1155). The footer names the network the page is reading. A write always says which network it is about to use in its confirmation step, before a wallet opens. See [Networks and contracts](/docs/networks).
+Every read follows the network chosen in the header. **Intuition testnet (chain 13579) is the default**, and it is where ARP's own contracts and the test phase live. The other choice is Intuition mainnet (chain 1155). The footer names the network the page is reading. Where mainnet has nothing yet, the page says so rather than showing testnet's records: the x402 pages, the agent import and filing a category are testnet only. A write always says which network it is about to use in its confirmation step, before a wallet opens. See [Networks and contracts](/docs/networks).
 
 ## Pages
 

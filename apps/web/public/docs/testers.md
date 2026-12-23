@@ -4,7 +4,7 @@ Thank you for trying ARP. It checks a skill or an MCP server before your agent i
 
 ## Before you start
 
-- **It runs on Intuition testnet 13579.** Everything uses test money, `tTRUST`, which has no value. Nothing you do here spends real money.
+- **The tester round runs on Intuition testnet 13579.** Everything there uses test money, `tTRUST`, which has no value. The site also offers mainnet 1155, from the switch in its header: there TRUST is real money, and a deposit you sign spends it. Stay on testnet for the round.
 - **Install in Claude Code**, with Node 22 or later: `claude plugin marketplace add intuition-box/ARP`, then `claude plugin install arp@arp`, then a new session. `claude mcp list` should show `plugin:arp:arp … ✔ Connected`. Every other route, and its state, is on [Install](/docs/install).
 
   In another runtime (Cursor, Gemini CLI, Codex, Copilot), `npx -y @arp-protocol/cli init` works too. It serves more tools, including ones that plan a transaction for you to sign; you do not need them to test. It adds no hook there, so nothing that fails is recorded on your machine and step 3 below does not apply.

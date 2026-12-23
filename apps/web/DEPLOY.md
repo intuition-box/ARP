@@ -45,14 +45,15 @@ secret: everything here ends up in public JavaScript.
 | `VITE_LEGAL_CONTACT_EMAIL` | no | a contact e-mail, on the legal notice, privacy, accessibility and contact pages | contact goes through GitHub issues |
 | `VITE_LEGAL_LOG_RETENTION` | no | how long the server keeps its request logs, as a phrase: `for 30 days` reads "It is kept for 30 days, then erased." | the sentence is left out |
 | `VITE_SITE_URL` | **yes** | the site's address, `https://example.org`, no trailing slash. Writes `sitemap.xml`, the `Sitemap:` line of `robots.txt`, the canonical link and the Open Graph URL and image | no sitemap, no canonical, no `og:image` |
-| `VITE_ALLOW_MAINNET` | no, leave unset | `1` brings back the switch to Intuition mainnet, where a deposit spends real TRUST | testnet only, and the header shows no chain control |
+| `VITE_ALLOW_MAINNET` | no, leave unset | `0` takes away the switch to Intuition mainnet, where a deposit spends real TRUST (ADR `0235`) | the header offers both chains |
 | `VITE_WALLETCONNECT_PROJECT_ID` | no, leave it unset | a WalletConnect (Reown) project id, for mobile wallets. This build does not ship `@walletconnect/ethereum-provider`, so the connector cannot load, and the privacy and cookies pages do not cover it: set it only after adding the package and re-checking both pages | browser-extension wallets only |
 | `VITE_INTUITION_TESTNET_RPC_URL` | no | the testnet RPC | `https://testnet.rpc.intuition.systems/http` |
 | `VITE_INTUITION_TESTNET_EXPLORER` | no | the testnet explorer | `https://testnet.explorer.intuition.systems` |
 | `VITE_ARP_API_URL` | no; set it once the API is up, `https://api.arp.intuition.box` ([The API](#the-api)) | ARP's facts API (`apps/api`), for fresh install and star counts | the copy bundled with the build, dated |
 | `VITE_ARP_ACTIVITY_URL` | no, leave unset | the local activity feed of one machine | no feed; the start steps show no tick |
 | `VITE_ARP_SPONSOR_URL` | no; set it once the sponsor is up, `https://<SPONSOR_PUBLIC_HOST>` | ARP's sponsoring service, for adding a tool or a category without a wallet | the sponsored form is hidden; "Add it with a wallet" stays |
-| `VITE_ARP_SPONSOR_ADDRESS` | no | the sponsor's address, to read Signals | the one in `data/deployments/13579.json` |
+| `VITE_ARP_SPONSOR_URL_MAINNET` | no; set it once the mainnet sponsor is up | ARP's sponsoring service on 1155 (`SPONSOR_CHAIN_ID=1155`), for listing a skill without a wallet on mainnet | the sponsored form is hidden on mainnet |
+| `VITE_ARP_SPONSOR_ADDRESS` | no | testnet's sponsor address, to read Signals; mainnet's is always the record's | the one in `data/deployments/13579.json` |
 | `VITE_MAX_STAKE_TRUST` | no | the most one deposit from the site may send | 1 |
 
 `VITE_INTUITION_TESTNET_CHAIN_ID` appears in `.env.example` and is read by nothing here.

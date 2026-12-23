@@ -6,7 +6,7 @@ import {
 } from "@arp-protocol/core";
 
 /**
- * Ask the sponsor to list a tool or a skill on testnet 13579 (task 53c, ADR `0123`).
+ * Ask the sponsor of the chosen chain to list a tool or a skill (task 53c, ADR `0123`; per chain since ADR `0235`).
  *
  * Signed when the caller can sign: a request signed by a wallet or the agent key gets that
  * address's own daily cap. Unsigned otherwise, counted against the shared anonymous cap (the

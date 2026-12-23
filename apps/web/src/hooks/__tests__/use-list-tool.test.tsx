@@ -3,6 +3,8 @@ import {act, renderHook, waitFor} from "@testing-library/react";
 import type {ReactNode} from "react";
 import {describe, expect, it, vi} from "vitest";
 
+import {ChainChoiceContext, choiceFor} from "../../lib/chain-choice";
+
 /**
  * A URL that would publish a value is answered before the wallet is asked to sign it and before anything
  * leaves the page (task 123, ADR `0190`).
@@ -17,12 +19,26 @@ vi.mock("wagmi", async (importOriginal) => ({
     useAccount: () => ({address: "0x000000000000000000000000000000000000c0DE"}),
 }));
 vi.mock("../wallet-client", () => ({connectedWalletClient}));
-vi.mock("../../services/sponsor-url", () => ({SPONSOR_URL: "http://127.0.0.1:3200"}));
+vi.mock("../../services/sponsor-url", () => ({
+    sponsorUrlFor: (chainId: number) => (chainId === 13579 ? "http://127.0.0.1:3200" : undefined),
+}));
 
 const {useListTool} = await import("../use-list-tool");
 
 function wrapper({children}: {children: ReactNode}) {
-    return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+    return (
+        <QueryClientProvider client={new QueryClient()}>
+            <ChainChoiceContext.Provider value={{choice: choiceFor(false), setMainnet: () => {}}}>{children}</ChainChoiceContext.Provider>
+        </QueryClientProvider>
+    );
+}
+
+function mainnetWrapper({children}: {children: ReactNode}) {
+    return (
+        <QueryClientProvider client={new QueryClient()}>
+            <ChainChoiceContext.Provider value={{choice: choiceFor(true), setMainnet: () => {}}}>{children}</ChainChoiceContext.Provider>
+        </QueryClientProvider>
+    );
 }
 
 describe("useListTool", () => {
@@ -85,5 +101,9 @@ describe("useListTool", () => {
             }),
         ]);
         vi.unstubAllGlobals();
+    });
+    it("is not offered on mainnet while no mainnet sponsor is configured (ADR 0235)", () => {
+        const {result} = renderHook(() => useListTool(), {wrapper: mainnetWrapper});
+        expect(result.current.available).toBe(false);
     });
 });

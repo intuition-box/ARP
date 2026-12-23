@@ -3,7 +3,6 @@ import type {Hex} from "viem";
 import {getAtomStanding, type AtomStanding} from "@arp-protocol/core";
 
 import {useChainChoice} from "../lib/chain-choice";
-import {deployments} from "../lib/deployments";
 import {arpPayersFor} from "../lib/sponsor";
 import {DOMAIN_ATTESTORS} from "../services/domain-filter";
 import {buildAtomView, type AtomView} from "../services/atom-standing-view";
@@ -100,6 +99,6 @@ export function useAtomStanding(atomId: string | null) {
     // Vite types every `import.meta.env` key through an index signature, so the value arrives as
     // `any`; annotating it here keeps that from crossing into a typed parameter.
     const configured: string | undefined = import.meta.env.VITE_ARP_SPONSOR_ADDRESS;
-    const payers = arpPayersFor(chain.chainId, configured, deployments.arp);
+    const payers = arpPayersFor(chain.chainId, configured, chain.deployment);
     return useQuery(atomStandingQueryOptions({...chain, payers}, atomId));
 }

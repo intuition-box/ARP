@@ -99,7 +99,7 @@ flowchart TD
 
 ## Testnet and mainnet
 
-ARP runs on **Intuition testnet, chain 13579**. Its fees are paid in tTRUST, which has no value. Intuition mainnet is chain 1155, where fees are real. Since 2026-12-15 testnet charges the same figures as mainnet; before, it was a hundred times cheaper. Costs are always read from the chain at the moment of the call, never from a copy. See [Networks and contracts](/docs/networks).
+ARP reads **Intuition testnet, chain 13579**, and **Intuition mainnet, chain 1155**. Its test phase runs on testnet, where fees are paid in tTRUST, which has no value. On mainnet fees are real. Since 2026-12-15 testnet charges the same figures as mainnet; before, it was a hundred times cheaper. Costs are always read from the chain at the moment of the call, never from a copy. See [Networks and contracts](/docs/networks).
 
 ## Next
 

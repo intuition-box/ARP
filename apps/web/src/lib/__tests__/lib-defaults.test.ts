@@ -63,10 +63,12 @@ describe("identityRegistryFor", () => {
 describe("site-config", () => {
     afterEach(() => vi.unstubAllEnvs());
 
-    it("allows mainnet only when the build flag says exactly 1", () => {
+    it("allows mainnet unless the build flag says exactly 0 (ADR 0235)", () => {
+        vi.stubEnv("VITE_ALLOW_MAINNET", "");
+        expect(allowsMainnet()).toBe(true);
         vi.stubEnv("VITE_ALLOW_MAINNET", "1");
         expect(allowsMainnet()).toBe(true);
-        vi.stubEnv("VITE_ALLOW_MAINNET", "true");
+        vi.stubEnv("VITE_ALLOW_MAINNET", "0");
         expect(allowsMainnet()).toBe(false);
     });
 

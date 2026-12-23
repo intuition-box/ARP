@@ -1,6 +1,7 @@
+import mainnetJson from "../../../../data/deployments/1155.json";
 import deploymentsJson from "../../../../data/deployments/13579.json";
 
-import type {Address, Hex} from "viem";
+import {getAddress, isAddress, type Address, type Hex} from "viem";
 
 /**
  * Typed view of `data/deployments/13579.json`. The JSON is the canonical record
@@ -94,4 +95,82 @@ export type Deployments = {
  */
 export function identityRegistryFor(chainId: number): Address | undefined {
     return chainId === deployments.chain.chainId ? deployments.arp.identityRegistry : undefined;
+}
+
+/**
+ * What a page needs from a chain's deployment record, the same shape on both chains, so a reader
+ * takes it from the chain choice instead of importing one chain's file.
+ *
+ * The two records differ: 13579 holds ARP's registries, 1155 holds none (ADR `0025`), and the
+ * `in context of` atom a line is written with is a different atom on each (both files say so).
+ * `identityRegistry` is `null` where ARP deployed none.
+ */
+export type ChainDeployment = {
+    chainId: number;
+    rpcUrl: string;
+    explorerUrl: string;
+    graphqlUrl: string;
+    multiVault: Address;
+    /** The `in context of` atom a line's domain is written with on this chain. */
+    inContextOf: Hex;
+    /** The sponsoring service's sending address on this chain. */
+    sponsor: Address;
+    /** The wallets ARP pays from here: their positions pay for a line and say nothing by it (ADR `0144`). */
+    linePayers: readonly Address[];
+    identityRegistry: Address | null;
+};
+
+/** Typed view of `data/deployments/1155.json`: only the fields a page reads. */
+type MainnetRecord = {
+    chain: {chainId: number; rpcUrl: string; explorerUrl: string; graphqlUrl: string};
+    intuition: {multiVault: string};
+    arp: {lines: {inContextOf: string}; sponsor: string; identityRegistry: string | null};
+    deployedBy: string;
+};
+
+function uniqueAddresses(raw: readonly string[]): Address[] {
+    const out: Address[] = [];
+    for (const value of raw) {
+        if (!isAddress(value, {strict: false})) continue;
+        const address = getAddress(value);
+        if (!out.includes(address)) out.push(address);
+    }
+    return out;
+}
+
+const TESTNET: ChainDeployment = {
+    chainId: deployments.chain.chainId,
+    rpcUrl: deployments.chain.rpcUrl,
+    explorerUrl: deployments.chain.explorerUrl,
+    graphqlUrl: deployments.chain.graphqlUrl,
+    multiVault: deployments.intuition.multiVault,
+    inContextOf: deployments.arp.endpointBinding.inContextOf,
+    sponsor: deployments.arp.sponsor,
+    // The deployer sent for the sponsor until it was hosted with its own key (ADR `0149`).
+    linePayers: uniqueAddresses([deployments.arp.deployer, deployments.arp.sponsor]),
+    identityRegistry: deployments.arp.identityRegistry,
+};
+
+// The JSON is checked in and typed by hand here; `MainnetRecord` names only what is read below.
+const mainnet = mainnetJson as MainnetRecord;
+
+const MAINNET: ChainDeployment = {
+    chainId: mainnet.chain.chainId,
+    rpcUrl: mainnet.chain.rpcUrl,
+    explorerUrl: mainnet.chain.explorerUrl,
+    graphqlUrl: mainnet.chain.graphqlUrl,
+    multiVault: getAddress(mainnet.intuition.multiVault),
+    // Hex by construction: `scripts/measure/nested-triples.ts` read it from mainnet's graph.
+    inContextOf: mainnet.arp.lines.inContextOf as Hex,
+    sponsor: getAddress(mainnet.arp.sponsor),
+    // ADR `0232`: readers count the sponsoring wallet among the line payers on 1155.
+    linePayers: uniqueAddresses([mainnet.arp.sponsor]),
+    identityRegistry: null,
+};
+
+/** The deployment record of an Intuition chain ARP addresses, or `null` for any other chain. */
+export function deploymentFor(chainId: number): ChainDeployment | null {
+    if (chainId === TESTNET.chainId) return TESTNET;
+    if (chainId === MAINNET.chainId) return MAINNET;
+    return null;
 }
