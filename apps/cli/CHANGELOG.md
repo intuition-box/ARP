@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
-## 0.0.15 — not yet published
+## 0.0.15 — published 2026-12-23
 
 - **`arp_find_tools` leaves out the sources JFrog listed for LeaderboardCoup** (task 196), as `arp_pulse` does since
   0.0.13: a result on one of the 523 sources is not listed, and the answer counts them under `withdrawn`, with the
