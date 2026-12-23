@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-226 decisions. Newest last. `choices/README.md` says when to write one.
+227 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -53,6 +53,7 @@ Read these before relying on them.
 - **0228** (Accepted; item 1 amended 2026-12-23 (below)) — On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day
 - **0230** (Accepted; item 2 amended 2026-12-23 by ADR `0232` (below)) — The sponsoring service runs on mainnet, skill listings first, sends off until confirmed
 - **0233** (Accepted; Consequences amended 2026-12-23 by ADR `0234` (below)) — A client writes a mainnet line as its key's account, opted into, through a named sponsor
+- **0235** (Accepted; item 3's x402 feed amended 2026-12-23 by ADR `0237`: mainnet has its own feed.) — The web app on either chain: one deployment record per chain, and the switch offered by default
 
 ## All
 
@@ -282,5 +283,6 @@ Read these before relying on them.
 | [0232](0232-on-mainnet-a-line-is-the-signers-account-and-its-signature-backs-it.md) | 2026-12-23 | Accepted | On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it |
 | [0233](0233-a-client-writes-a-mainnet-line-as-its-keys-account.md) | 2026-12-23 | Accepted; Consequences amended 2026-12-23 by ADR `0234` (below) | A client writes a mainnet line as its key's account, opted into, through a named sponsor |
 | [0234](0234-a-skill-is-served-on-mainnet-with-a-free-receipt.md) | 2026-12-23 | Accepted | A skill is served on mainnet with a free receipt, and declared as the key's account |
-| [0235](0235-the-web-app-on-either-chain.md) | 2026-12-23 | Accepted | The web app on either chain: one deployment record per chain, and the switch offered by default |
+| [0235](0235-the-web-app-on-either-chain.md) | 2026-12-23 | Accepted; item 3's x402 feed amended 2026-12-23 by ADR `0237`: mainnet has its own feed. | The web app on either chain: one deployment record per chain, and the switch offered by default |
 | [0236](0236-one-word-decides-the-default-chain.md) | 2026-12-23 | Accepted | One word decides the clients' default chain, and it stays testnet until the launch |
+| [0237](0237-x402-on-mainnet.md) | 2026-12-23 | Accepted | x402 on mainnet 1155: a buyer's line, its own feed, its own service |

@@ -1,6 +1,6 @@
 # Task 200 — x402 on mainnet 1155
 
-**Status:** in progress. Maxime, 2026-12-23: « fais la tâche x402 sur mainnet ». ADR `0237`.
+**Status:** done 2026-12-23, verified at `837ed637`, post-mortem `.claude/learning/189-x402-on-mainnet.md`. Maxime, 2026-12-23: « fais la tâche x402 sur mainnet ». ADR `0237`.
 **Evidence ladder:** hire column, observed tier. An x402 line on mainnet is a payer's word, and the service reads the
 payment on Base before it writes it. Nothing is sent until the user turns mainnet sends on, so it moves ARP up no tier
 today.
