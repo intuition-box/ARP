@@ -33,7 +33,7 @@ Other routes:
 
 - **Any MCP client**: the npm package [`@arp-protocol/cli`](https://www.npmjs.com/package/@arp-protocol/cli), also in the official MCP Registry.
 - **Hosted, nothing installed**: the MCP endpoint `https://mcp.arp.intuition.box/mcp`. Your search words then reach ARP's server.
-- **Claude Desktop**: the one-file extension `arp-0.0.12.mcpb`, from the [v0.0.12 release](https://github.com/intuition-box/ARP/releases/tag/v0.0.12). Its search needs Node.js 22 or later on `PATH`. 0.0.7 was tested on Windows; 0.0.12 not yet, and not on macOS.
+- **Claude Desktop**: the one-file extension `arp-0.0.13.mcpb`, from the [v0.0.13 release](https://github.com/intuition-box/ARP/releases/tag/v0.0.13). Its search runs without Node.js: where the bundled search cannot start, it asks skills.sh's API directly (task 186). 0.0.7 was tested on Windows; 0.0.13 not yet, and not on macOS.
 
 Each route and its current state: [Install](https://arp.intuition.box/docs/install).
 

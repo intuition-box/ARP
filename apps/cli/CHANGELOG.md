@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
-## 0.0.13 — not yet published
+## 0.0.13 — published 2026-12-23
 
 - **`arp check --installed` reads every skill installed on this machine** (task 185, ADR `0224`).
   - **Where it looks:** `.agents/skills`, `.claude/skills`, `.cursor/skills` and `.codex/skills`, in the home folder
