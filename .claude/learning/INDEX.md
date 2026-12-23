@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-195 entries, one per completed task. Written by `task-verifier` on a pass.
+196 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -201,3 +201,4 @@
 | [189](189-x402-on-mainnet.md) | `docs/tasks/200-x402-on-mainnet.md` | PASS (second pass; the first failed on a stale snapshot) | x402 on mainnet 1155: a buyer's line, its own feed, its own service |
 | [190](190-skill-lines-mainnet.md) | `docs/tasks/201-skill-lines-mainnet.md` | PASS | The skill lines feed on mainnet 1155 |
 | [191](191-gitattributes.md) | `docs/tasks/202-gitattributes.md` | PASS (second pass; the first failed on a claim error) | GitHub's language bar shows the code, not the bundles |
+| [192](192-speaksfor-on-the-subject.md) | `docs/tasks/203-speaksfor-on-the-subject.md` | PASS (second pass; the first failed on a comment citing task 202) | An account line stands on its subject, not on who created its edge |

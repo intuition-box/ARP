@@ -1,6 +1,6 @@
 # Task 203 — An account line stands on its subject, not on who created its edge
 
-**Status:** in progress 2026-12-23 on `task/speaksfor-griefing`.
+**Status:** done 2026-12-23, `task/speaksfor-griefing` (9a209a79, 158fdccf, a450d947, b476e7d3). intuition-integrator PASS on the third round, task-verifier PASS on the second, post-mortem `.claude/learning/192-speaksfor-on-the-subject.md`.
 **Evidence ladder:** skill column, declared tier. An account's declaration on 1155 can no longer be silenced by a
 stranger's edge. It keeps a declared line declared, so it moves ARP up no tier.
 
