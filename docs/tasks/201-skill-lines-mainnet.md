@@ -16,7 +16,8 @@ out as a payer's.
    `apps/web/public/feeds/skill-lines-1155.json` by default.
 2. `packages/protocol/src/skill-lines-feed.ts`: `accountOf` input, `account` field, no skip for an account label.
    The script passes `accountOf` on both chains.
-3. A unit test for the account line, with and without the rule.
+3. Unit tests for the account line: with and without the rule, and a stranger's row on an account atom.
+   The edge scan finds a skill through a versioned line's `(skill, version, digest)` object.
 4. `apps/web/public/docs/skill-lines-feed.md` and `docs/34` name the 1155 file and `account`.
 5. ADR `0238`.
 

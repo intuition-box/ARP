@@ -66,13 +66,17 @@ const [hasOutcome, because, needs, withAtom] = await Promise.all(
 
 // Every `uses` edge, paged, so a skill is found whether or not it is in ARP's catalogue.
 const PAGE = 250;
-const USES_EDGES = `query($p: String!, $l: Int!, $o: Int!) { triples(where: {predicate_id: {_eq: $p}}, order_by: {term_id: asc}, limit: $l, offset: $o) { object { term_id label data } } }`;
+// A versioned line's object is `(skill, version, sha256:<digest>)`, a triple the index gives as `object: null`: its
+// subject is the skill (ADR `0192`), or a skill whose every line names a version would never be found (task 201).
+const USES_EDGES = `query($p: String!, $l: Int!, $o: Int!) { triples(where: {predicate_id: {_eq: $p}}, order_by: {term_id: asc}, limit: $l, offset: $o) { object { term_id label data } object_term { triple { predicate_id subject { term_id label data } } } } }`;
 const objects = new Map<string, {label: string | null; data: string | null}>();
 for (let offset = 0; ; offset += PAGE) {
     const data = await transport.request(USES_EDGES, {p: INTUITION_USES_TERM_ID, l: PAGE, o: offset});
     const rows = Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
     for (const row of rows) {
-        const object = readRecord(row, "object");
+        const triple = readRecord(readRecord(row, "object_term") ?? {}, "triple");
+        const versioned = triple !== null && readString(triple, "predicate_id")?.toLowerCase() === INTUITION_VERSION_TERM_ID.toLowerCase();
+        const object = versioned ? readRecord(triple, "subject") : readRecord(row, "object");
         const id = object === null ? null : readString(object, "term_id");
         if (object !== null && id !== null) objects.set(id.toLowerCase(), {label: readString(object, "label"), data: readString(object, "data")});
     }

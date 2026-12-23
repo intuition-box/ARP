@@ -67,7 +67,7 @@ No text a person typed. Every field is an address, an id, a word from a closed l
 
 ## How to check a line
 
-Every line of `skill-lines.json` is on Intuition testnet 13579, and of `skill-lines-1155.json` on mainnet 1155, read at `https://mainnet.intuition.sh/v1/graphql`. The edges whose object is the skill, by its `atom_id` (the `uses` edges among them start each line):
+Every line of `skill-lines.json` is on Intuition testnet 13579, and of `skill-lines-1155.json` on mainnet 1155, read at `https://mainnet.intuition.sh/v1/graphql`. The edges whose object is the skill, by its `atom_id` (the `uses` edges among them start each line). A line that names a version starts on `(skill, version, sha256:<digest>)` instead, a triple whose subject is the skill:
 
 ```
 curl -s https://testnet.intuition.sh/v1/graphql -H 'content-type: application/json' \

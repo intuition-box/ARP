@@ -139,7 +139,9 @@ export function buildSkillLinesFeed(input: SkillLinesInput): SkillLinesFeed {
             }
             const label = declaration.agent.label;
             const agent = label !== null && AGENT_LABEL.test(label) ? label : null;
-            const account = agent === null && (input.accountOf?.(label) ?? null) !== null ? label : null;
+            // Only the account's own row: a stranger can write on a `caip10:` atom too, and keeps its own name.
+            const speaksFor = agent === null ? (input.accountOf?.(label) ?? null) : null;
+            const account = speaksFor !== null && speaksFor.toLowerCase() === declaration.writer.toLowerCase() ? label : null;
             const base = {
                 writer: declaration.writer,
                 agent_atom: declaration.agent.atomId,

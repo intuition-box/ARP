@@ -20,10 +20,17 @@ did not pass that rule.
    are the record's: on 1155 the sponsor alone, since 1155 has no ARP deployer. `in context of` comes from `arp.lines`.
 2. **Both chains pass `accountOf`** (`buyerOfSubjectLabel`'s payer), as `arp_pulse` does. A line the service wrote about
    a checksummed `caip10:` account is that address's: `writer` is the address, and a new field, `account`, carries the
-   label. Such a line is no longer counted in `skipped` as an unreadable agent label.
+   label. Such a line is no longer counted in `skipped` as an unreadable agent label. `account` is set only on the row
+   whose writer is that address: anyone can write on a `caip10:` atom, and a stranger's row there keeps its own writer
+   and gets no `account` (the pulse credits the account only on a payer's row, `pulse-usage.ts:338`).
 3. **`account` is added to `/1`, not a `/2`.** It is one new field, `null` on every record that existed, and no field
    changed meaning. A reader that ignores it reads what it read before.
-4. **The feed takes the label rule as `arp_pulse` does**, and reads no signed request. The service writes on such a
+4. **A skill whose lines all name a version is found.** Such a line's object is `(skill, version, sha256:<digest>)`,
+   which the index returns as `object: null`, so the edge scan never saw the skill. It now reads `object_term.triple`
+   and takes its subject when the predicate is `version` (ADR `0192`). The hook names a version whenever the skill's
+   directory is on disk, so the first lines on 1155 may be all versioned. Latent: 0 versioned `uses` edges on either
+   chain on 2026-12-23 (the intuition-integrator's `triples_aggregate` read).
+5. **The feed takes the label rule as `arp_pulse` does**, and reads no signed request. The service writes on such a
    subject only after the address signed, and keeps the request at `GET /line-request`. The feed does not check it.
 
 ## Alternatives considered

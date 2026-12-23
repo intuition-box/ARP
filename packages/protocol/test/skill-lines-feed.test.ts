@@ -127,6 +127,15 @@ describe("buildSkillLinesFeed", () => {
         expect(without.skipped.reasons).toEqual({"agent label not of the form Agent <chain>:<id>, written null": 1});
     });
 
+    it("gives no account to a stranger's line on an account atom: its writer is not that account", () => {
+        const label = `caip10:eip155:1155:${OTHER}`;
+        const accountOf = (subject: string | null) => (subject === label ? OTHER : null);
+        const line = {domain: null, outcome: "failed" as const, reasons: [], form: "nested" as const};
+        const feed = buildSkillLinesFeed(input([declaration(ARP, label, {lines: [line]})], {accountOf}));
+        expect(feed.skills[0]?.lines[0]).toMatchObject({writer: ARP, agent: null, account: null});
+        expect(feed.skipped.reasons).toEqual({"agent label not of the form Agent <chain>:<id>, written null": 1});
+    });
+
     it("says when the read was cut", () => {
         const feed = buildSkillLinesFeed({...input([]), usage: new Map([[ATOM.toLowerCase(), usage([declaration(OTHER, null)], true)]])});
         expect(feed.truncated).toBe(true);
