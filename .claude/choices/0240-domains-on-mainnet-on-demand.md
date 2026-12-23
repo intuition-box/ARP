@@ -48,7 +48,8 @@ no domain cannot be placed by a search. Skills already get their atom on 1155 on
 **Negative:**
 - The first line in a new branch pays for it. At mainnet's costs read 2026-12-23 (`getAtomCost` 0.100000000001,
   `getTripleCost` 0.100000000002, `minDeposit` 0.01): about 0.22 TRUST per new node, plus 0.11 once for the predicate.
-  The first line naming a depth-3 domain on today's empty tree adds about 0.66 TRUST of path to the domain's own atom
+  The first line naming a depth-3 domain on today's empty tree adds about 0.66 TRUST of path, the predicate included
+  (two ancestors' atoms, three edges), to the domain's own atom
   and context triple, which the line already paid with a domain.
 - 1155's tree follows 13579's as it is when the line is written. A node later moved on testnet is not moved on 1155.
 
