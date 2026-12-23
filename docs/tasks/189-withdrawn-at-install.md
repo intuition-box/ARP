@@ -1,6 +1,6 @@
 # Task 189 — The withdrawn list at install, in `arp check` and in `arp_get_skill`
 
-**Status:** in review 2026-12-23 on `task/189-withdrawn-at-install`. Maxime, 2026-12-23, « ok continue », after task
+**Status:** complete 2026-12-23 on `task/189-withdrawn-at-install`; `task-verifier` PASS; post-mortem `.claude/learning/178-withdrawn-at-install.md`. Maxime, 2026-12-23, « ok continue », after task
 188 left these three readers out (ADR `0226`, Consequences).
 **Evidence ladder:** skill column, observed tier. JFrog's published reading of these sources is a third party's
 observation, and the install moment now says it where the search already did. It moves ARP up no tier; it stops ARP
