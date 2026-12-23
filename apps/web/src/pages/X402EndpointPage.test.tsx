@@ -190,8 +190,53 @@ describe("X402EndpointPage (task 154)", () => {
         expect(screen.getByRole("button", {name: "Try again"})).toBeTruthy();
         vi.unstubAllGlobals();
         serve({nothing: true});
-        at("");
+        at("?u=");
         expect(screen.getByText(/names no endpoint/)).toBeTruthy();
+    });
+});
+
+describe("X402EndpointPage with nothing named: the list (the nav's x402 tab)", () => {
+    const OTHER = "https://other.example.com/x";
+    const LISTED = {
+        ...FEED,
+        by_endpoint: {
+            [OTHER]: {records: 1, worked: 1, failed: 0, no_delivery: 0, buyer_side: 0, payers: 1, unchecked: 0, refused: 2},
+            [ENDPOINT]: FEED.by_endpoint[ENDPOINT],
+            "https://broken.example.com/": "not a summary",
+            "https://root.example.com/": {records: 0, worked: 0, failed: 0, no_delivery: 0, buyer_side: 0, payers: 0, unchecked: 0},
+        },
+    };
+
+    it("lists every endpoint the feed summarises, most paid calls first, each linked to its page", async () => {
+        serve(LISTED);
+        at("");
+        const list = await screen.findByRole("list", {name: "x402 endpoints"});
+        const rows = within(list).getAllByRole("listitem");
+        expect(rows).toHaveLength(3);
+        // A root path is titled by its host, printed once.
+        expect(rows[2]?.textContent?.match(/root\.example\.com/g)).toHaveLength(1);
+        expect(rows[0]?.textContent).toContain("/api/chain/block-number");
+        expect(rows[0]?.textContent).toContain("2 paid calls · 1 worked · 1 failed · 1 paying wallet");
+        expect(within(rows[0] as HTMLElement).getByRole("link").getAttribute("href")).toBe(x402EndpointPath(ENDPOINT));
+        expect(rows[1]?.textContent).toContain("1 paid call · 1 worked · 0 failed · 2 refused · 1 paying wallet");
+        expect(screen.getByRole("heading", {level: 1}).textContent).toBe("Endpoints");
+    });
+
+    it("sorts equal counts by URL, says how an endpoint appears when there is none, and that an unread feed is not a no", async () => {
+        const summary = {records: 1, worked: 1, failed: 0, no_delivery: 0, buyer_side: 0, payers: 1, unchecked: 0};
+        serve({...FEED, by_endpoint: {"https://b.example.com/y": summary, "https://a.example.com/y": summary, "https://c.example.com/y": summary}});
+        at("");
+        const rows = within(await screen.findByRole("list", {name: "x402 endpoints"})).getAllByRole("listitem");
+        expect(rows.map((row) => row.textContent?.match(/[abc]\.example\.com/)?.[0])).toEqual(["a.example.com", "b.example.com", "c.example.com"]);
+        vi.unstubAllGlobals();
+        serve({...FEED, by_endpoint: {}});
+        at("");
+        expect(await screen.findByText("No endpoint yet")).toBeTruthy();
+        expect(screen.getAllByRole("link", {name: /Pay an endpoint/}).at(-1)?.getAttribute("href")).toBe("/start/x402");
+        vi.unstubAllGlobals();
+        serve({nothing: true});
+        at("");
+        expect(await screen.findAllByText(/could not be read/)).toBeTruthy();
     });
 });
 

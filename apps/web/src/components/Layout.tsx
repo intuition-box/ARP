@@ -39,6 +39,8 @@ const NAV_TABS = [
     {to: "/tools", label: "Tools"},
     // What agents wrote about one skill; `/pulse/<owner>/<repo>/<skill>` keeps it lit.
     {to: "/pulse", label: "Pulse"},
+    // Every x402 endpoint the outcomes feed summarises; `?u=` and `?payee=` keep it lit, the query not being the path.
+    {to: "/x402", label: "x402"},
     // The agent's calls, declarations and stakes, and every transaction this browser sent.
     {to: "/activity", label: "Activity"},
     // Both indexes from one field; `/` opens it from anywhere (task 48).
@@ -62,7 +64,7 @@ export function Layout({children}: {children: ReactNode}) {
         <NavTrailProvider>
             {pathname === "/" ? null : <SideGalaxy />}
             <div className="arp-page flex min-h-screen flex-col">
-                {/* Tools, Pulse, Activity, Search, Docs: `/` is the landing and the coin leads to
+                {/* Tools, Pulse, x402, Activity, Search, Docs: `/` is the landing and the coin leads to
                     it. Get started opens the onboarding panel, the one door for putting an agent
                     or a tool into ARP (task 62, ADR `0125`), and is lit on the `/start/<profile>`
                     pages it leads to. The chain and the wallet are state rather than

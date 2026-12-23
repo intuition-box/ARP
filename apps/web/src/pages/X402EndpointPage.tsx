@@ -7,6 +7,7 @@ import {DeclaredCard, FeedUnread, FundingCard, NoRecord, Observed, OffersCard, R
 import {useX402Feed} from "../hooks/use-x402-feed";
 import {x402CanonicalOf, x402EndpointParts, x402EndpointView, x402PayeesOf, type X402EndpointView} from "../services/x402-endpoint";
 
+import {X402ListPage} from "./X402ListPage";
 import {X402PayeePage} from "./X402PayeePage";
 
 /**
@@ -14,6 +15,8 @@ import {X402PayeePage} from "./X402PayeePage";
  * calls a line was written about, how they went, how many wallets paid, whether the payee was checked and when, and
  * the latest records with their transaction, their line and the address they paid. Every figure is the feed's own.
  * Refused attempts are listed after them, apart, as backed by no payment (task 158, ADR `0210`).
+ *
+ * `/x402` with neither names every endpoint the feed summarises, in {@link X402ListPage}: the nav's x402 tab.
  *
  * `/x402?payee=<address>` is the same records by the address paid (task 156, ADR `0208`), in {@link X402PayeePage}.
  *
@@ -24,6 +27,7 @@ import {X402PayeePage} from "./X402PayeePage";
 export function X402EndpointPage() {
     const [params] = useSearchParams();
     if (params.has("payee")) return <X402PayeePage given={params.get("payee")} />;
+    if (!params.has("u")) return <X402ListPage />;
     return <EndpointPage given={params.get("u")} />;
 }
 
