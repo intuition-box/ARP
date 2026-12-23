@@ -25933,9 +25933,20 @@ var init_x402_payment = __esm(() => {
 });
 
 // ../../packages/protocol/dist/arp/x402-networks.js
+function x402FeedNetworks(feed, env) {
+  const table = x402NetworksFrom(feed === "main" ? X402_DEFAULT_NETWORKS : X402_TEST_NETWORKS, env);
+  for (const network of table.keys()) {
+    if (X402_TEST_NETWORKS.has(network) === (feed === "main")) {
+      const why = feed === "main" ? "a test network goes in the test feed" : `it reads ${[...X402_TEST_NETWORKS.keys()].join(", ")} only`;
+      throw new Error(`the ${feed} x402 feed does not read ${network}: ${why}`);
+    }
+  }
+  return table;
+}
 var X402_DEFAULT_NETWORKS, X402_TEST_NETWORKS;
 var init_x402_networks = __esm(() => {
   init__esm();
+  init_x402_payment();
   X402_DEFAULT_NETWORKS = new Map([
     [
       "eip155:8453",
@@ -26989,11 +27000,13 @@ async function signedByPayer(record, signed) {
     return false;
   }
 }
-async function signedRequestOf(stored) {
+async function signedRequestOf(stored, chainId) {
   if (typeof stored !== "object" || stored === null)
     return null;
-  const { request } = stored;
+  const { request, chainId: signedFor } = stored;
   if (typeof request !== "object" || request === null || typeof request.expiresAt !== "number")
+    return null;
+  if (chainId !== undefined && signedFor !== chainId)
     return null;
   const read = await readArchivedLineRequest(stored, request.expiresAt - 1);
   if (read === null || read.verdict.status !== "valid")
@@ -27160,7 +27173,7 @@ async function buildX402Feed(config) {
   for (const candidate of candidates) {
     const { record } = candidate;
     const stored = config.signedRequests === undefined ? null : await config.signedRequests.read(paymentAtomLabel({ network: record.network, txHash: record.settlement_tx }));
-    const kept = await signedRequestOf(stored);
+    const kept = await signedRequestOf(stored, config.requestChainId);
     const buyer = candidate.signatureOnly && kept !== null && isBuyerLineRequest(kept.request) ? getAddress(kept.request.agent) : null;
     if (candidate.signatureOnly && (buyer === null || candidate.subjectOwner === null || buyer !== candidate.subjectOwner)) {
       skip("no wallet stands behind every level");
@@ -27305,7 +27318,7 @@ async function refusedFromChain(config, refusedReason, shared) {
       continue;
     }
     const stored = config.signedRequests?.readRefused === undefined ? null : await config.signedRequests.readRefused(key(reason.termId));
-    const read = await signedRequestOf(stored);
+    const read = await signedRequestOf(stored, config.requestChainId);
     const kept = read !== null && isRefusedLineRequest(read.request) && writers.includes(key(read.request.agent)) && "endpoint" in x402RecordEndpoints(read.request.endpoint, canonical, true) ? read : null;
     const urls = x402RecordEndpoints(kept === null ? null : kept.request.endpoint, canonical, config.allowPrivateEndpoints === true);
     if ("skip" in urls) {
@@ -34850,6 +34863,7 @@ __export(exports_dist, {
   x402FundingReads: () => x402FundingReads,
   x402FundingFrom: () => x402FundingFrom,
   x402FeedRecordOf: () => x402FeedRecordOf,
+  x402FeedNetworks: () => x402FeedNetworks,
   x402EndpointSummaries: () => x402EndpointSummaries,
   x402EndpointRead: () => x402EndpointRead,
   x402EndpointOffers: () => x402EndpointOffers,
