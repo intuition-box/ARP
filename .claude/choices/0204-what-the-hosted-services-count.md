@@ -112,3 +112,7 @@ The MCP endpoint's row above is out of date: since task 174 it also counts `puls
 `pulse.failed.unavailable`, `pulse.failed.error` and `pulse.failed.unreadable`, with `pulse.failed` their total. The
 list that is counted is `MCP_COUNT_NAMES` in `apps/mcp/src/stats.ts`; read it there. Each name is classified from the
 response's JSON shape and never from the query.
+
+Since task 183 (2026-12-23) `pulse.invalid` is also split, by the shape of the call's `arguments`: `pulse.invalid.empty`,
+`pulse.invalid.not_object` and `pulse.invalid.no_phrase`, with `pulse.invalid` their total. Only the type and whether the
+object has a key are read, never a key's name or a value.

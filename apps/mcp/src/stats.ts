@@ -19,7 +19,9 @@ export const COUNTED_TOOLS = ['arp_pulse', 'arp_tool_reputation', 'arp_agent_end
  * for (`invalid`, refused with -32602, which a directory's tool check may send, as an agent may), or a
  * search that did not run, by why (task 181): the answer says `search: unavailable` (`failed.unavailable`), the
  * answer is any other JSON-RPC error (`failed.error`), or the answer could not be read as one (`failed.unreadable`).
- * Every failure also counts in `pulse.failed`, its total, as before.
+ * Every failure also counts in `pulse.failed`, its total, as before. An `invalid` call also counts by the shape of
+ * its `arguments` (task 183): absent or `{}` (`invalid.empty`), not a JSON object (`invalid.not_object`), or an object
+ * with no phrase the server reads (`invalid.no_phrase`). Only the type and emptiness are read, never a key or a value.
  */
 export type PulseOutcome = 'results' | 'none' | 'invalid' | 'failed.unavailable' | 'failed.error' | 'failed.unreadable';
 
@@ -30,6 +32,9 @@ export const MCP_COUNT_NAMES = [
   'pulse.results',
   'pulse.none',
   'pulse.invalid',
+  'pulse.invalid.empty',
+  'pulse.invalid.not_object',
+  'pulse.invalid.no_phrase',
   'pulse.failed',
   'pulse.failed.unavailable',
   'pulse.failed.error',
@@ -103,6 +108,14 @@ export function countsResponse(service: 'mcp' | 'content', counts: DailyCounts, 
   });
 }
 
+/** The shape of a refused call's `arguments`: its type and whether it holds a key, never a key's name or a value. */
+export function argumentsShape(params: Record<string, unknown> | undefined): 'empty' | 'not_object' | 'no_phrase' {
+  const raw = params?.['arguments'];
+  if (raw === undefined || raw === null) return 'empty';
+  if (typeof raw !== 'object' || Array.isArray(raw)) return 'not_object';
+  return Object.keys(raw).length === 0 ? 'empty' : 'no_phrase';
+}
+
 /** Count one `tools/call`: its tool, and for `arp_pulse` what the search came to. */
 export async function countCall(counts: DailyCounts, params: Record<string, unknown> | undefined, response: Response): Promise<void> {
   const tool = typeof params?.['name'] === 'string' ? params['name'] : null;
@@ -111,6 +124,7 @@ export async function countCall(counts: DailyCounts, params: Record<string, unkn
   const outcome = await pulseOutcome(response);
   if (outcome.startsWith('failed.')) counts.add('pulse.failed');
   counts.add(`pulse.${outcome}`);
+  if (outcome === 'invalid') counts.add(`pulse.invalid.${argumentsShape(params)}`);
 }
 
 /**

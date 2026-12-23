@@ -50361,6 +50361,14 @@ function countsResponse(service, counts, chainId2) {
     ...counts.kept === "memory" ? { note: "kept in memory: a restart starts the counts again from `since`" } : {}
   });
 }
+function argumentsShape(params) {
+  const raw2 = params?.["arguments"];
+  if (raw2 === undefined || raw2 === null)
+    return "empty";
+  if (typeof raw2 !== "object" || Array.isArray(raw2))
+    return "not_object";
+  return Object.keys(raw2).length === 0 ? "empty" : "no_phrase";
+}
 async function countCall(counts, params, response) {
   const tool = typeof params?.["name"] === "string" ? params["name"] : null;
   counts.add(callName(tool));
@@ -50370,6 +50378,8 @@ async function countCall(counts, params, response) {
   if (outcome.startsWith("failed."))
     counts.add("pulse.failed");
   counts.add(`pulse.${outcome}`);
+  if (outcome === "invalid")
+    counts.add(`pulse.invalid.${argumentsShape(params)}`);
 }
 function flushOnExit(counts) {
   if (counts.kept === "memory")
@@ -50393,6 +50403,9 @@ var init_stats = __esm(() => {
     "pulse.results",
     "pulse.none",
     "pulse.invalid",
+    "pulse.invalid.empty",
+    "pulse.invalid.not_object",
+    "pulse.invalid.no_phrase",
     "pulse.failed",
     "pulse.failed.unavailable",
     "pulse.failed.error",

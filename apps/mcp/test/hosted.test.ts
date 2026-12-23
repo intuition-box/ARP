@@ -285,6 +285,9 @@ describe("the hosted server", () => {
         await callsWithWords(hosted!.base);
         // A tool name the server does not serve is counted, and its name is not.
         await call(hosted!.base, WORDS, {query: WORDS});
+        // Task 183: a search with nothing to search for, counted by its arguments' shape and not their words.
+        await call(hosted!.base, "arp_pulse", {});
+        await call(hosted!.base, "arp_pulse", {[WORDS.split(" ")[0]!]: 3});
 
         const {response, text} = await stats(hosted!.base);
         expect(response.status).toBe(200);
@@ -295,7 +298,10 @@ describe("the hosted server", () => {
         expect(body.days).toHaveLength(30);
         const now = today(body);
         expect(now["sessions"]).toBe((was["sessions"] ?? 0) + 1);
-        expect(now["calls.arp_pulse"]).toBe((was["calls.arp_pulse"] ?? 0) + 1);
+        expect(now["calls.arp_pulse"]).toBe((was["calls.arp_pulse"] ?? 0) + 3);
+        expect(now["pulse.invalid"]).toBe((was["pulse.invalid"] ?? 0) + 2);
+        expect(now["pulse.invalid.empty"]).toBe((was["pulse.invalid.empty"] ?? 0) + 1);
+        expect(now["pulse.invalid.no_phrase"]).toBe((was["pulse.invalid.no_phrase"] ?? 0) + 1);
         expect(now["calls.arp_tool_reputation"]).toBe((was["calls.arp_tool_reputation"] ?? 0) + 1);
         expect(now["calls.arp_agent_endpoints"]).toBe((was["calls.arp_agent_endpoints"] ?? 0) + 1);
         expect(now["calls.unknown"]).toBe((was["calls.unknown"] ?? 0) + 1);
@@ -314,6 +320,9 @@ describe("the hosted server", () => {
                 "pulse.failed.unavailable",
                 "pulse.failed.unreadable",
                 "pulse.invalid",
+                "pulse.invalid.empty",
+                "pulse.invalid.no_phrase",
+                "pulse.invalid.not_object",
                 "pulse.none",
                 "pulse.results",
                 "sessions",

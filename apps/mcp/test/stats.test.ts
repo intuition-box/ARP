@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { callName, countCall, countsResponse, flushOnExit, mcpCounts, pulseOutcome, statsFile } from '../src/stats.js';
+import { argumentsShape, callName, countCall, countsResponse, flushOnExit, mcpCounts, pulseOutcome, statsFile } from '../src/stats.js';
 
 /** What `text()` in `rpc.ts` answers, around `value`. */
 const answered = (value: unknown) =>
@@ -69,6 +69,9 @@ describe('countCall and countsResponse', () => {
         'pulse.results': 1,
         'pulse.none': 0,
         'pulse.invalid': 0,
+        'pulse.invalid.empty': 0,
+        'pulse.invalid.not_object': 0,
+        'pulse.invalid.no_phrase': 0,
         'pulse.failed': 0,
         'pulse.failed.unavailable': 0,
         'pulse.failed.error': 0,
@@ -108,5 +111,17 @@ describe('statsFile', () => {
     expect(statsFile({ ARP_STATS_FILE: ' /data/mcp-stats.json ' })).toBe('/data/mcp-stats.json');
     expect(statsFile({ ARP_STATS_FILE: '' })).toBeNull();
     expect(statsFile({})).toBeNull();
+  });
+});
+
+describe('argumentsShape (task 183)', () => {
+  it('reads the type and emptiness of arguments, never a key or a value', () => {
+    expect(argumentsShape(undefined)).toBe('empty');
+    expect(argumentsShape({ name: 'arp_pulse' })).toBe('empty');
+    expect(argumentsShape({ name: 'arp_pulse', arguments: null })).toBe('empty');
+    expect(argumentsShape({ name: 'arp_pulse', arguments: {} })).toBe('empty');
+    expect(argumentsShape({ name: 'arp_pulse', arguments: '{"query":"video"}' })).toBe('not_object');
+    expect(argumentsShape({ name: 'arp_pulse', arguments: ['video'] })).toBe('not_object');
+    expect(argumentsShape({ name: 'arp_pulse', arguments: { needs: ['video'] } })).toBe('no_phrase');
   });
 });
