@@ -56,8 +56,8 @@ until Intuition had validated ARP. The user reported that validation on 2026-12-
 - The sponsoring service's mainnet sends are still off (ADR `0228` item 6). A listing on 1155 gets the service's
   refusal until the user turns them on.
 
-- `README.md:18`, `docs/01_PROJECT_CONTEXT.md:144` and `docs/31_HOW_IT_WORKS.md:5,158` still say ARP runs on testnet
-  only. They are the user's documents and positioning, outside the web app, so they are left for his decision.
+- `README.md` and `docs/31_HOW_IT_WORKS.md` name both chains since the user asked on 2026-12-23. `docs/01_PROJECT_CONTEXT.md:144`
+  still says testnet until Intuition validates: it is the user's positioning document, left for him.
 
 ## References
 
