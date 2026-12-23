@@ -1,6 +1,6 @@
 # Task 205 — Mainnet 1155 the clients' default, for 0.0.17
 
-**Status:** in progress, `task/205-mainnet-default`. Maxime, 2026-12-23: « on oublie le sponsor testnet », then « oui,
+**Status:** done 2026-12-23, `task/205-mainnet-default` (5aae3f77 and the commit after), verified on the second pass, post-mortem `.claude/learning/194-mainnet-default.md`. Maxime, 2026-12-23: « on oublie le sponsor testnet », then « oui,
 prépare la 0.0.17 en mainnet par défaut ».
 **Evidence ladder:** skill column, declared tier. Lines written by installed clients land on mainnet 1155, where the
 index and the site now read; once the hosted sponsor serves 1155 and sends are on, a stranger's declared line is on the

@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-230 decisions. Newest last. `choices/README.md` says when to write one.
+231 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -290,3 +290,4 @@ Read these before relying on them.
 | [0238](0238-the-skill-lines-feed-reads-1155-and-names-accounts.md) | 2026-12-23 | Accepted | The skill lines feed reads 1155 too, and a wallet's account line is the wallet's |
 | [0239](0239-an-account-line-stands-on-its-subject-not-its-edge-creator.md) | 2026-12-23 | Accepted | An account line stands on its subject, not on who created its edge |
 | [0240](0240-domains-on-mainnet-on-demand.md) | 2026-12-23 | Accepted | On mainnet a line's domain is written on demand, its path copied from ARP's testnet tree |
+| [0241](0241-mainnet-is-the-clients-default.md) | 2026-12-23 | Accepted | Mainnet 1155 is the clients' default, and the hosted sponsor serves 1155 alone |
