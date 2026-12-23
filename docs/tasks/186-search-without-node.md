@@ -1,6 +1,8 @@
 # Task 186 — `arp_pulse` searches without Node.js
 
-**Status:** in progress on `task/186-search-without-node`. Maxime's run of the `.mcpb` 0.0.12 in Claude Desktop on
+**Status:** complete 2026-12-23 on `task/186-search-without-node`; `task-verifier` FAIL on the first round (fields printed
+without the package's `sanitizeMetadata`, so a name could forge a row), fixed, PASS on the second; post-mortem
+`.claude/learning/175-search-without-node.md`. Maxime's run of the `.mcpb` 0.0.12 in Claude Desktop on
 Windows, 2026-12-23: `NO_NODE_RUNNER`; then « oui fais la 186 et prépare la release 0.0.13 ».
 **Evidence ladder:** skill column, observed tier. The search is how a person reaches a skill's facts read from its own
 files before install; on Desktop without Node it returned nothing. It moves no order: the same rows come back.

@@ -49993,38 +49993,6 @@ var init_withdrawn_sources = __esm(() => {
   };
 });
 
-// ../mcp/src/pulse-window.ts
-function usable(pulses, setAside) {
-  const contents = new Set;
-  let alone = 0;
-  for (const pulse of pulses) {
-    if (setAside(pulse))
-      continue;
-    if (pulse.status === "read")
-      contents.add(pulse.contentId);
-    if (pulse.status === "read_file_only")
-      alone += 1;
-  }
-  return contents.size + alone;
-}
-async function readWindow(results, source, options) {
-  const window = results.slice(0, Math.min(options.limit * 3, 30));
-  const pulses = [];
-  for (let at = 0;at < window.length && options.signal?.aborted !== true; ) {
-    const size7 = options.hasToken ? BATCH : Math.max(1, Math.min(BATCH, options.limit - usable(pulses, options.setAside)));
-    const batch = window.slice(at, at + size7);
-    pulses.push(...await Promise.all(batch.map((result2) => options.dated?.(result2) ?? readPulse(result2, source).catch(() => ({ ...result2, status: "repository_unreachable" })))));
-    at += batch.length;
-    if (!options.hasToken && usable(pulses, options.setAside) >= options.limit)
-      break;
-  }
-  return pulses;
-}
-var BATCH = 4;
-var init_pulse_window = __esm(() => {
-  init_dist2();
-});
-
 // ../mcp/src/search-run.ts
 import { spawn } from "node:child_process";
 function killGroup(child) {
@@ -50152,6 +50120,98 @@ var init_search_run = __esm(() => {
   };
 });
 
+// ../mcp/src/search-direct.ts
+function sanitizeField(value) {
+  return value.replace(OSC, "").replace(DCS_PM_APC, "").replace(CSI, "").replace(SIMPLE_ESC, "").replace(C1, "").replace(CONTROL, "").replace(/[\r\n]+/g, " ").trim();
+}
+function formatInstalls(given) {
+  const count2 = typeof given === "string" && given.trim() !== "" ? Number(given) : given;
+  if (typeof count2 !== "number" || !Number.isFinite(count2) || count2 <= 0)
+    return "";
+  if (count2 >= 1e6)
+    return `${(count2 / 1e6).toFixed(1).replace(/\.0$/, "")}M installs`;
+  if (count2 >= 1000)
+    return `${(count2 / 1000).toFixed(1).replace(/\.0$/, "")}K installs`;
+  return `${count2} install${count2 === 1 ? "" : "s"}`;
+}
+function skillsFindText(query, body) {
+  const rows = body !== null && typeof body === "object" ? body.skills : undefined;
+  const skills = Array.isArray(rows) ? rows.filter((row) => row !== null && typeof row === "object") : [];
+  if (skills.length === 0)
+    return `No skills found for "${query}"
+`;
+  const lines = ["Install with npx skills add <owner/repo@skill>", ""];
+  for (const skill of skills) {
+    const installs = formatInstalls(skill["installs"]);
+    lines.push(`${text2(skill["source"]) || text2(skill["id"])}@${text2(skill["name"])}${installs ? ` ${installs}` : ""}`);
+    lines.push(`└ https://skills.sh/${text2(skill["id"])}`);
+    lines.push("");
+  }
+  return lines.join(`
+`);
+}
+async function searchSkillsDirect(query, options) {
+  const get = options.fetch ?? fetch;
+  const url = `${options.base ?? SKILLS_SEARCH_BASE}/api/search?${new URLSearchParams({ q: query }).toString()}`;
+  let response;
+  try {
+    response = await get(url, { headers: { accept: "application/json" }, signal: AbortSignal.any([options.stop, AbortSignal.timeout(options.timeoutMs)]) });
+  } catch (error) {
+    throw new SearchFailure(`skills.sh could not be reached: ${error instanceof Error ? error.name : "failed"}`);
+  }
+  if (!response.ok)
+    throw new SearchFailure(`skills.sh answered ${response.status}`);
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    throw new SearchFailure("skills.sh answered with something that is not JSON");
+  }
+  return skillsFindText(query, body);
+}
+var SKILLS_SEARCH_BASE = "https://skills.sh", OSC, DCS_PM_APC, CSI, SIMPLE_ESC, C1, CONTROL, text2 = (value) => typeof value === "string" ? sanitizeField(value) : "";
+var init_search_direct = __esm(() => {
+  init_search_run();
+  OSC = /\u001b\][\s\S]*?(?:\u0007|\u001b\\)/g;
+  DCS_PM_APC = /\u001b[P^_][\s\S]*?(?:\u001b\\)/g;
+  CSI = /\u001b\[[\u0030-\u003f]*[\u0020-\u002f]*[\u0040-\u007e]/g;
+  SIMPLE_ESC = /\u001b[\u0020-\u007e]/g;
+  C1 = /[\u0080-\u009f]/g;
+  CONTROL = /[\u0000-\u0008\u000b\u000c\u000d-\u001a\u001c-\u001f\u007f]/g;
+});
+
+// ../mcp/src/pulse-window.ts
+function usable(pulses, setAside) {
+  const contents = new Set;
+  let alone = 0;
+  for (const pulse of pulses) {
+    if (setAside(pulse))
+      continue;
+    if (pulse.status === "read")
+      contents.add(pulse.contentId);
+    if (pulse.status === "read_file_only")
+      alone += 1;
+  }
+  return contents.size + alone;
+}
+async function readWindow(results, source, options) {
+  const window = results.slice(0, Math.min(options.limit * 3, 30));
+  const pulses = [];
+  for (let at = 0;at < window.length && options.signal?.aborted !== true; ) {
+    const size7 = options.hasToken ? BATCH : Math.max(1, Math.min(BATCH, options.limit - usable(pulses, options.setAside)));
+    const batch = window.slice(at, at + size7);
+    pulses.push(...await Promise.all(batch.map((result2) => options.dated?.(result2) ?? readPulse(result2, source).catch(() => ({ ...result2, status: "repository_unreachable" })))));
+    at += batch.length;
+    if (!options.hasToken && usable(pulses, options.setAside) >= options.limit)
+      break;
+  }
+  return pulses;
+}
+var BATCH = 4;
+var init_pulse_window = __esm(() => {
+  init_dist2();
+});
+
 // ../../data/catalogue/pulse-readings.json
 var pulse_readings_default;
 var init_pulse_readings = __esm(() => {
@@ -50233,10 +50293,10 @@ function memoryFileCache(now = Date.now) {
       }
       return entry.text;
     },
-    set(key3, text2) {
+    set(key3, text3) {
       if (kept2.size >= MAX_FILES_KEPT)
         kept2.delete(kept2.keys().next().value ?? key3);
-      kept2.set(key3, { at: now(), text: text2 });
+      kept2.set(key3, { at: now(), text: text3 });
     }
   };
 }
@@ -50469,6 +50529,9 @@ async function runBundledSearch(invocation, given, run, refused2) {
   }
   throw given.node !== null && given.node !== given.execPath && last !== null ? last : new SearchFailure(NO_NODE_RUNNER);
 }
+function orDirect(error, direct) {
+  return error instanceof SearchFailure && error.message === NO_NODE_RUNNER ? direct() : Promise.reject(error);
+}
 function canSearch(env) {
   return env.setting !== "off" && (!env.holdsAgentKey || env.vendored === true);
 }
@@ -50499,7 +50562,7 @@ async function search(query, timeoutMs, stop, firstDownload = false) {
   }, (each) => runSearch(each, { timeoutMs, stop: shared2 }), (runner) => {
     if (runner === process.execPath)
       ownRefused = true;
-  })).then((output) => ({ output }), (error) => ({ error: withoutPaths(error instanceof Error ? error.message.split(`
+  }).catch((error) => orDirect(error, () => searchSkillsDirect(query, { timeoutMs, stop: shared2 })))).then((output) => ({ output }), (error) => ({ error: withoutPaths(error instanceof Error ? error.message.split(`
 `)[0] ?? "failed" : String(error)) })), stop, timeoutMs);
 }
 function readConstraints(raw2) {
@@ -50954,6 +51017,7 @@ var init_pulse2 = __esm(() => {
   init_node2();
   init_withdrawn_sources();
   init_domain_words2();
+  init_search_direct();
   init_hosted2();
   init_outside();
   init_pulse_window();
@@ -51571,9 +51635,9 @@ function readRequires2(markdown) {
 `);
   const runs = commandsRun2(body.slice(bodyStart), cli);
   for (let index2 = bodyStart;index2 < body.length; index2 += 1) {
-    const text2 = body[index2] ?? "";
-    if (LOGIN2.test(text2)) {
-      return { cli, runs, login: { line: index2 + 1, text: text2.trim().slice(0, 160) }, description };
+    const text3 = body[index2] ?? "";
+    if (LOGIN2.test(text3)) {
+      return { cli, runs, login: { line: index2 + 1, text: text3.trim().slice(0, 160) }, description };
     }
   }
   return { cli, runs, login: null, description };
@@ -51595,10 +51659,10 @@ function isTestFile2(path) {
 function isSecretName2(name) {
   return /(^|_)(API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|CREDENTIALS|CREDS)$/.test(name);
 }
-function lineAt2(text2, index2) {
+function lineAt2(text3, index2) {
   let line = 1;
-  for (let at = text2.indexOf(`
-`);at !== -1 && at < index2; at = text2.indexOf(`
+  for (let at = text3.indexOf(`
+`);at !== -1 && at < index2; at = text3.indexOf(`
 `, at + 1))
     line += 1;
   return line;
@@ -51682,12 +51746,12 @@ function guardedBlock2(lines, at, before, after) {
     if (rest.includes("{")) {
       let depth = 0;
       for (let index2 = at;index2 < lines.length && tail === null; index2 += 1) {
-        const text2 = index2 === at ? rest : lines[index2] ?? "";
+        const text3 = index2 === at ? rest : lines[index2] ?? "";
         end = index2;
-        for (const [position2, char] of [...text2].entries()) {
+        for (const [position2, char] of [...text3].entries()) {
           depth += char === "{" ? 1 : char === "}" ? -1 : 0;
           if (depth === 0 && char === "}") {
-            tail = text2.slice(position2 + 1);
+            tail = text3.slice(position2 + 1);
             break;
           }
         }
@@ -51697,8 +51761,8 @@ function guardedBlock2(lines, at, before, after) {
   } else {
     const indent = (lines[at] ?? "").search(/\S/);
     for (let index2 = at + 1;index2 < lines.length; index2 += 1) {
-      const text2 = lines[index2] ?? "";
-      if (text2.trim() !== "" && text2.search(/\S/) <= indent)
+      const text3 = lines[index2] ?? "";
+      if (text3.trim() !== "" && text3.search(/\S/) <= indent)
         break;
       end = index2;
     }
@@ -51933,8 +51997,8 @@ function contentsFileOf2(path, bytes) {
     return { path, text: null };
   return { path, text: new TextDecoder("utf-8", { fatal: false }).decode(bytes) };
 }
-function cap2(text2) {
-  const flat = text2.replace(/\s+/g, " ").trim();
+function cap2(text3) {
+  const flat = text3.replace(/\s+/g, " ").trim();
   return flat.length > CONTENTS_LIMITS2.lineChars ? `${flat.slice(0, CONTENTS_LIMITS2.lineChars - 1)}…` : flat;
 }
 function compare2(a, b) {
@@ -51971,8 +52035,8 @@ function packagesIn2(line) {
   }
   return out;
 }
-function requirementsIn2(text2) {
-  return text2.split(`
+function requirementsIn2(text3) {
+  return text3.split(`
 `).map((line) => line.replace(/#.*/, "").trim()).filter((line) => line !== "" && !line.startsWith("-") && !/^(https?|git\+)/.test(line)).map((line) => /^[A-Za-z0-9][\w.-]*/.exec(line)?.[0] ?? "").filter((name) => name !== "");
 }
 function shellReads2(lines) {
@@ -51986,28 +52050,28 @@ function shellReads2(lines) {
   }
   return lines.flatMap((line) => [...line.matchAll(SHELL_READ2)].map((match) => match[1] ?? "")).filter((name) => !assigned.has(name));
 }
-function isShell2(path, text2) {
-  return /\.(sh|bash|zsh)$/i.test(path) || /^#!\s*\S*\/(?:env\s+)?(?:ba|z|da)?sh\b/.test(text2);
+function isShell2(path, text3) {
+  return /\.(sh|bash|zsh)$/i.test(path) || /^#!\s*\S*\/(?:env\s+)?(?:ba|z|da)?sh\b/.test(text3);
 }
-function settingsIn2(path, text2, code) {
+function settingsIn2(path, text3, code) {
   const found2 = new Set;
   for (const pattern of READS_IN_CODE2) {
-    for (const match of text2.matchAll(pattern))
+    for (const match of text3.matchAll(pattern))
       found2.add((match[1] ?? "").toUpperCase());
   }
   if (MARKDOWN4.test(path)) {
-    for (const match of text2.matchAll(EXPORT_IN_PROSE2))
+    for (const match of text3.matchAll(EXPORT_IN_PROSE2))
       found2.add(match[1] ?? "");
-    for (const match of text2.matchAll(KEY_NAMED2))
+    for (const match of text3.matchAll(KEY_NAMED2))
       found2.add(match[1] ?? "");
-  } else if (isShell2(path, text2)) {
+  } else if (isShell2(path, text3)) {
     for (const name of shellReads2(code))
       found2.add(name);
   }
   return [...found2].filter((name) => name.length > 0 && !SHELL_VARIABLES2.has(name));
 }
-function codeOf2(path, text2, isScript) {
-  const lines = text2.split(`
+function codeOf2(path, text3, isScript) {
+  const lines = text3.split(`
 `);
   if (isScript)
     return lines;
@@ -52028,9 +52092,9 @@ function codeOf2(path, text2, isScript) {
   }
   return out;
 }
-function domainsIn2(text2) {
+function domainsIn2(text3) {
   const out = [];
-  for (const match of text2.matchAll(URL_HOST2)) {
+  for (const match of text3.matchAll(URL_HOST2)) {
     const host = (match[1] ?? "").toLowerCase();
     if (!/\.[a-z]{2,}$/.test(host) && !/^\d+\.\d+\.\d+\.\d+$/.test(host))
       continue;
@@ -52084,12 +52148,12 @@ function encodedIn2(line) {
 function unquoted2(line) {
   return line.replace(/"[^"]*"|\u201C[^\u201D]*\u201D|\u300C[^\u300D]*\u300D|`[^`]*`/g, " ");
 }
-function hiddenInMarkdown2(path, text2) {
+function hiddenInMarkdown2(path, text3) {
   const out = [];
   const push = (kind, line, value) => out.push({ kind, file: path, line, text: value });
   let fenced = false;
   let comment = null;
-  for (const [index2, line] of text2.split(`
+  for (const [index2, line] of text3.split(`
 `).entries()) {
     const invisible = invisibleIn2(line, index2);
     if (invisible !== null)
@@ -52134,8 +52198,8 @@ function hiddenInMarkdown2(path, text2) {
     push("HTML comment", comment.start, cap2(`(never closed) ${comment.text.join(" ")}`));
   return out;
 }
-function encodedInScript2(path, text2) {
-  const blanked = text2.replace(URL_TEXT2, (url) => " ".repeat(url.length));
+function encodedInScript2(path, text3) {
+  const blanked = text3.replace(URL_TEXT2, (url) => " ".repeat(url.length));
   const out = [];
   let block = null;
   const close = () => {
@@ -52143,9 +52207,9 @@ function encodedInScript2(path, text2) {
       return;
     const body = block.body;
     if (block.chars >= BLOCK_CHARS2 && /[A-Z]/.test(body) && /[a-z]/.test(body) && /[0-9]/.test(body)) {
-      const line = text2.slice(0, block.start).split(`
+      const line = text3.slice(0, block.start).split(`
 `).length;
-      const before = text2.slice(Math.max(0, block.start - 80), block.start);
+      const before = text3.slice(Math.max(0, block.start - 80), block.start);
       const uri = /data:([\w.+-]+\/[\w.+-]+)?(?:;[\w=-]+)*;base64,$/.exec(before);
       const what = uri === null ? `${block.chars} characters of base64` : `data URI${uri[1] === undefined ? "" : ` ${uri[1]}`}, ${block.chars} characters of base64`;
       out.push({ kind: "encoded block", file: path, line, text: block.pieces > 1 ? `${what}, in ${block.pieces} pieces` : what });
@@ -52199,8 +52263,8 @@ function bounded3(name, items, cut) {
   cut.push(name);
   return items.slice(0, CONTENTS_LIMITS2.items);
 }
-function escapeRegExp2(text2) {
-  return text2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function escapeRegExp2(text3) {
+  return text3.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 function namesFile2(markdown, path) {
   const base2 = path.slice(path.lastIndexOf("/") + 1);
@@ -52421,9 +52485,9 @@ function indicatorsIn(skill, list) {
       for (const host of lowerHosts)
         if (lowerLine.includes(host))
           push({ kind: "host in a file", value: host, file: file.path, line: index2 + 1 });
-      for (const text2 of list.strings)
-        if (line.includes(text2))
-          push({ kind: "string in a file", value: text2, file: file.path, line: index2 + 1 });
+      for (const text3 of list.strings)
+        if (line.includes(text3))
+          push({ kind: "string in a file", value: text3, file: file.path, line: index2 + 1 });
     }
   }
   const order = [
@@ -54083,7 +54147,7 @@ async function readPulse2(result2, source, depth) {
   const inDirectory = listing2.files.filter((file) => file.path.startsWith(prefix));
   const scripts = withinReadCap2(filesItRuns2(located.markdown, listing2.files), listing2.files);
   const scriptTexts = await Promise.all(scripts.map(async (file) => ({ file, text: await source.file(result2.source, file) })));
-  const keysInScriptsItRuns = scriptTexts.map(({ file, text: text2 }) => ({ file, keys: [...new Set(text2?.match(KEY_NAME5) ?? [])] })).filter((entry) => entry.keys.length > 0);
+  const keysInScriptsItRuns = scriptTexts.map(({ file, text: text3 }) => ({ file, keys: [...new Set(text3?.match(KEY_NAME5) ?? [])] })).filter((entry) => entry.keys.length > 0);
   const relative2 = (path) => path.startsWith(prefix) ? path.slice(prefix.length) : path;
   const fetched = new Set(scriptTexts.filter((entry) => entry.text !== null).map((entry) => entry.file));
   const others = depth === undefined ? [] : await readDirectory2(source, result2.source, inDirectory, new Set([located.file.path, ...fetched]), depth.directory.by);
@@ -54092,8 +54156,8 @@ async function readPulse2(result2, source, depth) {
       fetched.add(file.path);
   const contains = readSkillContents2([
     { path: "SKILL.md", text: located.markdown },
-    ...scriptTexts.flatMap(({ file, text: text2 }) => text2 === null ? [] : [{ path: relative2(file), text: text2 }]),
-    ...others.flatMap(({ path, text: text2 }) => text2 === null ? [] : [{ path: relative2(path), text: text2 }]),
+    ...scriptTexts.flatMap(({ file, text: text3 }) => text3 === null ? [] : [{ path: relative2(file), text: text3 }]),
+    ...others.flatMap(({ path, text: text3 }) => text3 === null ? [] : [{ path: relative2(path), text: text3 }]),
     ...inDirectory.filter((file) => !fetched.has(file.path) && file.path !== located.file.path && (depth !== undefined || SCRIPT6.test(file.path))).map((file) => NOT_TEXT2.test(file.path) ? { path: relative2(file.path), text: null } : file.size > CONTENTS_LIMITS2.fileChars ? { path: relative2(file.path), text: null, notFetched: true, tooLarge: true } : { path: relative2(file.path), text: null, notFetched: true })
   ]);
   return {
@@ -54223,16 +54287,16 @@ ${path}`;
       return once2(fileReads, key3, async () => {
         const encoded = path.split("/").map(encodeURIComponent).join("/");
         const response = await get(`https://raw.githubusercontent.com/${repo}/HEAD/${encoded}`, { signal: bounded4() });
-        const text2 = response.ok ? await response.text() : null;
+        const text3 = response.ok ? await response.text() : null;
         if (response.ok || response.status === 404)
-          options.files?.set(key3, text2);
-        return text2;
+          options.files?.set(key3, text3);
+        return text3;
       });
     },
     quota: () => ({ ...quota })
   };
 }
-var MAX_SKILL_FILES_READ2 = 200, MAX_SCRIPTS_READ2 = 5, MAX_DIRECTORY_FILES_READ2 = 80, NOT_TEXT2, GITHUB_READ_TIMEOUT_MS2 = 1e4, INSTALLER_ORDER2, KEY_NAME5, PAID_WORD2, HOST2, NOT_A_SERVICE2, LOOKS_LIKE_A_FILE2, SCRIPT6, RUNS_FILE2, PLACEHOLDER2, MAX_NAME_READS2 = 12, NAME_BATCH2 = 6, wordsOf2 = (text2) => text2.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 1), SCRIPT_READ_CAP2, NOT_CODE_DIRECTORY2;
+var MAX_SKILL_FILES_READ2 = 200, MAX_SCRIPTS_READ2 = 5, MAX_DIRECTORY_FILES_READ2 = 80, NOT_TEXT2, GITHUB_READ_TIMEOUT_MS2 = 1e4, INSTALLER_ORDER2, KEY_NAME5, PAID_WORD2, HOST2, NOT_A_SERVICE2, LOOKS_LIKE_A_FILE2, SCRIPT6, RUNS_FILE2, PLACEHOLDER2, MAX_NAME_READS2 = 12, NAME_BATCH2 = 6, wordsOf2 = (text3) => text3.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 1), SCRIPT_READ_CAP2, NOT_CODE_DIRECTORY2;
 var init_pulse3 = __esm(() => {
   init_skill_contents2();
   init_skill_requires3();
@@ -54693,7 +54757,7 @@ async function checkSkill(ref, deps) {
   });
   const contents = readSkillInstall2({ kind: "github", repo: ref.repo, ref: null, subpath: null, skills: [ref.skill] }, source, deadline);
   const url = `https://github.com/${ref.repo}?skill=${encodeURIComponent(ref.skill)}`;
-  const { uri, label } = skillAtom(url, (text2) => createHash4("sha256").update(text2, "utf8").digest());
+  const { uri, label } = skillAtom(url, (text3) => createHash4("sha256").update(text3, "utf8").digest());
   const usage = readSkillLines(uri, {
     graphqlUrl: deps.env["INTUITION_GRAPHQL_URL"] ?? _13579_default.chain.graphqlUrl,
     inContextOf: IN_CONTEXT_OF2,
@@ -54729,8 +54793,8 @@ var init_check = __esm(() => {
 });
 
 // ../hook/src/classify.ts
-function isCancelled(text2) {
-  return CANCELLED2.test(text2);
+function isCancelled(text3) {
+  return CANCELLED2.test(text3);
 }
 var CANCELLED2;
 var init_classify = __esm(() => {
@@ -54740,13 +54804,13 @@ var init_classify = __esm(() => {
 // ../hook/src/append.ts
 import { closeSync as closeSync2, constants, lstatSync as lstatSync3, openSync as openSync2, writeSync as writeSync2 } from "node:fs";
 import { dirname as dirname6 } from "node:path";
-function appendOwn(path, text2) {
+function appendOwn(path, text3) {
   if (lstatSync3(dirname6(path)).isSymbolicLink())
     throw new Error(`${dirname6(path)} is a symbolic link`);
   const flags = constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0);
   const fd = openSync2(path, flags, 384);
   try {
-    writeSync2(fd, text2);
+    writeSync2(fd, text3);
   } finally {
     closeSync2(fd);
   }
@@ -54759,11 +54823,11 @@ function normaliseCategoryLabel2(raw2) {
 }
 
 // ../../packages/protocol/src/domain-words.ts
-function tokens2(text2) {
-  return normaliseCategoryLabel2(text2).split(/[^a-z0-9]+/).filter((t) => t.length > 1);
+function tokens2(text3) {
+  return normaliseCategoryLabel2(text3).split(/[^a-z0-9]+/).filter((t) => t.length > 1);
 }
-function domainInText2(text2, words) {
-  const padded = ` ${tokens2(text2).join(" ")} `;
+function domainInText2(text3, words) {
+  const padded = ` ${tokens2(text3).join(" ")} `;
   const hit = (phrase) => padded.includes(` ${tokens2(phrase).join(" ")} `);
   const label = [...words.labels].filter((l) => tokens2(l).length > 0 && hit(l)).sort((a, b) => b.length - a.length)[0];
   if (label !== undefined)
@@ -55544,12 +55608,12 @@ var init_skill_nodes_13579 = __esm(() => {
 import { existsSync as existsSync10, mkdirSync as mkdirSync9, readFileSync as readFileSync12 } from "node:fs";
 import { homedir as homedir5 } from "node:os";
 import { dirname as dirname7, join as join13 } from "node:path";
-function failureReason(text2) {
-  if (MISSING_PROGRAM.test(text2))
+function failureReason(text3) {
+  if (MISSING_PROGRAM.test(text3))
     return "missing-program";
-  if (MISSING_KEY.test(text2) || MISSING_KEY_VARIABLE.test(text2))
+  if (MISSING_KEY.test(text3) || MISSING_KEY_VARIABLE.test(text3))
     return "missing-key";
-  if (MISSING_FILE.test(text2))
+  if (MISSING_FILE.test(text3))
     return "missing-file";
   return null;
 }
@@ -55604,7 +55668,7 @@ function appendFailure(line) {
 `);
   return true;
 }
-var MISSING_KEY, MISSING_KEY_VARIABLE, MISSING_PROGRAM, MISSING_FILE, RUNNERS3, escaped2 = (text2) => text2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), NODES, WORDS, SKILL_NODE;
+var MISSING_KEY, MISSING_KEY_VARIABLE, MISSING_PROGRAM, MISSING_FILE, RUNNERS3, escaped2 = (text3) => text3.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), NODES, WORDS, SKILL_NODE;
 var init_skill_failure = __esm(() => {
   init_append();
   init_dist2();
@@ -55648,14 +55712,14 @@ function fromDisk(name, cwd) {
     return null;
   }
 }
-function readTranscript(text2, fallback2) {
+function readTranscript(text3, fallback2) {
   const active = [];
   const commands = new Map;
   const pending = new Map;
   const failures = [];
   let uses = 0;
   let words = "";
-  for (const line of text2.split(`
+  for (const line of text3.split(`
 `)) {
     if (!/tool_use|tool_result|Base directory for this skill|"user"/.test(line))
       continue;
@@ -55760,13 +55824,13 @@ function backfill(root2 = join14(homedir6(), ".claude", "projects")) {
   let uses = 0;
   let added = 0;
   for (const file of files) {
-    let text2;
+    let text3;
     try {
-      text2 = readFileSync13(file, "utf8");
+      text3 = readFileSync13(file, "utf8");
     } catch {
       continue;
     }
-    const read2 = readTranscript(text2, basename2(file, ".jsonl"));
+    const read2 = readTranscript(text3, basename2(file, ".jsonl"));
     uses += read2.uses;
     for (const failure of read2.failures)
       if (appendFailure(failure))
@@ -55818,11 +55882,11 @@ var init_sharing_state2 = () => {};
 function isRecord6(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function parseJsonConfig(text2) {
-  if (text2 === null || text2.trim().length === 0)
+function parseJsonConfig(text3) {
+  if (text3 === null || text3.trim().length === 0)
     return {};
   try {
-    const parsed = JSON.parse(text2);
+    const parsed = JSON.parse(text3);
     return isRecord6(parsed) ? parsed : new Error("not a JSON object");
   } catch (error) {
     return error instanceof Error ? error : new Error(String(error));
@@ -55919,9 +55983,9 @@ function hasHooks(settings, spec, marker) {
 function tomlString(value) {
   return JSON.stringify(value);
 }
-function withoutCodexTable(text2) {
+function withoutCodexTable(text3) {
   let inside = false;
-  return text2.split(`
+  return text3.split(`
 `).filter((line) => {
     if (/^\s*\[\[?[^\]]+\]\]?\s*(#.*)?$/.test(line)) {
       inside = /^\s*\[mcp_servers\.arp(\.[^\]]+)?\]/.test(line);
@@ -55930,8 +55994,8 @@ function withoutCodexTable(text2) {
   }).join(`
 `);
 }
-function withCodexServer(text2, entry, force = false) {
-  const current = text2 ?? "";
+function withCodexServer(text3, entry, force = false) {
+  const current = text3 ?? "";
   const begin = current.indexOf(TOML_BEGIN);
   const end = current.indexOf(TOML_END);
   const hasBlock = begin !== -1 && end > begin;
@@ -55962,16 +56026,16 @@ function withCodexServer(text2, entry, force = false) {
   return `${base2}${block}
 `;
 }
-function codexBlockOf(text2) {
-  if (text2 === null)
+function codexBlockOf(text3) {
+  if (text3 === null)
     return [];
-  const begin = text2.indexOf(TOML_BEGIN);
-  const end = text2.indexOf(TOML_END);
-  return begin === -1 || end < begin ? [] : text2.slice(begin, end + TOML_END.length).split(`
+  const begin = text3.indexOf(TOML_BEGIN);
+  const end = text3.indexOf(TOML_END);
+  return begin === -1 || end < begin ? [] : text3.slice(begin, end + TOML_END.length).split(`
 `);
 }
-function hasCodexServer(text2) {
-  return text2 !== null && text2.includes(TOML_BEGIN) && text2.includes(TOML_END);
+function hasCodexServer(text3) {
+  return text3 !== null && text3.includes(TOML_BEGIN) && text3.includes(TOML_END);
 }
 var CLAUDE_HOOKS, TOML_BEGIN = "# >>> arp — managed by `arp init`, removed by `arp uninstall` >>>", TOML_END = "# <<< arp <<<";
 var init_edits = __esm(() => {
@@ -56002,8 +56066,8 @@ var init_edits = __esm(() => {
 // src/install/targets.ts
 import { existsSync as existsSync11, readFileSync as readFileSync14 } from "node:fs";
 import { dirname as dirname8, join as join15 } from "node:path";
-function namesOurServer(text2, cliPath) {
-  return text2.includes("@arp-protocol/cli") || text2.includes(cliPath) || /apps[\\/]cli[\\/]dist[\\/]cli\.js/.test(text2) || /[\\/]dist[\\/]cli\.js/.test(text2) && text2.includes("ARP_TARGET") || /(?:packaging[\\/]claude[\\/]arp|plugins[\\/]cache[\\/]arp[\\/]arp[\\/][^\\/]+)[\\/]bin[\\/]arp\.js/.test(text2);
+function namesOurServer(text3, cliPath) {
+  return text3.includes("@arp-protocol/cli") || text3.includes(cliPath) || /apps[\\/]cli[\\/]dist[\\/]cli\.js/.test(text3) || /[\\/]dist[\\/]cli\.js/.test(text3) && text3.includes("ARP_TARGET") || /(?:packaging[\\/]claude[\\/]arp|plugins[\\/]cache[\\/]arp[\\/]arp[\\/][^\\/]+)[\\/]bin[\\/]arp\.js/.test(text3);
 }
 function foreignServerStep(where) {
   return {

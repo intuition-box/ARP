@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-180 entries, one per completed task. Written by `task-verifier` on a pass.
+181 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -184,5 +184,6 @@
 | [172](172-why-a-search-was-refused.md) | `docs/tasks/183-why-a-search-was-refused.md` | PASS | Why a hosted search was refused |
 | [173](173-two-stale-defects.md) | `docs/tasks/184-two-stale-defects.md` | PASS (second pass; the first failed on a detached JSDoc) | Two known defects closed: one stale, one `as any` |
 | [174](174-leaderboardcoup.md) | `docs/tasks/185-leaderboardcoup.md` | PASS | LeaderboardCoup: is what I installed touched, and what is in this skill |
+| [175](175-search-without-node.md) | `docs/tasks/186-search-without-node.md` | PASS (second pass; the first failed on field sanitisation) | `arp_pulse` searches without Node.js |
 | [176](176-login-not-a-key.md) | `docs/tasks/187-login-not-a-key.md` | PASS | a key is not a login |
 | [177](177-withdrawn-sources.md) | `docs/tasks/188-withdrawn-sources.md` | PASS | JFrog's sources withdrawn from the results |
