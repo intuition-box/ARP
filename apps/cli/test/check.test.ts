@@ -103,3 +103,24 @@ test('checkSkill names a withdrawn source and reads nothing of it (task 189)', a
   expect(text).toContain('https://research.jfrog.com/post/leaderboardcoup');
   expect(seen).toEqual([]);
 });
+
+test("checkSkill shows skills.sh's audits that did not pass, and ARP_SKILL_AUDITS=off asks nothing (task 193)", async () => {
+  const seen: string[] = [];
+  // The same stub shape, answering skills.sh's audit route and nothing else.
+  const audited = (async (input: string | URL | Request) => {
+    const url = String(input);
+    seen.push(url);
+    if (!url.startsWith('https://skills.sh/api/v1/skills/audit/')) return new Response('', { status: 503 });
+    return Response.json({
+      audits: [{ provider: 'Snyk', slug: 'snyk', status: 'fail', riskLevel: 'CRITICAL', auditedAt: '2026-12-22T20:25:47Z' }],
+    });
+  }) as unknown as typeof fetch;
+  const machine: Machine = { hasProgram: () => false, hasVariable: () => false };
+  const text = await checkSkill({ repo: 'vercel-labs/skills', skill: 'find-skills' }, { env: {}, machine, fetch: audited, budgetMs: 500 });
+  expect(text).toContain('Snyk: fail, CRITICAL (2026-12-22) https://skills.sh/vercel-labs/skills/find-skills/security/snyk');
+  expect(seen).toContain('https://skills.sh/api/v1/skills/audit/vercel-labs/skills/find-skills');
+  seen.length = 0;
+  const off = await checkSkill({ repo: 'vercel-labs/skills', skill: 'find-skills' }, { env: { ARP_SKILL_AUDITS: 'off' }, machine, fetch: audited, budgetMs: 500 });
+  expect(off).not.toContain('Security audits');
+  expect(seen.filter((url) => url.includes('skills.sh'))).toEqual([]);
+});

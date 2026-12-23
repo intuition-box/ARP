@@ -3112,6 +3112,101 @@ ${path}`;
   };
 }
 
+// ../../packages/protocol/src/skill-audits.ts
+var SKILLS_AUDIT_BASE2 = "https://skills.sh";
+var SUMMARY_MAX = 200;
+var clean = (value, max) => {
+  if (typeof value !== "string")
+    return null;
+  const text = value.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
+  if (text === "")
+    return null;
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+};
+var SLUG = /^[a-z0-9][a-z0-9-]{0,40}$/;
+var STATUSES = ["pass", "warn", "fail"];
+function auditIdOf2(source, skill) {
+  const part = /^[\w.-]+$/;
+  const pieces = source.trim().replace(/^https?:\/\//, "").replace(/^github\.com\//, "").replace(/\/+$/, "").split("/");
+  if (pieces.length < 1 || pieces.length > 2 || !pieces.every((piece) => part.test(piece) && piece !== "." && piece !== ".."))
+    return null;
+  if (!part.test(skill) || skill === "." || skill === "..")
+    return null;
+  return `${pieces.join("/")}/${skill}`;
+}
+function parseSkillAudits2(body, id, base = SKILLS_AUDIT_BASE2) {
+  if (body === null || typeof body !== "object")
+    return [];
+  const rows = body.audits;
+  if (!Array.isArray(rows))
+    return [];
+  const out = [];
+  for (const row of rows) {
+    if (row === null || typeof row !== "object")
+      continue;
+    const entry = row;
+    const provider = clean(entry["provider"], 60);
+    const slug = typeof entry["slug"] === "string" ? entry["slug"].toLowerCase() : "";
+    const status = typeof entry["status"] === "string" ? entry["status"].toLowerCase() : "";
+    const auditedAt = typeof entry["auditedAt"] === "string" ? entry["auditedAt"] : "";
+    if (provider === null || !SLUG.test(slug) || !STATUSES.includes(status) || Number.isNaN(Date.parse(auditedAt)))
+      continue;
+    const risk = clean(entry["riskLevel"], 20);
+    out.push({
+      provider,
+      slug,
+      status,
+      riskLevel: risk === null ? null : risk.toUpperCase(),
+      summary: clean(entry["summary"], SUMMARY_MAX),
+      auditedAt: new Date(Date.parse(auditedAt)).toISOString(),
+      url: `${base.replace(/\/+$/, "")}/${id}/security/${slug}`
+    });
+  }
+  return out;
+}
+async function readSkillAudits2(source, skill, options) {
+  const id = auditIdOf2(source, skill);
+  if (id === null)
+    return { kind: "failed", detail: "not a skills.sh id" };
+  const base = options.base ?? SKILLS_AUDIT_BASE2;
+  const get = options.fetch ?? fetch;
+  const stop = AbortSignal.timeout(options.timeoutMs);
+  const now = options.now ?? (() => new Date);
+  try {
+    const response = await get(`${base.replace(/\/+$/, "")}/api/v1/skills/audit/${id}`, {
+      headers: { accept: "application/json" },
+      signal: options.signal === undefined ? stop : AbortSignal.any([options.signal, stop])
+    });
+    if (response.status === 404)
+      return { kind: "none", readAt: now().toISOString() };
+    if (!response.ok)
+      return { kind: "failed", detail: `skills.sh answered ${response.status}` };
+    return { kind: "read", audits: parseSkillAudits2(await response.json(), id, base), readAt: now().toISOString() };
+  } catch (error) {
+    return { kind: "failed", detail: `skills.sh did not answer (${error instanceof Error ? error.name : "error"})` };
+  }
+}
+function flaggedAudits2(audits) {
+  return [...audits.filter((audit) => audit.status === "fail"), ...audits.filter((audit) => audit.status === "warn")];
+}
+var day = (iso) => iso.slice(0, 10);
+function auditLine2(audit) {
+  return `${audit.provider}: ${audit.status}${audit.riskLevel === null ? "" : `, ${audit.riskLevel}`} (${day(audit.auditedAt)}) ${audit.url}`;
+}
+function auditsSentence2(read, label) {
+  if (read.kind === "failed")
+    return `Security audits of ${label} on skills.sh: not read (${read.detail}).`;
+  if (read.kind === "none" || read.audits.length === 0)
+    return `Security audits of ${label} on skills.sh: none published yet.`;
+  const flagged = flaggedAudits2(read.audits);
+  const passed = read.audits.length - flagged.length;
+  const head = `Security audits of ${label} on skills.sh (their verdicts, read ${day(read.readAt)}):`;
+  if (flagged.length === 0)
+    return `${head} all ${read.audits.length} pass (${read.audits.map((audit) => audit.provider).join(", ")}).`;
+  return [head, ...flagged.map((audit) => `  ${auditLine2(audit)}`), ...passed === 0 ? [] : [`  ${passed} other${passed === 1 ? "" : "s"} pass.`]].join(`
+`);
+}
+
 // ../../packages/protocol/src/before-install.ts
 var PAID_SERVICES2 = [
   { name: "Anthropic", hosts: ["api.anthropic.com"], keyPrefixes: ["ANTHROPIC_"] },
@@ -3376,11 +3471,11 @@ function parseAdd(args) {
 var NAME = /^[\w.-]+$/;
 function github(repo, ref, subpath, named, all) {
   const [owner, name] = repo.split("/");
-  const clean = `${owner}/${(name ?? "").replace(/\.git$/, "")}`;
+  const clean2 = `${owner}/${(name ?? "").replace(/\.git$/, "")}`;
   const path = subpath?.replace(/^\/+|\/+$/g, "") ?? "";
   return {
     kind: "github",
-    repo: clean,
+    repo: clean2,
     ref,
     subpath: path === "" || path.split("/").includes("..") ? null : path,
     skills: all || named.length === 0 || named.includes("*") ? "all" : [...new Set(named)]
@@ -5770,6 +5865,13 @@ async function indexLinesFor(repo, skills, env, fetcher, budgetMs = INDEX_BUDGET
     clearTimeout(timer);
   }
 }
+async function auditLinesFor(repo, skills, env, fetcher, budgetMs = INDEX_BUDGET_MS) {
+  if (env["ARP_SKILL_AUDITS"] === "off" || skills.length === 0)
+    return null;
+  const reads = await Promise.all(skills.map((skill) => readSkillAudits2(repo, skill, { timeoutMs: budgetMs, ...fetcher === undefined ? {} : { fetch: fetcher } }).then((read) => auditsSentence2(read, `${repo}/${skill}`))));
+  return reads.join(`
+`);
+}
 function skillsOf(install, read) {
   if (install.skills !== "all")
     return install.skills.slice(0, MAX_SKILLS_READ2);
@@ -5822,11 +5924,17 @@ ${WITHDRAWN_FOR_THE_AGENT}` }
     signal: AbortSignal.timeout(budgetMs + 500)
   });
   const named = install.kind === "github" && install.skills !== "all" ? indexLinesFor(install.repo, install.skills.slice(0, MAX_SKILLS_READ2), env, options.indexFetch) : null;
+  const auditFetch = options.auditFetch ?? options.fetch;
+  const auditMs = Math.min(INDEX_BUDGET_MS, budgetMs);
+  const namedAudits = install.kind === "github" && install.skills !== "all" ? auditLinesFor(install.repo, install.skills.slice(0, MAX_SKILLS_READ2), env, auditFetch, auditMs) : null;
   const read = await readSkillInstall2(install, source, deadline, directoryBy);
   const skills = install.kind === "github" ? skillsOf(install, read) : [];
-  const lines = install.kind === "github" ? await (named ?? indexLinesFor(install.repo, skills, env, options.indexFetch)) : null;
-  const report = capped(lines === null ? skillInstallReport2(read) : `${skillInstallReport2(read)}
-${lines}`);
+  const [lines, audits] = install.kind === "github" ? await Promise.all([
+    named ?? indexLinesFor(install.repo, skills, env, options.indexFetch),
+    namedAudits ?? auditLinesFor(install.repo, skills, env, auditFetch, auditMs)
+  ]) : [null, null];
+  const report = capped([skillInstallReport2(read), lines, audits].filter((part) => part !== null).join(`
+`));
   const [first2, ...more] = skills;
   const asks = install.kind === "github" && call.session !== null && first2 !== undefined && offerShare(call.session, first2, install.repo, call.cwd ?? process.cwd(), new Date, more);
   return JSON.stringify({
@@ -7059,7 +7167,7 @@ function lastCheckedPayee(view, canonical) {
   }
   return latest;
 }
-var day = (iso) => iso.slice(0, 10);
+var day2 = (iso) => iso.slice(0, 10);
 function x402EndpointPage(site, canonical) {
   return `${site.replace(/\/+$/, "")}/x402?u=${encodeURIComponent(canonical)}`;
 }
@@ -7077,7 +7185,7 @@ function endpointSentence(view, canonical, site) {
   ];
   const unchecked = counts.unchecked === 0 ? "" : `; ${counts.unchecked} more whose payee no reading confirmed`;
   const payee = lastCheckedPayee(view, canonical);
-  const checked = payee === null ? " No reading of its 402 confirmed a payee." : ` The index last checked its payee as ${payee.payTo} on ${day(payee.at)} (${payee.source === "probe" ? "ARP's probe" : "a live read of its 402"}).`;
+  const checked = payee === null ? " No reading of its 402 confirmed a payee." : ` The index last checked its payee as ${payee.payTo} on ${day2(payee.at)} (${payee.source === "probe" ? "ARP's probe" : "a live read of its 402"}).`;
   return `ARP's x402 feed (built ${view.generatedAt}) holds ${counts.records} paid ${counts.records === 1 ? "record" : "records"} ` + `for ${canonical}: ${parts.join(", ")}${unchecked}.${checked} Records: ${x402EndpointPage(site, canonical)}`;
 }
 var same = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -7095,7 +7203,7 @@ function payeeChangeSentence(view, canonical, payTos) {
   const payee = lastCheckedPayee(view, canonical);
   if (payee === null || payTos.length === 0 || payTos.some((payTo) => same(payTo, payee.payTo)))
     return null;
-  return `The index last saw payee ${payee.payTo} for ${canonical} on ${day(payee.at)}; this 402 asks for ${payTos.join(" or ")}.`;
+  return `The index last saw payee ${payee.payTo} for ${canonical} on ${day2(payee.at)}; this 402 asks for ${payTos.join(" or ")}.`;
 }
 function beforeCallSentences(view, keys, site) {
   return keys.map((key2) => endpointSentence(view, key2, site)).filter((line) => line !== null).slice(0, MAX_SENTENCES);

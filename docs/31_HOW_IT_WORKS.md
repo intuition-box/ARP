@@ -11,7 +11,7 @@ flowchart TB
     subgraph machine["The person's machine"]
         runtime["Claude Code, with the ARP plugin"]
         pulse["arp_pulse, in the plugin's MCP server: read-only, holds no key"]
-        hook["The hook: runs on every tool call; reads GitHub before a skills install, the index when a skill fails"]
+        hook["The hook: runs on every tool call; reads GitHub and skills.sh's audits before a skills install, the index when a skill fails"]
         memory[("Local memory: ~/.arp/failures.jsonl, .arp/session.jsonl, .arp/searches.jsonl")]
         share["arp share: off by default, a separate process with the agent's key"]
     end

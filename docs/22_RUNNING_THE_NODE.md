@@ -194,14 +194,17 @@ skills.sh              one `GET /api/search?q=skill` when a search on `arp_pulse
                        of your words, to tell "nothing exists" from "the service is down". And
                        `arp_find_tools` sends **your search words** in one `GET /api/search` per new
                        query, kept a minute, to search skills.sh's whole index beside ARP's catalogue
-                       (task 82). `ARP_SKILLS_INDEX_URL=off` stops it
+                       (task 82). `ARP_SKILLS_INDEX_URL=off` stops it. And `arp_pulse` and
+                       `arp_get_skill` send each shown skill's `owner/repo/skill`, none of your words,
+                       in one `GET /api/v1/skills/audit/…`, for its partners' security audits (task 193).
+                       `ARP_SKILL_AUDITS=off` stops it
 the signed addresses   `arp_agent_endpoints` asks `/` of an agent's three newest signed addresses, and
                        `arp_pulse` the newest of up to ten agents on every search with words:
                        somebody else's servers, through the same guard as any probe. Your words stay here,
                        unless you chose ARP's hosted endpoint instead of this server (ADR 0161)
 ```
 
-The hook, a separate program, reaches two of these too: GitHub before a skills install, with the repository and skill names the command holds (ADR `0167`), and the Intuition graph once when a skill's command fails, with the skill's atom and nothing of yours (ADR `0168`). Its section below has both.
+The hook, a separate program, reaches three of these too: GitHub before a skills install, with the repository and skill names the command holds (ADR `0167`); skills.sh at the same moment, with the same names, for the skill's security audits (ADR `0231`); and the Intuition graph once when a skill's command fails, with the skill's atom and nothing of yours (ADR `0168`). Its section below has all three.
 
 **`arp_pulse` runs somebody else's package, and you should decide about that.** Called with a `query`,
 a release (the plugin, the Desktop extension, the npm package, after 0.0.6) runs the copy of `skills@1.7.6` it
@@ -319,9 +322,9 @@ twice above as a configurable fixed host and it will not appear in the script's 
 bun run scripts/measure/node-outbound.ts
 ```
 
-It reads the modules a running server actually loads, named in a list, and prints every host literal with its line, every `fetch` call site **labelled `outbound`, `inbound` or `definition`**, and whether any host is ours. On 2026-12-15, `data/measurements/node-outbound-2026-12-15T1110.json`: **19 modules, 13 host literals, 16 call sites of which 9 are labelled outbound, 0 of the hosts ours as a destination.** One of ours, `arp.intuition.box`, is named only in the links the server answers a plain `GET /` with (`apps/mcp/src/server.ts:276-278`, since task 148); the script names it, with its lines, as answered and not fetched, and counts it back among ours if a fetch call site names it or it appears anywhere else. It exits non-zero if the number of ours as a destination is ever not zero. (On 2026-11-05, before that `GET /` answer, `node-outbound-2026-11-05T2329.json` read 10 host literals and 0 ours.) (It counts `guardedFetchText` since that date, so the earlier runs of 2026-10-29 and 2026-10-30, with 6 outbound over fewer modules, are not comparable.)
+It reads the modules a running server actually loads, named in a list, and prints every host literal with its line, every `fetch` call site **labelled `outbound`, `inbound` or `definition`**, and whether any host is ours. On 2026-12-23, `data/measurements/node-outbound-2026-12-23T1037.json`: **20 modules, 13 host literals, 16 call sites of which 9 are labelled outbound, 0 of the hosts ours as a destination.** (On 2026-12-15, before `skill-audits.ts` joined the list, `node-outbound-2026-12-15T1110.json` read 19 modules and the same counts.) One of ours, `arp.intuition.box`, is named only in the links the server answers a plain `GET /` with (`apps/mcp/src/server.ts:276-278`, since task 148); the script names it, with its lines, as answered and not fetched, and counts it back among ours if a fetch call site names it or it appears anywhere else. It exits non-zero if the number of ours as a destination is ever not zero. (On 2026-11-05, before that `GET /` answer, `node-outbound-2026-11-05T2329.json` read 10 host literals and 0 ours.) (It counts `guardedFetchText` since that date, so the earlier runs of 2026-10-29 and 2026-10-30, with 6 outbound over fewer modules, are not comparable.)
 
-Seven of the nine leave the machine: a signed address (`handlers/agents.ts`), a registration document (`registration-document.ts`), a repository listing and a skill's bytes (`content.ts`), the probe (`probe.ts:514`), a pinned document (`readIpfsJson`, `probe.ts:882`), and the shared transport every graph read funnels through (`http.ts`). The other two are the classifier's over-count: `serveFetch` starts this server's listener, and the line in `agent-pulse.ts` passes a fetch to the transport. The script also omits what is not called `fetch`: `arp_pulse`'s package, described above, its reads through a fetch passed in (GitHub, and the check on skills.sh), and viem's RPC transport.
+Seven of the nine leave the machine: a signed address (`handlers/agents.ts`), a registration document (`registration-document.ts`), a repository listing and a skill's bytes (`content.ts`), the probe (`probe.ts:514`), a pinned document (`readIpfsJson`, `probe.ts:882`), and the shared transport every graph read funnels through (`http.ts`). The other two are the classifier's over-count: `serveFetch` starts this server's listener, and the line in `agent-pulse.ts` passes a fetch to the transport. The script also omits what is not called `fetch`: `arp_pulse`'s package, described above, its reads through a fetch passed in (GitHub, and the check on skills.sh), skills.sh's audits, read through a fetch named `get` in `skill-audits.ts`, and viem's RPC transport.
 
 This is a script rather than a sentence because the sentence was **wrong twice**. One draft said
 four hosts and "the only literals in the code"; the next said six literals and offered a grep over
@@ -373,6 +376,8 @@ ARP_FAILURE_LINES      off: the hook reads nothing from the graph when a skill f
                        reads INTUITION_GRAPHQL_URL, and otherwise testnet 13579's graph
 ARP_SHARE_AUTO         off: the hook neither puts the sharing question nor starts the background send
                        at SessionEnd (ADR 0191). `arp share send` still works
+ARP_SKILL_AUDITS       off: nothing is sent to skills.sh for a skill's security audits, by the hook,
+                       `arp check`, `arp_pulse` or `arp_get_skill` (ADR 0231)
 ARP_CLI                the CLI script the hook runs as `arp share send --auto`. Default: the arp.js or
                        cli.js beside the hook, then ~/.arp/bin/send.json
 ARP_RECEIPTS           where fetches are recorded. Default .arp/receipts.jsonl
@@ -698,6 +703,13 @@ checks every request body). The graph sees your IP address, the time, and which 
 since the read happens only on a failure, it can infer that this skill just failed here, though
 never why. At most once per session, skill and reason, within three seconds, and silent when it
 fails. A skill with no `owner/repo` source is not read. `ARP_FAILURE_LINES=off` stops it.
+
+**Before a skills install it also reads skills.sh's security audits** (task 193, ADR `0231`): one
+`GET https://skills.sh/api/v1/skills/audit/<owner>/<repo>/<skill>` per skill the command names, beside
+the GitHub read and within three seconds. Every partner's verdict that is not `pass` is shown, with its
+risk, the day it audited and the link to its analysis, then how many passed: Snyk's `fail, CRITICAL` on
+`vercel-labs/skills/find-skills` (audited 2026-12-22) is one. Their verdicts, not ARP's, and nothing is
+blocked. What it sends is the `owner/repo/skill` the command holds. `ARP_SKILL_AUDITS=off` stops it.
 
 **At pay time it reads ARP's x402 outcomes feed** (task 157, ADR `0209`). The two `PreToolUse` rows
 with `--at-pay`, a `Bash` command that names a URL (`Bash(*http*)`) and every MCP call, and

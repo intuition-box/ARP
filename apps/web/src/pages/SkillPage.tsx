@@ -27,6 +27,7 @@ import {
 import {splitFirstSentence} from "../services/skill-md";
 import {intuitionPortalUrl, truncateMiddle} from "../services/trust-format";
 import {BeforeInstall} from "../components/atom/BeforeInstall";
+import {SkillAudits} from "../components/atom/SkillAudits";
 import {SkillOutside} from "../components/atom/SkillOutside";
 import {ToolWallets} from "../components/atom/ToolWallets";
 import {Block, ClsRow, Install, Panel, RecordRow, Signal} from "../components/atom/AtomPageParts";
@@ -139,6 +140,7 @@ export function SkillPage({
                         <Classification view={view} source={source} />
                         <ExternalSignals view={view} source={source} />
                         <SkillOutside label={view.label} />
+                        <SkillAudits repo={repo} skill={skill} />
                     </div>
                 </div>
             </header>

@@ -3,6 +3,13 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition testnet 13579 only.
 
+## Unreleased
+
+- **skills.sh's security audits, before you install** (task 193, ADR `0231`). Before `npx skills add`, in `arp check`,
+  in `arp_pulse` and in `arp_get_skill`, ARP shows what Gen Agent Trust Hub, Socket, Snyk, Runlayer and ZeroLeaks said
+  about the skill: every verdict that is not `pass`, with its risk, its day and the link to its analysis, then how many
+  passed. Their verdicts, not ARP's; nothing is blocked. `ARP_SKILL_AUDITS=off` sends nothing to skills.sh.
+
 ## 0.0.14 — published 2026-12-23
 
 - **Testnet's figures are mainnet's** (task 191, ADR `0229`). Intuition testnet has charged the same as mainnet since

@@ -1283,6 +1283,19 @@ export {
 } from "./skills-index.js";
 export {isWithdrawnSource, isWithdrawnUrl, splitWithdrawn, withdrawnNotice, withdrawnSet} from "./withdrawn.js";
 export {
+    auditIdOf,
+    auditLine,
+    auditsFact,
+    auditsSentence,
+    flaggedAudits,
+    parseSkillAudits,
+    readSkillAudits,
+    SKILLS_AUDIT_BASE,
+    type AuditStatus,
+    type SkillAudit,
+    type SkillAuditRead,
+} from "./skill-audits.js";
+export {
     isCallable,
     RUNG_NAMES,
     sieve,

@@ -4,6 +4,8 @@ export default defineConfig({
     test: {
         include: ["test/**/*.test.ts"],
         environment: "node",
+        // No test asks skills.sh for a skill's audits; the ones that read them stub the read (task 193).
+        env: {ARP_SKILL_AUDITS: "off"},
         coverage: {
             provider: "v8",
             include: ["src/**"],
