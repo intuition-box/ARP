@@ -1,8 +1,8 @@
 # Project state
 
+**Updated** 2026-12-23 (task 189, the withdrawn list read at install, in `arp check` and `arp_get_skill`, ADR `0227`). Before that
 **Updated** 2026-12-23 (ADR `0228`: on mainnet the sponsoring wallet pays for users, within 5 TRUST a day; nothing sent). Before that
 **Updated** 2026-12-23 (task 186, arp_pulse searches without Node.js, ADR `0225`). Before that
-**Updated** 2026-12-23 (task 189, the withdrawn list read at install, in `arp check` and `arp_get_skill`, ADR `0227`). Before that
 **Updated** 2026-12-23 (task 188, JFrog's LeaderboardCoup sources withdrawn from the results, ADR `0226`). Before that
 **Updated** 2026-12-23 (task 187, a key is not a login). Before that
 **Updated** 2026-12-23 (task 185, LeaderboardCoup: installed skills read locally, ADR `0224`). Before that
