@@ -29,10 +29,11 @@
       "environmentVariables": [
         {
           "name": "ARP_TARGET",
-          "description": "The chain ARP reads: testnet (Intuition testnet 13579) until the tester round ends",
+          "description": "The chain ARP reads: mainnet (Intuition mainnet 1155) by default since 0.0.17, or testnet (Intuition testnet 13579)",
           "isRequired": true,
-          "default": "testnet",
+          "default": "mainnet",
           "choices": [
+            "mainnet",
             "testnet"
           ]
         },
