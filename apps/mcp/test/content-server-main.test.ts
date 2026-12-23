@@ -48,7 +48,7 @@ describe("the content server's start", () => {
 
     it("stops on a setting it refuses, saying which", async () => {
         await expect(main({ARP_TARGET: "mainnet"})).rejects.toThrow("exit 1");
-        expect(printed.join("")).toContain("testnet 13579 only");
+        expect(printed.join("")).toContain("starts with ARP_TARGET=testnet");
         expect(serveFetch).not.toHaveBeenCalled();
     });
 

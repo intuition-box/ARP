@@ -33,7 +33,7 @@ import {
   type X402Transfer,
   type X402TransferReads,
 } from '@arp-protocol/core';
-import { skillDirectoryDigest } from '@arp-protocol/core/node';
+import { arpHome, skillDirectoryDigest } from '@arp-protocol/core/node';
 import type { Hex } from 'viem';
 
 import { chainId, domainWalk } from './config.js';
@@ -390,7 +390,7 @@ export async function writeLineHere(input: LineInput): Promise<WrittenLine & { p
   if (chainId === 1155) {
     const sponsorUrl = (process.env['ARP_SPONSOR'] ?? '').trim();
     if (sponsorUrl === '') throw new Error('a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL');
-    return writeAccountLine({ sponsorUrl, chainId }, agentFor(), input);
+    return writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agentFor(), input);
   }
   if (chainId !== 13579) throw new Error('a line is written on testnet 13579 or mainnet 1155');
   return writeLineChecked(

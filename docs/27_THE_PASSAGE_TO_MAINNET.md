@@ -18,7 +18,7 @@ ARP has no proof of its own on mainnet today, and its connector cannot plan a ne
 | Reading agents and Base identities | works | `arp_find_agents` reports 28,648 agents. Base agent 1380 resolves and is `declarable: true` |
 | Planning a declaration | **broken** (fixed on `dev`, task 190) | `previewTripleCreate` reverts on 1155 and answers on 13579. A simulated `createTriples` succeeds on 1155, so the write itself is fine. ~~Cause not established; the two chains run different MultiVault implementations~~ Cause, found 2026-12-23 (task 190): MultiVault v1.1.0 takes the triple's subject, predicate and object, not its id, and 1155 ran it since 2026-10-27. 13579 took the same implementation, byte for byte, on 2026-12-15 |
 | Finding a tool or a skill | empty | `arp_find_tools` returns 0, against 618 on 13579. 0 of the catalogue's 604 recorded skill atoms exist on 1155 |
-| Getting a skill, with a receipt | absent | `arp_get_skill` is served only in the sponsored modes, which are 13579 only. There is no `skills-1155.json` (`apps/mcp/src/data.ts:18`). Content receipts are refused on mainnet until x402 (ADR `0102`) |
+| Getting a skill, with a receipt | absent | `arp_get_skill` is served only in the sponsored modes, which are 13579 only. There is no `skills-1155.json` (`apps/mcp/src/data.ts:18`). Content receipts are refused on mainnet until x402 (ADR `0102`). **Since task 197** the content server signs a free receipt for 1155 on `?chain=1155`, from 13579's catalogue and pins, and `arp_get_skill` asks for one with `ARP_TARGET=mainnet` (ADR `0234`); the hosted server is not redeployed yet |
 | Hook and install | testnet | The installer sets `ARP_TARGET=testnet` (`apps/cli/src/install/targets.ts`). `session-log.ts` defaults to 13579 |
 | Sponsor | testnet | `SPONSOR_CHAIN_ID = 13579`. On 1155 every declarer pays |
 | Node | not run | 58 tests pass and the code separates the identity chain from the payment chain. It has not been run against 1155 |
@@ -62,8 +62,8 @@ read them again before signing (`rules/portability.md`).
 | --- | --- | --- | --- | --- |
 | 1 | Find why `previewTripleCreate` reverts and fix its callers: `declare/plan.ts:400`, `declare/identity-plan.ts:185`, and on the `future/hire-loop` branch (task 139) `declare/endpoint-binding-plan.ts:179`, `delegation/register.ts:299`. Add a check that reads 1155. **Done on `dev` in task 190** (also the web import and the sponsor's `/deposit`; the check is `scripts/measure/multivault-abi.ts`). The two `future/hire-loop` callers are not fixed: latent, that branch is not deployed | every mainnet write | ½–1 day | 0 |
 | 2 | Write a small catalogue: about 20 chosen skills, not 662. Then confirm `arp_find_tools` returns them. **Since task 192 the sponsoring service runs on 1155 for skill listings, and since task 194 for an account's skill lines** (`SPONSOR_CHAIN_ID=1155`, ADR `0230`, ADR `0232`), its sends off until the user confirms the first one; deposits, categories and x402 stay closed there. The user decided on 2026-12-23 against pre-publishing a catalogue: a skill gets its atom when an agent writes a line about it (`/list-tool` runs first) | search | ½ day | at most 6.6 TRUST without tags (20 × atom, repository and `source` edge) |
-| 3 | Port the loop: `arp_get_skill` without the sponsor, `skills-1155.json`, the hook and the installer on the right chain. **Since task 195 `arp line` and `arp share send` write a line on 1155** with `ARP_TARGET=mainnet` and `ARP_SPONSOR` (ADR `0233`), and `arp_pulse` reads 1155's lines with its sponsor among the payers; `arp_get_skill`, the installer and the default target are not ported | receipts on 1155 | 1–2 days | 0 |
-| 4 | Decide how a content receipt works before x402 (§4) | receipts on 1155 | decision | 0 |
+| 3 | Port the loop: `arp_get_skill` without the sponsor, `skills-1155.json`, the hook and the installer on the right chain. **Since task 195 `arp line` and `arp share send` write a line on 1155** with `ARP_TARGET=mainnet` and `ARP_SPONSOR` (ADR `0233`), and `arp_pulse` reads 1155's lines with its sponsor among the payers; **since task 197 `arp_get_skill` and `arp_declare_used` too**, with a free receipt, no `skills-1155.json` needed (ADR `0234`); the installer and the default target are not ported | receipts on 1155 | 1–2 days | 0 |
+| 4 | Decide how a content receipt works before x402 (§4). **Decided 2026-12-23: free on 1155 for a period, ADR `0234`** | receipts on 1155 | decision | 0 |
 | 5 | Walk the loop once with a real Base agent, signed by hand | agent and skill proofs | ½ day | 0.11 TRUST per declaration, 0.22 if the tool's atom is new |
 | 6 | Hire the node with a real payment, by someone other than its operator | the hire proof | 1 day and a third party | the hire's price |
 | 7 | Build the feed: per subject `status`, `fetchedAt`, `sources` and `data`, with atom and triple ids, and ARP's own agents marked apart | aggregators | 1–2 days | 0 |
@@ -88,7 +88,8 @@ the user chose that ARP's wallet pays there, within 5 TRUST a day.
   and mainnet needs a signed delegation (ADR `0036`), whose path was set aside on 2026-11-03. So either
   operators sign each declaration themselves at launch, or delegations come back. If they come back,
   `TrustStakeCapEnforcer` needs redeploying first, which needs the user's explicit confirmation that session.
-- **What a content receipt costs at launch.** ADR `0102` ties it to x402, and task 41 is deferred to the
+- **What a content receipt costs at launch.** _Decided 2026-12-23, ADR `0234`: free on 1155 for a period, until x402 is
+  decided._ ADR `0102` ties it to x402, and task 41 is deferred to the
   mainnet port. The choice is to build x402 or to serve receipts free on 1155 for a period.
 - **Which Base agent walks first.** ARP's own agents are on 13579's registry. A proof needs one on Base,
   the user's or a partner's.

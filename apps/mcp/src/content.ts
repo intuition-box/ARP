@@ -84,8 +84,8 @@ const catalogues = new Map<number, CataloguedSkill[]>();
  *
  * `data.ts` holds every chain's record so a bundle carries them (ADR `0082`); the lookup is still
  * by the chain this server was started on. An absent chain is an empty catalogue and not an error. There is no `data/catalogue/skills-1155.json`
- * because no skill was seeded on mainnet, and the honest consequence is that a mainnet server knows
- * no skills — which the refusal says in those words.
+ * because no skill was seeded on mainnet, so this says none exists there. What a server on 1155 serves is
+ * {@link servedFrom}'s, since task 197.
  */
 export function catalogueFor(chainId: number): CataloguedSkill[] {
   const held = catalogues.get(chainId);
@@ -93,6 +93,16 @@ export function catalogueFor(chainId: number): CataloguedSkill[] {
   const rows = SKILL_CATALOGUES[chainId]?.skills ?? [];
   catalogues.set(chainId, rows);
   return rows;
+}
+
+/**
+ * The chain whose catalogue and pins a server on `chainId` serves. Mainnet 1155 serves testnet 13579's (task 197, ADR
+ * `0234`): an atom's id is `calculateAtomId` of its data, the same function on both chains, so a skill's id recorded on
+ * 13579 is the id `/list-tool` gives it on 1155 (`scripts/measure/catalogue-ids-across-chains.ts`). `catalogueFor`
+ * stays per chain, so nothing here says a skill exists on 1155: it says which files that id is served from.
+ */
+export function servedFrom(chainId: number): number {
+  return chainId === 1155 ? 13579 : chainId;
 }
 
 const indexes = new Map<number, ReadonlyMap<string, string>>();
@@ -115,7 +125,7 @@ export function contentIndexFor(chainId: number): ReadonlyMap<string, string> {
   const held = indexes.get(chainId);
   if (held !== undefined) return held;
   const index = contentIndexOf(
-    catalogueFor(chainId).map((row) => ({
+    catalogueFor(servedFrom(chainId)).map((row) => ({
       // Narrowed by `contentIndexOf`, which skips anything that is not a 0x string. The cast is
       // the shape the parameter asks for, not an assertion that the value is one.
       atom: row.atom as Hex,
@@ -128,7 +138,7 @@ export function contentIndexFor(chainId: number): ReadonlyMap<string, string> {
 
 /** The commit a repository is served at on one chain, or null when it was never pinned (task 61). */
 export function pinFor(chainId: number): (repo: string) => string | null {
-  const repos = SKILL_PINS[chainId]?.repos ?? {};
+  const repos = SKILL_PINS[servedFrom(chainId)]?.repos ?? {};
   return (repo) => repos[repo]?.commit ?? null;
 }
 

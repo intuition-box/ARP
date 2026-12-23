@@ -1,6 +1,6 @@
 # 0233 — A client writes a mainnet line as its key's account, opted into, through a named sponsor
 
-**Status:** Accepted
+**Status:** Accepted; Consequences amended 2026-12-23 by ADR `0234` (below)
 **Date:** 2026-12-23
 **Triggered by:** task 195. The user, 2026-12-23: « ok go pour la 195 », after ADR `0232` opened `/line` on 1155.
 
@@ -42,4 +42,4 @@ mints an ERC-8004 agent, creates its identity and approves the sponsor, none of 
 
 - A mainnet line needs no TRUST from the writer; it costs ARP what ADR `0232` lists.
 - The same key's lines on 13579 are its agent's; on 1155 its account's. The two do not join.
-- `arp_get_skill`, the installer, the content receipt and the default target stay on testnet (`docs/27` §3 row 3).
+- ~~`arp_get_skill`, the installer, the content receipt and the default target stay on testnet (`docs/27` §3 row 3).~~ _Amended 2026-12-23 by ADR `0234`: `arp_get_skill` and `arp_declare_used` serve and declare on 1155 with a free receipt; the installer and the default target stay on testnet._

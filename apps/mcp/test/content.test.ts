@@ -181,13 +181,24 @@ describe("a skill's whole directory, ?bundle=1", () => {
 
 describe("the catalogue and the pins", () => {
     it("are per chain: a chain with no record knows no skill and pins nothing", async () => {
-        const {catalogueFor, contentIndexFor, pinFor} = await load();
+        const {catalogueFor, contentIndexFor, pinFor, servedFrom} = await load();
         expect(catalogueFor(1155)).toEqual([]);
+        expect(catalogueFor(8453)).toEqual([]);
+        expect(contentIndexFor(8453).size).toBe(0);
+        expect(pinFor(8453)("mattpocock/skills")).toBeNull();
+        expect(servedFrom(13579)).toBe(13579);
         expect(catalogueFor(13579)).toBe(catalogueFor(13579));
         expect(contentIndexFor(13579).get(GRILL)).toBe("https://github.com/mattpocock/skills?skill=grill-me");
         expect(contentIndexFor(13579)).toBe(contentIndexFor(13579));
-        expect(pinFor(1155)("mattpocock/skills")).toBeNull();
         expect(pinFor(13579)("mattpocock/skills")).toBe(COMMIT);
         expect(pinFor(13579)("nobody/nothing")).toBeNull();
+    });
+
+    it("serves mainnet 1155 from testnet's catalogue and pins, the ids being the same (task 197)", async () => {
+        const {catalogueFor, contentIndexFor, pinFor, servedFrom} = await load();
+        expect(servedFrom(1155)).toBe(13579);
+        expect(catalogueFor(1155)).toEqual([]);
+        expect(contentIndexFor(1155).get(GRILL)).toBe("https://github.com/mattpocock/skills?skill=grill-me");
+        expect(pinFor(1155)("mattpocock/skills")).toBe(COMMIT);
     });
 });

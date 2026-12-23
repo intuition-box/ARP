@@ -40,7 +40,7 @@ Walk through each item for every contract change. Document the result (clean pas
 - Signatures are in use, so this section applies. Ten sites: `contracts/src/erc8004/IdentityRegistry.sol`
   (ARP's testnet deployment of the reference registry, which verifies signatures); the operator's EIP-712 statement on import
   (`apps/web/src/services/agent-import.ts`); the MCP server's content receipt
-  (`packages/protocol/src/receipt.ts`), signed since task 131 also by ARP's hosted content server with a key of its own (ADR `0196`), and which since task 127 also backs a line: the sponsoring service accepts one
+  (`packages/protocol/src/receipt.ts`), signed since task 131 also by ARP's hosted content server with a key of its own (ADR `0196`), since task 197 for mainnet 1155 too, free, when a request asks `chain=1155`, the chain in both the request's and the receipt's domain (ADR `0234`), and which since task 127 also backs a line: the sponsoring service accepts one
   as a line's evidence only from a node it accepts, served to the line's agent, for its tool and over the line's
   version digest (`checkReceiptEvidence`, `packages/protocol/src/line-evidence.ts`, ADR `0192`), and serves it at
   `GET /receipt?hash=`; the node's hire receipt

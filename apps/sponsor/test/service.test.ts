@@ -2500,6 +2500,39 @@ describe('POST /line', () => {
       expect(receivers(fresh).every((receiver) => receiver === SPONSOR)).toBe(true);
     });
 
+    test('backs it with a free content receipt for 1155 over its version, kept and served, never one for 13579 (task 197, ADR 0234)', async () => {
+      const SKILL_URL = 'https://github.com/acme/video-kit?skill=cut-silences';
+      const DIGEST = `0x${'d1'.repeat(32)}` as Hex;
+      const receiptFor = (chainId: number) =>
+        signContentReceipt(
+          { atom: TOOL, url: SKILL_URL, path: 'skills/cut-silences', digest: DIGEST, to: STRANGER.address, servedAt: Math.floor(NOW / 1000) - 60, nonce: keccak256(stringToBytes(`served-${chainId}`)), commit: 'a'.repeat(40) },
+          chainId,
+          NODE,
+        );
+      const receipts = new LineReceiptStore(null);
+      const versioned = (w: World) =>
+        lineService(w, {
+          chainId: 1155,
+          reads: fakeReads(w, 1155),
+          lines: { inContextOf: IN_CONTEXT, subject: async () => 'github', toolUrl: async () => SKILL_URL, skillDigest: async () => { throw new Error('not read'); }, receipts, requests: new LineRequestStore(null) },
+        });
+      const testnet = await receiptFor(CHAIN);
+      const refused = await post(versioned(seeded()), { request: await accountLine({ version: DIGEST, evidence: contentReceiptHash(testnet.receipt, CHAIN) }), receipt: testnet });
+      expect(refused.status).toBe(422);
+      expect(refused.body.rule).toBe('evidence');
+
+      const w = seeded();
+      const signed = await receiptFor(1155);
+      const hash = contentReceiptHash(signed.receipt, 1155);
+      const service = versioned(w);
+      const answer = await post(service, { request: await accountLine({ version: DIGEST, evidence: hash }), receipt: signed });
+      expect(answer.status).toBe(200);
+      expect(w.sent.some((c) => c.kind === 'create-atom' && c.data.includes(stringToHex(`content-receipt:${hash}`).slice(2)))).toBe(true);
+      expect(receipts.get(hash)).toEqual(signed);
+      const served = await service.fetch(new Request(`http://sponsor/receipt?hash=${hash}`, { headers: { host: 'sponsor' } }));
+      expect(served.status).toBe(200);
+    });
+
     test('refuses an agent line, a paid line and a refused payment on 1155, spending nothing', async () => {
       const w = seeded();
       const agentLine = await signLineRequest({ ...(await request()).request, agent: AGENT.address }, 1155, AGENT);

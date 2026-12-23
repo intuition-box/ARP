@@ -56,6 +56,11 @@ and holds the line's positions (ADR `0232`). No x402 line and no domain there ye
 says `domainDropped`. The line's page is Intuition's portal. Nothing answers until ARP hosts the 1155 service and the
 user turns its sends on (ADR `0228`).
 
+In the sponsored modes the same target serves `arp_get_skill` and `arp_declare_used` on 1155 (task 197, ADR `0234`):
+the skill comes with a free receipt the content server signs for 1155 (`?chain=1155`), and the declaration is the
+account line above, `worked`, backed by that receipt when it covers the skill's directory. Chat is served SKILL.md
+alone, so its line goes without the receipt. `arp_file_category` is refused there, and nothing is minted.
+
 ## Safety
 
 - It executes no skill it fetches. A skill comes back as plain text.

@@ -69,6 +69,7 @@ function services(
   node = privateKeyToAccount(generatePrivateKey()),
   approveData: Hex = encodeApproveDeposit(SPONSOR),
   skillUrl = 'github.com/acme/skills?skill=thumbs',
+  receiptChain?: number,
 ) {
   const calls: string[] = [];
   let deposits = 0;
@@ -76,6 +77,8 @@ function services(
   const fake = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const path = new URL(url).pathname;
+    // A real server signs for the chain the request asks for (task 197); `receiptChain` stands for one that does not.
+    const chain = receiptChain ?? Number(new URL(url).searchParams.get('chain') ?? 13579);
     calls.push(`${init?.method ?? 'GET'} ${path}`);
     if (path.startsWith('/content/') && url.includes('bundle=1')) {
       const files = [
@@ -92,7 +95,7 @@ function services(
           servedAt: 1,
           nonce: `0x${'00'.repeat(32)}`,
         },
-        13579,
+        chain,
         node,
       );
       return Response.json(
@@ -111,7 +114,7 @@ function services(
           servedAt: 1,
           nonce: `0x${'00'.repeat(32)}`,
         },
-        13579,
+        chain,
         node,
       );
       return new Response(bytes, { headers: { 'x-arp-receipt': JSON.stringify(signed) } });
@@ -172,6 +175,45 @@ function fakeAgent(sent: AllowedCall[]): AgentSender {
     },
   };
 }
+
+group('on mainnet 1155 (task 197, ADR 0234)', () => {
+  const mainnet = (fetch: typeof globalThis.fetch): LoopConfig => ({
+    contentUrl: 'http://content.test',
+    sponsorUrl: 'http://sponsor.test',
+    registry: REGISTRY,
+    multiVault: MULTI_VAULT,
+    stateDir: join(dir, '.arp'),
+    sleep: async () => {},
+    fetch,
+    chainId: 1155,
+  });
+
+  it('asks for a receipt for 1155, keeps it, and mints nothing', async () => {
+    const sent: AllowedCall[] = [];
+    const agent = fakeAgent(sent);
+    const asked: string[] = [];
+    const { fake, calls } = services(agent.address);
+    const config = mainnet((async (input, init) => {
+      asked.push(String(input));
+      return fake(input, init);
+    }) as typeof fetch); // the subset of fetch this module calls
+    const skill = await getSkill(config, agent, ATOM);
+    expect(skill).toMatchObject({ name: 'thumbs' });
+    expect(asked[0]).toContain('&chain=1155');
+    const kept = readFileSync(join(dir, '.arp', 'receipts.jsonl'), 'utf8');
+    expect(JSON.parse(kept).receipt.chainId).toBe(1155);
+    await expect(declareUsed(config, agent, ATOM)).rejects.toThrow(/no agent is minted on chain 1155/);
+    expect(calls).toEqual(['GET /content/' + ATOM]);
+    expect(sent).toEqual([]);
+  });
+
+  it('refuses a receipt signed for another chain than the one asked', async () => {
+    const agent = fakeAgent([]);
+    const { fake } = services(agent.address, undefined, undefined, undefined, 13579);
+    await expect(getSkill(mainnet(fake), agent, ATOM)).rejects.toThrow(/receipt is for chain 13579, not 1155/);
+    expect(existsSync(join(dir, '.arp', 'receipts.jsonl'))).toBe(false);
+  });
+});
 
 group('the loop a new agent walks', () => {
   it('gets a skill with a receipt naming it, then declares it: gas, register, identity, approval, deposit', async () => {

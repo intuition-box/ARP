@@ -240,8 +240,10 @@ task 149, `GET /stats` (receipts signed and requests refused, per UTC day, never
 agent; ADR `0204`), nothing else. It fetches a skill from its origin, passes the bytes through and signs a receipt naming the
 agent that asked. The sponsoring service pays for a declaration only against such a receipt, so the
 sponsored setup's `arp_get_skill` and `arp_declare_used` need this server. No MCP, no tool, no search:
-it sees which skill an agent fetched and the agent's address, never a search's words. Testnet 13579
-only.
+it sees which skill an agent fetched and the agent's address, never a search's words. Testnet 13579,
+and since task 197 mainnet 1155 for a request that says `chain=1155`, free, from the same catalogue,
+the same key and the same host (ADR `0234`); the process still starts with `ARP_TARGET=testnet`. For the
+1155 sponsor to accept those receipts, its `SPONSOR_CONTENT_SIGNERS` names the same address.
 
 ### Its key
 

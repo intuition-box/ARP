@@ -85,6 +85,11 @@ const registryAbi = [
 export type LoopConfig = {
   /** ARP's content server, which signs a receipt for every skill it serves. */
   contentUrl: string;
+  /**
+   * The chain a receipt is asked for: testnet 13579 when absent, or mainnet 1155 (task 197, ADR `0234`). Only the
+   * content request and the line are signed for it; an agent is minted and approved on 13579 alone.
+   */
+  chainId?: number;
   /** ARP's sponsoring service. */
   sponsorUrl: string;
   /** ARP's ERC-8004 registry on 13579. */
@@ -203,21 +208,22 @@ function writeAgent(config: LoopConfig, state: AgentState): void {
   writeFileSync(join(config.stateDir, 'agent.json'), `${JSON.stringify(state)}\n`, { mode: 0o600 });
 }
 
-function receiptFor(config: LoopConfig, atom: Hex): ReceiptLine | null {
+/** The latest receipt for `atom` signed for `chainId`: one for the other chain backs nothing here (task 197). */
+export function receiptFor(config: Pick<LoopConfig, 'stateDir'>, atom: Hex, chainId: number = DESKTOP_CHAIN_ID): ReceiptLine | null {
   const file = join(config.stateDir, 'receipts.jsonl');
   if (!existsSync(file)) return null;
   const lines = readFileSync(file, 'utf8')
     .split('\n')
     .filter((line) => line.trim() !== '')
     .map((line) => JSON.parse(line) as ReceiptLine); // written by `getSkill` only
-  return lines.reverse().find((line) => line.atom.toLowerCase() === atom.toLowerCase()) ?? null;
+  return lines.reverse().find((line) => line.atom.toLowerCase() === atom.toLowerCase() && line.receipt.chainId === chainId) ?? null;
 }
 
 /**
  * The latest receipt this machine holds for `atom` over `digest`, served to `agent` (task 127, ADR `0192`): what
  * backs a line on that version. A receipt over other files, or for another key, backs nothing here.
  */
-function receiptOver(config: LoopConfig, atom: Hex, digest: string, agent: Address): SignedContentReceipt | null {
+function receiptOver(config: Pick<LoopConfig, 'stateDir'>, atom: Hex, digest: string, agent: Address, chainId: number): SignedContentReceipt | null {
   const file = join(config.stateDir, 'receipts.jsonl');
   if (!existsSync(file)) return null;
   const rows = readFileSync(file, 'utf8').split('\n').filter((line) => line.trim() !== '');
@@ -229,6 +235,7 @@ function receiptOver(config: LoopConfig, atom: Hex, digest: string, agent: Addre
       continue;
     }
     const { receipt } = line.receipt;
+    if (line.receipt.chainId !== chainId) continue;
     if (receipt.atom.toLowerCase() !== atom.toLowerCase() || receipt.digest.toLowerCase() !== digest.toLowerCase()) continue;
     if (receipt.to?.toLowerCase() === agent.toLowerCase()) return line.receipt;
   }
@@ -240,14 +247,15 @@ const WITHDRAWN = withdrawnSet(withdrawnSources.sources);
 /** The skill's files, served to this agent with a receipt that names it, verified before it is kept. */
 export async function getSkill(config: LoopConfig, agent: AgentSender, atom: Hex): Promise<ServedSkill> {
   const nonce = keccak256(stringToBytes(`${atom}-${Date.now()}`));
-  const signature = await agent.account.signTypedData(contentRequestTypedData(atom, nonce, DESKTOP_CHAIN_ID));
+  const chainId = config.chainId ?? DESKTOP_CHAIN_ID;
+  const signature = await agent.account.signTypedData(contentRequestTypedData(atom, nonce, chainId));
   // Where the skill is installed, the runtime can run its scripts, so it gets the whole directory
   // (task 57). Claude Desktop's Chat runs nothing, and gets SKILL.md alone.
   const bundle = config.skillsDir !== undefined;
   const response = await reach(
     config,
     content(config),
-    `${config.contentUrl}/content/${atom}?nonce=${nonce}&by=${agent.address}&sig=${signature}${bundle ? '&bundle=1' : ''}`,
+    `${config.contentUrl}/content/${atom}?nonce=${nonce}&by=${agent.address}&sig=${signature}${bundle ? '&bundle=1' : ''}${chainId === DESKTOP_CHAIN_ID ? '' : `&chain=${chainId}`}`,
     { signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS) },
   );
   if (!response.ok) {
@@ -271,6 +279,7 @@ export async function getSkill(config: LoopConfig, agent: AgentSender, atom: Hex
   const matches = bundle ? bundleMatchesReceipt(signed.receipt, files) : receiptMatchesContent(signed.receipt, raw ?? new Uint8Array());
   if (!matches) throw new Error('the files do not match the receipt');
   if (signed.receipt.to?.toLowerCase() !== agent.address.toLowerCase()) throw new Error('the receipt names another caller');
+  if (signed.chainId !== chainId) throw new Error(`the receipt is for chain ${signed.chainId}, not ${chainId}`);
   const skillMd = files.find((file) => file.path === 'SKILL.md');
   if (skillMd === undefined) throw new Error('the skill came without its SKILL.md');
 
@@ -313,6 +322,7 @@ export async function getSkill(config: LoopConfig, agent: AgentSender, atom: Hex
 
 /** This key's agent id: read from `~/.arp`, or minted with gas the sponsor sends once. */
 export async function ensureAgent(config: LoopConfig, agent: AgentSender): Promise<AgentState> {
+  if ((config.chainId ?? DESKTOP_CHAIN_ID) !== DESKTOP_CHAIN_ID) throw new Error(`no agent is minted on chain ${config.chainId}: a line there is about this key's account`);
   const known = readAgent(config);
   if (known !== null) return known;
   // Signed by this key: the sponsor sends mint gas only to the address that asked for it (ADR `0116`).
@@ -509,7 +519,7 @@ export async function writeLine(config: LoopConfig, agent: AgentSender, asked: L
   // ADR `0192`: a version only for a skill's directory, never beside a payment, and its receipt when one is held.
   let version = input.payment === undefined && input.refusal === undefined && input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
   let withReceipt = true;
-  const backing = () => (version === '' || !withReceipt ? null : receiptOver(config, tool, version, agent.address));
+  const backing = () => (version === '' || !withReceipt ? null : receiptOver(config, tool, version, agent.address, DESKTOP_CHAIN_ID));
   for (;;) {
     const receipt = backing();
     const request = await signLineRequest(
@@ -579,7 +589,11 @@ export async function writeLine(config: LoopConfig, agent: AgentSender, asked: L
 }
 
 /** What a line on mainnet needs: the 1155 sponsoring service and nothing of an agent (ADR `0232`). */
-export type AccountLineConfig = Pick<LoopConfig, 'sponsorUrl' | 'fetch' | 'sleep' | 'indexerWaitMs'> & { chainId: number };
+export type AccountLineConfig = Pick<LoopConfig, 'sponsorUrl' | 'fetch' | 'sleep' | 'indexerWaitMs'> & {
+  chainId: number;
+  /** `~/.arp`, where `arp_get_skill` keeps its receipts: one for this chain over the line's version backs it (task 197). */
+  stateDir?: string;
+};
 
 /**
  * Writes one line on mainnet 1155 (task 195, ADR `0233`): about this key's own account, `caip10:eip155:1155:<address>`,
@@ -605,7 +619,11 @@ export async function writeAccountLine(config: AccountLineConfig, agent: AgentSe
   const wait = config.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const deadline = Date.now() + (config.indexerWaitMs ?? 120_000);
   let version = input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
+  let withReceipt = true;
+  const stateDir = config.stateDir;
   for (;;) {
+    // A free receipt from ARP's content server, for 1155, backs the line on 1155 as one does on 13579 (ADR `0234`).
+    const receipt = version === '' || !withReceipt || stateDir === undefined ? null : receiptOver({ stateDir }, tool, version, agent.address, config.chainId);
     const request = await signLineRequest(
       {
         agent: agent.address,
@@ -623,14 +641,14 @@ export async function writeAccountLine(config: AccountLineConfig, agent: AgentSe
         price: '',
         termsAt: 0,
         version,
-        evidence: '',
+        evidence: receipt === null ? '' : contentReceiptHash(receipt.receipt, receipt.chainId),
         nonce: keccak256(stringToBytes(`line-${tool}-${Date.now()}`)),
         expiresAt: expiresAt(),
       },
       config.chainId,
       agent.account,
     );
-    const answer = await post(config, '/line', { request });
+    const answer = await post(config, '/line', receipt === null ? { request } : { request, receipt });
     if (answer.status === 200) {
       const subject = answer.body['subject'] as { label?: unknown } | undefined; // the service's own answer
       const termId = answer.body['termId'] as Hex; // the service's own answer
@@ -643,12 +661,16 @@ export async function writeAccountLine(config: AccountLineConfig, agent: AgentSe
         created: answer.body['created'] === true,
         transactions: answer.body['transactions'] as Hex[], // the service's own answer
         version: version === '' ? null : version,
-        backed: false,
+        backed: receipt !== null,
         ...(input.domain === undefined || input.domain === '' ? {} : { domainDropped: input.domain }),
       };
     }
     if (answer.status === 422 && answer.body['rule'] === 'version' && version !== '') {
       version = '';
+      continue;
+    }
+    if (answer.status === 422 && answer.body['rule'] === 'evidence' && receipt !== null) {
+      withReceipt = false;
       continue;
     }
     const retry = (answer.status === 422 || answer.status === 503) && answer.body['retry'] === true;
@@ -668,7 +690,7 @@ export type Declared = { skill: string; created: boolean; sent: Hex };
  * proof the sponsor asks for.
  */
 export async function declareUsed(config: LoopConfig, agent: AgentSender, atom: Hex): Promise<Declared> {
-  const served = receiptFor(config, atom);
+  const served = receiptFor(config, atom, config.chainId ?? DESKTOP_CHAIN_ID);
   if (served === null) throw new Error('this skill was not fetched through ARP; call arp_get_skill first');
   const state = await ensureAgent(config, agent);
   const ref = { agentRegistry: registryRef(config), agentId: state.agentId };

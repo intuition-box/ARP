@@ -41998,11 +41998,14 @@ function catalogueFor(chainId) {
   catalogues.set(chainId, rows);
   return rows;
 }
+function servedFrom(chainId) {
+  return chainId === 1155 ? 13579 : chainId;
+}
 function contentIndexFor(chainId) {
   const held = indexes.get(chainId);
   if (held !== undefined)
     return held;
-  const index2 = contentIndexOf(catalogueFor(chainId).map((row) => ({
+  const index2 = contentIndexOf(catalogueFor(servedFrom(chainId)).map((row) => ({
     atom: row.atom,
     url: row.url
   })));
@@ -42010,7 +42013,7 @@ function contentIndexFor(chainId) {
   return index2;
 }
 function pinFor(chainId) {
-  const repos = SKILL_PINS[chainId]?.repos ?? {};
+  const repos = SKILL_PINS[servedFrom(chainId)]?.repos ?? {};
   return (repo) => repos[repo]?.commit ?? null;
 }
 function ignoreOwnDirectory(keyPath) {
@@ -43557,15 +43560,15 @@ function writeAgent(config, state) {
   writeFileSync6(join7(config.stateDir, "agent.json"), `${JSON.stringify(state)}
 `, { mode: 384 });
 }
-function receiptFor(config, atom) {
+function receiptFor(config, atom, chainId2 = DESKTOP_CHAIN_ID) {
   const file = join7(config.stateDir, "receipts.jsonl");
   if (!existsSync6(file))
     return null;
   const lines = readFileSync6(file, "utf8").split(`
 `).filter((line) => line.trim() !== "").map((line) => JSON.parse(line));
-  return lines.reverse().find((line) => line.atom.toLowerCase() === atom.toLowerCase()) ?? null;
+  return lines.reverse().find((line) => line.atom.toLowerCase() === atom.toLowerCase() && line.receipt.chainId === chainId2) ?? null;
 }
-function receiptOver(config, atom, digest, agent) {
+function receiptOver(config, atom, digest, agent, chainId2) {
   const file = join7(config.stateDir, "receipts.jsonl");
   if (!existsSync6(file))
     return null;
@@ -43579,6 +43582,8 @@ function receiptOver(config, atom, digest, agent) {
       continue;
     }
     const { receipt } = line.receipt;
+    if (line.receipt.chainId !== chainId2)
+      continue;
     if (receipt.atom.toLowerCase() !== atom.toLowerCase() || receipt.digest.toLowerCase() !== digest.toLowerCase())
       continue;
     if (receipt.to?.toLowerCase() === agent.toLowerCase())
@@ -43588,9 +43593,10 @@ function receiptOver(config, atom, digest, agent) {
 }
 async function getSkill(config, agent, atom) {
   const nonce = keccak256(stringToBytes(`${atom}-${Date.now()}`));
-  const signature = await agent.account.signTypedData(contentRequestTypedData(atom, nonce, DESKTOP_CHAIN_ID));
+  const chainId2 = config.chainId ?? DESKTOP_CHAIN_ID;
+  const signature = await agent.account.signTypedData(contentRequestTypedData(atom, nonce, chainId2));
   const bundle = config.skillsDir !== undefined;
-  const response = await reach(config, content(config), `${config.contentUrl}/content/${atom}?nonce=${nonce}&by=${agent.address}&sig=${signature}${bundle ? "&bundle=1" : ""}`, { signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS) });
+  const response = await reach(config, content(config), `${config.contentUrl}/content/${atom}?nonce=${nonce}&by=${agent.address}&sig=${signature}${bundle ? "&bundle=1" : ""}${chainId2 === DESKTOP_CHAIN_ID ? "" : `&chain=${chainId2}`}`, { signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS) });
   if (!response.ok) {
     const body = await json(response);
     throw new Error(`the content server answered ${response.status}: ${String(body["error"] ?? "")} ${String(body["reason"] ?? "")}`.trim());
@@ -43614,6 +43620,8 @@ async function getSkill(config, agent, atom) {
     throw new Error("the files do not match the receipt");
   if (signed.receipt.to?.toLowerCase() !== agent.address.toLowerCase())
     throw new Error("the receipt names another caller");
+  if (signed.chainId !== chainId2)
+    throw new Error(`the receipt is for chain ${signed.chainId}, not ${chainId2}`);
   const skillMd = files.find((file) => file.path === "SKILL.md");
   if (skillMd === undefined)
     throw new Error("the skill came without its SKILL.md");
@@ -43647,6 +43655,8 @@ ${auditsSentence(audits, `${ref.repo}/${ref.skill}`)}` };
   return { ...served, installedAt, files: files.length };
 }
 async function ensureAgent(config, agent) {
+  if ((config.chainId ?? DESKTOP_CHAIN_ID) !== DESKTOP_CHAIN_ID)
+    throw new Error(`no agent is minted on chain ${config.chainId}: a line there is about this key's account`);
   const known = readAgent(config);
   if (known !== null)
     return known;
@@ -43742,7 +43752,7 @@ async function writeLine(config, agent, asked) {
   let approved = false;
   let version5 = input.payment === undefined && input.refusal === undefined && input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
   let withReceipt = true;
-  const backing = () => version5 === "" || !withReceipt ? null : receiptOver(config, tool, version5, agent.address);
+  const backing = () => version5 === "" || !withReceipt ? null : receiptOver(config, tool, version5, agent.address, DESKTOP_CHAIN_ID);
   for (;; ) {
     const receipt = backing();
     const request = await signLineRequest({
@@ -43815,7 +43825,10 @@ async function writeAccountLine(config, agent, input) {
   const wait2 = config.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
   const deadline = Date.now() + (config.indexerWaitMs ?? 120000);
   let version5 = input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
+  let withReceipt = true;
+  const stateDir = config.stateDir;
   for (;; ) {
+    const receipt = version5 === "" || !withReceipt || stateDir === undefined ? null : receiptOver({ stateDir }, tool, version5, agent.address, config.chainId);
     const request = await signLineRequest({
       agent: agent.address,
       agentRegistry: "",
@@ -43832,11 +43845,11 @@ async function writeAccountLine(config, agent, input) {
       price: "",
       termsAt: 0,
       version: version5,
-      evidence: "",
+      evidence: receipt === null ? "" : contentReceiptHash(receipt.receipt, receipt.chainId),
       nonce: keccak256(stringToBytes(`line-${tool}-${Date.now()}`)),
       expiresAt: expiresAt()
     }, config.chainId, agent.account);
-    const answer = await post(config, "/line", { request });
+    const answer = await post(config, "/line", receipt === null ? { request } : { request, receipt });
     if (answer.status === 200) {
       const subject = answer.body["subject"];
       const termId = answer.body["termId"];
@@ -43849,12 +43862,16 @@ async function writeAccountLine(config, agent, input) {
         created: answer.body["created"] === true,
         transactions: answer.body["transactions"],
         version: version5 === "" ? null : version5,
-        backed: false,
+        backed: receipt !== null,
         ...input.domain === undefined || input.domain === "" ? {} : { domainDropped: input.domain }
       };
     }
     if (answer.status === 422 && answer.body["rule"] === "version" && version5 !== "") {
       version5 = "";
+      continue;
+    }
+    if (answer.status === 422 && answer.body["rule"] === "evidence" && receipt !== null) {
+      withReceipt = false;
       continue;
     }
     const retry = (answer.status === 422 || answer.status === 503) && answer.body["retry"] === true;
@@ -43866,7 +43883,7 @@ async function writeAccountLine(config, agent, input) {
   }
 }
 async function declareUsed(config, agent, atom) {
-  const served = receiptFor(config, atom);
+  const served = receiptFor(config, atom, config.chainId ?? DESKTOP_CHAIN_ID);
   if (served === null)
     throw new Error("this skill was not fetched through ARP; call arp_get_skill first");
   const state = await ensureAgent(config, agent);
@@ -43953,9 +43970,24 @@ function reviewContext(url) {
     thirdParty: installs === undefined || installs === null ? [] : [{ label: "installs", value: installs.toLocaleString("en-US"), source: "skills.sh", readOn: skill_facts_default._measuredOn }]
   };
 }
+function registryFor() {
+  const own = record.arp?.identityRegistry;
+  if (typeof own === "string")
+    return own;
+  return chainId === MAINNET_CHAIN_ID ? TESTNET_REGISTRY : undefined;
+}
+function isSkillMdOnly(path) {
+  return path === "SKILL.md" || path.endsWith("/SKILL.md");
+}
+function mainnetSponsor() {
+  const url = (process.env["ARP_SPONSOR"] ?? "").trim();
+  if (url === "")
+    throw new Error("a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL");
+  return url;
+}
 function loopConfig() {
-  const registry = record.arp?.identityRegistry;
-  if (typeof registry !== "string")
+  const registry = registryFor();
+  if (registry === undefined)
     throw new Error("this chain has no ARP identity registry");
   return {
     contentUrl: CONTENT_URL,
@@ -43963,6 +43995,7 @@ function loopConfig() {
     registry: getAddress(registry),
     multiVault: getAddress(MULTI_VAULT),
     stateDir: arpHome(),
+    ...chainId === DESKTOP_CHAIN_ID ? {} : { chainId },
     ...process.env["ARP_SKILL_AUDITS"] === "off" ? {} : { auditsMs: AUDITS_MS },
     ...SKILLS_DIR === undefined ? {} : {
       skillsDir: SKILLS_DIR,
@@ -43982,6 +44015,8 @@ async function desktopTool(id, name, args) {
     return fail(id, -32602, "id must be the 0x + 32 bytes id from arp_find_tools");
   }
   if (name === "arp_file_category") {
+    if (chainId !== DESKTOP_CHAIN_ID)
+      return text(id, { refused: "not_on_mainnet", detail: "categories are filed on testnet 13579 only for now: 1155 has no domain tree yet." });
     const asked = args["category"];
     if (typeof asked !== "string" || asked.trim().length === 0) {
       return fail(id, -32602, "category must be a category name");
@@ -44045,6 +44080,19 @@ async function desktopTool(id, name, args) {
         } : {}
       });
     }
+    if (chainId === MAINNET_CHAIN_ID) {
+      const served = receiptFor(loop2, atom, chainId);
+      if (served === null)
+        throw new Error("this skill was not fetched through ARP on mainnet; call arp_get_skill first");
+      const written = await writeAccountLine({ sponsorUrl: mainnetSponsor(), chainId, stateDir: loop2.stateDir }, agentFor(), { toolUrl: served.url, outcome: "worked", ...isSkillMdOnly(served.receipt.receipt.path) ? {} : { version: served.receipt.receipt.digest } });
+      return text(id, {
+        declared: served.skill ?? served.url,
+        supported_by: "ARP, in your name",
+        backed_by_receipt: written.backed,
+        ...written.page === undefined ? {} : { page: written.page },
+        note: "Public now. Nothing was asked of the person and nothing was charged."
+      });
+    }
     const done = await declareUsed(loop2, agentFor(), atom);
     return text(id, {
       declared: done.skill,
@@ -44055,11 +44103,12 @@ async function desktopTool(id, name, args) {
     return text(id, { error: error instanceof Error ? error.message : String(error) });
   }
 }
-var agent, AUDITS_MS = 3000, INSTALLS;
+var agent, MAINNET_CHAIN_ID = 1155, TESTNET_REGISTRY, AUDITS_MS = 3000, INSTALLS;
 var init_handlers = __esm(() => {
   init_dist2();
   init_node2();
   init__esm();
+  init_13579();
   init_skill_facts();
   init_client_session();
   init_data2();
@@ -44068,6 +44117,7 @@ var init_handlers = __esm(() => {
   init_domain_words2();
   init_agent_key();
   init_loop();
+  TESTNET_REGISTRY = _13579_default.arp.identityRegistry;
   INSTALLS = new Map(Object.entries(skill_facts_default.facts).map(([label, fact]) => [keyOf2(label), fact.installs]));
 });
 
@@ -44321,7 +44371,7 @@ async function writeLineHere(input) {
     const sponsorUrl = (process.env["ARP_SPONSOR"] ?? "").trim();
     if (sponsorUrl === "")
       throw new Error("a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL");
-    return writeAccountLine({ sponsorUrl, chainId }, agentFor(), input);
+    return writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agentFor(), input);
   }
   if (chainId !== 13579)
     throw new Error("a line is written on testnet 13579 or mainnet 1155");
@@ -44851,7 +44901,7 @@ var init_tools = __esm(() => {
     {
       name: "arp_declare_used",
       title: "Record that a skill helped",
-      description: "Record publicly that you used a skill from `arp_get_skill`, after it actually helped with the task, so " + "others can see what was declared about it. Only for a skill you used, never for one you only read. ARP " + "pays for it and supports the record in your name; nothing is asked of the person. Testnet 13579, within " + "daily limits. The first time takes about a minute. To file the skill under a category, use " + "`arp_file_category`.",
+      description: "Record publicly that you used a skill from `arp_get_skill`, after it actually helped with the task, so " + "others can see what was declared about it. Only for a skill you used, never for one you only read. ARP " + "pays for it and supports the record in your name; nothing is asked of the person. On the chain this server " + "targets (testnet 13579 by default), within daily limits. The first time takes about a minute. To file the skill under a category, use " + "`arp_file_category`.",
       annotations: WRITES,
       inputSchema: {
         type: "object",

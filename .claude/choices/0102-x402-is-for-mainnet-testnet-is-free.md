@@ -1,6 +1,6 @@
 # 0102 — x402 is for mainnet; on testnet consulting ARP is free
 
-**Status:** Accepted
+**Status:** Accepted; the content route on mainnet amended 2026-12-23 by ADR `0234` (below)
 **Date:** 2026-11-02
 **Triggered by:** user decision, 2026-11-02: _« le x402 ce sera pour mainnet, pour le testnet pour
 le moment c'est gratuit »_
@@ -19,7 +19,7 @@ tools and `GET /content/:atomId`. There is no free tier to build, because there 
 This is about ARP's own routes. An operator's node keeps the native payment it already verifies for
 a hire (`apps/node/src/task.ts`, `verifyPayment`); 41b's x402 beside it waits with the rest.
 
-ADR `0094` §4 stands for mainnet, unchanged.
+ADR `0094` §4 stands for mainnet, ~~unchanged~~. _Amended 2026-12-23 by ADR `0234`: on mainnet 1155 the content route signs a receipt for free, until x402 is decided._
 
 ## Alternatives considered
 

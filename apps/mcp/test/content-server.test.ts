@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   CONTENT_CHAIN_ID,
+  CONTENT_CHAINS,
   contentServerConfig,
   contentServerFetch,
   signerFromFile,
@@ -37,7 +38,7 @@ describe('contentServerConfig', () => {
   });
 
   it.each([
-    [{ ...ok, ARP_TARGET: 'mainnet' }, /testnet 13579 only/],
+    [{ ...ok, ARP_TARGET: 'mainnet' }, /starts with ARP_TARGET=testnet, and signs for mainnet 1155 on \?chain=1155/],
     [{ ...ok, ARP_PUBLIC_HOST: 'https://content.example.org' }, /bare host name/],
     [{ ...ok, ARP_RECEIPT_KEY_FILE: '' }, /ARP_RECEIPT_KEY_FILE/],
     [{ ...ok, ARP_RECEIPT_KEY: KEY }, /refuses ARP_RECEIPT_KEY/],
@@ -75,9 +76,22 @@ describe('contentServerFetch', () => {
     expect(CONTENT_CHAIN_ID).toBe(13579);
   });
 
+  it('signs for mainnet 1155 when the request asks, and for no other chain (task 197)', async () => {
+    await contentServerFetch(at('/content/0xabc?nonce=1&by=0x2&sig=0x3&chain=1155'), deps);
+    expect(serve).toHaveBeenLastCalledWith('0xabc', expect.any(URLSearchParams), 1155, signer);
+    await contentServerFetch(at('/content/0xabc?nonce=1&by=0x2&sig=0x3&chain='), deps);
+    expect(serve).toHaveBeenLastCalledWith('0xabc', expect.any(URLSearchParams), 13579, signer);
+    const calls = serve.mock.calls.length;
+    const refused = await contentServerFetch(at('/content/0xabc?nonce=1&by=0x2&sig=0x3&chain=8453'), deps);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: 'chain' });
+    expect(serve.mock.calls.length).toBe(calls);
+    expect(CONTENT_CHAINS).toEqual([13579, 1155]);
+  });
+
   it('names its signer at /', async () => {
     const body: unknown = await (await contentServerFetch(at('/'), deps)).json();
-    expect(body).toMatchObject({ content: { signer: ADDRESS }, chain: { id: 13579 } });
+    expect(body).toMatchObject({ content: { signer: ADDRESS }, chain: { id: 13579 }, chains: [{ id: 13579 }, { id: 1155, price: 'free' }] });
   });
 
   it('is not an MCP server', async () => {

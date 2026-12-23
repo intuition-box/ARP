@@ -1,4 +1,4 @@
-import {mkdtempSync, rmSync, writeFileSync} from "node:fs";
+import {appendFileSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
@@ -709,6 +709,35 @@ describe("writeAccountLine, on mainnet 1155 (task 195, ADR 0232)", () => {
         const digest = `0x${"ab".repeat(32)}`;
         await writeAccountLine({sponsorUrl: config.sponsorUrl, fetch: config.fetch, sleep: async () => undefined, chainId: 1155}, agent, {...INPUT, version: digest});
         expect(versions).toEqual([digest, "", ""]);
+    });
+
+    it("backs the line with a free 1155 receipt over its version, never one for 13579, and drops it when refused (task 197)", async () => {
+        const digest = `0x${"cd".repeat(32)}` as Hex;
+        const node = privateKeyToAccount(`0x${"22".repeat(32)}`);
+        const bodies: {request: SignedLineRequest; receipt?: SignedContentReceipt}[] = [];
+        const {config, agent} = setup((body, calls) => {
+            bodies.push(body as {request: SignedLineRequest; receipt?: SignedContentReceipt});
+            return calls === 2 ? {status: 422, body: {rule: "evidence"}} : answered;
+        });
+        const receiptOn = (chainId: number) =>
+            signContentReceipt({atom: ATOM, url: INPUT.toolUrl, path: "SKILL.md", digest, to: account.address, servedAt: 1, nonce: `0x${"00".repeat(32)}`}, chainId, node);
+        const testnet = await receiptOn(13579);
+        writeFileSync(join(config.stateDir, "receipts.jsonl"), `${JSON.stringify({atom: ATOM, url: INPUT.toolUrl, skill: "s", receipt: testnet})}\n`);
+        const at = {sponsorUrl: config.sponsorUrl, fetch: config.fetch, chainId: 1155, stateDir: config.stateDir};
+        expect((await writeAccountLine(at, agent, {...INPUT, version: digest})).backed).toBe(false);
+        expect(bodies[0]?.receipt).toBeUndefined();
+        expect(bodies[0]?.request.request.evidence).toBe("");
+
+        const mainnet = await receiptOn(1155);
+        appendFileSync(join(config.stateDir, "receipts.jsonl"), `${JSON.stringify({atom: ATOM, url: INPUT.toolUrl, skill: "s", receipt: mainnet})}\n`);
+        const backed = await writeAccountLine(at, agent, {...INPUT, version: digest});
+        expect(backed.backed).toBe(false);
+        expect(bodies[1]?.receipt).toEqual(mainnet);
+        expect(bodies[1]?.request.request.evidence).toBe(contentReceiptHash(mainnet.receipt, 1155));
+        expect(bodies[2]?.receipt).toBeUndefined();
+        expect(bodies[2]?.request.request.evidence).toBe("");
+        expect((await writeAccountLine(at, agent, {...INPUT, version: digest})).backed).toBe(true);
+        expect(bodies[3]?.receipt).toEqual(mainnet);
     });
 
     it("refuses an x402 line, a new domain, and says why the sponsor refused or would not list", async () => {
