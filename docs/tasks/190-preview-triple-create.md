@@ -1,6 +1,6 @@
 # Task 190 — Why `previewTripleCreate` reverts on 1155, and its callers fixed
 
-**Status:** in review 2026-12-23 on `task/190-preview-triple-create`. Maxime, 2026-12-23, « ok lance le diagnostic
+**Status:** complete 2026-12-23, fix `25912a1f` on `dev`; `task-verifier` FAIL twice (a correction that landed in one place, then a hand-kept list the grep did not return), PASS on the third round; post-mortem `.claude/learning/179-preview-triple-create.md`. Maxime, 2026-12-23, « ok lance le diagnostic
 previewTripleCreate », step 1 of `docs/27_THE_PASSAGE_TO_MAINNET.md` §3.
 **Evidence ladder:** skill and agent columns, declared tier. A declaration (`uses`), an identity link and a sponsored
 deposit are declared facts, and every one that creates a triple is planned through this read. It moves ARP up no tier;

@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-182 entries, one per completed task. Written by `task-verifier` on a pass.
+183 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -188,3 +188,4 @@
 | [176](176-login-not-a-key.md) | `docs/tasks/187-login-not-a-key.md` | PASS | a key is not a login |
 | [177](177-withdrawn-sources.md) | `docs/tasks/188-withdrawn-sources.md` | PASS | JFrog's sources withdrawn from the results |
 | [178](178-withdrawn-at-install.md) | `docs/tasks/189-withdrawn-at-install.md` | PASS | The withdrawn list at install, in `arp check` and in `arp_get_skill` |
+| [179](179-preview-triple-create.md) | `docs/tasks/190-preview-triple-create.md` | PASS (third round) | Why `previewTripleCreate` reverts on 1155, and its callers fixed |
