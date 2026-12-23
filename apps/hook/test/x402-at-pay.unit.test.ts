@@ -13,6 +13,7 @@ import {
   readX402Feed,
   X402_FEED_CACHE,
   X402_FEED_URL,
+  X402_MAINNET_FEED_URL,
 } from '../src/x402-at-pay.ts';
 import { type Sandbox, sandbox } from './sandbox.ts';
 
@@ -93,7 +94,8 @@ describe('before the call', () => {
       fetch: fakeFeed(asked, () => ok()),
       now: NOW,
     });
-    expect(asked[0]?.url).toBe(X402_FEED_URL);
+    // Mainnet's feed by default since task 212 (ADR `0243`): testnet's copy grows no longer.
+    expect(asked[0]?.url).toBe(X402_MAINNET_FEED_URL);
     expect(out).toContain('holds 2 paid records');
   });
 
@@ -117,6 +119,13 @@ describe('before the call', () => {
     expect(asked).toHaveLength(0);
     expect(feedUrlOf({ ARP_X402_FEED: 'file:///etc/passwd' })).toBeNull();
     expect(feedUrlOf({ ARP_X402_FEED: ' https://staging.example/feeds/x.json ' })).toBe('https://staging.example/feeds/x.json');
+  });
+
+  test("reads the feed of the chain ARP_TARGET names, mainnet's by default (ADR 0237, 0241)", () => {
+    expect(feedUrlOf({})).toBe(X402_MAINNET_FEED_URL);
+    expect(feedUrlOf({ ARP_TARGET: 'mainnet' })).toBe(X402_MAINNET_FEED_URL);
+    expect(feedUrlOf({ ARP_TARGET: 'testnet' })).toBe(X402_FEED_URL);
+    expect(feedUrlOf({ ARP_TARGET: 'base' })).toBeNull();
   });
 
   test('a failed, refused, slow or malformed feed adds nothing', async () => {

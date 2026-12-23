@@ -766,10 +766,43 @@ describe("writeAccountLine, on mainnet 1155 (task 195, ADR 0232)", () => {
         expect((await writeAccountLine(at, agent, {...INPUT, version: digest}, ATOM)).backed).toBe(true);
     });
 
-    it("refuses an x402 line, a new domain, and says why the sponsor refused or would not list", async () => {
+    it("signs a buyer's paid line: the payment, the URL paid without its values, the terms, no version (ADR 0243)", async () => {
+        let signed: SignedLineRequest | undefined;
+        const {config, agent} = setup((body) => {
+            signed = body.request;
+            return answered;
+        });
+        const at = {sponsorUrl: config.sponsorUrl, fetch: config.fetch, chainId: 1155};
+        const tx = `0x${"ab".repeat(32)}` as Hex;
+        const terms = {payTo: "0x52E29e0d2Aa49bfBfC548C0A9F2196F4aa51f3ea", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", price: "1000", receivedAt: 1_766_500_000};
+        await writeAccountLine(at, agent, {
+            toolUrl: "https://api.example.com/v1/quote?city=rome",
+            outcome: "failed",
+            reason: "no-delivery",
+            payment: {network: "eip155:8453", txHash: tx},
+            terms,
+            version: `0x${"cd".repeat(32)}`,
+        });
+        expect(signed?.chainId).toBe(1155);
+        expect(signed?.request).toMatchObject({
+            agentRegistry: "",
+            agentId: "",
+            payment: `eip155:8453/tx/${tx}`,
+            endpoint: "https://api.example.com/v1/quote?city=",
+            payTo: terms.payTo,
+            asset: terms.asset,
+            price: "1000",
+            termsAt: terms.receivedAt,
+            version: "",
+            evidence: "",
+        });
+        await expect(writeAccountLine(at, agent, {...INPUT, payment: {network: "eip155:8453", txHash: tx}})).rejects.toThrow(/names the terms/);
+    });
+
+    it("refuses a refused payment, a new domain, and says why the sponsor refused or would not list", async () => {
         const {config, agent} = setup(() => ({status: 403, body: {error: "not open", rule: "chain"}}));
         const at = {sponsorUrl: config.sponsorUrl, fetch: config.fetch, chainId: 1155};
-        await expect(writeAccountLine(at, agent, {...INPUT, refusal: {}} as never)).rejects.toThrow(/x402 line is not written on mainnet/);
+        await expect(writeAccountLine(at, agent, {...INPUT, refusal: {}} as never)).rejects.toThrow(/refused payment is not written on mainnet/);
         await expect(writeAccountLine(at, agent, {...INPUT, domain: "x", newDomain: {parent: "tool", why: "w"}})).rejects.toThrow(/not filed on mainnet/);
         await expect(writeAccountLine(at, agent, INPUT)).rejects.toThrow(/refused the line \(403\): not open/);
         const unlisted = setup(() => answered, undefined, {status: 422, body: {error: "no", rule: "not-a-tool"}});

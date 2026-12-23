@@ -598,19 +598,28 @@ export type AccountLineConfig = Pick<LoopConfig, 'sponsorUrl' | 'fetch' | 'sleep
 /**
  * Writes one line on mainnet 1155 (task 195, ADR `0233`): about this key's own account, `caip10:eip155:1155:<address>`,
  * with no agent, no identity and no approval. The key signs two requests, the listing's and the line's, and nothing
- * on chain; ARP's sponsoring service pays and holds the line's positions. No payment and no new domain: x402 lines
- * come later. A domain is sent, and the service writes its path from ARP's testnet tree on demand (task 204, ADR
+ * on chain; ARP's sponsoring service pays and holds the line's positions. A paid x402 line is a buyer's (ADR `0214`,
+ * `0215`, `0243`): its request names the payment, the URL paid and the terms, and the line is about the payer's
+ * `caip10:` account on the network it paid on. No refused payment and no new domain. A domain is sent, and the service writes its path from ARP's testnet tree on demand (task 204, ADR
  * `0240`); one it does not place, or a service older than that, refuses it, and the line is written without it, said so.
  */
 export async function writeAccountLine(
   config: AccountLineConfig,
   agent: AgentSender,
-  input: LineInput,
+  asked: LineInput,
   /** The atom `arp_get_skill` served. Listed under another id (a repository GitHub now redirects), no receipt backs it. */
   servedAtom?: Hex,
 ): Promise<WrittenLine & { listedAs?: Hex }> {
-  if (input.payment !== undefined || input.refusal !== undefined) throw new Error('an x402 line is not written on mainnet yet');
-  if (input.newDomain !== undefined) throw new Error('a domain is not filed on mainnet yet: write the line without --parent');
+  // ADR `0243`: a paid line is a buyer's, about the payer's account; a refused payment names an agent, which 1155 has not.
+  if (asked.refusal !== undefined) throw new Error('a refused payment is not written on mainnet yet: it names an agent');
+  if (asked.newDomain !== undefined) throw new Error('a domain is not filed on mainnet yet: write the line without --parent');
+  let paid: { payment: X402PaymentRef; terms: LineTerms; url: string } | null = null;
+  if (asked.payment !== undefined) {
+    if (asked.terms === undefined) throw new Error('a line with a payment names the terms it paid against');
+    // Its values never reach a signature, the tool atom or the payment level (ADR `0186`), as on testnet.
+    paid = { payment: asked.payment, terms: asked.terms, url: redactEndpointUrl(asked.toolUrl) };
+  }
+  const input = paid === null ? asked : { ...asked, toolUrl: paid.url };
   const expiresAt = () => Math.floor(Date.now() / 1000) + 600;
   const listing = await signListToolRequest(
     { address: agent.address, url: input.toolUrl, nonce: keccak256(stringToBytes(`list-${input.toolUrl}-${Date.now()}`)), expiresAt: expiresAt() },
@@ -627,7 +636,8 @@ export async function writeAccountLine(
   const deadline = Date.now() + (config.indexerWaitMs ?? 120_000);
   // The receipt is about the atom served; a line about another atom names neither its version nor its receipt.
   const elsewhere = servedAtom !== undefined && servedAtom.toLowerCase() !== tool.toLowerCase();
-  let version = !elsewhere && input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
+  // ADR `0192`: a version only for a skill's directory, never beside a payment.
+  let version = paid === null && !elsewhere && input.version !== undefined && isVersionDigest(input.version) ? input.version : '';
   let withReceipt = true;
   let domain = input.domain ?? '';
   const stateDir = config.stateDir;
@@ -643,13 +653,13 @@ export async function writeAccountLine(
         domain,
         outcome: input.outcome,
         reason: input.reason ?? '',
-        payment: '',
-        endpoint: '',
+        payment: paid === null ? '' : paymentAtomLabel(paid.payment),
+        endpoint: paid === null ? '' : paid.url,
         need: input.need ?? '',
-        payTo: '',
-        asset: '',
-        price: '',
-        termsAt: 0,
+        payTo: paid?.terms.payTo ?? '',
+        asset: paid?.terms.asset ?? '',
+        price: paid?.terms.price ?? '',
+        termsAt: paid?.terms.receivedAt ?? 0,
         version,
         evidence: receipt === null ? '' : contentReceiptHash(receipt.receipt, receipt.chainId),
         nonce: keccak256(stringToBytes(`line-${tool}-${Date.now()}`)),

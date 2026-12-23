@@ -3,6 +3,14 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition mainnet 1155 by default since the release after 0.0.16, on testnet 13579 before.
 
+## Unreleased
+
+- **A paid x402 line on mainnet 1155** (task 212, ADR `0243`). `arp line --payment-tx …` no longer refuses on mainnet: it
+  reads the payment on Base first, as on testnet, and sends a buyer's line, about this key's own `caip10:` account on
+  the network it paid on, so the key must be the wallet that paid. A refused payment is still not written on mainnet.
+- **The hook reads the chain's x402 feed at pay time** (task 212). Mainnet's `/feeds/x402-outcomes-1155.json` by
+  default, testnet's committed copy with `ARP_TARGET=testnet`; it read testnet's copy whatever the chain before.
+
 ## 0.0.17 — not yet published
 
 - **Mainnet 1155 is the default** (task 205, ADR `0241`). `arp init`, the plugin and the Desktop extension write

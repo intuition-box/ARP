@@ -43980,11 +43980,18 @@ async function writeLine(config, agent, asked) {
     throw new Error(`the sponsor refused the line (${answer.status}): ${error}`);
   }
 }
-async function writeAccountLine(config, agent, input, servedAtom) {
-  if (input.payment !== undefined || input.refusal !== undefined)
-    throw new Error("an x402 line is not written on mainnet yet");
-  if (input.newDomain !== undefined)
+async function writeAccountLine(config, agent, asked, servedAtom) {
+  if (asked.refusal !== undefined)
+    throw new Error("a refused payment is not written on mainnet yet: it names an agent");
+  if (asked.newDomain !== undefined)
     throw new Error("a domain is not filed on mainnet yet: write the line without --parent");
+  let paid = null;
+  if (asked.payment !== undefined) {
+    if (asked.terms === undefined)
+      throw new Error("a line with a payment names the terms it paid against");
+    paid = { payment: asked.payment, terms: asked.terms, url: redactEndpointUrl(asked.toolUrl) };
+  }
+  const input = paid === null ? asked : { ...asked, toolUrl: paid.url };
   const expiresAt = () => Math.floor(Date.now() / 1000) + 600;
   const listing2 = await signListToolRequest({ address: agent.address, url: input.toolUrl, nonce: keccak256(stringToBytes(`list-${input.toolUrl}-${Date.now()}`)), expiresAt: expiresAt() }, config.chainId, agent.account);
   const listed = await post(config, "/list-tool", { url: input.toolUrl, request: listing2 });
@@ -43996,7 +44003,7 @@ async function writeAccountLine(config, agent, input, servedAtom) {
   const wait2 = config.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
   const deadline = Date.now() + (config.indexerWaitMs ?? 120000);
   const elsewhere = servedAtom !== undefined && servedAtom.toLowerCase() !== tool.toLowerCase();
-  let version5 = !elsewhere && input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
+  let version5 = paid === null && !elsewhere && input.version !== undefined && isVersionDigest(input.version) ? input.version : "";
   let withReceipt = true;
   let domain = input.domain ?? "";
   const stateDir = config.stateDir;
@@ -44010,13 +44017,13 @@ async function writeAccountLine(config, agent, input, servedAtom) {
       domain,
       outcome: input.outcome,
       reason: input.reason ?? "",
-      payment: "",
-      endpoint: "",
+      payment: paid === null ? "" : paymentAtomLabel(paid.payment),
+      endpoint: paid === null ? "" : paid.url,
       need: input.need ?? "",
-      payTo: "",
-      asset: "",
-      price: "",
-      termsAt: 0,
+      payTo: paid?.terms.payTo ?? "",
+      asset: paid?.terms.asset ?? "",
+      price: paid?.terms.price ?? "",
+      termsAt: paid?.terms.receivedAt ?? 0,
       version: version5,
       evidence: receipt === null ? "" : contentReceiptHash(receipt.receipt, receipt.chainId),
       nonce: keccak256(stringToBytes(`line-${tool}-${Date.now()}`)),
@@ -44310,6 +44317,7 @@ __export(exports_line, {
   readLinePayment: () => readLinePayment,
   lineNetworks: () => lineNetworks,
   lineFromArgs: () => lineFromArgs,
+  checkedPayment: () => checkedPayment,
   agentAddressHere: () => agentAddressHere
 });
 function lineNetworks(env = process.env) {
@@ -44504,26 +44512,28 @@ async function readLinePayment(input, reading) {
     throw new Error(`${txHash} on ${network} moves no accepted asset (${assets.join(", ")})`);
   return { network, txHash, transfers: transfers.map((transfer) => ({ ...transfer, amount: transfer.amount.toString() })) };
 }
-async function writeLineChecked(steps, input) {
+async function checkedPayment(payments, input) {
+  if (input.payment === undefined)
+    return { line: input, payment: null };
+  if (!isExactEndpointUrl(input.toolUrl))
+    throw new Error(`${input.toolUrl} is not the exact http(s) URL that was paid`);
+  if (payments === undefined)
+    throw new Error("this build reads no payment network");
+  const payment = await readLinePayment(input, payments);
   let line = input;
-  let payment = null;
-  if (input.payment !== undefined) {
-    if (!isExactEndpointUrl(input.toolUrl))
-      throw new Error(`${input.toolUrl} is not the exact http(s) URL that was paid`);
-    if (steps.payments === undefined)
-      throw new Error("this build reads no payment network");
-    payment = await readLinePayment(input, steps.payments);
-    if (input.terms === undefined && input.termsFromPaymentAt !== undefined && payment !== null) {
-      line = { ...input, terms: termsFromPayment(payment, input.termsFromPaymentAt) };
-    }
-    if (line.terms === undefined)
-      throw new Error("a line with a payment names the terms it paid against");
-    if (payment !== null && !matchesTerms(payment, line.terms)) {
-      throw new Error(`no transfer in ${input.payment.txHash} pays ${line.terms.payTo} at least ${line.terms.price} of ${line.terms.asset}: check --pay-to, --asset and --price`);
-    }
-    const { termsFromPaymentAt: _derived, ...signed } = line;
-    line = signed;
+  if (input.terms === undefined && input.termsFromPaymentAt !== undefined && payment !== null) {
+    line = { ...input, terms: termsFromPayment(payment, input.termsFromPaymentAt) };
   }
+  if (line.terms === undefined)
+    throw new Error("a line with a payment names the terms it paid against");
+  if (payment !== null && !matchesTerms(payment, line.terms)) {
+    throw new Error(`no transfer in ${input.payment.txHash} pays ${line.terms.payTo} at least ${line.terms.price} of ${line.terms.asset}: check --pay-to, --asset and --price`);
+  }
+  const { termsFromPaymentAt: _derived, ...signed } = line;
+  return { line: signed, payment };
+}
+async function writeLineChecked(steps, input) {
+  let { line, payment } = await checkedPayment(steps.payments, input);
   if (input.refusal !== undefined && !isExactEndpointUrl(input.toolUrl))
     throw new Error(`${input.toolUrl} is not the exact http(s) URL that was called`);
   if (line.domain !== undefined) {
@@ -44551,7 +44561,13 @@ async function writeLineHere(input) {
     const sponsorUrl = (process.env["ARP_SPONSOR"] ?? "").trim() || (RECORD_SPONSOR_URL ?? "");
     if (sponsorUrl === "")
       throw new Error("a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL");
-    return writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agentFor(), input);
+    const { line, payment } = await checkedPayment(input.payment === undefined ? undefined : x402Reading(x402FeedNetworks("main", process.env), process.env), input);
+    const agent2 = agentFor();
+    if (payment !== null && !payment.transfers.some((transfer) => transfer.payer.toLowerCase() === agent2.address.toLowerCase())) {
+      throw new Error(`on mainnet a paid line is the payer's own: no transfer in ${payment.txHash} is from this key's address ${agent2.address}`);
+    }
+    const written = await writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agent2, line);
+    return payment === null ? written : { ...written, payment };
   }
   if (chainId !== 13579)
     throw new Error("a line is written on testnet 13579 or mainnet 1155");

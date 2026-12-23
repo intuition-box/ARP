@@ -59,10 +59,12 @@ export const X402_PAYEE_PATH = '/x402/payee';
  * **No proof of use** is asked, unlike `/deposit`: a line is the agent's word. Under a per-agent and a total
  * daily cap and the shared budget.
  *
- * **On mainnet 1155** (task 194, ADR `0232`) a line names no agent and no payment: it is about the signer's own
- * account, `caip10:eip155:1155:<address>`, created if missing, and its positions are this service's, as a buyer's
- * (ADR `0215`). The signed request is kept under the line's outcome level and served at `GET /line-request?line=`,
- * since the signature is what stands behind it. Agent lines and x402 lines are refused there with 403 `chain`.
+ * **On mainnet 1155** (task 194, ADR `0232`) a line names no agent: it is about the signer's own account,
+ * `caip10:eip155:1155:<address>`, created if missing, and its positions are this service's, as a buyer's (ADR `0215`).
+ * Unpaid, its signed request is kept under the line's outcome level and served at `GET /line-request?line=`, since the
+ * signature is what stands behind it. Since task 200 (ADR `0237`) a buyer's paid x402 line is taken there too, checked
+ * as on testnet, about the payer's account on the network it paid on and kept by its payment. An agent's line answers
+ * 403 `chain`; a refused payment names an agent, so its request does not verify there.
  *
  * **An x402 line** (task 89, ADR `0159`) names its payment, and adds `(outcome, paid with, payment)`.
  * The service reads that transaction on its own network, read-only, before it spends anything: one

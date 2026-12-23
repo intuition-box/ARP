@@ -23,6 +23,7 @@ import {
   USAGE_REASONS,
   transfersIn,
   X402_DEFAULT_NETWORKS,
+  x402FeedNetworks,
   x402NetworksFrom,
   x402Reading,
   suggestedOutcome,
@@ -335,29 +336,38 @@ export type LineSteps = {
   payments?: { policy: X402NetworkPolicy; readsFor(network: string): X402TransferReads };
 };
 
+/**
+ * The payment's checks, which need no key: the exact URL, the transaction on its own network, and a transfer that
+ * pays the terms signed. Shared by both chains, so a paid line on 1155 is checked as one on 13579 is (ADR `0243`).
+ */
+export async function checkedPayment(
+  payments: LineSteps['payments'],
+  input: LineInput,
+): Promise<{ line: LineInput; payment: ReadPayment | null }> {
+  if (input.payment === undefined) return { line: input, payment: null };
+  if (!isExactEndpointUrl(input.toolUrl)) throw new Error(`${input.toolUrl} is not the exact http(s) URL that was paid`);
+  if (payments === undefined) throw new Error('this build reads no payment network');
+  const payment = await readLinePayment(input, payments);
+  let line = input;
+  if (input.terms === undefined && input.termsFromPaymentAt !== undefined && payment !== null) {
+    line = { ...input, terms: termsFromPayment(payment, input.termsFromPaymentAt) };
+  }
+  if (line.terms === undefined) throw new Error('a line with a payment names the terms it paid against');
+  if (payment !== null && !matchesTerms(payment, line.terms)) {
+    throw new Error(
+      `no transfer in ${input.payment.txHash} pays ${line.terms.payTo} at least ${line.terms.price} of ${line.terms.asset}: check --pay-to, --asset and --price`,
+    );
+  }
+  const { termsFromPaymentAt: _derived, ...signed } = line;
+  return { line: signed, payment };
+}
+
 /** The checks that need no key come first: the payment, the domain, then whether the sponsor answers. */
 export async function writeLineChecked(
   steps: LineSteps,
   input: LineInput,
 ): Promise<WrittenLine & { payment?: ReadPayment }> {
-  let line = input;
-  let payment: ReadPayment | null = null;
-  if (input.payment !== undefined) {
-    if (!isExactEndpointUrl(input.toolUrl)) throw new Error(`${input.toolUrl} is not the exact http(s) URL that was paid`);
-    if (steps.payments === undefined) throw new Error('this build reads no payment network');
-    payment = await readLinePayment(input, steps.payments);
-    if (input.terms === undefined && input.termsFromPaymentAt !== undefined && payment !== null) {
-      line = { ...input, terms: termsFromPayment(payment, input.termsFromPaymentAt) };
-    }
-    if (line.terms === undefined) throw new Error('a line with a payment names the terms it paid against');
-    if (payment !== null && !matchesTerms(payment, line.terms)) {
-      throw new Error(
-        `no transfer in ${input.payment.txHash} pays ${line.terms.payTo} at least ${line.terms.price} of ${line.terms.asset}: check --pay-to, --asset and --price`,
-      );
-    }
-    const { termsFromPaymentAt: _derived, ...signed } = line;
-    line = signed;
-  }
+  let { line, payment } = await checkedPayment(steps.payments, input);
   if (input.refusal !== undefined && !isExactEndpointUrl(input.toolUrl)) throw new Error(`${input.toolUrl} is not the exact http(s) URL that was called`);
   if (line.domain !== undefined) {
     // The sponsor's normalisation, so the word checked, filed and written is one word.
@@ -390,7 +400,18 @@ export async function writeLineHere(input: LineInput): Promise<WrittenLine & { p
   if (chainId === 1155) {
     const sponsorUrl = (process.env['ARP_SPONSOR'] ?? '').trim() || (RECORD_SPONSOR_URL ?? '');
     if (sponsorUrl === '') throw new Error('a line on mainnet goes through the 1155 sponsoring service: set ARP_SPONSOR to its URL');
-    return writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agentFor(), input);
+    // ADR `0243`: a paid line on 1155 is a buyer's, about the payer's own account; checked before any key is loaded.
+    const { line, payment } = await checkedPayment(
+      // Mainnet's service reads no test network (ADR `0237`), so a payment on one is refused here, before it is asked.
+      input.payment === undefined ? undefined : x402Reading(x402FeedNetworks('main', process.env), process.env),
+      input,
+    );
+    const agent = agentFor();
+    if (payment !== null && !payment.transfers.some((transfer) => transfer.payer.toLowerCase() === agent.address.toLowerCase())) {
+      throw new Error(`on mainnet a paid line is the payer's own: no transfer in ${payment.txHash} is from this key's address ${agent.address}`);
+    }
+    const written = await writeAccountLine({ sponsorUrl, chainId, stateDir: arpHome() }, agent, line);
+    return payment === null ? written : { ...written, payment };
   }
   if (chainId !== 13579) throw new Error('a line is written on testnet 13579 or mainnet 1155');
   return writeLineChecked(

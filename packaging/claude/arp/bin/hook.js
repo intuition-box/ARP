@@ -7354,6 +7354,7 @@ function after402Sentences(view, canonical, payTos) {
 
 // ../hook/src/x402-at-pay.ts
 var X402_FEED_URL = "https://arp.intuition.box/feeds/x402-outcomes.json";
+var X402_MAINNET_FEED_URL = "https://arp.intuition.box/feeds/x402-outcomes-1155.json";
 var X402_FEED_CACHE = "x402-feed.json";
 var AT_PAY_FLAG = "--at-pay";
 var AT_PAY_BUDGET_MS = 3000;
@@ -7396,7 +7397,13 @@ function parsedView(body) {
 function feedUrlOf(env) {
   if (env["ARP_X402"] === "off")
     return null;
-  const url = env["ARP_X402_FEED"]?.trim() || X402_FEED_URL;
+  let chainFeed;
+  try {
+    chainFeed = targetFrom(env) === "mainnet" ? X402_MAINNET_FEED_URL : X402_FEED_URL;
+  } catch {
+    return null;
+  }
+  const url = env["ARP_X402_FEED"]?.trim() || chainFeed;
   if (url === "off" || !/^https?:\/\//i.test(url))
     return null;
   return url;

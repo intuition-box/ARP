@@ -72,7 +72,8 @@ adds what the feed's records hold on each `payTo` asked for, and one sentence wh
 checked for the endpoint: it states the difference and nothing more.
 
 What it reads, and what never leaves: one `GET` of the **whole** feed,
-`https://arp.intuition.box/feeds/x402-outcomes.json`, the same file for everyone, kept in `~/.arp/x402-feed.json` and
+of the chain `ARP_TARGET` names: `https://arp.intuition.box/feeds/x402-outcomes-1155.json` on mainnet, the default,
+or `https://arp.intuition.box/feeds/x402-outcomes.json`, testnet's committed copy; the same file for everyone, kept in `~/.arp/x402-feed.json` and
 asked again at most every ten minutes with its `ETag` and `Last-Modified`. Only a call whose arguments name an
 http(s) URL reads it. The URL about to be paid, the arguments and the `402` are matched here and never sent. It
 never blocks or asks; it gives up at 3 s and adds nothing on any failure. `ARP_X402=off` reads and adds nothing;

@@ -12,8 +12,9 @@
  *
  * ## What leaves the machine
  *
- * One `GET` of the **whole** feed, `https://arp.intuition.box/feeds/x402-outcomes.json`, the same file for everyone,
- * kept in `~/.arp/x402-feed.json` and asked again at most every ten minutes, with its `ETag` and `Last-Modified` so
+ * One `GET` of the **whole** feed of the chain `ARP_TARGET` names, the same file for everyone on it: mainnet 1155's
+ * `https://arp.intuition.box/feeds/x402-outcomes-1155.json` by default, testnet's committed copy
+ * `https://arp.intuition.box/feeds/x402-outcomes.json` with `ARP_TARGET=testnet` (ADR `0237`, `0241`). Kept in `~/.arp/x402-feed.json` and asked again at most every ten minutes, with its `ETag` and `Last-Modified` so
  * an unchanged feed costs a `304`. The URL about to be paid, the call's arguments and the `402` are matched here and
  * never sent. Only a call whose arguments name an http(s) URL reads the feed at all.
  *
@@ -42,10 +43,14 @@ import {
 import type { Classified } from './classify.ts';
 import { PAYCHECK_BUDGET_MS, PAYCHECK_FOR_THE_AGENT, paycheckLines, paycheckOriginOf } from './paycheck.ts';
 import { type ToolCall, toolCallOf } from './payload.ts';
+import { targetFrom } from './line-chain.ts';
 import { arpHome } from './skill-failure.ts';
 import { x402RowOf } from './x402-call.ts';
 
+/** Testnet 13579's feed: the copy committed on the site, which grows no longer (ADR `0241`). */
 export const X402_FEED_URL = 'https://arp.intuition.box/feeds/x402-outcomes.json';
+/** Mainnet 1155's feed, forwarded live to the hosted sponsoring service (ADR `0237`). */
+export const X402_MAINNET_FEED_URL = 'https://arp.intuition.box/feeds/x402-outcomes-1155.json';
 export const X402_FEED_CACHE = 'x402-feed.json';
 /** The flag the two `PreToolUse` rows of this path carry, so the `Bash` row of a skills install never runs it. */
 export const AT_PAY_FLAG = '--at-pay';
@@ -109,10 +114,17 @@ function parsedView(body: string): X402PayView | null {
   }
 }
 
-/** The feed's URL, or `null` when the read is off. */
+/** The feed's URL, the chain's `ARP_TARGET` names, or `null` when the read is off or that name cannot be read. */
 export function feedUrlOf(env: NodeJS.ProcessEnv): string | null {
   if (env['ARP_X402'] === 'off') return null;
-  const url = env['ARP_X402_FEED']?.trim() || X402_FEED_URL;
+  let chainFeed: string;
+  try {
+    chainFeed = targetFrom(env) === 'mainnet' ? X402_MAINNET_FEED_URL : X402_FEED_URL;
+  } catch {
+    // A chain the hook cannot name reads no chain's feed, as the index's reads say nothing then.
+    return null;
+  }
+  const url = env['ARP_X402_FEED']?.trim() || chainFeed;
   if (url === 'off' || !/^https?:\/\//i.test(url)) return null;
   return url;
 }
