@@ -1,6 +1,6 @@
 # 0230 — The sponsoring service runs on mainnet, skill listings first, sends off until confirmed
 
-**Status:** Accepted
+**Status:** Accepted; item 2 amended 2026-12-23 by ADR `0232` (below)
 **Date:** 2026-12-23
 **Triggered by:** task 192. The user, 2026-12-23: « oui go pour la 192, caip10 et reçus gratuits », then « le coté a
 mettre en avant cest surtout les skills aujourdhui » and « le x402 update viendras apres ».
@@ -22,9 +22,11 @@ repository, `source`) needs nothing that is not on 1155. A line needs an agent, 
    chain reads its own record in `data/deployments/<chainId>.json`: the MultiVault, the index, the RPC, and the
    `in context of` atom, which is a different term id on each chain (`arp.lines.inContextOf` on 1155, checked with
    `isTermCreated`). The RPC must answer that chain id, or the service does not start.
-2. **On 1155, skill listings only.** `POST /list-tool` is the one spending route open; every other `POST` answers 403
-   with `rule: "chain"`. Skills come first; lines, deposits, categories and x402 follow, each with its own task.
-3. **Sends are off on 1155 until `SPONSOR_MAINNET_SENDS=on`.** Unset or `off`, `/list-tool` answers 503 with
+2. ~~**On 1155, skill listings only.** `POST /list-tool` is the one spending route open; every other `POST` answers 403
+   with `rule: "chain"`. Skills come first; lines, deposits, categories and x402 follow, each with its own task.~~
+   **Amended by ADR `0232`, task 194:** `POST /line` is open on 1155 as well, for a line about the signer's `caip10:`
+   account with no agent and no payment. Deposits, categories, agent lines and x402 still answer 403.
+3. **Sends are off on 1155 until `SPONSOR_MAINNET_SENDS=on`.** Unset or `off`, `/list-tool` (and since ADR `0232` `/line`) answers 503 with
    `rule: "mainnet-off"`. The user sets it after confirming the first send in session (ADR `0228` item 6).
 4. **The budget's default is the chain's**: 10 tTRUST on 13579 (ADR `0229`), 5 TRUST on 1155 (ADR `0228`).
    `SPONSOR_DAILY_BUDGET_WEI` overrides it on 13579. On 1155 it may lower the cap, never raise it: above 5 TRUST the

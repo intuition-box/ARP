@@ -53,6 +53,6 @@ export function info(ctx: SponsorContext): Record<string, unknown> {
     note:
       chainId === SPONSOR_CHAIN_ID
         ? 'Testnet 13579. Every deposit is made with the agent as receiver; the shares are the agent’s.'
-        : `Mainnet ${chainId}: skill listings only (POST /list-tool); every other spending route answers 403, and /list-tool answers 503 until sends are on (ADR 0230).`,
+        : `Mainnet ${chainId}: skill listings and an account's skill lines only (POST /list-tool, POST /line); every other spending route answers 403, and both answer 503 until sends are on (ADR 0230, ADR 0232).`,
   };
 }

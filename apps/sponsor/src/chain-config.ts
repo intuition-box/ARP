@@ -1,8 +1,8 @@
 /** Which chain the sponsoring service runs on, and what it may do there (task 192, ADR `0228`, ADR `0230`).
  *
  *  `SPONSOR_CHAIN_ID` names the chain, 13579 by default. Testnet runs every route, as before. Mainnet 1155 runs the
- *  reads and **skill listings only** (`POST /list-tool`): skills come first on mainnet (the user, 2026-12-23), and the
- *  line, the deposit, the category and the agent routes wait for their own port. Mainnet also starts with its sends
+ *  reads, **skill listings** (`POST /list-tool`) and **an account's skill lines** (`POST /line`, ADR `0232`): skills
+ *  come first on mainnet (the user, 2026-12-23), and the deposit, the category and the agent routes wait for their port. Mainnet also starts with its sends
  *  **off**: every spending route answers 503 until `SPONSOR_MAINNET_SENDS=on`, which the user sets once he has
  *  confirmed the first send (ADR `0228` item 6).
  *
@@ -19,7 +19,7 @@ export const TESTNET_CHAIN_ID = 13579;
 export const MAINNET_CHAIN_ID = 1155;
 
 /** The POST routes open on mainnet. Anything else that spends answers 403 there. */
-export const MAINNET_ROUTES: ReadonlySet<string> = new Set(['/list-tool']);
+export const MAINNET_ROUTES: ReadonlySet<string> = new Set(['/list-tool', '/line']);
 
 export type SponsorChain = {
   chainId: number;
@@ -107,7 +107,7 @@ export function chainRefusal(config: SponsorChain, method: string, path: string)
   if (!config.isMainnet || method !== 'POST') return null;
   if (!MAINNET_ROUTES.has(path)) {
     return Response.json(
-      { error: `${path} is not open on mainnet ${config.chainId} yet: skill listings come first`, rule: 'chain' },
+      { error: `${path} is not open on mainnet ${config.chainId} yet: skills come first`, rule: 'chain' },
       { status: 403 },
     );
   }

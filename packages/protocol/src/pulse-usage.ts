@@ -123,6 +123,12 @@ export type PulseUsageConfig = {
      * stays, since they did write the edge, and they stand behind no qualifier.
      */
     payers: readonly string[];
+    /**
+     * The account a subject atom's label names, when a payer's line on it is that account's word (ADR `0215`, ADR
+     * `0232`): `buyerOfSubjectLabel`'s payer. Absent, every payer's level stands for nobody. A parameter, not an
+     * import, because the hook reads this module and must start with no dependency installed.
+     */
+    accountOf?: (subjectLabel: string | null) => string | null;
     limit?: number;
     fetch?: FetchLike;
     timeoutMs?: number;
@@ -284,7 +290,13 @@ export async function getPulseUsage(
             ? await transport.request(PULSE_USES_QUERY, {tools: [...toolAtomIds], uses: USES, limit})
             : await transport.request(PULSE_VERSIONED_USES_QUERY, {tools: [...toolAtomIds], uses: USES, version: config.version, limit}),
     );
-    type Edge = {tool: string; declarers: Map<string, PulseDeclaration>};
+    /**
+     * `speaksFor`: the account a payer wrote this edge for, when its subject is a `caip10:` account atom (ADR `0215`,
+     * ADR `0232`). The sponsoring service writes on such a subject only after that account signed the line, so its
+     * positions there are the account's word, not the payer's.
+     */
+    type Edge = {tool: string; declarers: Map<string, PulseDeclaration>; speaksFor: string | null};
+    const payers = new Set(config.payers.map(key));
     const wanted = new Set(toolAtomIds.map(key));
     const edges = new Map<string, Edge>();
     /** The index caps a nested list at 100, with no order and no sign of the cut. */
@@ -323,10 +335,10 @@ export async function getPulseUsage(
             const wallet = readString(holder, "account_id");
             if (wallet !== null && !declarers.has(key(wallet))) declarers.set(key(wallet), declaration(wallet, null));
         }
-        edges.set(key(tripleId), {tool: key(tool), declarers});
+        const speaksFor = payers.has(key(writer)) ? (config.accountOf?.(readString(subject, "label")) ?? null) : null;
+        edges.set(key(tripleId), {tool: key(tool), declarers, speaksFor});
     }
 
-    const payers = new Set(config.payers.map(key));
     const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
     const qualifiers = async (subjects: string[], predicates: string[]) =>
         subjects.length === 0
@@ -348,7 +360,9 @@ export async function getPulseUsage(
                 .map(key)
                 .filter(
                     (wallet) =>
-                        edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet)),
+                        edge.declarers.has(wallet) &&
+                        (!payers.has(wallet) || edge.speaksFor !== null) &&
+                        (below === undefined || below.has(wallet)),
                 ),
         );
     };
@@ -503,10 +517,14 @@ export async function getPulseUsage(
     }
 
     // ADR `0138`: a position alone is support. It declares once its wallet stands behind a domain or a result.
-    for (const {tool, declarers} of edges.values()) {
+    for (const {tool, declarers, speaksFor} of edges.values()) {
         const rows = [...declarers.values()].filter(
             (row, at) => at === 0 || row.domains.length > 0 || row.lines.length > 0,
         );
+        // Read under the payer's wallet, which is what the index holds; shown as the account that signed.
+        if (speaksFor !== null) {
+            for (const row of rows) if (payers.has(key(row.writer))) row.writer = speaksFor;
+        }
         out.get(tool)?.declarations.push(...rows);
     }
     for (const usage of out.values()) {

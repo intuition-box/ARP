@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-186 entries, one per completed task. Written by `task-verifier` on a pass.
+187 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -192,3 +192,4 @@
 | [180](180-testnet-charges-mainnet-figures.md) | `docs/tasks/191-testnet-charges-mainnet-figures.md` | PASS (second round) | Testnet charges mainnet's figures: the sponsor's amounts and every text follow |
 | [181](181-sponsor-two-chains.md) | `docs/tasks/192-sponsor-two-chains.md` | PASS (second round) | The sponsoring service runs on either chain: mainnet 1155 opens skill listings first |
 | [182](182-skill-audits.md) | `docs/tasks/193-skill-audits.md` | PASS | skills.sh's security audits, wherever a skill is chosen |
+| [183](183-line-on-mainnet.md) | `docs/tasks/194-line-on-mainnet.md` | PASS (round 2; round 1 failed on two doc sites, below) | `/line` opens on mainnet 1155: a line about the signer's account, backed by its signature |

@@ -23596,6 +23596,7 @@ async function getPulseUsage(toolAtomIds, config) {
   if (toolAtomIds.length === 0)
     return out;
   const edgeRows = rowsOf(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES, version: config.version, limit }));
+  const payers = new Set(config.payers.map(key));
   const wanted = new Set(toolAtomIds.map(key));
   const edges = new Map;
   const NESTED_CAP = 100;
@@ -23632,9 +23633,9 @@ async function getPulseUsage(toolAtomIds, config) {
       if (wallet !== null && !declarers.has(key(wallet)))
         declarers.set(key(wallet), declaration(wallet, null));
     }
-    edges.set(key(tripleId), { tool: key(tool), declarers });
+    const speaksFor = payers.has(key(writer)) ? config.accountOf?.(readString(subject, "label")) ?? null : null;
+    edges.set(key(tripleId), { tool: key(tool), declarers, speaksFor });
   }
-  const payers = new Set(config.payers.map(key));
   const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
   const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
   const pass = (rows) => {
@@ -23646,7 +23647,7 @@ async function getPulseUsage(toolAtomIds, config) {
     if (holders.length >= NESTED_CAP)
       truncated = true;
     const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
-    return new Set(wallets.filter((wallet) => wallet !== null).map(key).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
+    return new Set(wallets.filter((wallet) => wallet !== null).map(key).filter((wallet) => edge.declarers.has(wallet) && (!payers.has(wallet) || edge.speaksFor !== null) && (below === undefined || below.has(wallet))));
   };
   const parts = (row) => {
     const object = readRecord(row, "object");
@@ -23787,8 +23788,13 @@ async function getPulseUsage(toolAtomIds, config) {
       }
     }
   }
-  for (const { tool, declarers } of edges.values()) {
+  for (const { tool, declarers, speaksFor } of edges.values()) {
     const rows = [...declarers.values()].filter((row, at) => at === 0 || row.domains.length > 0 || row.lines.length > 0);
+    if (speaksFor !== null) {
+      for (const row of rows)
+        if (payers.has(key(row.writer)))
+          row.writer = speaksFor;
+    }
     out.get(tool)?.declarations.push(...rows);
   }
   for (const usage of out.values()) {
@@ -26424,10 +26430,10 @@ function lineTermsOf(request) {
     return null;
   return { network: payment.network, asset: request.asset, payTo: request.payTo, amount: BigInt(request.price) };
 }
-async function verifyLineRequest(signed, now) {
-  return verifyWith(signed, now, lineRequestTypedData);
+async function verifyLineRequest(signed, now, options = {}) {
+  return verifyWith(signed, now, lineRequestTypedData, options);
 }
-async function verifyWith(signed, now, typedData) {
+async function verifyWith(signed, now, typedData, options = {}) {
   if (typeof signed !== "object" || signed === null)
     return { status: "malformed", reason: "no request" };
   const { request, chainId, signature } = signed;
@@ -26477,7 +26483,7 @@ async function verifyWith(signed, now, typedData) {
   if (need !== "" && (payment !== "" || refused)) {
     return { status: "malformed", reason: "a need names a skill's word, and an x402 endpoint has no SKILL.md" };
   }
-  if (agentRegistry === "" && payment === "") {
+  if (agentRegistry === "" && payment === "" && (options.unpaidAccount !== true || refused)) {
     return { status: "malformed", reason: "a line without an agent is a buyer's, and names the payment it stands on" };
   }
   if (reason !== "" && PAID_REASONS.has(reason) && payment === "") {
@@ -51050,7 +51056,8 @@ async function answer(id, args, budget2, cancelled) {
       inContextOf: IN_CONTEXT_OF,
       ...lineWordIds(found2),
       version: VERSION,
-      payers: LINE_PAYERS
+      payers: LINE_PAYERS,
+      accountOf: (label) => buyerOfSubjectLabel(label)?.payer ?? null
     });
   };
   let usageRead = true;
@@ -53829,6 +53836,7 @@ async function getPulseUsage2(toolAtomIds, config) {
   if (toolAtomIds.length === 0)
     return out;
   const edgeRows = rowsOf4(config.version === undefined ? await transport.request(PULSE_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, limit }) : await transport.request(PULSE_VERSIONED_USES_QUERY, { tools: [...toolAtomIds], uses: USES2, version: config.version, limit }));
+  const payers = new Set(config.payers.map(key3));
   const wanted = new Set(toolAtomIds.map(key3));
   const edges = new Map;
   const NESTED_CAP2 = 100;
@@ -53865,9 +53873,9 @@ async function getPulseUsage2(toolAtomIds, config) {
       if (wallet !== null && !declarers.has(key3(wallet)))
         declarers.set(key3(wallet), declaration(wallet, null));
     }
-    edges.set(key3(tripleId), { tool: key3(tool), declarers });
+    const speaksFor = payers.has(key3(writer)) ? config.accountOf?.(readString(subject, "label")) ?? null : null;
+    edges.set(key3(tripleId), { tool: key3(tool), declarers, speaksFor });
   }
-  const payers = new Set(config.payers.map(key3));
   const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
   const qualifiers = async (subjects, predicates) => subjects.length === 0 ? [] : rowsOf4(await transport.request(PULSE_QUALIFIERS_QUERY, { edges: subjects, predicates, writers, limit }));
   const pass = (rows) => {
@@ -53879,7 +53887,7 @@ async function getPulseUsage2(toolAtomIds, config) {
     if (holders.length >= NESTED_CAP2)
       truncated = true;
     const wallets = [readString(row, "creator_id"), ...holders.map((holder) => readString(holder, "account_id"))];
-    return new Set(wallets.filter((wallet) => wallet !== null).map(key3).filter((wallet) => edge.declarers.has(wallet) && !payers.has(wallet) && (below === undefined || below.has(wallet))));
+    return new Set(wallets.filter((wallet) => wallet !== null).map(key3).filter((wallet) => edge.declarers.has(wallet) && (!payers.has(wallet) || edge.speaksFor !== null) && (below === undefined || below.has(wallet))));
   };
   const parts = (row) => {
     const object = readRecord(row, "object");
@@ -54020,8 +54028,13 @@ async function getPulseUsage2(toolAtomIds, config) {
       }
     }
   }
-  for (const { tool, declarers } of edges.values()) {
+  for (const { tool, declarers, speaksFor } of edges.values()) {
     const rows = [...declarers.values()].filter((row, at) => at === 0 || row.domains.length > 0 || row.lines.length > 0);
+    if (speaksFor !== null) {
+      for (const row of rows)
+        if (payers.has(key3(row.writer)))
+          row.writer = speaksFor;
+    }
     out.get(tool)?.declarations.push(...rows);
   }
   for (const usage of out.values()) {

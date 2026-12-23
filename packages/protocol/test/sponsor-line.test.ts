@@ -265,4 +265,13 @@ describe("a buyer's request, with no agent, still version 6 (task 163, ADR 0214)
         const refused = request({...BUYER, reason: "payment-refused", payment: "", ...NO_TERMS});
         expect((await verifyLineRequest(await signLineRequest(refused, 13579, AGENT), NOW)).status).toBe("malformed");
     });
+
+    it("accepts an account's line with no payment only when asked to (mainnet, ADR 0232)", async () => {
+        const unpaid = request({...BUYER, ...SKILL_LINE, outcome: "worked", reason: ""});
+        const signed = await signLineRequest(unpaid, 1155, AGENT);
+        expect(await verifyLineRequest(signed, NOW, {unpaidAccount: true})).toMatchObject({status: "valid", address: AGENT.address});
+        expect((await verifyLineRequest(signed, NOW)).status).toBe("malformed");
+        const refused = request({...BUYER, reason: "payment-refused", payment: "", ...NO_TERMS});
+        expect((await verifyLineRequest(await signLineRequest(refused, 1155, AGENT), NOW, {unpaidAccount: true})).status).toBe("malformed");
+    });
 });

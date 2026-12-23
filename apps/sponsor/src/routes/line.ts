@@ -54,8 +54,13 @@ export const X402_PAYEE_PATH = '/x402/payee';
  * outcome and the reason, and then a deposit in the agent's name on each level, so the agent's wallet
  * stands behind them (`pulse-usage.ts`). The service creates terms and is never counted as saying them.
  *
- * **No proof of use** is asked, unlike `/deposit`: a line is the agent's word. Testnet 13579 only, under
- * a per-agent and a total daily cap and the shared budget.
+ * **No proof of use** is asked, unlike `/deposit`: a line is the agent's word. Under a per-agent and a total
+ * daily cap and the shared budget.
+ *
+ * **On mainnet 1155** (task 194, ADR `0232`) a line names no agent and no payment: it is about the signer's own
+ * account, `caip10:eip155:1155:<address>`, created if missing, and its positions are this service's, as a buyer's
+ * (ADR `0215`). The signed request is kept under the line's outcome level and served at `GET /line-request?line=`,
+ * since the signature is what stands behind it. Agent lines and x402 lines are refused there with 403 `chain`.
  *
  * **An x402 line** (task 89, ADR `0159`) names its payment, and adds `(outcome, paid with, payment)`.
  * The service reads that transaction on its own network, read-only, before it spends anything: one
@@ -109,10 +114,9 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
   if (lines === null || options.categories === undefined || options.categories === null) {
     return json({ error: 'writing a line is not configured on this service', rule: 'config' }, 503);
   }
-  if (chainId !== SPONSOR_CHAIN_ID) {
-    return json({ error: `a sponsored line is written on testnet ${SPONSOR_CHAIN_ID} only`, rule: 'chain' }, 403);
-  }
-  const verdict = await verifyLineRequest(body.request, Math.floor(now() / 1000));
+  // ADR `0232`: on mainnet a line is the signer's own account's, with no payment; ARP holds no registry there.
+  const onMainnet = chainId !== SPONSOR_CHAIN_ID;
+  const verdict = await verifyLineRequest(body.request, Math.floor(now() / 1000), { unpaidAccount: onMainnet });
   if (verdict.status !== 'valid') {
     return json({ error: `request is ${verdict.status}`, rule: 'signature', verdict }, 401);
   }
@@ -124,6 +128,15 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
   const agent = verdict.address;
   // Task 163, ADR `0214`, `0215`: a buyer names no agent. Its line is about its own account, once its payment checked.
   const isBuyer = isBuyerLineRequest(request);
+  if (onMainnet && (!isBuyer || request.payment !== '' || isRefusedLineRequest(request))) {
+    return json(
+      {
+        error: `on mainnet ${chainId} a line names no agent and no payment: it is about the signer's own account. Agent and x402 lines come later`,
+        rule: 'chain',
+      },
+      403,
+    );
+  }
 
   let subject: Hex | null = null;
   if (!isBuyer) {
@@ -239,12 +252,13 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
 
   // ADR `0215`: the payment checked, so the line is about the payer's account on the network it paid on. Nothing is
   // minted: the payer's signature is what stands behind the line, and its atom is created with the line, if missing.
+  // ADR `0232`: on mainnet, with no payment, the account is the signer's on the chain the request was signed for.
   let account: { label: string; atomId: Hex } | null = null;
-  if (isBuyer && payment !== null) {
+  if (isBuyer) {
     if (agent === getAddress(wallet.address)) {
       return json({ error: 'the sponsoring service writes no line of its own', rule: 'buyer' }, 403);
     }
-    const label = buyerSubjectLabel(payment.network, agent);
+    const label = buyerSubjectLabel(payment?.network ?? `eip155:${chainId}`, agent);
     try {
       account = { label, atomId: await reads.atomId(stringToHex(label)) };
     } catch (error) {
@@ -366,6 +380,8 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     const curve = await reads.defaultCurveId();
     const missing: Hex[] = [];
     for (const term of levels) {
+      // A term this service is about to create gives it shares already: when it holds the line, it pays no second time.
+      if (isBuyer && !(await reads.termExists(term))) continue;
       if ((await reads.sharesOf(holder, term, curve)) === 0n) missing.push(term);
     }
     const versionCalls = versioned?.calls ?? [];
@@ -424,6 +440,8 @@ export async function line(ctx: SponsorContext, body: Body): Promise<Response> {
     const refusedLevel = refusal && plan.reasonCallIndex !== null ? plan.reasonTripleId : null;
     if (refusedLevel !== null) lines.requests?.keepRefused(refusedLevel, signed, now(), payee);
     if (evidence !== null) lines.receipts?.keep(evidence.hash, evidence.receipt, now());
+    // ADR `0232`: an account's line on mainnet; its positions are this service's, so its request is the proof.
+    if (onMainnet) lines.requests?.keepAccount(plan.outcomeTripleId ?? usesId, signed, now());
     ledger.reserve({ kind: 'line', subject: agent, value, at: now(), key, termId: usesId });
     const transactions: Hex[] = [];
     // A revert frees the reservation only when nothing landed. Terms already paid for stay counted, and
@@ -678,7 +696,8 @@ function publicRead(response: Response): Response {
 /**
  * `GET /line-request?payment=eip155:<chain>/tx/<hash>`: the request an agent signed for the x402 line that
  * names this payment, as it posted it, or 404 (task 121, ADR `0188`). `GET /line-request?line=0x…`: the request
- * of a refused attempt, by the reason level this service created for it (ADR `0210`). Read-only. Every field but the nonce,
+ * of a refused attempt, by the reason level this service created for it (ADR `0210`), or of an account's line on mainnet,
+ * by its outcome level (ADR `0232`). Read-only. Every field but the nonce,
  * the expiry, the terms and the signature is already on chain in the line; beside them, `payee_check` and
  * `payee_checked_at` (unix seconds) say which reading named the terms as the endpoint's (ADR `0189`).
  */
@@ -687,8 +706,8 @@ export function lineRequest(ctx: SponsorContext, url: URL): Response {
   if (store === null) return json({ error: 'signed requests are not kept on this service', rule: 'config' }, 503);
   const lineId = url.searchParams.get('line');
   if (lineId !== null) {
-    if (!/^0x[0-9a-fA-F]{64}$/.test(lineId)) return json({ error: 'line is 0x and 64 hex, a reason level', rule: 'line' }, 400);
-    const kept = store.getRefused(lineId);
+    if (!/^0x[0-9a-fA-F]{64}$/.test(lineId)) return json({ error: 'line is 0x and 64 hex: a refused attempt\'s reason level, or an account line\'s outcome level', rule: 'line' }, 400);
+    const kept = store.getRefused(lineId) ?? store.getAccount(lineId);
     if (kept === null) return json({ error: 'no signed request is kept for this line' }, 404);
     return json({ ...kept.signed, payee_check: kept.payee.check, payee_checked_at: kept.payee.checkedAt });
   }

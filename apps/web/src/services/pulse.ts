@@ -9,6 +9,7 @@ import {
     toolAtomUri,
     type PulseUsage,
     type SkillPulse,
+    buyerOfSubjectLabel,
 } from "@arp-protocol/core";
 import {stringToHex, type Address, type Hex} from "viem";
 
@@ -70,6 +71,8 @@ export async function loadPulse(source: string, skill: string, chain: PulseChain
             // A line on a version of the skill is a line about the skill (ADR `0192`).
             version: INTUITION_VERSION_TERM_ID,
             payers: chain.linePayers,
+            // A line the service wrote for a wallet's own account, after it signed, is that wallet's (ADR `0232`).
+            accountOf: (label) => buyerOfSubjectLabel(label)?.payer ?? null,
         });
         return {pulse, atomId, usage: read.get(atomId.toLowerCase()) ?? null};
     } catch {

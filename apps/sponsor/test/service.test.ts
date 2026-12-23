@@ -2426,6 +2426,97 @@ describe('POST /line', () => {
     expect(answer.status).toBe(503);
   });
 
+  describe("on mainnet 1155, an account's line with no agent and no payment (task 194, ADR 0232)", () => {
+    const ACCOUNT = `caip10:eip155:1155:${STRANGER.address}`;
+    const ACCOUNT_ATOM = keccak256(stringToHex(ACCOUNT)); // the fake reads' `atomId`
+    const mainnetService = (w: World, store = new LineRequestStore(null)) =>
+      lineService(w, {
+        chainId: 1155,
+        reads: fakeReads(w, 1155),
+        lines: { inContextOf: IN_CONTEXT, subject: async () => 'github', requests: store },
+      });
+    const accountLine = (over: Record<string, unknown> = {}) =>
+      signLineRequest(
+        {
+          agent: STRANGER.address,
+          agentRegistry: '',
+          agentId: '',
+          tool: TOOL,
+          domain: '',
+          outcome: 'worked',
+          reason: '',
+          payment: '',
+          endpoint: '',
+          need: '',
+          payTo: '',
+          asset: '',
+          price: '',
+          termsAt: 0,
+          version: '',
+          evidence: '',
+          nonce: keccak256(stringToBytes(`mainnet-line-${++nonce}`)),
+          expiresAt: Math.floor(NOW / 1000) + 600,
+          ...over,
+        } as Parameters<typeof signLineRequest>[0],
+        1155,
+        STRANGER,
+      );
+    const receivers = (w: World) =>
+      w.sent.filter((c) => c.kind === 'deposit').map((c) => getAddress(decodeFunctionData({ abi: depositAbi, data: c.data }).args[0]));
+
+    test("writes it about the signer's caip10 account on 1155, in the service's name, and keeps the signed request", async () => {
+      const w = seeded();
+      const store = new LineRequestStore(null);
+      const signed = await accountLine();
+      const answer = await post(mainnetService(w, store), { request: signed });
+      expect(answer.status).toBe(200);
+      expect(answer.body).toMatchObject({ subject: { atomId: ACCOUNT_ATOM, label: ACCOUNT }, created: true });
+      expect(w.sent.some((c) => c.kind === 'create-atom' && c.data.includes(stringToHex(ACCOUNT).slice(2)))).toBe(true);
+      expect(w.sent.every((c) => c.to === MULTIVAULT)).toBe(true);
+      // Every level is new: the service holds it by creating it, and deposits nothing on top (task 194).
+      expect(w.sent.filter((c) => c.kind === 'deposit')).toEqual([]);
+      const levels = (answer.body as { levels: Hex[] }).levels;
+      const kept = levels.map((level) => store.getAccount(level)).filter((row) => row !== null);
+      expect(kept).toHaveLength(1);
+      expect(kept[0]?.signed).toEqual(signed);
+      const leaf = levels.find((level) => store.getAccount(level) !== null) ?? '';
+      const served = await mainnetService(seeded(), store).fetch(
+        new Request(`http://sponsor/line-request?line=${leaf}`, { headers: { host: 'sponsor' } }),
+      );
+      expect(served.status).toBe(200);
+      expect(await served.json()).toMatchObject({ signature: signed.signature });
+    });
+
+    test('deposits, in its own name, only on a level that existed before and that it does not hold', async () => {
+      const w = seeded();
+      const first = await post(mainnetService(w), { request: await accountLine() });
+      const levels = (first.body as { levels: Hex[] }).levels;
+      const fresh = seeded();
+      for (const term of [...w.terms]) fresh.terms.add(term);
+      const again = await post(mainnetService(fresh), { request: await accountLine() });
+      expect(again.status).toBe(200);
+      const deposited = fresh.sent.filter((c) => c.kind === 'deposit');
+      expect(deposited.length).toBe(levels.length);
+      expect(receivers(fresh).every((receiver) => receiver === SPONSOR)).toBe(true);
+    });
+
+    test('refuses an agent line, a paid line and a refused payment on 1155, spending nothing', async () => {
+      const w = seeded();
+      const agentLine = await signLineRequest({ ...(await request()).request, agent: AGENT.address }, 1155, AGENT);
+      expect(await post(mainnetService(w), { request: agentLine })).toMatchObject({ status: 403, body: { rule: 'chain' } });
+      const paid = await accountLine({ payment: `eip155:8453/tx/0x${'e1'.repeat(32)}`, endpoint: 'https://x.example/api', outcome: 'failed', reason: 'no-delivery', payTo: STRANGER.address, asset: STRANGER.address, price: '1', termsAt: 1 });
+      expect(await post(mainnetService(w), { request: paid })).toMatchObject({ status: 403, body: { rule: 'chain' } });
+      expect(w.sent).toEqual([]);
+    });
+
+    test('refuses on testnet the same unpaid account line, as a buyer must name its payment', async () => {
+      const w = seeded();
+      const onTestnet = await signLineRequest((await accountLine()).request, CHAIN, STRANGER);
+      expect(await post(lineService(w), { request: onTestnet })).toMatchObject({ status: 401, body: { rule: 'signature' } });
+      expect(w.sent).toEqual([]);
+    });
+  });
+
   test('writes the four levels, and a position in the agent name on each', async () => {
     const w = seeded();
     const answer = await post(lineService(w), { request: await request() });
@@ -2665,8 +2756,8 @@ describe('POST /line', () => {
         expect(accountAtoms(w)).toHaveLength(1);
         expect(w.sent[0]).toBe(accountAtoms(w)[0]); // before the `uses` triple that points at it
         expect(w.sent.every((c) => c.to === MULTIVAULT)).toBe(true);
-        expect(receivers(w).length).toBeGreaterThan(0);
-        expect(receivers(w).every((receiver) => receiver === SPONSOR)).toBe(true);
+        // Every level is new, so creating it gave the service its shares: no second deposit (task 194).
+        expect(receivers(w)).toEqual([]);
         const [record] = store.records();
         expect(record).toMatchObject({ payer: BUYER.address, writer: BUYER.address, backed_by: 'signature', signed_by_payer: true, outcome: 'worked' });
       });

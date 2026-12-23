@@ -53,13 +53,14 @@ describe('chainRefusal', () => {
     expect(chainRefusal(off, 'OPTIONS', '/line')).toBeNull();
   });
 
-  test('mainnet opens skill listings only', async () => {
-    for (const path of ['/line', '/deposit', '/propose-category', '/sponsor', '/mint-gas']) {
+  test('mainnet opens skill listings and lines only', async () => {
+    for (const path of ['/deposit', '/propose-category', '/gas', '/mint-gas', '/identity']) {
       const refused = chainRefusal(on, 'POST', path);
       expect(refused?.status).toBe(403);
       expect(await refused?.json()).toMatchObject({ rule: 'chain' });
     }
     expect(chainRefusal(on, 'POST', '/list-tool')).toBeNull();
+    expect(chainRefusal(on, 'POST', '/line')).toBeNull();
   });
 
   test('mainnet with sends off refuses the open route with 503', async () => {

@@ -1216,6 +1216,7 @@ export {
     type LineRequest,
     type LineRequestSigner,
     type LineRequestTypedDataJson,
+    type LineRequestOptions,
     type LineRequestVerdict,
     type SignedLineRequest,
 } from "./sponsor/line.js";

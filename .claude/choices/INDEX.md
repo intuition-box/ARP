@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-221 decisions. Newest last. `choices/README.md` says when to write one.
+222 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -50,6 +50,7 @@ Read these before relying on them.
 - **0214** (Accepted. Superseded in part by ADR `0215`, 2026-12-06: points 2 to 4 (the agent minted for a buyer) and point 7 (the call outside the MultiVault) are withdrawn, and point 5's subject condition is replaced: the line is about the buyer's own `caip10:` account, and nothing is minted.) — An x402 buyer writes its line with one signature, and ARP gives it an agent
 - **0217** (Accepted. Amended by ADR `0225`, 2026-12-23: with no `node` on `PATH` either, the server makes the request `skills find` makes itself.) — The bundled search starts with a `node` on `PATH` where the host refuses its own runtime
 - **0228** (Accepted; item 1 amended 2026-12-23 (below)) — On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day
+- **0230** (Accepted; item 2 amended 2026-12-23 by ADR `0232` (below)) — The sponsoring service runs on mainnet, skill listings first, sends off until confirmed
 
 ## All
 
@@ -274,5 +275,6 @@ Read these before relying on them.
 | [0227](0227-the-withdrawn-list-is-read-at-install-and-blocks-nothing.md) | 2026-12-23 | Accepted | The withdrawn list is read at install, by `arp check` and by `arp_get_skill`, and blocks nothing |
 | [0228](0228-on-mainnet-the-sponsoring-wallet-pays-within-5-trust-a-day.md) | 2026-12-23 | Accepted; item 1 amended 2026-12-23 (below) | On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day |
 | [0229](0229-testnet-charges-mainnet-figures-and-arp-follows.md) | 2026-12-23 | Accepted | Testnet charges mainnet's figures, and ARP's amounts and texts follow |
-| [0230](0230-the-sponsor-runs-on-mainnet-for-skill-listings-first.md) | 2026-12-23 | Accepted | The sponsoring service runs on mainnet, skill listings first, sends off until confirmed |
+| [0230](0230-the-sponsor-runs-on-mainnet-for-skill-listings-first.md) | 2026-12-23 | Accepted; item 2 amended 2026-12-23 by ADR `0232` (below) | The sponsoring service runs on mainnet, skill listings first, sends off until confirmed |
 | [0231](0231-skills-sh-security-audits-are-shown-everywhere-a-skill-is-chosen.md) | 2026-12-23 | Accepted | skills.sh's security audits are shown wherever a skill is chosen, and block nothing |
+| [0232](0232-on-mainnet-a-line-is-the-signers-account-and-its-signature-backs-it.md) | 2026-12-23 | Accepted | On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it |

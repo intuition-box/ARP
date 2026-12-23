@@ -5,12 +5,15 @@
 
 ## Unreleased
 
-- Nothing changes for `arp` yet. ARP's sponsoring service can now run on mainnet 1155, where it lists skills only
+- Nothing changes for `arp` yet. ARP's sponsoring service can now run on mainnet 1155, where it lists skills
   and sends nothing until the first send is confirmed (task 192, ADR `0230`).
 - **skills.sh's security audits, before you install** (task 193, ADR `0231`). Before `npx skills add`, in `arp check`,
   in `arp_pulse` and in `arp_get_skill`, ARP shows what Gen Agent Trust Hub, Socket, Snyk, Runlayer and ZeroLeaks said
   about the skill: every verdict that is not `pass`, with its risk, its day and the link to its analysis, then how many
   passed. Their verdicts, not ARP's; nothing is blocked. `ARP_SKILL_AUDITS=off` sends nothing to skills.sh.
+- **A buyer's x402 line now counts in a search** (task 194, ADR `0232`). A line ARP's sponsoring service wrote for a
+  wallet's own account, after that wallet signed it, is read as that wallet's, with its outcome. On mainnet such a
+  line, with no payment, is the one kind the service writes, and it sends nothing there yet.
 
 ## 0.0.14 — published 2026-12-23
 

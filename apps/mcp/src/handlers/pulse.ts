@@ -36,6 +36,7 @@ import {
   type SkillSearchResult,
   workedInDomain,
   yourFailures,
+  buyerOfSubjectLabel,
 } from '@arp-protocol/core';
 import { arpHome } from '@arp-protocol/core/node';
 
@@ -741,6 +742,8 @@ async function answer(id: JsonRpcId, args: Record<string, unknown>, budget: Puls
       // A line on a version of the skill is a line about the skill (ADR `0192`), read in the same request.
       version: INTUITION_VERSION_TERM_ID,
       payers: LINE_PAYERS,
+      // A line the service wrote for a wallet's own account, after it signed, is that wallet's (ADR `0215`, `0232`).
+      accountOf: (label) => buyerOfSubjectLabel(label)?.payer ?? null,
     });
   };
   let usageRead = true;

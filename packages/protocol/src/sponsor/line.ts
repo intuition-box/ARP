@@ -307,15 +307,23 @@ const PRICE = /^[1-9][0-9]{0,77}$/;
 
 const isBytes32 = (value: unknown): value is Hex => typeof value === "string" && isHex(value) && value.length === 66;
 
+/**
+ * What a verifier accepts beyond the default. `unpaidAccount` (ADR `0232`): a line that names no agent and no
+ * payment, the signer's own account's, which the sponsoring service writes on mainnet 1155 where ARP holds no
+ * registry. Off, such a line is a buyer's and must name its payment (ADR `0214`). The typed data is the same.
+ */
+export type LineRequestOptions = {unpaidAccount?: boolean};
+
 /** Every field is read before the signer is recovered. `now` is unix seconds. */
-export async function verifyLineRequest(signed: unknown, now: number): Promise<LineRequestVerdict> {
-    return verifyWith(signed, now, lineRequestTypedData);
+export async function verifyLineRequest(signed: unknown, now: number, options: LineRequestOptions = {}): Promise<LineRequestVerdict> {
+    return verifyWith(signed, now, lineRequestTypedData, options);
 }
 
 async function verifyWith(
     signed: unknown,
     now: number,
     typedData: (request: LineRequest, chainId: number) => TypedDataDefinition,
+    options: LineRequestOptions = {},
 ): Promise<LineRequestVerdict> {
     if (typeof signed !== "object" || signed === null) return {status: "malformed", reason: "no request"};
     const {request, chainId, signature} = signed as Partial<SignedLineRequest>; // each field is checked below
@@ -351,7 +359,7 @@ async function verifyWith(
     if (need !== "" && (payment !== "" || refused)) {
         return {status: "malformed", reason: "a need names a skill's word, and an x402 endpoint has no SKILL.md"};
     }
-    if (agentRegistry === "" && payment === "") {
+    if (agentRegistry === "" && payment === "" && (options.unpaidAccount !== true || refused)) {
         return {status: "malformed", reason: "a line without an agent is a buyer's, and names the payment it stands on"};
     }
     if (reason !== "" && PAID_REASONS.has(reason) && payment === "") {

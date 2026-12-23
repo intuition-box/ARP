@@ -1,4 +1,4 @@
-/** ARP's sponsoring service: testnet 13579, or mainnet 1155 for skill listings only (task 192, ADR `0230`).
+/** ARP's sponsoring service: testnet 13579, or mainnet 1155 for skill listings and an account's skill lines only (ADR `0230`, `0232`).
  *
  *      SPONSOR_KEY_FILE=~/.arp/sponsor.key \
  *      SPONSOR_DEPOSIT_WEI=… SPONSOR_APPROVAL_GAS_WEI=… \
@@ -14,7 +14,7 @@
  *  **It holds ARP's treasury key and signs with ARP's own funds, automatically.** On testnet 13579
  *  that is the row ADR `0092` added to `security.md`'s signing table, within its limits, and ADR `0094`
  *  §3 extends it from publications to deposits; on mainnet 1155 it is ADR `0228`'s exception, 5 TRUST
- *  a day at most, for `/list-tool` only and with sends off until confirmed (ADR `0230`). So this
+ *  a day at most, for `/list-tool` and an account's `/line` only (ADR `0232`), with sends off until confirmed (ADR `0230`). So this
  *  process refuses any other chain and an RPC on another chain than the one named, reads the key from a 0600 file and never from the environment, and never prints it.
  *
  *  **Two values the user has not set have no default** and the service refuses to start without
@@ -185,7 +185,7 @@ try {
 } catch (error) {
   fail(String(error instanceof Error ? error.message : error));
 }
-// Task 192: 13579 by default; 1155 runs skill listings only, its sends off until SPONSOR_MAINNET_SENDS=on.
+// Task 192: 13579 by default; 1155 runs skill listings and an account's skill lines only, its sends off until SPONSOR_MAINNET_SENDS=on.
 let CHAIN: SponsorChain;
 try {
   CHAIN = sponsorChainFrom(process.env);

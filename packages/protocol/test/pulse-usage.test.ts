@@ -2,6 +2,7 @@ import {PULSE_ATOMS_QUERY, PULSE_QUALIFIERS_QUERY, PULSE_USES_QUERY, type Graphq
 import {describe, expect, it} from "vitest";
 
 import {findToolAtoms, getPulseUsage, readEdgeWriters, workedInDomain} from "../src/pulse-usage.js";
+import {buyerOfSubjectLabel} from "../src/sponsor/line.js";
 
 const TOOL = "0xaaa";
 const CONTEXT = "0xc0";
@@ -246,6 +247,51 @@ describe("the wallet that pays for a line", () => {
         const usage = (await paid([])).get(TOOL);
         expect(usage?.declarations.map((row) => row.writer)).toEqual(["0xTreasury"]);
         expect(usage?.wallets).toBe(0);
+    });
+});
+
+describe("a line the paying wallet wrote for a caip10 account (ADR 0215, ADR 0232)", () => {
+    const ACCOUNT = "0x77939A4c276f3E549276CEB3A09CDa1fF58b7ec9";
+    const accountEdge = (label: string, by = "0xTreasury") => ({
+        ...use("0x1", "acct", by),
+        subject: {term_id: "acct", label},
+        positions: [{account_id: by}],
+    });
+    const read = (edge: unknown, rows: unknown[]) =>
+        getPulseUsage([TOOL], {
+            graphqlUrl: "unused",
+            inContextOf: CONTEXT,
+            hasOutcome: OUTCOME,
+            because: BECAUSE,
+            payers: ["0xTREASURY"],
+            accountOf: (label) => buyerOfSubjectLabel(label)?.payer ?? null,
+            transport: transport([edge], rows),
+        });
+
+    it("is the account's word, shown under the account that signed it", async () => {
+        const usage = (
+            await read(accountEdge(`caip10:eip155:1155:${ACCOUNT}`), [qualifier("0x1", OUTCOME, "worked", "0xTreasury")])
+        ).get(TOOL);
+        expect(usage?.declarations.map((row) => row.writer)).toEqual([ACCOUNT]);
+        expect(usage?.declarations[0]?.lines).toEqual([{domain: null, outcome: "worked", reasons: [], form: "sibling"}]);
+        expect(usage?.wallets).toBe(1);
+        expect(usage?.byOutcome).toEqual({worked: 1});
+    });
+
+    it("stays the payer's silence when the subject is no account atom, or not in the checksummed spelling", async () => {
+        for (const label of ["agent acct", `caip10:eip155:1155:${ACCOUNT.toLowerCase()}`]) {
+            const usage = (await read(accountEdge(label), [qualifier("0x1", OUTCOME, "worked", "0xTreasury")])).get(TOOL);
+            expect(usage?.declarations.map((row) => row.writer)).toEqual(["0xTreasury"]);
+            expect(usage?.byOutcome).toEqual({});
+        }
+    });
+
+    it("leaves a line somebody else wrote about an account to its writer", async () => {
+        const usage = (
+            await read(accountEdge(`caip10:eip155:1155:${ACCOUNT}`, "0xStranger"), [qualifier("0x1", OUTCOME, "failed", "0xStranger")])
+        ).get(TOOL);
+        expect(usage?.declarations.map((row) => row.writer)).toEqual(["0xStranger"]);
+        expect(usage?.byOutcome).toEqual({failed: 1});
     });
 });
 

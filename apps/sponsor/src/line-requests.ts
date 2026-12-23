@@ -58,6 +58,22 @@ export class LineRequestStore {
     return /^0x[0-9a-fA-F]{64}$/.test(lineId) ? (this.byPayment.get(`refused:${lineId.toLowerCase()}`) ?? null) : null;
   }
 
+  /**
+   * Keeps an account's line request on mainnet (ADR `0232`) under the line's outcome level, once. It is the one proof
+   * that the account signed a line whose positions are this service's.
+   */
+  keepAccount(lineId: string, signed: SignedLineRequest, at: number): void {
+    const key = `account:${lineId.toLowerCase()}`;
+    if (this.byPayment.has(key)) return;
+    if (this.path !== null) appendJsonLine(this.path, { payment: key, signed, at, payee: UNCHECKED } satisfies Row);
+    this.byPayment.set(key, { signed, payee: UNCHECKED });
+  }
+
+  /** The request kept for an account's line, by its outcome level, or `null`. */
+  getAccount(lineId: string): KeptRequest | null {
+    return /^0x[0-9a-fA-F]{64}$/.test(lineId) ? (this.byPayment.get(`account:${lineId.toLowerCase()}`) ?? null) : null;
+  }
+
   /** Keeps `signed` under its payment label. A request with no payment is not kept: it backs no x402 record. */
   keep(signed: SignedLineRequest, at: number, check: PayeeCheck = { status: 'unchecked', checkedAt: null }): void {
     const { payment } = signed.request;
