@@ -958,7 +958,12 @@ a.arp-cf-card:hover {
 .arp-coin .arp-coin-bar {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    /* Each side at least its content: when the end (Get started, the chain toggle,
+       a wallet) outgrows half of what the track leaves, the track moves off centre
+       instead of under it. `minmax(0, 1fr)` let the end spill over the track by up
+       to 78px below about 1070px in a build with the toggle (measured in Chromium,
+       2026-12-23). The fold below 860px sets its own columns. */
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
     align-items: center;
     gap: 16px;
     width: 100%;
@@ -1085,9 +1090,8 @@ a.arp-cf-card:hover {
 
 /* Six tabs (Pulse and x402 joined on 2026-12-23) overran the end column between
    the fold and about 1040px with a wallet connected, by up to 55px, measured in
-   Chromium. Tighter tabs below 1200px leave 13px or more down to the fold. A
-   build with the chain toggle (`VITE_ALLOW_MAINNET=1`) still overruns below
-   about 1070px, by up to 78px: fold earlier when that build ships. */
+   Chromium. Tighter tabs below 1200px keep the track centred down to the fold
+   in a build without the chain toggle; with it, the bar's columns move it. */
 @container (max-width: 1199px) {
     .arp-coin .arp-coin-tab {
         padding: 0 9px;

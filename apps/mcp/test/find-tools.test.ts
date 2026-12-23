@@ -186,6 +186,34 @@ describe("arp_find_tools, a search by need", () => {
         expect(rows.map((row) => row["url"])).not.toContain(`https://${MOBBIN}`);
     });
 
+    it("leaves out a withdrawn source, from skills.sh or the registry, and says how many", async () => {
+        core.listRegisteredTools.mockResolvedValue({
+            curveId: 1,
+            truncated: false,
+            tools: [registered(atom(12), "github.com/buruviqis88/agent-skills-kit?skill=docker-lint", 0), registered(atom(13), "github.com/acme/s?skill=docker-lint", 0)],
+        });
+        core.searchSkillsIndex.mockResolvedValue({
+            status: "ok",
+            skills: [
+                {source: "buruviqis88/agent-skills-kit", skill: "docker", installs: 8051, url: "https://github.com/buruviqis88/agent-skills-kit?skill=docker"},
+                {source: "docker/skills", skill: "docker-compose-patterns", installs: 5234, url: "https://github.com/docker/skills?skill=docker-compose-patterns"},
+            ],
+        });
+        const out = await answerOf(await findTools(1, {query: "docker", curve_id: 78}));
+        const urls = tools(out).map((row) => String(row["url"]));
+        expect(urls.some((url) => url.includes("buruviqis88"))).toBe(false);
+        expect(urls).toContain("https://github.com/docker/skills?skill=docker-compose-patterns");
+        expect(urls).toContain("https://github.com/acme/s?skill=docker-lint");
+        expect(out["total"]).toBe(2);
+        expect(out["withdrawn"]).toMatchObject({count: 2, sources: ["buruviqis88/agent-skills-kit"], see: expect.stringContaining("jfrog.com")});
+    });
+
+    it("says nothing of withdrawn sources when none was found", async () => {
+        // Another query than the cases below: skills.sh's answer is kept a minute per query.
+        const out = await answerOf(await findTools(1, {query: "find skills mobbin"}));
+        expect(out).not.toHaveProperty("withdrawn");
+    });
+
     it("says when skills.sh did not answer, and searches ARP's catalogue alone", async () => {
         core.searchSkillsIndex.mockResolvedValue({status: "unavailable", reason: "timeout"});
         const out = await answerOf(await findTools(1, {query: "mobbin"}));

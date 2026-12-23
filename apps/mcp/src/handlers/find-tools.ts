@@ -2,9 +2,11 @@ import catalogue from '../../../../data/catalogue/tools.json';
 import skillFacts from '../../../../data/catalogue/skill-facts.json';
 import skillGone from '../../../../data/catalogue/skill-gone.json';
 import skillRequires from '../../../../data/catalogue/skill-requires.json';
+import withdrawnSources from '../../../../data/catalogue/withdrawn-sources.json';
 import {
   INTUITION_HAS_TAG_MAINNET as HAS_TAG,
   INTUITION_IS_A_SUB_DOMAIN_OF as IS_A_SUB_DOMAIN_OF,
+  isWithdrawnUrl,
   listRegisteredTools,
   listTools,
   readDomainTree,
@@ -12,6 +14,7 @@ import {
   type SkillsIndexAnswer,
   type ToolListingOrder,
   toolsInDomain,
+  withdrawnSet,
 } from '@arp-protocol/core';
 
 import { GRAPHQL, DOMAIN_ROOT, DOMAIN_ATTESTORS, SKILLS_INDEX } from '../config.js';
@@ -174,6 +177,19 @@ const readListings = cachedFor(LISTINGS_TTL_MS, (key) => {
     listRegisteredTools({ graphqlUrl: GRAPHQL, ...curve }),
   ]);
 });
+
+// The sources `arp_pulse` leaves out (task 188, ADR `0226`), left out here too (task 196): a result on one is
+// neither listed nor linked, by its URL or, without one, its label.
+const WITHDRAWN = withdrawnSet(withdrawnSources.sources);
+
+/** How skills.sh names a source: `owner/repo` on GitHub, the host elsewhere. */
+// Only ever given a URL `isWithdrawnUrl` has already parsed.
+function sourceOf(url: string): string {
+  const parsed = new URL(url.includes('://') ? url : `https://${url}`);
+  const host = parsed.hostname.replace(/^www\./, '');
+  if (host !== 'github.com') return host;
+  return parsed.pathname.split('/').filter((part) => part !== '').slice(0, 2).join('/');
+}
 
 // skills.sh's answer for a query, kept a minute like the listings: an agent asks two or three
 // times while it picks, and the index does not move faster than that.
@@ -421,13 +437,20 @@ export async function findTools(id: JsonRpcId, args: Record<string, unknown>) {
           },
           leads: (entry) => entry.missed === 0 && (entry.row.declarations ?? 0) > 0,
         });
+  const withdrawn: string[] = [];
+  const kept = searched.filter((entry) => {
+    const at = entry.row.hosted_at ?? entry.row.label;
+    if (at === null || !isWithdrawnUrl(at, WITHDRAWN)) return true;
+    withdrawn.push(sourceOf(at));
+    return false;
+  });
   // The same skill copied into several repositories reads as one result in the short answer: one
   // copy stands for the others (`collapseCopies` says which), and `copies` says how many. Five rows of
   // `youtube-thumbnail-design` were five times the tokens for one finding (testnet, 2026-11-02).
   const listed =
     detailRaw === 'full'
-      ? searched.map((entry) => ({ ...entry, copies: 1 }))
-      : collapseCopies(searched, (entry) => entry.row.declarations ?? 0);
+      ? kept.map((entry) => ({ ...entry, copies: 1 }))
+      : collapseCopies(kept, (entry) => entry.row.declarations ?? 0);
   const { rows: pageRows, total, nextOffset } = pageOf(listed, offsetRaw, limitRaw);
 
   // A domain search that returns no row carries the words the registry does use, so the agent can
@@ -451,6 +474,17 @@ export async function findTools(id: JsonRpcId, args: Record<string, unknown>) {
     ...(query === null ? {} : { query }),
     // Said only when it failed: then only ARP's own catalogue was searched.
     ...(index?.status === 'unavailable' ? { skills_index: 'unavailable' } : {}),
+    // Said only when one was left out, in `arp_pulse`'s words.
+    ...(withdrawn.length === 0
+      ? {}
+      : {
+          withdrawn: {
+            count: withdrawn.length,
+            sources: [...new Set(withdrawn)].slice(0, 10),
+            because: withdrawnSources.reason,
+            see: withdrawnSources.post,
+          },
+        }),
   };
 
   if (detailRaw === 'short') {
