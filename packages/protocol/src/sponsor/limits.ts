@@ -180,7 +180,7 @@ function budget(
     if (spent + value > limits.dailyBudget) {
         return {
             ok: false as const,
-            reason: `the daily budget of ${limits.dailyBudget} wei is spent (${spent} today)`,
+            reason: `the daily budget of ${limits.dailyBudget} wei is spent (${spent} today); it resets at 00:00 UTC`,
         };
     }
     return null;

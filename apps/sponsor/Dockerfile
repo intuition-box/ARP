@@ -1,4 +1,4 @@
-# ARP's sponsoring service, hosted (task 78, ADR 0149). Testnet 13579 only: it refuses any other chain.
+# ARP's sponsoring service, hosted (task 78, ADR 0149). Testnet 13579 by default, mainnet 1155 for skill listings with SPONSOR_CHAIN_ID (ADR 0230).
 #   docker build -f apps/sponsor/Dockerfile -t arp-sponsor .
 # The build context is the repository root: the service imports packages/protocol and reads
 # data/deployments/13579.json, data/catalogue/domains.proposal.json and data/catalogue/x402-declared-wallets.json at start.

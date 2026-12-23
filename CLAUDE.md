@@ -187,8 +187,9 @@ ARP/
 │   │                                  binary; `bun run packages` writes `packaging/`. The hire node
 │   │                                  (`apps/node`), the web delegation flow and `ReceiptEnforcer`
 │   │                                  are on the `future/hire-loop` branch (ADR 0199)
-│   ├── sponsor/                       the sponsoring service, testnet 13579 only — holds ARP's
-│   │                                  treasury key, calls the MultiVault and nothing else (ADR 0092, 0094)
+│   ├── sponsor/                       the sponsoring service, testnet 13579; on 1155 skill listings
+│   │                                  only, sends off (ADR 0230) — holds ARP's treasury key, calls
+│   │                                  the MultiVault and nothing else (ADR 0092, 0094)
 │   ├── probe/                         a container on Coolify — asks each catalogued MCP endpoint
 │   │                                  whether it answers, every 5 min; a dated fact, never on chain
 │   │                                  (ADR 0093). A Cloudflare Worker until ADR 0200

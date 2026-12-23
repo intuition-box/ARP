@@ -98,7 +98,7 @@ export function NavCoin({
     start,
     end,
 }: {
-    /** Agents, Tools, Activity, Search, Docs. */
+    /** Tools, Pulse, x402, Activity, Search, Docs. */
     tabs: readonly NavItem[];
     /** Get started. */
     start: NavAction;

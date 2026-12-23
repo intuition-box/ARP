@@ -448,6 +448,24 @@ export function x402EndpointView(body: unknown, canonical: string): X402Endpoint
     };
 }
 
+/** One endpoint in the feed's `by_endpoint`, as `/x402` lists it (the nav's x402 tab). */
+export type X402EndpointRow = {canonical: string; counts: X402EndpointCounts};
+
+/** The list `/x402` shows with nothing named: every endpoint the feed summarises, the most records first. */
+export type X402EndpointList = {generatedAt: string; rows: X402EndpointRow[]};
+
+/** Every endpoint the feed holds a summary for, most paid calls first, then by URL. Throws when the body is not a feed. */
+export function x402EndpointList(body: unknown): X402EndpointList {
+    const feed = feedOf(body);
+    const rows: X402EndpointRow[] = [];
+    for (const [canonical, summary] of Object.entries(feed.by_endpoint)) {
+        const counts = countsOf(summary);
+        if (counts !== null) rows.push({canonical, counts});
+    }
+    rows.sort((a, b) => b.counts.records - a.counts.records || (a.canonical < b.canonical ? -1 : a.canonical > b.canonical ? 1 : 0));
+    return {generatedAt: feed.generated_at, rows};
+}
+
 /**
  * The records paid to one address on the feed's `by_payee_network`, and the feed's `by_payee` counts for it (task 156,
  * ADR `0208`). A feed older than schema 6 has no `by_payee`: its counts are `null`, and its records still list.

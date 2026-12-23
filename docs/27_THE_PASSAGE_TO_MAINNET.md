@@ -61,7 +61,7 @@ read them again before signing (`rules/portability.md`).
 | # | Work | Unlocks | Effort | Cost on 1155 |
 | --- | --- | --- | --- | --- |
 | 1 | Find why `previewTripleCreate` reverts and fix its callers: `declare/plan.ts:400`, `declare/identity-plan.ts:185`, and on the `future/hire-loop` branch (task 139) `declare/endpoint-binding-plan.ts:179`, `delegation/register.ts:299`. Add a check that reads 1155. **Done on `dev` in task 190** (also the web import and the sponsor's `/deposit`; the check is `scripts/measure/multivault-abi.ts`). The two `future/hire-loop` callers are not fixed: latent, that branch is not deployed | every mainnet write | ½–1 day | 0 |
-| 2 | Write a small catalogue: about 20 chosen skills, not 662. Then confirm `arp_find_tools` returns them | search | ½ day | at most 6.6 TRUST without tags (20 × atom, repository and `source` edge) |
+| 2 | Write a small catalogue: about 20 chosen skills, not 662. Then confirm `arp_find_tools` returns them. **Since task 192 the sponsoring service runs on 1155 for skill listings only** (`SPONSOR_CHAIN_ID=1155`, ADR `0230`), its sends off until the user confirms the first one; lines, deposits, categories and x402 stay closed there | search | ½ day | at most 6.6 TRUST without tags (20 × atom, repository and `source` edge) |
 | 3 | Port the loop: `arp_get_skill` without the sponsor, `skills-1155.json`, the hook and the installer on the right chain | receipts on 1155 | 1–2 days | 0 |
 | 4 | Decide how a content receipt works before x402 (§4) | receipts on 1155 | decision | 0 |
 | 5 | Walk the loop once with a real Base agent, signed by hand | agent and skill proofs | ½ day | 0.11 TRUST per declaration, 0.22 if the tool's atom is new |
@@ -72,8 +72,9 @@ read them again before signing (`rules/portability.md`).
 Costs behind the table: `getAtomCost()` 0.100000000001 TRUST, `getTripleCost()` 0.100000000002 TRUST,
 `minDeposit` 0.01 TRUST (`scripts/measure/preview-before-create.ts mainnet`).
 
-Not needed for the launch: writing all 662 skills, a sponsor on mainnet, porting the web app's ARP
-contracts, or a registry of ARP's own (ADR `0025`).
+Not needed for the launch: writing all 662 skills, porting the web app's ARP
+contracts, or a registry of ARP's own (ADR `0025`). A sponsor on mainnet was in this list until ADR `0228` (2026-12-23):
+the user chose that ARP's wallet pays there, within 5 TRUST a day.
 
 ## 4. Decisions this needs from the user
 

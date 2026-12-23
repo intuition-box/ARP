@@ -1,4 +1,4 @@
-/** ARP's sponsoring service, testnet 13579 only.
+/** ARP's sponsoring service: testnet 13579, or mainnet 1155 for skill listings only (task 192, ADR `0230`).
  *
  *      SPONSOR_KEY_FILE=~/.arp/sponsor.key \
  *      SPONSOR_DEPOSIT_WEI=… SPONSOR_APPROVAL_GAS_WEI=… \
@@ -11,10 +11,11 @@
  *  `0215`); `SPONSOR_CONTENT_SIGNERS` lists the content servers whose receipts
  *  unlock a deposit (ADR `0109`).
  *
- *  **It holds ARP's treasury key and signs with ARP's own funds, automatically.** That is the row
- *  ADR `0092` added to `security.md`'s signing table — testnet 13579 only, within its limits — and
- *  ADR `0094` §3 extends it from publications to deposits. So this process refuses to start on any
- *  other chain, reads the key from a 0600 file and never from the environment, and never prints it.
+ *  **It holds ARP's treasury key and signs with ARP's own funds, automatically.** On testnet 13579
+ *  that is the row ADR `0092` added to `security.md`'s signing table, within its limits, and ADR `0094`
+ *  §3 extends it from publications to deposits; on mainnet 1155 it is ADR `0228`'s exception, 5 TRUST
+ *  a day at most, for `/list-tool` only and with sends off until confirmed (ADR `0230`). So this
+ *  process refuses any other chain and an RPC on another chain than the one named, reads the key from a 0600 file and never from the environment, and never prints it.
  *
  *  **Two values the user has not set have no default** and the service refuses to start without
  *  them: the amount of one sponsored deposit, and the gas sent for the agent's `approve`.
@@ -35,11 +36,9 @@
 import { fileURLToPath } from 'node:url';
 
 import {
-  ADR_0092_LIMITS,
   ARP_DOMAIN_ATTESTORS,
   declaredWalletLists,
   INTUITION_USES_TERM_ID,
-  intuitionTestnet,
   multiVaultReads,
   resolveIdentityAtomStrict,
   X402_DEFAULT_NETWORKS,
@@ -78,8 +77,9 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 
 import declaredWallets from '../../../data/catalogue/x402-declared-wallets.json';
-import deployments from '../../../data/deployments/13579.json';
-import { assertSponsorChain, readKeyFile } from './key-file.ts';
+import { assertSponsorChain, chainRefusal, dailyBudgetFor, MAINNET_ROUTES, sponsorChainFrom, type SponsorChain } from './chain-config.ts';
+import { createAlerter, withAlerts } from './alerts.ts';
+import { readKeyFile } from './key-file.ts';
 import { nullOnRevert } from './routes/context.ts';
 import { SponsorLedger } from './ledger.ts';
 import { sponsorCounts } from './routes/stats.ts';
@@ -123,6 +123,16 @@ function wei(name: string, fallback?: bigint): bigint {
   }
   if (!/^[1-9][0-9]*$/.test(raw.trim())) fail(`${name} must be a positive decimal wei amount`);
   return BigInt(raw.trim());
+}
+
+/** ADR `0228`: on 1155 the budget may be lowered, never raised above 5 TRUST. */
+function budgetOrFail(): bigint {
+  const raw = (process.env['SPONSOR_DAILY_BUDGET_WEI'] ?? '').trim();
+  try {
+    return dailyBudgetFor(CHAIN, raw === '' ? null : wei('SPONSOR_DAILY_BUDGET_WEI'));
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
 }
 
 function count(name: string, fallback: number): number {
@@ -175,7 +185,16 @@ try {
 } catch (error) {
   fail(String(error instanceof Error ? error.message : error));
 }
-const RPC = process.env.INTUITION_TESTNET_RPC_URL ?? deployments.chain.rpcUrl;
+// Task 192: 13579 by default; 1155 runs skill listings only, its sends off until SPONSOR_MAINNET_SENDS=on.
+let CHAIN: SponsorChain;
+try {
+  CHAIN = sponsorChainFrom(process.env);
+} catch (error) {
+  fail(String(error instanceof Error ? error.message : error));
+}
+const RPC = CHAIN.rpcUrl;
+// ADR `0228` item 5: where the pings go. Unset, none is sent.
+const ALERT_URL = (process.env.SPONSOR_ALERT_URL ?? '').trim() || null;
 // ADR `0218`: where the main feed's payers got their money, read on Base off the request path, display only.
 const FUNDING_READ = x402FundingFrom(X402_PAYEE_NETWORK, X402_DEFAULT_NETWORKS.get(X402_PAYEE_NETWORK)?.assets, process.env);
 const x402Funding =
@@ -291,7 +310,7 @@ const limits: SponsorLimits = {
   // ADR `0144`: a line asks no proof of use, so these and the budget are what bound it.
   linesPerAgentPerDay: count('SPONSOR_LINES_PER_AGENT_PER_DAY', 5),
   linesPerDay: count('SPONSOR_LINES_PER_DAY', 30),
-  dailyBudget: wei('SPONSOR_DAILY_BUDGET_WEI', ADR_0092_LIMITS.dailyBudget),
+  dailyBudget: budgetOrFail(),
   // Off unless set (ADR `0129`): on testnet the daily budget is the bound.
   depositsPerAgentPerDay:
     (process.env.SPONSOR_DEPOSITS_PER_AGENT_PER_DAY ?? '').trim() === ''
@@ -311,7 +330,11 @@ const limits: SponsorLimits = {
 const usesPredicate: Hex = INTUITION_USES_TERM_ID;
 let registries: string[];
 try {
-  registries = registryList(required('SPONSOR_REGISTRIES'), intuitionTestnet.id);
+  // Mainnet holds no ERC-8004 registry ARP reads, and its open route needs none (ADR `0230`).
+  registries =
+    CHAIN.isMainnet && (process.env.SPONSOR_REGISTRIES ?? '').trim() === ''
+      ? []
+      : registryList(required('SPONSOR_REGISTRIES'), CHAIN.chainId);
 } catch (error) {
   fail(`SPONSOR_REGISTRIES: ${error instanceof Error ? error.message : String(error)}`);
 }
@@ -322,16 +345,16 @@ try {
   fail(`SPONSOR_CONTENT_SIGNERS: ${String(error)}`);
 }
 
-const publicClient = createPublicClient({ chain: intuitionTestnet, transport: http(RPC) });
+const publicClient = createPublicClient({ chain: CHAIN.chain, transport: http(RPC) });
 try {
-  assertSponsorChain(await publicClient.getChainId());
+  assertSponsorChain(CHAIN.chainId, await publicClient.getChainId());
 } catch (error) {
   fail(String(error instanceof Error ? error.message : error));
 }
 
 // Read here, after every other check, so a misconfigured start never loads the key at all.
 const account = privateKeyToAccount(readKeyFile(required('SPONSOR_KEY_FILE')));
-const walletClient = createWalletClient({ account, chain: intuitionTestnet, transport: http(RPC) });
+const walletClient = createWalletClient({ account, chain: CHAIN.chain, transport: http(RPC) });
 
 /**
  * Waits for a sent transaction, bounded. Every send runs inside the service's one queue, so an
@@ -392,18 +415,18 @@ const registryAbi = parseAbi([
 ]);
 const ZERO: Address = '0x0000000000000000000000000000000000000000';
 
-const CATEGORY_TREE = categoryTree(deployments.chain.graphqlUrl);
+const CATEGORY_TREE = categoryTree(CHAIN.graphqlUrl);
 
 const counts = sponsorCounts(STATS);
 
 const service = createSponsor({
-  chainId: intuitionTestnet.id,
+  chainId: CHAIN.chainId,
   counts,
   wallet,
   reads: multiVaultReads({
     // The deployment record's string, which is checksummed there.
-    address: deployments.intuition.multiVault as Address,
-    chainId: intuitionTestnet.id,
+    address: CHAIN.multiVault,
+    chainId: CHAIN.chainId,
     client: publicClient,
   }),
   payments: publicClient,
@@ -461,7 +484,7 @@ const service = createSponsor({
           // Lower case, so a receipt's mis-checksummed registry is not a `resolveRef` TypeError.
           registry: (match[2] ?? '').toLowerCase() as Address, // 40 hex digits, matched above.
         },
-        graphqlUrl: deployments.chain.graphqlUrl,
+        graphqlUrl: CHAIN.graphqlUrl,
       });
     },
   },
@@ -477,13 +500,13 @@ const service = createSponsor({
     ask: pinnedAsk({ allowPrivate: ALLOW_PRIVATE_TOOL_CHECK }),
     endpointChecksPerHour: ENDPOINT_CHECKS_PER_HOUR,
   }),
-  repoSpellings: (repo) => repoSpellingsOnGraph(deployments.chain.graphqlUrl, repo),
+  repoSpellings: (repo) => repoSpellingsOnGraph(CHAIN.graphqlUrl, repo),
   // ADR `0135`, `0144`: the predicate a line's domain is written with.
   lines: {
-    inContextOf: deployments.arp.endpointBinding.inContextOf as Hex,
-    subject: lineSubjectCheck(deployments.chain.graphqlUrl),
+    inContextOf: CHAIN.inContextOf,
+    subject: lineSubjectCheck(CHAIN.graphqlUrl),
     // ADR `0162`: the exact URL an x402 line names must normalise to this.
-    toolUrl: lineToolUrl(deployments.chain.graphqlUrl),
+    toolUrl: lineToolUrl(CHAIN.graphqlUrl),
     // ADR `0166`: a `needs` or `with` name is written only when the skill's own SKILL.md names it.
     skillMarkdown: (url) => skillMarkdownOnGitHub(url),
     // ADR `0159`: an x402 line's payment, read on its own network. Read-only; this key never signs there.
@@ -500,10 +523,10 @@ const service = createSponsor({
     feed: {
       store: x402Feed,
       policy: FEED_POLICY,
-      trace: { chain: `eip155:${intuitionTestnet.id}`, graphql: deployments.chain.graphqlUrl },
+      trace: { chain: `eip155:${CHAIN.chainId}`, graphql: CHAIN.graphqlUrl },
       signedRequestsFrom:
         LISTEN.hosts.length > loopbackHosts(PORT).length ? `https://${LISTEN.hosts.at(-1)}/line-request` : null,
-      verifiedBy: [...new Set([account.address, getAddress(deployments.arp.sponsorV1)])],
+      verifiedBy: [...new Set([account.address, ...CHAIN.formerSponsors.map((address) => getAddress(address))])],
       funding: x402Funding,
       offers: x402Offers,
       observed: x402Observed,
@@ -512,7 +535,7 @@ const service = createSponsor({
   },
   categories: {
     ...CATEGORY_TREE,
-    isTool: toolCheck(deployments.chain.graphqlUrl),
+    isTool: toolCheck(CHAIN.graphqlUrl),
     compounds: compoundsFrom(
       fileURLToPath(new URL('../../../data/catalogue/domains.proposal.json', import.meta.url)),
     ),
@@ -533,11 +556,17 @@ const service = createSponsor({
         }),
 });
 
+// ADR `0228` item 5, task 192: the chain gate first, then the pings after a spending request.
+const gated = withAlerts((request) => service.fetch(request), {
+  gate: (method, path) => chainRefusal(CHAIN, method, path),
+  alerter: createAlerter({ url: ALERT_URL, chainId: CHAIN.chainId, wallet: account.address, dailyBudget: limits.dailyBudget }),
+  balance: () => publicClient.getBalance({ address: account.address }),
+  dailyBudget: limits.dailyBudget,
+});
+
 /** Start the service. On 127.0.0.1 unless hosted behind a proxy (task 78, ADR `0149`). */
 export async function main(): Promise<void> {
-  await serveFetch({ port: PORT, hostname: LISTEN.hostname, maxBodyBytes: 64 * 1024 }, (request) =>
-    service.fetch(request),
-  );
+  await serveFetch({ port: PORT, hostname: LISTEN.hostname, maxBodyBytes: 64 * 1024 }, gated);
   // A container is stopped with SIGTERM, which runs no exit handler by default: exiting here
   // releases the ledger's lock. A send in flight stays pending in the ledger, and pending counts
   // as spent, so stopping mid-send pays nothing twice.
@@ -552,7 +581,10 @@ export async function main(): Promise<void> {
     process.stderr.write(`  answers    ${LISTEN.hosts.at(-1)}, through its proxy\n`);
   }
   process.stderr.write(`  sponsor    ${account.address}\n`);
-  process.stderr.write(`  chain      ${intuitionTestnet.id}\n`);
+  process.stderr.write(
+    `  chain      ${CHAIN.chainId}${CHAIN.isMainnet ? `, mainnet: ${[...MAINNET_ROUTES].join(', ')} only, sends ${CHAIN.sendsOn ? 'ON' : 'off (SPONSOR_MAINNET_SENDS)'}` : ''}\n`,
+  );
+  process.stderr.write(`  alerts     ${ALERT_URL === null ? 'off (no SPONSOR_ALERT_URL)' : 'on: cap reached, balance under one day'}\n`);
   process.stderr.write(
     `  deposit    ${limits.depositAmount} wei, ${limits.depositsPerAgentPerDay === null ? 'no per-agent limit' : `${limits.depositsPerAgentPerDay}/agent/day`}\n`,
   );
