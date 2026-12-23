@@ -12,8 +12,9 @@ that account's line on that skill count for nobody, for good.
 ## Deliverables
 
 1. `packages/protocol/src/pulse-usage.ts`: `speaksFor` from the subject's label, whoever created the edge.
-2. A test: a stranger's edge, a payer's outcome level on it, read as the account's, the stranger's row its own. It
-   fails without the change.
+2. Tests: a stranger's edge with a payer's outcome level on it, read as the account's and the stranger's row its own
+   (fails without the change); a stranger's outcome level the service holds a position on; an account's own edge the
+   service wrote on, one declarer.
 3. ADR `0239`. ADR `0232`'s bullet struck through, and its Status line amended.
 4. `apps/cli/CHANGELOG.md` under « Unreleased »; `packaging/` regenerated.
 

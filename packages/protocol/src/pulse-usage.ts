@@ -527,7 +527,7 @@ export async function getPulseUsage(
         if (speaksFor !== null) {
             for (const row of rows) if (payers.has(key(row.writer))) row.writer = speaksFor;
         }
-        out.get(tool)?.declarations.push(...rows);
+        out.get(tool)?.declarations.push(...(speaksFor === null ? rows : oneRowPerWriter(rows)));
     }
     for (const usage of out.values()) {
         usage.truncated = truncated;
@@ -574,6 +574,27 @@ export function versionedSubject(row: Record<string, unknown>): Record<string, u
  * The tool and digest a `uses` row names through `V = (tool, version, sha256:<digest>)`, or `null` when its object
  * is not a version triple, or `version` was not asked for. A label that is not `sha256:` and 64 hex is no version.
  */
+/**
+ * One row per writer on an edge (task 203, ADR `0239`): an account that created its own edge, and the payer's rows
+ * read as that account, are one declarer, not two; two payers' rows the same. Lines, domains and outcomes are joined.
+ */
+function oneRowPerWriter(rows: readonly PulseDeclaration[]): PulseDeclaration[] {
+    const byWriter = new Map<string, PulseDeclaration>();
+    for (const row of rows) {
+        const kept = byWriter.get(row.writer.toLowerCase());
+        if (kept === undefined) {
+            byWriter.set(row.writer.toLowerCase(), row);
+            continue;
+        }
+        kept.domains = [...new Set([...kept.domains, ...row.domains])];
+        kept.outcomes = [...new Set([...kept.outcomes, ...row.outcomes])];
+        const seen = new Set(kept.lines.map((line) => JSON.stringify(line)));
+        kept.lines = [...kept.lines, ...row.lines.filter((line) => !seen.has(JSON.stringify(line)))];
+        kept.declaredAt = kept.declaredAt ?? row.declaredAt;
+    }
+    return [...byWriter.values()];
+}
+
 function versionOf(row: Record<string, unknown>, version: string | undefined): {tool: string; digest: string} | null {
     if (version === undefined) return null;
     const term = readRecord(row, "object_term");

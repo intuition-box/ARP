@@ -20,6 +20,11 @@ are rewritten to the account, as before. Any other wallet's row, the creator's i
 it rests on is the service's: it writes or deposits on an account subject only after that address signed the line
 (ADR `0232` item 1). Who created the edge never carried that invariant.
 
+On such an edge the rows are then **one per writer**: when the account created its own edge, with its own wallet, and
+the service later wrote its signed line there, the payer's rows read as the account join the account's own row
+(domains, outcomes and lines united) instead of counting the account twice. Two payers' rows join the same way. Found by
+the `intuition-integrator` review of this task; the change alone gave `byOutcome: {worked: 2}` for one account.
+
 ## Alternatives considered
 
 - **Read `speaksFor` from the kept signed request** (`GET /line-request`), as ADR `0232` suggested: not needed for this

@@ -295,6 +295,24 @@ describe("a line the paying wallet wrote for a caip10 account (ADR 0215, ADR 023
         expect(usage?.byOutcome).toEqual({worked: 1});
     });
 
+    it("is one declarer when the account created its own edge and the service then wrote its signed line there", async () => {
+        const edge = {...accountEdge(`caip10:eip155:1155:${ACCOUNT}`, ACCOUNT), positions: [{account_id: ACCOUNT}, {account_id: "0xTreasury"}]};
+        const level = {...qualifier("0x1", OUTCOME, "worked", ACCOUNT), positions: [{account_id: ACCOUNT}, {account_id: "0xTreasury"}]};
+        const usage = (await read(edge, [level])).get(TOOL);
+        expect(usage?.declarations.map((row) => row.writer)).toEqual([ACCOUNT]);
+        expect(usage?.declarations[0]?.lines).toEqual([{domain: null, outcome: "worked", reasons: [], form: "sibling"}]);
+        expect(usage?.byOutcome).toEqual({worked: 1});
+        expect(usage?.wallets).toBe(1);
+    });
+
+    it("is still the account's when a stranger created the edge and its outcome level, and the service holds a position there", async () => {
+        const edge = {...accountEdge(`caip10:eip155:1155:${ACCOUNT}`, "0xStranger"), positions: [{account_id: "0xStranger"}, {account_id: "0xTreasury"}]};
+        const level = {...qualifier("0x1", OUTCOME, "worked", "0xStranger"), positions: [{account_id: "0xStranger"}, {account_id: "0xTreasury"}]};
+        const usage = (await read(edge, [level])).get(TOOL);
+        expect(usage?.declarations.map((row) => row.writer)).toEqual(["0xStranger", ACCOUNT]);
+        expect(usage?.byOutcome).toEqual({worked: 2});
+    });
+
     it("leaves a line somebody else wrote about an account to its writer", async () => {
         const usage = (
             await read(accountEdge(`caip10:eip155:1155:${ACCOUNT}`, "0xStranger"), [qualifier("0x1", OUTCOME, "failed", "0xStranger")])

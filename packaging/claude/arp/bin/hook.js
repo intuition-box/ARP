@@ -1646,7 +1646,7 @@ async function getPulseUsage2(toolAtomIds, config) {
         if (payers.has(key(row.writer)))
           row.writer = speaksFor;
     }
-    out.get(tool)?.declarations.push(...rows);
+    out.get(tool)?.declarations.push(...speaksFor === null ? rows : oneRowPerWriter(rows));
   }
   for (const usage of out.values()) {
     usage.truncated = truncated;
@@ -1680,6 +1680,22 @@ async function getPulseUsage2(toolAtomIds, config) {
     }
   }
   return out;
+}
+function oneRowPerWriter(rows) {
+  const byWriter = new Map;
+  for (const row of rows) {
+    const kept = byWriter.get(row.writer.toLowerCase());
+    if (kept === undefined) {
+      byWriter.set(row.writer.toLowerCase(), row);
+      continue;
+    }
+    kept.domains = [...new Set([...kept.domains, ...row.domains])];
+    kept.outcomes = [...new Set([...kept.outcomes, ...row.outcomes])];
+    const seen = new Set(kept.lines.map((line) => JSON.stringify(line)));
+    kept.lines = [...kept.lines, ...row.lines.filter((line) => !seen.has(JSON.stringify(line)))];
+    kept.declaredAt = kept.declaredAt ?? row.declaredAt;
+  }
+  return [...byWriter.values()];
 }
 function versionOf(row, version) {
   if (version === undefined)
