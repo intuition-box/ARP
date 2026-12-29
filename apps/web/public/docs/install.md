@@ -7,7 +7,7 @@ Every way to install ARP, and the state of each on 2026-11-11. This page is the 
 | Claude Code | [the plugin](#claude-code-the-plugin) | works | three read tools, the hook, five commands you type |
 | Claude Desktop | [an MCP entry you add by hand](#claude-desktop-today-an-mcp-entry-by-hand) | works outside Desktop; not yet run inside it | three read tools, no hook |
 | Claude Desktop, claude.ai | [a custom connector to ARP's hosted endpoint](#claude-desktop-and-claude-ai-a-hosted-connector) | live at `https://mcp.arp.intuition.box/mcp`; not yet added as a connector in Claude | three read tools, no hook, your words reach ARP's server |
-| Claude Desktop | [the extension, one `.mcpb` file](#claude-desktop-the-extension) | published, 0.0.18; 0.0.16 tested on Windows, 0.0.17 and 0.0.18 not yet tried, none on macOS | sponsored tools, nothing to sign |
+| Claude Desktop | [the extension, one `.mcpb` file](#claude-desktop-the-extension) | published, 0.0.19; 0.0.16 tested on Windows, 0.0.17 to 0.0.19 not yet tried, none on macOS | sponsored tools, nothing to sign |
 | Cursor, Gemini CLI, Codex, Copilot, Grok Build | [`arp init`](#other-runtimes-arp-init) | works | the full tool set; the hook in Claude Code and Grok Build only |
 | the runtimes `arp init` finds, sponsored | [`arp init --sponsored`](#arp-init---sponsored) | works from 0.0.6, checked on testnet up to 0.0.7, with ARP's hosted sponsor and content server; 0.0.17 writes on mainnet 1155 | tools that sign nothing for you |
 | any MCP client | [the npm package and the MCP Registry](#the-npm-package-and-the-mcp-registry) | published, 0.0.7 on npm (2026-11-12) | what the client's entry starts |
@@ -96,9 +96,9 @@ It serves the same three read tools, with no hook. One difference with every oth
 
 ## Claude Desktop: the extension
 
-A one-file extension (`.mcpb`), in sponsored mode on mainnet 1155: you sign nothing and see no wallet. Download `arp-0.0.18.mcpb` from the [v0.0.18 release](https://github.com/intuition-box/ARP/releases/tag/v0.0.18) (sha256 `2a00595da9cdf55bcd12645a861709cd9111f0410411089e5ea1c4ded2ce98ae`), then open it, or drag it into Claude Desktop's Settings, then Extensions. Its search runs without Node.js: where Desktop cannot start the search the extension carries, it asks skills.sh's API directly, as `skills find` does (task 186).
+A one-file extension (`.mcpb`), in sponsored mode on mainnet 1155: you sign nothing and see no wallet. Download `arp-0.0.19.mcpb` from the [v0.0.19 release](https://github.com/intuition-box/ARP/releases/tag/v0.0.19) (sha256 `a98431a11c10ca89f0a52a87be80d0a07d11c006ceb8c94353d6d214ab7acfc1`), then open it, or drag it into Claude Desktop's Settings, then Extensions. Its search runs without Node.js: where Desktop cannot start the search the extension carries, it asks skills.sh's API directly, as `skills find` does (task 186).
 
-0.0.16 was tried in Claude Desktop on Windows on 2026-12-23; 0.0.17 and 0.0.18 not yet. Checked in detail with 0.0.7 on Windows on 2026-11-12: `arp_pulse` searched skills.sh with the copy of the search the extension carries, `arp_get_skill` showed a skill's `contains` lines then its SKILL.md, and `arp_declare_used` declared. **Not yet tried on macOS.** Claude Desktop runs no hook, so there is no question after use there.
+0.0.16 was tried in Claude Desktop on Windows on 2026-12-23; 0.0.17 to 0.0.19 not yet. Checked in detail with 0.0.7 on Windows on 2026-11-12: `arp_pulse` searched skills.sh with the copy of the search the extension carries, `arp_get_skill` showed a skill's `contains` lines then its SKILL.md, and `arp_declare_used` declared. **Not yet tried on macOS.** Claude Desktop runs no hook, so there is no question after use there.
 
 ## Other runtimes: `arp init`
 

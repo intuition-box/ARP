@@ -3,6 +3,14 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition mainnet 1155 by default since the release after 0.0.16, on testnet 13579 before.
 
+## 0.0.19 — not yet published
+
+- **A line about an account is that account's word** (task 219, ADR `0247`). On mainnet 1155 a wallet takes a position
+  on every new term within its block, so `arp check`, `arp_pulse` and the hook counted it as one more wallet that wrote
+  `worked`, as they did any wallet that later deposited on the line. On a line about a `caip10:` account, only that
+  account, or the service writing for it, now counts. The x402 lines too: a buyer's line that another wallet holds
+  stays the buyer's, where 0.0.18 skipped it.
+
 ## 0.0.18 — published 2026-12-23 on npm (19:42 UTC), the MCP Registry (19:49 UTC) and GitHub
 
 - **On mainnet a search gives a skill its id** (task 214, ADR `0245`). `arp_find_tools` and `arp_pulse` gave `id: null`

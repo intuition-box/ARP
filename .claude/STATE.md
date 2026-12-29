@@ -1,5 +1,6 @@
 # Project state
 
+**Updated** 2026-12-29 (0.0.19 prepared on `release/0.0.19`, the user's go « oui go prépare la 0.0.19 »: task 219 since 0.0.18; `arp-0.0.19.mcpb` sha256 `a98431a1…ab7acfc1`, built in `apps/cli/dist-mcpb/`; npm, the MCP Registry and the GitHub release are the user's). Before that
 **Updated** 2026-12-29 (task 218: the first line on mainnet 1155, `plannotator/write-better` `worked`, written with `arp line` 0.0.18 by an agent working on ARP from `0x28D9…F284` after it used the skill, the sponsor paying; `skill-lines-1155.json` rebuilt with 1 skill and 1 line; not `arp_test`, the user's decision, ADR `0248`, so `wallets_outside_arp` 1 is ARP's agent). Before that
 **Updated** 2026-12-29 (task 219: the first line on 1155, `write-better` `worked` from `0x28D9…F284`, was counted 2 then 3 wallets, because a wallet buys into every new term and a backer deposited; on an account's line only the account and its payer now write, in `getPulseUsage` and the x402 feed, ADR `0247`; agent edges deferred, latent on 1155; takes effect in the CLI from the next release). Before that
 **Updated** 2026-12-23 (task 217, `docs/27` names the three 1155 feeds: the sponsor's live x402 feed and the static `x402-outcomes-1155.json`, both empty, and `skill-lines-1155.json` on `dev`; §3 row 7 says what they meet and what is missing; docs only). Before that
