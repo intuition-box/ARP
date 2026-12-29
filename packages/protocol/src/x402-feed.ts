@@ -470,6 +470,15 @@ function levelOf(row: Record<string, unknown>): Level | null {
     };
 }
 
+/**
+ * On a line about a `caip10:` account, only that account writes: a wallet that holds every level without being it
+ * bought into the vaults, as one wallet on 1155 does within the block of every new term (task 219, ADR `0247`).
+ */
+function accountWriterOf(subjectLabel: string | null): (wallet: string) => boolean {
+    const account = buyerOfSubjectLabel(subjectLabel);
+    return account === null ? () => true : (wallet) => wallet === key(account.payer);
+}
+
 const rowsOf = (data: Record<string, unknown>): Record<string, unknown>[] =>
     Array.isArray(data["triples"]) ? data["triples"].filter(isRecord) : [];
 
@@ -660,7 +669,10 @@ export async function buildX402Feed(config: X402FeedConfig): Promise<X402Feed> {
         }
         const chain = [payment, outcome, ...(uses === above ? [] : above === undefined ? [] : [above]), uses];
         if (chain.some((level) => level.capped)) truncated = true;
-        const writers = new Set([...payment.standing].filter((wallet) => !ours.has(wallet) && chain.every((level) => level.standing.has(wallet))));
+        const speaksFor = accountWriterOf(uses.subject.label);
+        const writers = new Set(
+            [...payment.standing].filter((wallet) => !ours.has(wallet) && speaksFor(wallet) && chain.every((level) => level.standing.has(wallet))),
+        );
         // ADR `0214`: a line ARP alone stands behind may be a buyer's, kept on its signed request in the second pass.
         const signatureOnly = writers.size === 0;
         if (signatureOnly && (config.signedRequests === undefined || verifiers === null)) {
@@ -892,7 +904,10 @@ async function refusedFromChain(
         }
         const chain = [reason, outcome, ...(uses === above || above === undefined ? [] : [above]), uses];
         if (chain.some((level) => level.capped)) truncated = true;
-        const writers = [...reason.standing].filter((wallet) => !ours.has(wallet) && chain.every((level) => level.standing.has(wallet))).sort();
+        const speaksFor = accountWriterOf(uses.subject.label);
+        const writers = [...reason.standing]
+            .filter((wallet) => !ours.has(wallet) && speaksFor(wallet) && chain.every((level) => level.standing.has(wallet)))
+            .sort();
         if (writers.length === 0) {
             skipRefused("no wallet stands behind every level");
             continue;

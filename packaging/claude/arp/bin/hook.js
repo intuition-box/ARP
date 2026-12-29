@@ -1475,16 +1475,19 @@ async function getPulseUsage2(toolAtomIds, config) {
       outcomes: [],
       lines: []
     });
+    const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
     const declarers = new Map([[key(writer), declaration(writer, readString(row, "created_at"))]]);
     const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
     if (holders.length >= NESTED_CAP)
       truncated = true;
     for (const holder of holders) {
       const wallet = readString(holder, "account_id");
-      if (wallet !== null && !declarers.has(key(wallet)))
-        declarers.set(key(wallet), declaration(wallet, null));
+      if (wallet === null || declarers.has(key(wallet)))
+        continue;
+      if (speaksFor !== null && !payers.has(key(wallet)) && key(wallet) !== key(speaksFor))
+        continue;
+      declarers.set(key(wallet), declaration(wallet, null));
     }
-    const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
     edges.set(key(tripleId), { tool: key(tool), declarers, speaksFor });
   }
   const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];

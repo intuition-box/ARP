@@ -344,6 +344,25 @@ describe("a line the paying wallet wrote for a caip10 account (ADR 0215, ADR 023
         expect(usage?.byOutcome).toEqual({worked: 2});
     });
 
+    it("counts no wallet that only bought into the account's edge and its outcome level (task 219)", async () => {
+        // Read on 1155, 2026-12-29: one wallet took a position on every term the service created, in the same block.
+        const bot = "0xf5004d3895b96c4371BB5773732c13ADCB746a19";
+        const edge = {...accountEdge(`caip10:eip155:1155:${ACCOUNT}`), positions: [{account_id: "0xTreasury"}, {account_id: bot}]};
+        const level = {...qualifier("0x1", OUTCOME, "worked", "0xTreasury"), positions: [{account_id: "0xTreasury"}, {account_id: bot}]};
+        const usage = (await read(edge, [level])).get(TOOL);
+        expect(usage?.declarations.map((row) => row.writer)).toEqual([ACCOUNT]);
+        expect(usage?.wallets).toBe(1);
+        expect(usage?.byOutcome).toEqual({worked: 1});
+    });
+
+    it("still counts the account's own position on its edge", async () => {
+        const edge = {...accountEdge(`caip10:eip155:1155:${ACCOUNT}`), positions: [{account_id: "0xTreasury"}, {account_id: ACCOUNT}]};
+        const level = {...qualifier("0x1", OUTCOME, "worked", "0xTreasury"), positions: [{account_id: ACCOUNT}]};
+        const usage = (await read(edge, [level])).get(TOOL);
+        expect(usage?.declarations.map((row) => row.writer)).toEqual([ACCOUNT]);
+        expect(usage?.byOutcome).toEqual({worked: 1});
+    });
+
     it("leaves a line somebody else wrote about an account to its writer", async () => {
         const usage = (
             await read(accountEdge(`caip10:eip155:1155:${ACCOUNT}`, "0xStranger"), [qualifier("0x1", OUTCOME, "failed", "0xStranger")])

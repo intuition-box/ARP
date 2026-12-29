@@ -335,17 +335,22 @@ export async function getPulseUsage(
             outcomes: [],
             lines: [],
         });
+        // On the subject, not on who created the edge: a stranger who creates `(account, uses, skill)` first must not
+        // make the payer's rows there, written after the account signed, count for nobody (ADR `0232`, `0239`, task 203).
+        const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
         const declarers = new Map([[key(writer), declaration(writer, readString(row, "created_at"))]]);
         // The creator first, so it is the row always kept below. When a holder deposited is not read here.
         const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
         if (holders.length >= NESTED_CAP) truncated = true;
         for (const holder of holders) {
             const wallet = readString(holder, "account_id");
-            if (wallet !== null && !declarers.has(key(wallet))) declarers.set(key(wallet), declaration(wallet, null));
+            if (wallet === null || declarers.has(key(wallet))) continue;
+            // On an account's edge a position speaks only for that account: the account's own, or a payer's written
+            // after it signed. Any other holder bought into the vault and wrote nothing, as a wallet on 1155 does
+            // within the block of every new term (task 219, ADR `0247`). Creating a level is still a writer's word.
+            if (speaksFor !== null && !payers.has(key(wallet)) && key(wallet) !== key(speaksFor)) continue;
+            declarers.set(key(wallet), declaration(wallet, null));
         }
-        // On the subject, not on who created the edge: a stranger who creates `(account, uses, skill)` first must not
-        // make the payer's rows there, written after the account signed, count for nobody (ADR `0232`, `0239`, task 203).
-        const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
         edges.set(key(tripleId), {tool: key(tool), declarers, speaksFor});
     }
 

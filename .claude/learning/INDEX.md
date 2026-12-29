@@ -1,8 +1,8 @@
 # Post-mortem index
 
-**Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-29 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-210 entries, one per completed task. Written by `task-verifier` on a pass.
+211 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -216,3 +216,4 @@
 | [204](204-docs27-search-and-content.md) | `docs/tasks/215-docs27-search-and-content.md` | PASS | `docs/27` says a search and the content server answer on 1155 |
 | [205](205-skill-lines-1155-served.md) | `docs/tasks/216-skill-lines-1155-served.md` | PASS (third round) | The 1155 skill lines feed is committed and served |
 | [206](206-docs27-feeds.md) | `docs/tasks/217-docs27-feeds.md` | PASS (second pass) | `docs/27` says which feeds have a 1155 build |
+| [208](208-line-writer-is-subject.md) | `docs/tasks/219-line-writer-is-subject.md` | PASS | On an account's line, only the account and its payer are writers |

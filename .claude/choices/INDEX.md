@@ -1,8 +1,8 @@
 # ADR index
 
-**Generated** 2026-12-23 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-29 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-236 decisions. Newest last. `choices/README.md` says when to write one.
+237 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -298,3 +298,4 @@ Read these before relying on them.
 | [0244](0244-the-skill-lines-feed-carries-each-account-lines-signed-request.md) | 2026-12-23 | Accepted | The skill lines feed carries each account line's signed request, and lists none without it |
 | [0245](0245-a-skill-with-no-atom-on-1155-gets-its-served-id.md) | 2026-12-23 | Accepted | On 1155 a skill with no atom gets the id the served catalogue records |
 | [0246](0246-the-1155-skill-lines-feed-is-served-empty.md) | 2026-12-23 | Accepted | The 1155 skill lines feed is served, empty, before any line exists |
+| [0247](0247-a-holder-on-an-account-line-is-no-writer.md) | 2026-12-29 | Accepted | On an account's line, a wallet that only holds a position is not a writer |

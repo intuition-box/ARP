@@ -23891,16 +23891,19 @@ async function getPulseUsage(toolAtomIds, config) {
       outcomes: [],
       lines: []
     });
+    const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
     const declarers = new Map([[key(writer), declaration(writer, readString(row, "created_at"))]]);
     const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
     if (holders.length >= NESTED_CAP)
       truncated = true;
     for (const holder of holders) {
       const wallet = readString(holder, "account_id");
-      if (wallet !== null && !declarers.has(key(wallet)))
-        declarers.set(key(wallet), declaration(wallet, null));
+      if (wallet === null || declarers.has(key(wallet)))
+        continue;
+      if (speaksFor !== null && !payers.has(key(wallet)) && key(wallet) !== key(speaksFor))
+        continue;
+      declarers.set(key(wallet), declaration(wallet, null));
     }
-    const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
     edges.set(key(tripleId), { tool: key(tool), declarers, speaksFor });
   }
   const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];
@@ -27088,6 +27091,10 @@ function levelOf(row) {
     capped: holders.length >= NESTED_CAP
   };
 }
+function accountWriterOf(subjectLabel) {
+  const account = buyerOfSubjectLabel(subjectLabel);
+  return account === null ? () => true : (wallet) => wallet === key(account.payer);
+}
 function isoOf(at) {
   const parsed = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(at) ? at : `${at}Z`);
   return Number.isNaN(parsed) ? at : new Date(parsed).toISOString();
@@ -27233,7 +27240,8 @@ async function buildX402Feed(config) {
     const chain = [payment, outcome, ...uses === above ? [] : above === undefined ? [] : [above], uses];
     if (chain.some((level2) => level2.capped))
       truncated = true;
-    const writers = new Set([...payment.standing].filter((wallet) => !ours.has(wallet) && chain.every((level2) => level2.standing.has(wallet))));
+    const speaksFor = accountWriterOf(uses.subject.label);
+    const writers = new Set([...payment.standing].filter((wallet) => !ours.has(wallet) && speaksFor(wallet) && chain.every((level2) => level2.standing.has(wallet))));
     const signatureOnly = writers.size === 0;
     if (signatureOnly && (config.signedRequests === undefined || verifiers === null)) {
       skip("no wallet stands behind every level");
@@ -27421,7 +27429,8 @@ async function refusedFromChain(config, refusedReason, shared) {
     const chain = [reason, outcome, ...uses === above || above === undefined ? [] : [above], uses];
     if (chain.some((level) => level.capped))
       truncated = true;
-    const writers = [...reason.standing].filter((wallet) => !ours.has(wallet) && chain.every((level) => level.standing.has(wallet))).sort();
+    const speaksFor = accountWriterOf(uses.subject.label);
+    const writers = [...reason.standing].filter((wallet) => !ours.has(wallet) && speaksFor(wallet) && chain.every((level) => level.standing.has(wallet))).sort();
     if (writers.length === 0) {
       skipRefused("no wallet stands behind every level");
       continue;
@@ -54309,16 +54318,19 @@ async function getPulseUsage2(toolAtomIds, config) {
       outcomes: [],
       lines: []
     });
+    const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
     const declarers = new Map([[key3(writer), declaration(writer, readString(row, "created_at"))]]);
     const holders = Array.isArray(row["positions"]) ? row["positions"].filter(isRecord) : [];
     if (holders.length >= NESTED_CAP2)
       truncated = true;
     for (const holder of holders) {
       const wallet = readString(holder, "account_id");
-      if (wallet !== null && !declarers.has(key3(wallet)))
-        declarers.set(key3(wallet), declaration(wallet, null));
+      if (wallet === null || declarers.has(key3(wallet)))
+        continue;
+      if (speaksFor !== null && !payers.has(key3(wallet)) && key3(wallet) !== key3(speaksFor))
+        continue;
+      declarers.set(key3(wallet), declaration(wallet, null));
     }
-    const speaksFor = config.accountOf?.(readString(subject, "label")) ?? null;
     edges.set(key3(tripleId), { tool: key3(tool), declarers, speaksFor });
   }
   const writers = [...new Set([...edges.values()].flatMap((edge) => [...edge.declarers.values()].map((row) => row.writer)))];

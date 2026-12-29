@@ -280,6 +280,15 @@ describe("a buyer's line, backed by its signature, about its account (task 163, 
         }
     });
 
+    it("is still the buyer's when a stranger holds every level of it (task 219, ADR 0247)", async () => {
+        // On 1155 one wallet takes a position on every new term within the block that creates it.
+        const signed = await buyer();
+        const held = buyerChain(signed.request).map((r) => ({...r, positions: [{account_id: getAddress(SPONSOR)}, {account_id: getAddress(STRANGER)}]}));
+        const feed = await rebuilt(held, signed);
+        expect(feed.records).toHaveLength(1);
+        expect(feed.records[0]).toMatchObject({payer: AGENT.address, writer: AGENT.address, backed_by: "signature"});
+    });
+
     it("the service keeps no signature-backed record whose payer did not sign its words", async () => {
         const signed = await buyer();
         const transfer = {asset: getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"), payer: getAddress(STRANGER), payTo: PAY_TO, amount: 20000n};
