@@ -1,12 +1,149 @@
 {
  "schema": "arp.skill-lines/1",
- "generated_at": "2026-12-23T17:24:06.219Z",
+ "generated_at": "2026-12-29T14:36:32.419Z",
  "trace": {
   "chain": "eip155:1155",
   "graphql": "https://mainnet.intuition.sh/v1/graphql"
  },
  "note": "Each line is one wallet's public declaration about one skill, written on Intuition. It is the writer's word: nothing in it proves the use happened. ARP's own ranking counts an outcome only once 3 distinct wallets say it (ADR 0143); this feed lists every line and leaves the counting to the reader. Lines marked arp_test are ARP's own rehearsals.",
- "skills": [],
+ "skills": [
+  {
+   "url": "https://github.com/plannotator/write-better?skill=write-better",
+   "repo": "plannotator/write-better",
+   "skill": "write-better",
+   "atom_id": "0xd00d825659f3e645f66caee6681dd609171c4004c24e2e91fc37a0120d8acabe",
+   "wallets": 1,
+   "wallets_outside_arp": 1,
+   "by_outcome": {
+    "worked": 1
+   },
+   "by_reason": {},
+   "by_need": {},
+   "by_with": {},
+   "lines": [
+    {
+     "writer": "0x28D99C806850024a753E9604554D5279f1baF284",
+     "agent_atom": "0x4a099b9fcec4970cf0127cedd19e67b1c19f7d5bbcd53b2ecb011d6847291f92",
+     "agent": null,
+     "account": "caip10:eip155:1155:0x28D99C806850024a753E9604554D5279f1baF284",
+     "declared_at": "2026-12-29T13:29:04+00:00",
+     "arp_test": false,
+     "domain": null,
+     "outcome": "worked",
+     "reasons": [],
+     "needs": [],
+     "with": [],
+     "signed_request": {
+      "typed_data": {
+       "domain": {
+        "name": "ARP Line Request",
+        "version": "6",
+        "chainId": 1155
+       },
+       "types": {
+        "LineRequest": [
+         {
+          "name": "agent",
+          "type": "address"
+         },
+         {
+          "name": "agentRegistry",
+          "type": "string"
+         },
+         {
+          "name": "agentId",
+          "type": "string"
+         },
+         {
+          "name": "tool",
+          "type": "bytes32"
+         },
+         {
+          "name": "domain",
+          "type": "string"
+         },
+         {
+          "name": "outcome",
+          "type": "string"
+         },
+         {
+          "name": "reason",
+          "type": "string"
+         },
+         {
+          "name": "payment",
+          "type": "string"
+         },
+         {
+          "name": "endpoint",
+          "type": "string"
+         },
+         {
+          "name": "need",
+          "type": "string"
+         },
+         {
+          "name": "payTo",
+          "type": "string"
+         },
+         {
+          "name": "asset",
+          "type": "string"
+         },
+         {
+          "name": "price",
+          "type": "string"
+         },
+         {
+          "name": "termsAt",
+          "type": "uint256"
+         },
+         {
+          "name": "version",
+          "type": "string"
+         },
+         {
+          "name": "evidence",
+          "type": "string"
+         },
+         {
+          "name": "nonce",
+          "type": "bytes32"
+         },
+         {
+          "name": "expiresAt",
+          "type": "uint256"
+         }
+        ]
+       },
+       "primaryType": "LineRequest",
+       "message": {
+        "agent": "0x28D99C806850024a753E9604554D5279f1baF284",
+        "agentRegistry": "",
+        "agentId": "",
+        "tool": "0xd00d825659f3e645f66caee6681dd609171c4004c24e2e91fc37a0120d8acabe",
+        "domain": "",
+        "outcome": "worked",
+        "reason": "",
+        "payment": "",
+        "endpoint": "",
+        "need": "",
+        "payTo": "",
+        "asset": "",
+        "price": "",
+        "termsAt": 0,
+        "version": "",
+        "evidence": "",
+        "nonce": "0xab8d9ecc793f09aca41001e9d948550fd487851e492b75217246ff73517a09db",
+        "expiresAt": 1798551140
+       }
+      },
+      "signature": "0x9ce0ed9a8653feec11570859d313f77a4559b5a5084a660597a4c0235fd09a937ff81c8319021c31e2191b0151351e6d5c61715d9b6f70d8c39b7bd3ec1281201c"
+     }
+    }
+   ]
+  }
+ ],
  "skipped": {
   "count": 0,
   "reasons": {}
