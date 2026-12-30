@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-30 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-238 decisions. Newest last. `choices/README.md` says when to write one.
+239 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -300,3 +300,4 @@ Read these before relying on them.
 | [0246](0246-the-1155-skill-lines-feed-is-served-empty.md) | 2026-12-23 | Accepted | The 1155 skill lines feed is served, empty, before any line exists |
 | [0247](0247-a-holder-on-an-account-line-is-no-writer.md) | 2026-12-29 | Accepted | On an account's line, a wallet that only holds a position is not a writer |
 | [0248](0248-an-arp-agent-line-counts-as-a-person.md) | 2026-12-29 | Accepted | A line ARP's working agent writes from its own use counts as a person's |
+| [0249](0249-a-script-measures-a-module-serves.md) | 2026-12-30 | Accepted | A script measures; what the product reads or reuses is a module |

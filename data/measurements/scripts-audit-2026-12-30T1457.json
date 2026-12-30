@@ -1,0 +1,2103 @@
+{
+  "measured_at": "2026-12-30T14:57:46.194Z",
+  "script": "scripts/measure/scripts-audit.ts",
+  "rows": [
+    {
+      "file": "scripts/agent/agent-declare-used.ts",
+      "dir": "agent",
+      "lines": 305,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/agent/agent-identity-atom.ts",
+      "dir": "agent",
+      "lines": 127,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/agent/agent-send-plan.ts",
+      "dir": "agent",
+      "lines": 168,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/agent/register-agent.ts",
+      "dir": "agent",
+      "lines": 170,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/build/build-claude-index.ts",
+      "dir": "build",
+      "lines": 161,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/demo/demo-adopt.ts",
+      "dir": "demo",
+      "lines": 284,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/demo/demo-loop.ts",
+      "dir": "demo",
+      "lines": 160,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/demo/terminal-demo.ts",
+      "dir": "demo",
+      "lines": 417,
+      "functions": 26,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/demo/x402-buyer-line.ts",
+      "dir": "demo",
+      "lines": 121,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/demo/x402-e2e.ts",
+      "dir": "demo",
+      "lines": 295,
+      "functions": 6,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/agent-identity-canonical.ts",
+      "dir": "measure",
+      "lines": 65,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/atom-data-max-length.ts",
+      "dir": "measure",
+      "lines": 63,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/attestor-filter.ts",
+      "dir": "measure",
+      "lines": 85,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/caip10-join.ts",
+      "dir": "measure",
+      "lines": 89,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/caip10-spelling.ts",
+      "dir": "measure",
+      "lines": 30,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/canonical-registry.ts",
+      "dir": "measure",
+      "lines": 128,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/catalogue-atom-ids.ts",
+      "dir": "measure",
+      "lines": 277,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/catalogue-ids-across-chains.ts",
+      "dir": "measure",
+      "lines": 36,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/catalogue-repo-spellings.ts",
+      "dir": "measure",
+      "lines": 43,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/classification-vocabulary.ts",
+      "dir": "measure",
+      "lines": 162,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/cohort-callable.ts",
+      "dir": "measure",
+      "lines": 196,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/cohort-coverage.ts",
+      "dir": "measure",
+      "lines": 69,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/cohort-endpoints.ts",
+      "dir": "measure",
+      "lines": 199,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/cohort-onchain-activity.ts",
+      "dir": "measure",
+      "lines": 97,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/cohort-skills.ts",
+      "dir": "measure",
+      "lines": 163,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/contrast.ts",
+      "dir": "measure",
+      "lines": 101,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/counter-side-usage.ts",
+      "dir": "measure",
+      "lines": 190,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/curve-split.ts",
+      "dir": "measure",
+      "lines": 85,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/declared-wallets.ts",
+      "dir": "measure",
+      "lines": 138,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/demonstration-candidates.ts",
+      "dir": "measure",
+      "lines": 111,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/demonstration-skills.ts",
+      "dir": "measure",
+      "lines": 131,
+      "functions": 6,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/directory-reachable.ts",
+      "dir": "measure",
+      "lines": 134,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/discovery-bench.ts",
+      "dir": "measure",
+      "lines": 203,
+      "functions": 11,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/discovery-bench2.ts",
+      "dir": "measure",
+      "lines": 170,
+      "functions": 8,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/domain-seed-costs.ts",
+      "dir": "measure",
+      "lines": 65,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/elicitation-probe.mjs",
+      "dir": "measure",
+      "lines": 51,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/emitted-utilities.ts",
+      "dir": "measure",
+      "lines": 111,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/endpoint-predicate.ts",
+      "dir": "measure",
+      "lines": 80,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/endpoint-values-on-chain.ts",
+      "dir": "measure",
+      "lines": 155,
+      "functions": 6,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/enforcer-events.ts",
+      "dir": "measure",
+      "lines": 152,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/erc8004-feedback.ts",
+      "dir": "measure",
+      "lines": 95,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/exit-cost.ts",
+      "dir": "measure",
+      "lines": 235,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/field-memory-eval.ts",
+      "dir": "measure",
+      "lines": 132,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/funnel.ts",
+      "dir": "measure",
+      "lines": 112,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/hook-at-pay-latency.ts",
+      "dir": "measure",
+      "lines": 67,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/landing-fit.ts",
+      "dir": "measure",
+      "lines": 579,
+      "functions": 8,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/leaderboardcoup.ts",
+      "dir": "measure",
+      "lines": 109,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/line-cost.ts",
+      "dir": "measure",
+      "lines": 69,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/line-writers.ts",
+      "dir": "measure",
+      "lines": 21,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/mainnet-readiness.ts",
+      "dir": "measure",
+      "lines": 190,
+      "functions": 6,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/mcp-staked-flag.ts",
+      "dir": "measure",
+      "lines": 132,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/multivault-abi.ts",
+      "dir": "measure",
+      "lines": 44,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/multivault-sponsor-abi.ts",
+      "dir": "measure",
+      "lines": 150,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/need-level-cost.ts",
+      "dir": "measure",
+      "lines": 41,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/nested-triple-batch.ts",
+      "dir": "measure",
+      "lines": 76,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/nested-triples.ts",
+      "dir": "measure",
+      "lines": 103,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/node-outbound.ts",
+      "dir": "measure",
+      "lines": 257,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/oasf-classifier/embed.mjs",
+      "dir": "measure/oasf-classifier",
+      "lines": 41,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/optional-keys-live.ts",
+      "dir": "measure",
+      "lines": 52,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/outside-lines.ts",
+      "dir": "measure",
+      "lines": 175,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/paycheck-live.ts",
+      "dir": "measure",
+      "lines": 60,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/position-substance.ts",
+      "dir": "measure",
+      "lines": 106,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/predicate-edges.ts",
+      "dir": "measure",
+      "lines": 62,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/predicate-objects.ts",
+      "dir": "measure",
+      "lines": 70,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/predicate-parity.ts",
+      "dir": "measure",
+      "lines": 96,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/predicate-reachability.ts",
+      "dir": "measure",
+      "lines": 79,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/preview-before-create.ts",
+      "dir": "measure",
+      "lines": 133,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/proof-of-work.ts",
+      "dir": "measure",
+      "lines": 243,
+      "functions": 11,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-eval-summary.ts",
+      "dir": "measure",
+      "lines": 48,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-eval.ts",
+      "dir": "measure",
+      "lines": 293,
+      "functions": 6,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-eval/fake-graph.ts",
+      "dir": "measure/pulse-eval",
+      "lines": 76,
+      "functions": 5,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-eval/judge.ts",
+      "dir": "measure/pulse-eval",
+      "lines": 93,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-eval/read-skill.mjs",
+      "dir": "measure/pulse-eval",
+      "lines": 20,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-eval/summary2.ts",
+      "dir": "measure/pulse-eval",
+      "lines": 67,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-github-cost.ts",
+      "dir": "measure",
+      "lines": 112,
+      "functions": 5,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-lines.ts",
+      "dir": "measure",
+      "lines": 66,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-read.ts",
+      "dir": "measure",
+      "lines": 92,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-readings.ts",
+      "dir": "measure",
+      "lines": 68,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-requests.ts",
+      "dir": "measure",
+      "lines": 97,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/pulse-sim.ts",
+      "dir": "measure",
+      "lines": 140,
+      "functions": 5,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/rail-threshold.ts",
+      "dir": "measure",
+      "lines": 112,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/readiness-bench.ts",
+      "dir": "measure",
+      "lines": 189,
+      "functions": 7,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/reference-sample-ids.ts",
+      "dir": "measure",
+      "lines": 35,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/registry-mintability.ts",
+      "dir": "measure",
+      "lines": 83,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/repo-failure-issues.ts",
+      "dir": "measure",
+      "lines": 168,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/repo-liveness.ts",
+      "dir": "measure",
+      "lines": 161,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/scripts-audit.ts",
+      "dir": "measure",
+      "lines": 183,
+      "functions": 8,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/search-parity.ts",
+      "dir": "measure",
+      "lines": 52,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/signal-generator-queries.ts",
+      "dir": "measure",
+      "lines": 212,
+      "functions": 7,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/signal-generator-terms.ts",
+      "dir": "measure",
+      "lines": 142,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/signal-proofs.ts",
+      "dir": "measure",
+      "lines": 135,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/signal-sim.ts",
+      "dir": "measure",
+      "lines": 316,
+      "functions": 18,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/skill-content-duplicates.ts",
+      "dir": "measure",
+      "lines": 217,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/skill-contents.ts",
+      "dir": "measure",
+      "lines": 190,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/skill-context-coverage.ts",
+      "dir": "measure",
+      "lines": 71,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/skill-domains.ts",
+      "dir": "measure",
+      "lines": 142,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/skill-layouts.ts",
+      "dir": "measure",
+      "lines": 262,
+      "functions": 5,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/skill-paths-at-pin.ts",
+      "dir": "measure",
+      "lines": 88,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/skill-requires.ts",
+      "dir": "measure",
+      "lines": 89,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/skill-served.ts",
+      "dir": "measure",
+      "lines": 77,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/skills-installs.ts",
+      "dir": "measure",
+      "lines": 165,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/sponsor-deposit-provenance.ts",
+      "dir": "measure",
+      "lines": 107,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/stake-vault-placement.ts",
+      "dir": "measure",
+      "lines": 171,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/staker-concentration.ts",
+      "dir": "measure",
+      "lines": 191,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/subject-type-atoms.ts",
+      "dir": "measure",
+      "lines": 61,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/tag-object-discipline.ts",
+      "dir": "measure",
+      "lines": 142,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/term-availability.ts",
+      "dir": "measure",
+      "lines": 219,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/tool-addressability.ts",
+      "dir": "measure",
+      "lines": 104,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/tool-atom-shape.ts",
+      "dir": "measure",
+      "lines": 111,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/tool-forms.ts",
+      "dir": "measure",
+      "lines": 53,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/tool-page-states.ts",
+      "dir": "measure",
+      "lines": 153,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/tool-url-values-on-chain.ts",
+      "dir": "measure",
+      "lines": 119,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/trust-provider-objects.ts",
+      "dir": "measure",
+      "lines": 110,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/tunnel-reachable.ts",
+      "dir": "measure",
+      "lines": 114,
+      "functions": 9,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/untagged-skills.ts",
+      "dir": "measure",
+      "lines": 124,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/url-atom-fragmentation.ts",
+      "dir": "measure",
+      "lines": 220,
+      "functions": 6,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/verifier-gate.ts",
+      "dir": "measure",
+      "lines": 148,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/versioned-queries-valid.ts",
+      "dir": "measure",
+      "lines": 62,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/x402-funding-live.ts",
+      "dir": "measure",
+      "lines": 183,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/x402-observed.ts",
+      "dir": "measure",
+      "lines": 195,
+      "functions": 6,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/measure/x402-trust-index.ts",
+      "dir": "measure",
+      "lines": 172,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/sandbox/versioned-line-fork.ts",
+      "dir": "sandbox",
+      "lines": 116,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/file-categories.ts",
+      "dir": "seed",
+      "lines": 134,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/list-originals.ts",
+      "dir": "seed",
+      "lines": 85,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/oasf-tree.ts",
+      "dir": "seed",
+      "lines": 205,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/pin-tool.ts",
+      "dir": "seed",
+      "lines": 63,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/plan-tool-identity.ts",
+      "dir": "seed",
+      "lines": 419,
+      "functions": 13,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/record-maintained.ts",
+      "dir": "seed",
+      "lines": 288,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/retire-domain-edge.ts",
+      "dir": "seed",
+      "lines": 145,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/seed-domain-tree.ts",
+      "dir": "seed",
+      "lines": 336,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/seed-own-skill.ts",
+      "dir": "seed",
+      "lines": 144,
+      "functions": 2,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/seed-skill-tags.ts",
+      "dir": "seed",
+      "lines": 269,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/seed-skills.ts",
+      "dir": "seed",
+      "lines": 272,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/seed/seed-tool-catalogue.ts",
+      "dir": "seed",
+      "lines": 166,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/verify/audit-skill-tags.ts",
+      "dir": "verify",
+      "lines": 213,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/verify/category-review.ts",
+      "dir": "verify",
+      "lines": 91,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/verify/verify-cohort.ts",
+      "dir": "verify",
+      "lines": 407,
+      "functions": 10,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/verify/verify-content-route.ts",
+      "dir": "verify",
+      "lines": 158,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/verify/verify-directory-queries.ts",
+      "dir": "verify",
+      "lines": 64,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/verify/verify-domain-tree.ts",
+      "dir": "verify",
+      "lines": 285,
+      "functions": 7,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/verify/verify-pin-key.ts",
+      "dir": "verify",
+      "lines": 140,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/verify/verify-rig-claims.ts",
+      "dir": "verify",
+      "lines": 191,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [],
+      "klass": "one-shot"
+    },
+    {
+      "file": "scripts/build/build-agent-sieve-feed.ts",
+      "dir": "build",
+      "lines": 38,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "apps/web/public/feeds/agent-sieve.json",
+          "readBy": [
+            "served by the site"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-agent-sieve.ts",
+      "dir": "build",
+      "lines": 56,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/agent-sieve-13579.json",
+          "readBy": [
+            "apps/web/src/services/agents-reachable.ts",
+            "apps/web/src/services/agent-contents.ts",
+            "apps/mcp/src/handlers/agents.ts",
+            "packages/protocol/src/agent-contents.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-arp-usage-feed.ts",
+      "dir": "build",
+      "lines": 44,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "apps/web/public/feeds/arp-usage.json",
+          "readBy": [
+            "served by the site"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-declared-wallets.ts",
+      "dir": "build",
+      "lines": 28,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/x402-declared-wallets.json",
+          "readBy": [
+            "apps/sponsor/src/main.ts",
+            "packages/protocol/src/x402-declared.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-leaderboardcoup-iocs.ts",
+      "dir": "build",
+      "lines": 88,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/leaderboardcoup-iocs.json",
+          "readBy": [
+            "apps/cli/src/check-installed.ts",
+            "packages/protocol/src/skill-indicators.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-outside-signals.ts",
+      "dir": "build",
+      "lines": 141,
+      "functions": 4,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/outside-signals.json",
+          "readBy": [
+            "apps/web/src/services/outside-signals.ts",
+            "apps/web/src/hooks/use-outside-signals.ts",
+            "apps/web/src/test/outside-fixture.ts",
+            "apps/mcp/src/outside.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-pulse-readings.ts",
+      "dir": "build",
+      "lines": 41,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/pulse-readings.json",
+          "readBy": [
+            "apps/mcp/src/pulse-readings.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-repo-facts.ts",
+      "dir": "build",
+      "lines": 73,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "apps/web/src/data/repo-facts.json",
+          "readBy": [
+            "apps/web/src/hooks/use-skill-facts.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-skill-catalogue.ts",
+      "dir": "build",
+      "lines": 45,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "apps/web/src/data/skill-catalogue.json",
+          "readBy": [
+            "apps/web/src/hooks/use-skill-facts.ts",
+            "apps/web/check-chain-binding.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-skill-contents.ts",
+      "dir": "build",
+      "lines": 57,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "apps/web/src/data/skill-contents.json",
+          "readBy": [
+            "apps/web/src/services/skill-contents.ts",
+            "apps/web/src/hooks/use-skill-contents.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-skill-facts.ts",
+      "dir": "build",
+      "lines": 148,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/skill-facts.json",
+          "readBy": [
+            "apps/web/src/lib/tool-label.ts",
+            "apps/web/src/hooks/use-skill-facts.ts",
+            "apps/mcp/src/desktop/handlers.ts",
+            "apps/mcp/src/handlers/find-tools.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-skill-gone.ts",
+      "dir": "build",
+      "lines": 36,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/skill-gone.json",
+          "readBy": [
+            "apps/mcp/src/handlers/find-tools.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-skill-lines-feed.ts",
+      "dir": "build",
+      "lines": 162,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "apps/web/public/feeds/skill-lines${mainnet ? \"-1155\" : \"\"}.json",
+          "readBy": [
+            "served by the site"
+          ]
+        },
+        {
+          "path": "apps/web/public/feeds/skill-lines-1155.json",
+          "readBy": [
+            "served by the site"
+          ]
+        },
+        {
+          "path": "apps/web/public/feeds/skill-lines.json",
+          "readBy": [
+            "served by the site"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-skill-nodes.ts",
+      "dir": "build",
+      "lines": 56,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/skill-nodes-13579.json",
+          "readBy": [
+            "apps/hook/src/skill-failure.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-skill-paths.ts",
+      "dir": "build",
+      "lines": 52,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "apps/web/src/data/skill-paths.json",
+          "readBy": [
+            "apps/web/src/hooks/use-skill-md.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-skill-pins.ts",
+      "dir": "build",
+      "lines": 90,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/skill-pins-13579.json",
+          "readBy": [
+            "apps/mcp/src/data.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-skill-requires.ts",
+      "dir": "build",
+      "lines": 92,
+      "functions": 0,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/skill-requires.json",
+          "readBy": [
+            "apps/mcp/src/handlers/find-tools.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-withdrawn-sources.ts",
+      "dir": "build",
+      "lines": 44,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/withdrawn-sources.json",
+          "readBy": [
+            "apps/cli/src/check.ts",
+            "apps/hook/src/pre-install.ts",
+            "apps/web/src/services/withdrawn.ts",
+            "apps/mcp/src/desktop/loop.ts",
+            "apps/mcp/src/handlers/find-tools.ts",
+            "apps/mcp/src/handlers/pulse.ts",
+            "packages/protocol/src/withdrawn.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/build-x402-feed.ts",
+      "dir": "build",
+      "lines": 219,
+      "functions": 3,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "apps/web/public/feeds/x402-outcomes${test ? \"-test\" : mainnet ? \"-1155\" : \"\"}.json",
+          "readBy": [
+            "served by the site",
+            "apps/hook/src/x402-at-pay.ts",
+            "apps/web/src/services/x402-endpoint.ts",
+            "apps/web/nginx.conf",
+            "apps/sponsor/src/routes/line.ts",
+            "apps/sponsor/src/x402-feed-store.ts",
+            "apps/sponsor/src/service.ts",
+            "apps/sponsor/src/main.ts",
+            "packages/protocol/src/x402-feed.ts"
+          ]
+        },
+        {
+          "path": "apps/web/public/feeds/x402-outcomes-1155.json",
+          "readBy": [
+            "served by the site",
+            "apps/hook/src/x402-at-pay.ts",
+            "apps/web/src/services/x402-endpoint.ts",
+            "apps/web/nginx.conf"
+          ]
+        },
+        {
+          "path": "apps/web/public/feeds/x402-outcomes-test.json",
+          "readBy": [
+            "served by the site"
+          ]
+        },
+        {
+          "path": "apps/web/public/feeds/x402-outcomes.json",
+          "readBy": [
+            "served by the site",
+            "apps/hook/src/x402-at-pay.ts",
+            "apps/web/src/services/x402-endpoint.ts",
+            "apps/web/nginx.conf",
+            "apps/sponsor/src/routes/line.ts",
+            "apps/sponsor/src/x402-feed-store.ts",
+            "apps/sponsor/src/service.ts",
+            "apps/sponsor/src/main.ts",
+            "packages/protocol/src/x402-feed.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/build/og-image.ts",
+      "dir": "build",
+      "lines": 100,
+      "functions": 4,
+      "importers": [],
+      "tests": [
+        "scripts/test/og-image.test.ts"
+      ],
+      "writes": [
+        {
+          "path": "apps/web/public/og.png",
+          "readBy": [
+            "served by the site",
+            "apps/web/vite.config.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/seed/record-skills-catalogue.ts",
+      "dir": "seed",
+      "lines": 168,
+      "functions": 1,
+      "importers": [],
+      "tests": [],
+      "writes": [
+        {
+          "path": "data/catalogue/skills-${target.chainId}.json",
+          "readBy": [
+            "apps/cli/src/check-installed.ts",
+            "apps/cli/src/share.ts",
+            "apps/cli/src/cli.ts",
+            "apps/hook/src/skill-failure.ts",
+            "apps/web/src/data/skill-catalogue.json",
+            "apps/web/src/hooks/use-skill-facts.ts",
+            "apps/web/src/pages/RepoPage.tsx",
+            "apps/api/src/catalogue.ts",
+            "apps/mcp/src/content.ts",
+            "apps/mcp/src/config.ts",
+            "apps/mcp/src/data.ts",
+            "apps/mcp/src/session-log.ts",
+            "packages/protocol/src/share-failures.ts"
+          ]
+        }
+      ],
+      "klass": "serves"
+    },
+    {
+      "file": "scripts/demo/x402-fake-seller.ts",
+      "dir": "demo",
+      "lines": 158,
+      "functions": 6,
+      "importers": [
+        "scripts/demo/x402-e2e.ts"
+      ],
+      "tests": [],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/erc8004-population.ts",
+      "dir": "helpers",
+      "lines": 65,
+      "functions": 2,
+      "importers": [
+        "scripts/verify/verify-cohort.ts",
+        "scripts/measure/cohort-skills.ts",
+        "scripts/measure/cohort-onchain-activity.ts",
+        "scripts/measure/agent-sieve.ts",
+        "scripts/measure/cohort-callable.ts",
+        "scripts/measure/cohort-endpoints.ts",
+        "scripts/measure/cohort-coverage.ts"
+      ],
+      "tests": [],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/funnel.ts",
+      "dir": "helpers",
+      "lines": 75,
+      "functions": 8,
+      "importers": [
+        "scripts/measure/funnel.ts"
+      ],
+      "tests": [
+        "scripts/test/funnel.test.ts"
+      ],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/intuition-pin.ts",
+      "dir": "helpers",
+      "lines": 62,
+      "functions": 1,
+      "importers": [
+        "scripts/seed/pin-tool.ts",
+        "scripts/verify/verify-pin-key.ts",
+        "scripts/helpers/plan-identity-atom.ts",
+        "scripts/helpers/pin-env.ts"
+      ],
+      "tests": [],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/line-writers.ts",
+      "dir": "helpers",
+      "lines": 143,
+      "functions": 7,
+      "importers": [
+        "scripts/demo/terminal-demo.ts",
+        "scripts/measure/line-writers.ts",
+        "scripts/measure/agent-sieve.ts",
+        "scripts/measure/proof-of-work.ts",
+        "scripts/measure/funnel.ts",
+        "scripts/measure/outside-lines.ts"
+      ],
+      "tests": [],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/pin-env.ts",
+      "dir": "helpers",
+      "lines": 42,
+      "functions": 1,
+      "importers": [
+        "scripts/seed/pin-tool.ts"
+      ],
+      "tests": [],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/plan-identity-atom.ts",
+      "dir": "helpers",
+      "lines": 79,
+      "functions": 1,
+      "importers": [
+        "scripts/agent/agent-identity-atom.ts",
+        "scripts/demo/demo-adopt.ts"
+      ],
+      "tests": [
+        "scripts/test/plan-identity-atom.test.ts"
+      ],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/registration-document.ts",
+      "dir": "helpers",
+      "lines": 231,
+      "functions": 5,
+      "importers": [
+        "scripts/verify/verify-cohort.ts",
+        "scripts/measure/agent-sieve.ts"
+      ],
+      "tests": [
+        "scripts/test/registration-document.test.ts"
+      ],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/send-plan.ts",
+      "dir": "helpers",
+      "lines": 180,
+      "functions": 1,
+      "importers": [
+        "scripts/agent/agent-send-plan.ts",
+        "scripts/demo/demo-adopt.ts"
+      ],
+      "tests": [
+        "scripts/test/send-plan.test.ts"
+      ],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/shapes.ts",
+      "dir": "helpers",
+      "lines": 73,
+      "functions": 3,
+      "importers": [
+        "scripts/measure/nested-triples.ts",
+        "scripts/measure/cohort-skills.ts",
+        "scripts/measure/caip10-join.ts",
+        "scripts/measure/mainnet-readiness.ts",
+        "scripts/measure/classification-vocabulary.ts",
+        "scripts/measure/predicate-reachability.ts",
+        "scripts/measure/term-availability.ts",
+        "scripts/measure/cohort-onchain-activity.ts",
+        "scripts/measure/predicate-objects.ts",
+        "scripts/measure/enforcer-events.ts",
+        "scripts/measure/attestor-filter.ts",
+        "scripts/measure/cohort-callable.ts",
+        "scripts/measure/cohort-endpoints.ts",
+        "scripts/measure/tool-addressability.ts",
+        "scripts/measure/endpoint-predicate.ts",
+        "scripts/measure/tag-object-discipline.ts",
+        "scripts/measure/predicate-edges.ts"
+      ],
+      "tests": [],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/helpers/skill-requires.ts",
+      "dir": "helpers",
+      "lines": 3,
+      "functions": 0,
+      "importers": [
+        "scripts/measure/skill-requires.ts"
+      ],
+      "tests": [
+        "scripts/test/skill-requires.test.ts"
+      ],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/measure/agent-sieve.ts",
+      "dir": "measure",
+      "lines": 535,
+      "functions": 15,
+      "importers": [
+        "scripts/build/build-agent-sieve.ts"
+      ],
+      "tests": [],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/seed/rig-registration-files.ts",
+      "dir": "seed",
+      "lines": 178,
+      "functions": 1,
+      "importers": [
+        "scripts/verify/verify-rig-claims.ts"
+      ],
+      "tests": [
+        "scripts/test/rig-files.test.ts"
+      ],
+      "writes": [],
+      "klass": "shared"
+    },
+    {
+      "file": "scripts/measure/discovery-eval.ts",
+      "dir": "measure",
+      "lines": 703,
+      "functions": 35,
+      "importers": [],
+      "tests": [
+        "scripts/test/discovery-eval.test.ts"
+      ],
+      "writes": [],
+      "klass": "tested"
+    },
+    {
+      "file": "scripts/measure/signal-reference-score.ts",
+      "dir": "measure",
+      "lines": 156,
+      "functions": 7,
+      "importers": [],
+      "tests": [
+        "scripts/test/signal-reference-score.test.ts"
+      ],
+      "writes": [],
+      "klass": "tested"
+    }
+  ],
+  "others": [
+    "scripts/demo/x402-seller.Dockerfile.dockerignore",
+    "scripts/demo/x402-seller.Dockerfile",
+    "scripts/deploy/send-plan-in-waves.sh",
+    "scripts/deploy/deploy.sh",
+    "scripts/measure/oasf-classifier/prep.py",
+    "scripts/measure/oasf-classifier/run.sh",
+    "scripts/measure/oasf-classifier/classify.py",
+    "scripts/measure/npx-kill.sh",
+    "scripts/measure/plugin-start.sh",
+    "scripts/build/brand-assets.py"
+  ]
+}
