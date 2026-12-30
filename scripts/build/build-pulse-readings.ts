@@ -9,7 +9,7 @@
  */
 import {readFileSync, writeFileSync} from "node:fs";
 
-import type {SkillPulse} from "../../packages/protocol/src/pulse.ts";
+import {pulseReadingsFile, type PulseReadingRow} from "../../packages/protocol/src/bundled-readings.ts";
 
 const path = process.argv[2];
 if (path === undefined) {
@@ -17,24 +17,7 @@ if (path === undefined) {
     process.exit(1);
 }
 
-type Row = {label: string} & SkillPulse;
-const measured = JSON.parse(readFileSync(path, "utf8")) as {measuredAt: string; rows: Row[]}; // a file the measurement wrote
-
-const skills: Record<string, unknown> = {};
-for (const row of measured.rows) {
-    if (row.status !== "read") continue;
-    const {label, source: _source, skill: _skill, installs: _installs, installsText: _text, url: _url, status: _status, listingReadAt: _at, ...kept} = row;
-    // The description is the longest field and no answer prints it.
-    skills[label.toLowerCase()] = {...kept, requires: {...kept.requires, description: null}};
-}
-
-const out = {
-    _note:
-        "What arp_pulse's reader returned for each catalogued skill, read at HEAD on one date (task 113). " +
-        `Built by scripts/build/build-pulse-readings.ts from ${path}; do not edit by hand. Keyed by the skill atom's label, lower case.`,
-    measuredAt: measured.measuredAt,
-    by: "scripts/measure/pulse-readings.ts",
-    skills,
-};
+const measured = JSON.parse(readFileSync(path, "utf8")) as {measuredAt: string; rows: PulseReadingRow[]}; // a file the measurement wrote
+const out = pulseReadingsFile(measured, path);
 writeFileSync("data/catalogue/pulse-readings.json", `${JSON.stringify(out)}\n`);
-console.log(`${Object.keys(skills).length} skills written to data/catalogue/pulse-readings.json`);
+console.log(`${Object.keys(out.skills).length} skills written to data/catalogue/pulse-readings.json`);

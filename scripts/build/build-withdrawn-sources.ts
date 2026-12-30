@@ -11,9 +11,9 @@
  */
 import {readFileSync, writeFileSync} from "node:fs";
 
-type Iocs = {source: {post: string; title: string; by: string; published: string; readOn: string; csv: {url: string; sha256: string; rows: number}[]}; hosts: string[]; repos: string[]};
+import {withdrawnSourcesFile, type LeaderboardcoupIocs} from "../../packages/protocol/src/withdrawn-files.ts";
 
-const iocs = JSON.parse(readFileSync("data/catalogue/leaderboardcoup-iocs.json", "utf8")) as Iocs; // Safe: the file this repo builds, its shape above.
+const iocs = JSON.parse(readFileSync("data/catalogue/leaderboardcoup-iocs.json", "utf8")) as LeaderboardcoupIocs; // Safe: the file this repo builds, its shape in the module.
 
 /** Named in the post and in neither CSV. */
 const BY_HAND = [
@@ -23,21 +23,6 @@ const BY_HAND = [
     },
 ];
 
-const lower = (value: string) => value.trim().toLowerCase();
-const sources = [...new Set([...iocs.hosts.map(lower), ...iocs.repos.map(lower), ...BY_HAND.map((entry) => lower(entry.source))])].sort();
-
-const data = {
-    _note:
-        "Sources withdrawn from ARP's search results (arp_pulse, arp.intuition.box/search): every host and repository of JFrog's two LeaderboardCoup CSVs, and the sources its post names outside them. Built by scripts/build/build-withdrawn-sources.ts; do not edit by hand. A source here is not read, not ranked and not linked; it is counted, with this reason.",
-    reason: `listed by JFrog Security Research in its LeaderboardCoup report (${iocs.source.published})`,
-    by: iocs.source.by,
-    title: iocs.source.title,
-    post: iocs.source.post,
-    readOn: iocs.source.readOn,
-    csv: iocs.source.csv,
-    byHand: BY_HAND,
-    counts: {hosts: iocs.hosts.length, repos: iocs.repos.length, byHand: BY_HAND.length, sources: sources.length},
-    sources,
-};
+const data = withdrawnSourcesFile(iocs, BY_HAND);
 writeFileSync("data/catalogue/withdrawn-sources.json", `${JSON.stringify(data, null, 2)}\n`);
-console.log(`wrote data/catalogue/withdrawn-sources.json: ${sources.length} sources (${iocs.hosts.length} hosts, ${iocs.repos.length} repositories, ${BY_HAND.length} by hand)`);
+console.log(`wrote data/catalogue/withdrawn-sources.json: ${data.counts.sources} sources (${data.counts.hosts} hosts, ${data.counts.repos} repositories, ${data.counts.byHand} by hand)`);

@@ -28,45 +28,11 @@
 import { writeFileSync } from 'node:fs';
 
 import liveness from '../../data/measurements/repo-liveness-2026-10-29T2000.json';
+import { repoFactsFile } from '../../packages/protocol/src/bundled-readings.ts';
 
-type Fact = {
-  stars: number;
-  days: number | null;
-  archived: boolean;
-  gone: boolean;
-  description: string | null;
-};
-type Row = Fact & { slug: string; kind: string };
-
-const facts: Record<string, Fact> = {};
-for (const row of (liveness as { rows: Row[] }).rows) {
-  facts[`github.com/${row.slug}`] = {
-    stars: row.stars,
-    days: row.days,
-    archived: row.archived,
-    gone: row.gone,
-    description: row.description,
-  };
-}
-
-const out = {
-  _note:
-    'Signals about a repository, built by scripts/build/build-repo-facts.ts from a committed ' +
-    "measurement — do not edit by hand. Keyed by the repository atom's label.",
-  _measuredOn: '2026-10-29',
-  _source: 'api.github.com/repos',
-  _limits:
-    'A dated copy, not a live read: the GitHub API answers CORS but at 60 requests an hour per ' +
-    "visitor's IP, and a token must never ship to a browser. `stars` measure interest in " +
-    'reading a repository, are free to give and never fall; `days` and `archived` are the two ' +
-    "that decay or are the owner's own word, and they are the only two ARP puts on chain.",
-  facts,
-};
+const out = repoFactsFile(liveness, '2026-10-29');
 
 const path = 'apps/web/src/data/repo-facts.json';
 writeFileSync(path, `${JSON.stringify(out, null, 0)}\n`);
-console.log(`${Object.keys(facts).length} repositories`);
+console.log(`${Object.keys(out.facts).length} repositories`);
 console.log(`written to ${path}`);
-
-// A module, not a global script — see the note in scripts/measure/predicate-objects.ts.
-export {};
