@@ -1,8 +1,8 @@
 # Post-mortem index
 
-**Generated** 2026-12-29 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
+**Generated** 2026-12-30 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-212 entries, one per completed task. Written by `task-verifier` on a pass.
+213 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -218,3 +218,4 @@
 | [206](206-docs27-feeds.md) | `docs/tasks/217-docs27-feeds.md` | PASS (second pass) | `docs/27` says which feeds have a 1155 build |
 | [207](207-first-line-1155.md) | `docs/tasks/218-first-line-1155.md` | PASS (second round) | The first line on 1155, and the feed that shows it |
 | [208](208-line-writer-is-subject.md) | `docs/tasks/219-line-writer-is-subject.md` | PASS | On an account's line, only the account and its payer are writers |
+| [209](209-two-doc-debts.md) | `docs/tasks/220-two-doc-debts.md` | PASS (second pass) | Two debts left by post-mortems 203 and 207 |

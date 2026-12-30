@@ -42367,7 +42367,7 @@ function refusal(answer, chainId) {
     case "unknown-atom":
       return {
         code: 404,
-        reason: `no tool with that atom id is recorded for chain ${chainId}. Either it is not ` + "catalogued, or it is catalogued with no atom id recorded — 61 of 662 rows on 13579 " + "are the second case, and their atoms do exist on chain"
+        reason: `no tool with that atom id is recorded for chain ${chainId}. Either it is not ` + "catalogued, or it is catalogued with no atom id recorded — 61 of 673 rows on 13579 on 2026-12-30 " + "are the second case, and their atoms do exist on chain"
       };
     case "not-a-file":
       return { code: 404, reason: `${answer.url} is catalogued but has no file to serve` };

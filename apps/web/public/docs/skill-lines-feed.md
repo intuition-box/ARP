@@ -54,6 +54,7 @@ One entry per skill that has at least one line:
 - An edge that ARP's sponsoring service created and nobody stood behind is not a line: the service pays and says nothing by it. It is left out and counted in `skipped`.
 - On an account line, a wallet that only holds a position on it, neither the account nor the service, is not a writer: on 1155 one wallet buys into every new term in the block that creates it, and writes nothing (ADR `0247`). Creating a level is still a writer's word.
 - `wallets` counts distinct writers. One person can hold several wallets, so it is not a count of people.
+- `wallets_outside_arp` counts the distinct writers of the lines not marked `arp_test`. It says who did not rehearse, not who is a stranger to ARP: a line an agent working on ARP writes from a real use counts (ADR `0248`).
 
 Beside the entries: `skipped` (what was written `null` or left out, by why) and `truncated` (a read stopped at the index's limit, so the counts are a floor). The schema is `arp.skill-lines/1`.
 

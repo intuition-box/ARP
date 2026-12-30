@@ -432,8 +432,8 @@ export async function declareSession(id: JsonRpcId, args: Record<string, unknown
           }
         : {}),
       ...(row.status === 'ambiguous' ? { candidates: row.candidates } : {}),
-      // One tool carries this name and the catalogue has no atom id for it. 61 of 662 rows on
-      // 13579, and their atoms DO exist on chain — so the URL goes out, because a caller that can
+      // One tool carries this name and the catalogue has no atom id for it. 61 of 673 rows on
+      // 13579 on 2026-12-30, and their atoms DO exist on chain — so the URL goes out, because a caller that can
       // derive the id itself has everything it needs.
       ...(row.status === 'unrecorded' ? { repo: row.repo, url: row.url } : {}),
       ...(row.status === 'unknown' ? { kind: row.kind } : {}),

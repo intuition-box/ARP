@@ -69,7 +69,7 @@ export type Resolution =
      * candidate", which is a contradiction in the output an agent reads and tells it the name is
      * carried by several repositories when it is carried by one.
      *
-     * 61 of 662 rows on 13579 are in this state, 2026-10-29. Measured: **every one of their atoms
+     * 61 of 673 rows on 13579 are in this state, 2026-12-30. Measured: **every one of their atoms
      * exists on chain** — what is missing is the recorded id in the catalogue, so this says that
      * rather than implying the tool is unknown. The URL is carried, because a caller that can
      * derive the id itself has everything it needs.

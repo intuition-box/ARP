@@ -110,13 +110,13 @@ const indexes = new Map<number, ReadonlyMap<string, string>>();
 /**
  * Atom id to URL, for one chain's catalogue.
  *
- * 601 of 662 rows on 13579 carry a recorded id, 2026-10-29. **The other 61 do have atoms on
+ * 612 of 673 rows on 13579 carry a recorded id, 2026-12-30. **The other 61 do have atoms on
  * chain** — measured, every one of them `isTermCreated` — and what is missing is the recorded id in
  * the JSON, not the atom. So they are reported as `unrecorded` rather than unknown: saying "not
  * catalogued" about a tool that is in the catalogue was simply false.
  *
  * Deriving the missing ids is `calculateAtomId` on the MultiVault, a chain read, and confirmed by
- * measurement to be **not** plain `keccak256` of the same bytes — 0 of 662 agreed with a local
+ * measurement to be **not** plain `keccak256` of the same bytes — 0 of 673 agreed with a local
  * keccak (`scripts/measure/catalogue-atom-ids.ts`).
  * So it cannot be computed here, and a module that resolves identities must not need a chain to be
  * reachable.
@@ -336,7 +336,7 @@ function refusal(
         code: 404,
         reason:
           `no tool with that atom id is recorded for chain ${chainId}. Either it is not ` +
-          'catalogued, or it is catalogued with no atom id recorded — 61 of 662 rows on 13579 ' +
+          'catalogued, or it is catalogued with no atom id recorded — 61 of 673 rows on 13579 on 2026-12-30 ' +
           'are the second case, and their atoms do exist on chain',
       };
     case 'not-a-file':

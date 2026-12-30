@@ -52,7 +52,7 @@ for (const row of resolved) {
     for (const candidate of row.candidates) console.log(`               ${candidate.repo}`);
   } else if (row.status === 'unrecorded') {
     // One tool carries the name and the catalogue holds no atom id for it. Its atom exists on
-    // chain — 61 of 662 rows on 13579, measured — so what it needs is a recording run, not a
+    // chain — 61 of 673 rows on 13579, measured 2026-12-30 — so what it needs is a recording run, not a
     // reference, and the two wants are different fixes.
     console.log(`  UNRECORDED ${row.name.padEnd(30)} x${row.calls}  ${row.repo}`);
     console.log(`               no id in the catalogue. Derivable from ${row.url}`);

@@ -198,7 +198,7 @@ describe("resolveInvocations", () => {
     });
 
     it("says unrecorded for one match with no atom id, not ambiguous", () => {
-        // 61 of 662 catalogue rows on 13579 are in this state, and measured 2026-10-29 every one
+        // 61 of 673 catalogue rows on 13579 are in this state, and measured 2026-12-30 every one
         // of their atoms EXISTS on chain — it is the recorded id that is missing. This came back
         // as `{status: "ambiguous", candidates: [one]}`, which is a contradiction and told the
         // caller the name was carried by several repositories when it is carried by one.
