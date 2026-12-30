@@ -155,8 +155,10 @@ export async function readX402ChainObserved(args: {
     span: bigint;
     maxCalls: number;
     now: () => number;
+    /** The last block read; read from the chain when absent. A caller reading several payees passes one, so all share a window. */
+    head?: bigint;
 }): Promise<X402ChainObserved | {unread: string}> {
-    const head = await args.reads.getBlockNumber();
+    const head = args.head ?? (await args.reads.getBlockNumber());
     const back = BigInt(Math.round((args.days * 86_400) / args.blockSeconds));
     const from = head > back ? head - back : 0n;
     let calls = 0;

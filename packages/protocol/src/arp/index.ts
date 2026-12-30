@@ -10,3 +10,5 @@
 export {intuitionMainnet, intuitionTestnet} from "./chains.js";
 export {ARP_DOMAIN_ATTESTORS} from "./attestors.js";
 export {X402_DEFAULT_NETWORKS, x402FeedNetworks} from "./x402-networks.js";
+export {x402FeedDeployment, x402FeedPath} from "./x402-feed-deployment.js";
+export type {MainnetDeploymentRecord, TestnetDeploymentRecord, X402FeedDeployment, X402FeedKind} from "./x402-feed-deployment.js";

@@ -171,6 +171,17 @@ describe("readX402ChainObserved", () => {
         expect(calls).toBe(1);
     });
 
+    it("reads up to the head it is given, so payees read in turn share one window", async () => {
+        let asked = false;
+        const read = await readX402ChainObserved({
+            ...args(async () => []),
+            reads: {getBlockNumber: async () => { asked = true; return 9n; }, getTransfers: async () => []},
+            head: 1_000n,
+        });
+        expect(read).toMatchObject({from_block: "0", to_block: "1000", transfers: 0});
+        expect(asked).toBe(false);
+    });
+
     it("gives up past its cap on calls rather than serving a part", async () => {
         const read = await readX402ChainObserved(args(async ({fromBlock, toBlock}) => {
             if (toBlock > fromBlock) throw new Error("query exceeds max results 20000");

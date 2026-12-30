@@ -17,9 +17,10 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-import { createPublicClient, getAddress, http, pad, type Address, type Hex } from 'viem';
+import { getAddress, type Address } from 'viem';
 
-import { FUNDING_LOGS_RPC, FUNDING_LOGS_SPAN } from '../../packages/protocol/src/x402-funding.ts';
+import { readX402ChainObserved } from '../../packages/protocol/src/x402-observed.ts';
+import { FUNDING_LOGS_RPC, FUNDING_LOGS_SPAN, x402FundingReads } from '../../packages/protocol/src/x402-funding.ts';
 
 const arg = (name: string, fallback: string) => {
   const at = process.argv.indexOf(name);
@@ -31,7 +32,6 @@ const DISCOVERY = 'https://api.cdp.coinbase.com/platform/v2/x402/discovery/resou
 const PAGE = 1000;
 const NETWORK = 'eip155:8453';
 const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as Address; // a checksummed literal
-const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' as Hex; // a hex literal
 /** Base produces a block every 2 seconds. */
 const BLOCK_SECONDS = 2;
 
@@ -119,38 +119,27 @@ for (const one of called) {
 const top = [...payees.entries()].sort((a, b) => b[1].calls - a[1].calls).slice(0, TOP);
 
 const rpc = process.env['ARP_X402_LOGS_RPC_8453']?.trim() || (FUNDING_LOGS_RPC[NETWORK] as string); // in the table
-const client = createPublicClient({ transport: http(rpc, { retryCount: 4, retryDelay: 2_000 }) });
-const head = await client.getBlockNumber();
+const chain = x402FundingReads(rpc);
+const head = await chain.getBlockNumber();
 const from = head - BigInt(Math.round((DAYS * 86_400) / BLOCK_SECONDS));
-type Log = { topics: Hex[]; data: Hex };
-/** The logs to one payee over a range, halved until each call stays under the RPC's cap on results (20,000 at PublicNode). */
-async function logsTo(payee: string, start: bigint, end: bigint): Promise<Log[]> {
-  try {
-    return (await client.request({
-      method: 'eth_getLogs',
-      params: [{ address: USDC, topics: [TRANSFER_TOPIC, null, pad(payee.toLowerCase() as Hex /* a getAddress result, lowercased */)], fromBlock: `0x${start.toString(16)}`, toBlock: `0x${end.toString(16)}` }],
-    })) as Log[]; // eth_getLogs' documented shape
-  } catch (error) {
-    if (end <= start || !String(error).includes('exceeds max results')) throw error;
-    const middle = (start + end) / 2n;
-    return [...(await logsTo(payee, start, middle)), ...(await logsTo(payee, middle + 1n, end))];
-  }
-}
 const onChain = [];
 for (const [payee, listed] of top) {
-  const counts = new Map<string, number>();
-  let transfers = 0;
-  let volume = 0n;
-  for (let start = from; start <= head; start += FUNDING_LOGS_SPAN) {
-    const end = start + FUNDING_LOGS_SPAN - 1n > head ? head : start + FUNDING_LOGS_SPAN - 1n;
-    for (const log of await logsTo(payee, start, end)) {
-      const payer = getAddress(`0x${(log.topics[1] as Hex /* a Transfer log has its sender in topic 1 */).slice(26)}`);
-      counts.set(payer, (counts.get(payer) ?? 0) + 1);
-      transfers += 1;
-      volume += BigInt(log.data);
-    }
-  }
-  const largest = Math.max(0, ...counts.values());
+  // The reader the sponsoring service uses (task 222, ADR `0249`), with no cap on calls: a measurement reads it all.
+  const read = await readX402ChainObserved({
+    reads: chain,
+    network: NETWORK,
+    asset: USDC,
+    payTo: payee as Address, // a getAddress result
+    days: DAYS,
+    blockSeconds: BLOCK_SECONDS,
+    span: FUNDING_LOGS_SPAN,
+    maxCalls: Number.POSITIVE_INFINITY,
+    now: Date.now,
+    head,
+  });
+  if ('unread' in read) throw new Error(`${payee}: ${read.unread}`);
+  const { transfers, distinct_payers, payers_more_than_once, largest_payer_share } = read;
+  const volume = BigInt(read.volume);
   onChain.push({
     payee,
     listed_calls: listed.calls,
@@ -158,16 +147,16 @@ for (const [payee, listed] of top) {
     listed_resources: listed.resources.length,
     example_resource: listed.resources[0],
     transfers,
-    distinct_payers: counts.size,
-    payers_more_than_once: [...counts.values()].filter((n) => n > 1).length,
-    largest_payer_share: transfers === 0 ? null : Number((largest / transfers).toFixed(3)),
+    distinct_payers,
+    payers_more_than_once,
+    largest_payer_share,
     usdc_volume: volume.toString(),
     schemes: [...listed.schemes].sort(),
     networks: [...listed.networks].sort(),
     prices_asked: Object.fromEntries([...listed.prices.entries()].sort((a, b) => b[1] - a[1])),
     mean_transfer: transfers === 0 ? null : (volume / BigInt(transfers)).toString(),
     listed_calls_per_transfer: transfers === 0 ? null : Number((listed.calls / transfers).toFixed(1)),
-    listed_payers_per_chain_payer: counts.size === 0 ? null : Number((listed.payers_listed / counts.size).toFixed(1)),
+    listed_payers_per_chain_payer: distinct_payers === 0 ? null : Number((listed.payers_listed / distinct_payers).toFixed(1)),
   });
 }
 

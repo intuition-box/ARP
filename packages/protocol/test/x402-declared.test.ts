@@ -11,6 +11,7 @@ import {
     declaredSummary,
     declaredWalletLists,
     parseDeclaredWalletList,
+    refreshDeclaredWalletLists,
     withDeclared,
     type DeclaredWalletList,
 } from "../src/x402-declared.js";
@@ -145,5 +146,19 @@ describe("declaredWalletLists", () => {
         expect(() => declaredWalletLists({})).toThrow("holds no lists");
         expect(() => declaredWalletLists(null)).toThrow("holds no lists");
         expect(() => declaredWalletLists({lists: [raw, {seller: ""}]})).toThrow("list 1");
+    });
+});
+
+describe("refreshDeclaredWalletLists", () => {
+    const entry = {seller: "APIbase", hosts: ["APIbase.pro"], source: "https://apibase.pro/policy/test-wallets.json"};
+
+    it("keeps ARP's seller and hosts, and takes the wallets and version from the source, read today", async () => {
+        const lists = await refreshDeclaredWalletLists([entry], "2026-12-30", async () => Response.json({version: "v3", wallets: raw.wallets}));
+        expect(lists).toEqual([parseDeclaredWalletList({...entry, version: "v3", read_at: "2026-12-30", wallets: raw.wallets})]);
+    });
+
+    it("throws on a source that does not answer or does not hold a list, so nothing is half refreshed", async () => {
+        await expect(refreshDeclaredWalletLists([entry], "2026-12-30", async () => new Response("", {status: 500}))).rejects.toThrow("answered 500");
+        await expect(refreshDeclaredWalletLists([entry], "2026-12-30", async () => Response.json(null))).rejects.toThrow("not a wallet list");
     });
 });

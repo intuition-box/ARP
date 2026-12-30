@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-30 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-214 entries, one per completed task. Written by `task-verifier` on a pass.
+215 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -220,3 +220,4 @@
 | [208](208-line-writer-is-subject.md) | `docs/tasks/219-line-writer-is-subject.md` | PASS | On an account's line, only the account and its payer are writers |
 | [209](209-two-doc-debts.md) | `docs/tasks/220-two-doc-debts.md` | PASS (second pass) | Two debts left by post-mortems 203 and 207 |
 | [210](210-scripts-audit.md) | `docs/tasks/221-scripts-audit.md` | PASS (second pass; first pass failed on 4 items) | What each file under `scripts/` is for, and what moves out of it |
+| [211](211-x402-modules.md) | `docs/tasks/222-x402-modules.md` | PASS (second pass; the first failed on an untested `agentRegistryReads`) | The x402 group: what the feed and the observed read need, as modules |

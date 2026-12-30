@@ -158,3 +158,29 @@ export function declaredWalletLists(file: unknown): DeclaredWalletList[] {
         return list;
     });
 }
+
+/** One list as ARP's copy names it, set by hand: who publishes it, for which hosts, and where. */
+export type DeclaredWalletSource = {seller: string; hosts: string[]; source: string};
+
+/**
+ * Each seller's published wallet list, read again at its `source` (task 171; moved here by task 222, ADR `0249`).
+ * `seller` and `hosts` stay ARP's; `wallets` and `version` are the source's, `read_at` is `today`. A source that does not
+ * answer, or answers with something {@link parseDeclaredWalletList} refuses, throws: a refresh is whole or not at all.
+ */
+export async function refreshDeclaredWalletLists(
+    sources: readonly DeclaredWalletSource[],
+    today: string,
+    fetcher: (url: string) => Promise<Response> = fetch,
+): Promise<DeclaredWalletList[]> {
+    const lists: DeclaredWalletList[] = [];
+    for (const entry of sources) {
+        const response = await fetcher(entry.source);
+        if (!response.ok) throw new Error(`${entry.source} answered ${response.status}`);
+        const body: unknown = await response.json();
+        const fields = typeof body === "object" && body !== null ? (body as {version?: unknown; wallets?: unknown}) : {}; // an object, just checked
+        const list = parseDeclaredWalletList({...entry, version: fields.version ?? null, read_at: today, wallets: fields.wallets});
+        if (list === null) throw new Error(`${entry.source} is not a wallet list this build reads`);
+        lists.push(list);
+    }
+    return lists;
+}

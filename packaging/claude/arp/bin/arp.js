@@ -26073,6 +26073,37 @@ var init_x402_networks = __esm(() => {
   ]);
 });
 
+// ../../packages/protocol/dist/arp/x402-feed-deployment.js
+function x402FeedDeployment(kind, records) {
+  if (kind === "mainnet") {
+    const record2 = records.mainnet;
+    return {
+      chain: record2.chain,
+      multiVault: record2.intuition.multiVault,
+      identityRegistry: null,
+      inContextOf: record2.arp.lines.inContextOf,
+      payers: [record2.arp.sponsor],
+      verifiers: [record2.arp.sponsor],
+      defaultSponsorUrl: record2.arp.sponsorUrl ?? "",
+      payeeNetwork: "eip155:8453"
+    };
+  }
+  const record = records.testnet;
+  return {
+    chain: record.chain,
+    multiVault: record.intuition.multiVault,
+    identityRegistry: record.arp.identityRegistry,
+    inContextOf: record.arp.endpointBinding.inContextOf,
+    payers: [record.arp.deployer, record.arp.sponsor],
+    verifiers: [record.arp.sponsor, record.arp.sponsorV1],
+    defaultSponsorUrl: "",
+    payeeNetwork: kind === "test" ? "eip155:84532" : "eip155:8453"
+  };
+}
+function x402FeedPath(kind) {
+  return `apps/web/public/feeds/x402-outcomes${kind === "test" ? "-test" : kind === "mainnet" ? "-1155" : ""}.json`;
+}
+
 // ../../packages/protocol/dist/arp/index.js
 var init_arp = __esm(() => {
   init_chains2();
@@ -26168,6 +26199,66 @@ var init_x402_terms = __esm(() => {
   AMOUNT = /^(0|[1-9][0-9]{0,77})$/;
   SCHEME = /^[a-z0-9][a-z0-9-]{0,39}$/;
   V1_NETWORKS = { base: "eip155:8453", "base-sepolia": "eip155:84532" };
+});
+
+// ../../packages/protocol/dist/x402-feed-sources.js
+function agentRegistryReads(rpcUrl, registry) {
+  const client = createPublicClient({ transport: http2(rpcUrl) });
+  const abi2 = parseAbi(["function ownerOf(uint256) view returns (address)", "function getAgentWallet(uint256) view returns (address)"]);
+  const address = getAddress(registry);
+  return {
+    ownerOf: (id) => client.readContract({ address, abi: abi2, functionName: "ownerOf", args: [id] }),
+    getAgentWallet: (id) => client.readContract({ address, abi: abi2, functionName: "getAgentWallet", args: [id] })
+  };
+}
+function erc8004AgentKeys(chainId, reads) {
+  const label = new RegExp(`^Agent ${chainId}:([0-9]{1,20})$`);
+  return async (identity) => {
+    const match = identity.label === null ? null : label.exec(identity.label);
+    if (match === null)
+      return null;
+    const id = BigInt(match[1]);
+    const owner = await reads.ownerOf(id).catch(noneOnRevert);
+    if (owner === null)
+      return null;
+    const wallet = await reads.getAgentWallet(id).catch(noneOnRevert);
+    return { owner, agentWallet: wallet === null || wallet === ZERO ? null : wallet };
+  };
+}
+function sponsorLineRequests(sponsorUrl, fetcher = fetch) {
+  const origin = sponsorUrl.trim().replace(/\/+$/, "");
+  const read = async (query) => {
+    const response = await fetcher(`${origin}/line-request?${query}`, { signal: AbortSignal.timeout(20000) });
+    if (response.status === 404)
+      return null;
+    if (!response.ok)
+      throw new Error(`${origin}/line-request answered ${response.status}`);
+    return response.json();
+  };
+  return {
+    source: `${origin}/line-request`,
+    read: (payment) => read(`payment=${encodeURIComponent(payment)}`),
+    readRefused: (lineId) => read(`line=${encodeURIComponent(lineId)}`)
+  };
+}
+function x402OffersOfEndpoint(fetcher = fetch, now = Date.now) {
+  return async (endpoint) => {
+    if (!endpoint.startsWith("https://"))
+      throw new Error("not asked: not an https URL");
+    const response = await fetcher(endpoint, { redirect: "manual", headers: { accept: "application/json, */*" }, signal: AbortSignal.timeout(15000) });
+    const offers = x402SchemedOffersOf(response.status, (name) => response.headers.get(name), await response.text());
+    return offers === null ? null : { at: Math.floor(now() / 1000), offers };
+  };
+}
+var ZERO = "0x0000000000000000000000000000000000000000", noneOnRevert = (error) => {
+  if (isContractRevert(error))
+    return null;
+  throw error;
+};
+var init_x402_feed_sources = __esm(() => {
+  init__esm();
+  init_chain_errors();
+  init_x402_terms();
 });
 
 // ../../packages/protocol/dist/x402-offers.js
@@ -26336,6 +26427,21 @@ function declaredWalletLists(file) {
       throw new Error(`the declared-wallets file's list ${at} is not one this reads`);
     return list;
   });
+}
+async function refreshDeclaredWalletLists(sources, today, fetcher = fetch) {
+  const lists = [];
+  for (const entry of sources) {
+    const response = await fetcher(entry.source);
+    if (!response.ok)
+      throw new Error(`${entry.source} answered ${response.status}`);
+    const body = await response.json();
+    const fields = typeof body === "object" && body !== null ? body : {};
+    const list = parseDeclaredWalletList({ ...entry, version: fields.version ?? null, read_at: today, wallets: fields.wallets });
+    if (list === null)
+      throw new Error(`${entry.source} is not a wallet list this build reads`);
+    lists.push(list);
+  }
+  return lists;
 }
 var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var init_x402_declared = __esm(() => {
@@ -27854,7 +27960,7 @@ function summariseTransfers(transfers) {
   };
 }
 async function readX402ChainObserved(args) {
-  const head = await args.reads.getBlockNumber();
+  const head = args.head ?? await args.reads.getBlockNumber();
   const back = BigInt(Math.round(args.days * 86400 / args.blockSeconds));
   const from14 = head > back ? head - back : 0n;
   let calls = 0;
@@ -35030,6 +35136,7 @@ __export(exports_dist, {
   x402Policy: () => x402Policy,
   x402PayeeSummaries: () => x402PayeeSummaries,
   x402OffersOfRequired: () => x402OffersOfRequired,
+  x402OffersOfEndpoint: () => x402OffersOfEndpoint,
   x402OffersOf: () => x402OffersOf,
   x402NetworksFrom: () => x402NetworksFrom,
   x402NetworkOf: () => x402NetworkOf,
@@ -35039,7 +35146,9 @@ __export(exports_dist, {
   x402FundingReads: () => x402FundingReads,
   x402FundingFrom: () => x402FundingFrom,
   x402FeedRecordOf: () => x402FeedRecordOf,
+  x402FeedPath: () => x402FeedPath,
   x402FeedNetworks: () => x402FeedNetworks,
+  x402FeedDeployment: () => x402FeedDeployment,
   x402EndpointSummaries: () => x402EndpointSummaries,
   x402EndpointRead: () => x402EndpointRead,
   x402EndpointOffers: () => x402EndpointOffers,
@@ -35097,6 +35206,7 @@ __export(exports_dist, {
   sponsorRequestTypedData: () => sponsorRequestTypedData,
   sponsorRequestDomain: () => sponsorRequestDomain,
   sponsorProofDigest: () => sponsorProofDigest,
+  sponsorLineRequests: () => sponsorLineRequests,
   splitWithdrawn: () => splitWithdrawn,
   spentOnDay: () => spentOnDay,
   skillUrlOf: () => skillUrlOf,
@@ -35146,6 +35256,7 @@ __export(exports_dist, {
   registrationUriBytes: () => registrationUriBytes,
   refusedTermsOf: () => refusedTermsOf,
   refusedPlacement: () => refusedPlacement,
+  refreshDeclaredWalletLists: () => refreshDeclaredWalletLists,
   refForInvocation: () => refForInvocation,
   redactEndpointUrl: () => redactEndpointUrl,
   recoverContentRequester: () => recoverContentRequester,
@@ -35336,6 +35447,7 @@ __export(exports_dist, {
   failureIssueQuery: () => failureIssueQuery,
   exactEndpointNamesTool: () => exactEndpointNamesTool,
   erc8004RegistrySource: () => erc8004RegistrySource,
+  erc8004AgentKeys: () => erc8004AgentKeys,
   entersList: () => entersList,
   endpointFacts: () => endpointFacts,
   endpointBindingDocument: () => endpointBindingDocument,
@@ -35421,6 +35533,7 @@ __export(exports_dist, {
   asAgentIdentityAtom: () => asAgentIdentityAtom,
   arpUsageScore: () => arpUsageScore,
   answersIn: () => answersIn,
+  agentRegistryReads: () => agentRegistryReads,
   activityFromWire: () => activityFromWire,
   activityFromRecord: () => activityFromRecord,
   activityFromLine: () => activityFromLine,
@@ -35616,6 +35729,7 @@ var init_dist2 = __esm(() => {
   init_atom_standing2();
   init_declare();
   init_arp();
+  init_x402_feed_sources();
   init_x402_payment();
   init_x402_terms();
   init_x402_offers();

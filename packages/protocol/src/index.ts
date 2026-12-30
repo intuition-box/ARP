@@ -400,7 +400,11 @@ export type {
  * What stays is why the namespace exists at all: `rules/portability.md` makes this the one place in
  * the package allowed to name a chain, because an L3 is not in viem's registry.
  */
-export {ARP_DOMAIN_ATTESTORS, intuitionMainnet, intuitionTestnet, X402_DEFAULT_NETWORKS, x402FeedNetworks} from "./arp/index.js";
+export {ARP_DOMAIN_ATTESTORS, intuitionMainnet, intuitionTestnet, X402_DEFAULT_NETWORKS, x402FeedDeployment, x402FeedNetworks, x402FeedPath} from "./arp/index.js";
+export type {MainnetDeploymentRecord, TestnetDeploymentRecord, X402FeedDeployment, X402FeedKind} from "./arp/index.js";
+/** What the x402 feed reads besides the graph: an agent's keys, the sponsor's kept requests, an endpoint's 402 (task 222, ADR `0249`). */
+export {agentRegistryReads, erc8004AgentKeys, sponsorLineRequests, x402OffersOfEndpoint} from "./x402-feed-sources.js";
+export type {AgentRegistryReads} from "./x402-feed-sources.js";
 
 /**
  * An x402 line's payment and the outcomes feed built from them (task 89, ADR `0159`). Reads the paying
@@ -465,9 +469,11 @@ export {
     declaredSummary,
     declaredWalletLists,
     parseDeclaredWalletList,
+    refreshDeclaredWalletLists,
     withDeclared,
     type DeclaredWallet,
     type DeclaredWalletList,
+    type DeclaredWalletSource,
     type X402Declared,
     type X402EndpointDeclared,
 } from "./x402-declared.js";

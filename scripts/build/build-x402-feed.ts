@@ -62,20 +62,21 @@ import {mkdirSync, writeFileSync} from "node:fs";
 import {dirname} from "node:path";
 
 import {createGraphqlTransport, defaultFetch} from "../../packages/graphql/src/index.ts";
-import {createPublicClient, getAddress, http, parseAbi, stringToHex, type Address, type Hex} from "viem";
+import {stringToHex, type Hex} from "viem";
 
 import mainnetDeployment from "../../data/deployments/1155.json";
 import testnetDeployment from "../../data/deployments/13579.json";
 import {BECAUSE_LABEL, HAS_OUTCOME_LABEL, PAYMENT_REFUSED} from "../../packages/protocol/src/declare/usage-context.ts";
 import {multiVaultReads} from "../../packages/protocol/src/declare/multivault.ts";
-import {INTUITION_USES_TERM_ID, isContractRevert} from "../../packages/protocol/src/index.ts";
+import {INTUITION_USES_TERM_ID} from "../../packages/protocol/src/index.ts";
+import {x402FeedDeployment, x402FeedPath, type X402FeedKind} from "../../packages/protocol/src/arp/x402-feed-deployment.ts";
 import {x402FeedNetworks} from "../../packages/protocol/src/arp/x402-networks.ts";
 import {buildX402Feed} from "../../packages/protocol/src/x402-feed.ts";
+import {agentRegistryReads, erc8004AgentKeys, sponsorLineRequests, x402OffersOfEndpoint} from "../../packages/protocol/src/x402-feed-sources.ts";
 import {x402FundingFrom} from "../../packages/protocol/src/x402-funding.ts";
-import {readX402Offers, type X402OffersReading} from "../../packages/protocol/src/x402-offers.ts";
+import {readX402Offers} from "../../packages/protocol/src/x402-offers.ts";
 import {declaredWalletLists} from "../../packages/protocol/src/x402-declared.ts";
 import declaredWallets from "../../data/catalogue/x402-declared-wallets.json";
-import {x402SchemedOffersOf} from "../../packages/protocol/src/x402-terms.ts";
 import {PAID_WITH_LABEL, x402Reading} from "../../packages/protocol/src/x402-payment.ts";
 
 const test = process.argv.includes("--test");
@@ -85,99 +86,39 @@ if (mainnet && test) {
     console.error("--mainnet reads Base, not Base Sepolia: it takes no --test");
     process.exit(1);
 }
+const kind: X402FeedKind = test ? "test" : mainnet ? "mainnet" : "main";
 const at = process.argv.indexOf("--out");
-const out = at === -1 ? `apps/web/public/feeds/x402-outcomes${test ? "-test" : mainnet ? "-1155" : ""}.json` : (process.argv[at + 1] ?? "");
+const out = at === -1 ? x402FeedPath(kind) : (process.argv[at + 1] ?? "");
 if (out === "") {
     console.error("--out takes a path");
     process.exit(1);
 }
 
-/** The two records differ in shape: 1155 holds no registry, and its `in context of` sits under `lines`. */
-const deployment = mainnet
-    ? {
-          chain: mainnetDeployment.chain,
-          intuition: mainnetDeployment.intuition,
-          identityRegistry: null,
-          inContextOf: mainnetDeployment.arp.lines.inContextOf,
-          payers: [mainnetDeployment.arp.sponsor],
-          verifiers: [mainnetDeployment.arp.sponsor],
-      }
-    : {
-          chain: testnetDeployment.chain,
-          intuition: testnetDeployment.intuition,
-          identityRegistry: testnetDeployment.arp.identityRegistry,
-          inContextOf: testnetDeployment.arp.endpointBinding.inContextOf,
-          payers: [testnetDeployment.arp.deployer, testnetDeployment.arp.sponsor],
-          // Its address now and its address before 2026-11-09 (ADR `0149`).
-          verifiers: [testnetDeployment.arp.sponsor, testnetDeployment.arp.sponsorV1],
-      };
+const deployment = x402FeedDeployment(kind, {testnet: testnetDeployment, mainnet: mainnetDeployment});
 const chainId = deployment.chain.chainId;
-const reads = multiVaultReads({address: deployment.intuition.multiVault as Hex, chainId, rpcUrl: deployment.chain.rpcUrl}); // an address in this repo's record
+const reads = multiVaultReads({address: deployment.multiVault as Hex, chainId, rpcUrl: deployment.chain.rpcUrl}); // an address in this repo's record
 const [paidWith, hasOutcome, because, refusedReason] = await Promise.all(
     [PAID_WITH_LABEL, HAS_OUTCOME_LABEL, BECAUSE_LABEL, PAYMENT_REFUSED].map((label) => reads.atomId(stringToHex(label))),
 );
 
-// ARP's registry on 13579 is the only one whose agents this build reads keys for. A label is anyone's
-// to write, so the feed uses an agentWallet only when the line's writer holds that agent (x402-feed.ts).
-const registry = createPublicClient({transport: http(deployment.chain.rpcUrl)});
-const registryAbi = parseAbi(["function ownerOf(uint256) view returns (address)", "function getAgentWallet(uint256) view returns (address)"]);
-const ZERO = "0x0000000000000000000000000000000000000000";
-/** A revert is the registry's "none"; anything else is an outage, and stops the build. */
-const noneOnRevert = (error: unknown): null => {
-    if (isContractRevert(error)) return null;
-    throw error;
-};
-const AGENT_LABEL = new RegExp(`^Agent ${chainId}:([0-9]{1,20})$`);
-async function agentKeys(identity: {atomId: string; label: string | null}): Promise<{owner: Address; agentWallet: Address | null} | null> {
-    const match = identity.label === null ? null : AGENT_LABEL.exec(identity.label);
-    if (match === null || deployment.identityRegistry === null) return null;
-    const address = getAddress(deployment.identityRegistry);
-    const id = BigInt(match[1] as string); // matched digits
-    const owner = await registry.readContract({address, abi: registryAbi, functionName: "ownerOf", args: [id]}).catch(noneOnRevert);
-    if (owner === null) return null;
-    const wallet = await registry.readContract({address, abi: registryAbi, functionName: "getAgentWallet", args: [id]}).catch(noneOnRevert);
-    return {owner, agentWallet: wallet === null || wallet === ZERO ? null : wallet};
-}
+// ARP's registry on 13579 is the only one whose agents this build reads keys for.
+const agentKeys =
+    deployment.identityRegistry === null
+        ? async () => null
+        : erc8004AgentKeys(chainId, agentRegistryReads(deployment.chain.rpcUrl, deployment.identityRegistry as Hex)); // an address in this repo's record
 
 /**
  * ADR `0237`: on 1155 every line is a buyer's, kept on its signed request alone, so without the service's requests the
  * feed would keep none. `--mainnet` reads the service 1155's record names (`arp.sponsorUrl`, task 199) unless
  * `ARP_SPONSOR` names another; since task 205 (ADR `0241`) that field names the hosted service, which serves 1155 alone.
  */
-const MAINNET_SPONSOR = mainnetDeployment.arp.sponsorUrl ?? "";
-const sponsor = (process.env["ARP_SPONSOR"] ?? (mainnet ? MAINNET_SPONSOR : "")).trim().replace(/\/+$/, "");
-const signedRequests =
-    sponsor === ""
-        ? undefined
-        : {
-              source: `${sponsor}/line-request`,
-              async read(payment: string): Promise<unknown> {
-                  const response = await fetch(`${sponsor}/line-request?payment=${encodeURIComponent(payment)}`, {signal: AbortSignal.timeout(20_000)});
-                  if (response.status === 404) return null;
-                  if (!response.ok) throw new Error(`${sponsor}/line-request answered ${response.status}`);
-                  return response.json();
-              },
-              async readRefused(lineId: string): Promise<unknown> {
-                  const response = await fetch(`${sponsor}/line-request?line=${encodeURIComponent(lineId)}`, {signal: AbortSignal.timeout(20_000)});
-                  if (response.status === 404) return null;
-                  if (!response.ok) throw new Error(`${sponsor}/line-request answered ${response.status}`);
-                  return response.json();
-              },
-          };
+const sponsor = (process.env["ARP_SPONSOR"] ?? deployment.defaultSponsorUrl).trim().replace(/\/+$/, "");
+const signedRequests = sponsor === "" ? undefined : sponsorLineRequests(sponsor);
 
 const reading = x402Reading(x402FeedNetworks(test ? "test" : "main", process.env), process.env);
-const payeeNetwork = test ? "eip155:84532" : "eip155:8453";
+const payeeNetwork = deployment.payeeNetwork;
 const funding = x402FundingFrom(payeeNetwork, reading.policy.get(payeeNetwork)?.assets, process.env);
-/**
- * ADR `0219`: one unpaid `GET` of each endpoint the feed keys, its `402`'s offers kept and nothing else. No redirect is
- * followed, and only an https URL is asked: the feed keeps no loopback or private endpoint in the first place.
- */
-async function offersOf(endpoint: string): Promise<X402OffersReading | null> {
-    if (!endpoint.startsWith("https://")) throw new Error("not asked: not an https URL");
-    const response = await fetch(endpoint, {redirect: "manual", headers: {accept: "application/json, */*"}, signal: AbortSignal.timeout(15_000)});
-    const offers = x402SchemedOffersOf(response.status, (name) => response.headers.get(name), await response.text());
-    return offers === null ? null : {at: Math.floor(Date.now() / 1000), offers};
-}
+const offersOf = x402OffersOfEndpoint();
 const offers = process.env["ARP_X402_OFFERS"]?.trim() === "off" ? null : (endpoints: readonly string[]) => readX402Offers(endpoints, offersOf);
 
 const feed = await buildX402Feed({
