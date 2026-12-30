@@ -3,7 +3,7 @@
 `@arp-protocol/cli`. What a person or an agent running `arp` sees change, with the task that changed it
 (`docs/tasks/<n>-*.md` in the repository). Everything writes on Intuition mainnet 1155 by default since the release after 0.0.16, on testnet 13579 before.
 
-## 0.0.19 — not yet published
+## 0.0.19 — published 2026-12-30 on npm (09:28 UTC), the MCP Registry (09:44 UTC) and GitHub
 
 - **A line about an account is that account's word** (task 219, ADR `0247`). On mainnet 1155 a wallet takes a position
   on every new term within its block, so `arp check`, `arp_pulse` and the hook counted it as one more wallet that wrote
