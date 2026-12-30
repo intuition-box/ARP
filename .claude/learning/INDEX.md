@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-30 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-219 entries, one per completed task. Written by `task-verifier` on a pass.
+220 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -225,3 +225,4 @@
 | [213](213-agents-modules.md) | `docs/tasks/224-agents-modules.md` | PASS | The agents group: the registration document, the registry's population and the sieve's reading, as modules |
 | [214](214-skill-catalogue-modules.md) | `docs/tasks/225-skill-catalogue-modules.md` | PASS | The skill catalogue's files, as modules |
 | [215](215-builders-modules.md) | `docs/tasks/226-builders-modules.md` | PASS | The other catalogue builders, as modules |
+| [216](216-site-assets.md) | `docs/tasks/227-site-assets.md` | PASS (second run; the first failed on one dated claim) | The site's assets: why their two builders stay scripts |
