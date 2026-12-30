@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-30 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-217 entries, one per completed task. Written by `task-verifier` on a pass.
+218 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -223,3 +223,4 @@
 | [211](211-x402-modules.md) | `docs/tasks/222-x402-modules.md` | PASS (second pass; the first failed on an untested `agentRegistryReads`) | The x402 group: what the feed and the observed read need, as modules |
 | [212](212-lines-modules.md) | `docs/tasks/223-lines-modules.md` | PASS | The lines group: the skill lines feed's read and the result lines' reads, as modules |
 | [213](213-agents-modules.md) | `docs/tasks/224-agents-modules.md` | PASS | The agents group: the registration document, the registry's population and the sieve's reading, as modules |
+| [214](214-skill-catalogue-modules.md) | `docs/tasks/225-skill-catalogue-modules.md` | PASS | The skill catalogue's files, as modules |

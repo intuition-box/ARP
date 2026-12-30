@@ -16,29 +16,12 @@
 import {writeFileSync} from "node:fs";
 
 import catalogue from "../../data/catalogue/skills-13579.json";
+import {skillCatalogueFile} from "../../packages/protocol/src/skill-catalogue-files.ts";
 
-type Row = {repo: string; skill: string; atom: string | null; domain: string | null};
-
-const data = catalogue as {recordedAt: string; skills: Row[]};
-const skills: Record<string, {atom: string | null; domain: string | null}> = {};
-for (const row of data.skills) {
-    skills[`github.com/${row.repo}?skill=${row.skill}`] = {atom: row.atom, domain: row.domain};
-}
-
-const out = {
-    _note:
-        "Each skill's atom id and ARP's domain tag, built by scripts/build/build-skill-catalogue.ts from " +
-        "data/catalogue/skills-13579.json — do not edit by hand. Keyed by the skill atom's label. " +
-        "Audited against the chain by scripts/verify/audit-skill-tags.ts.",
-    _recordedAt: data.recordedAt,
-    skills,
-};
+const out = skillCatalogueFile(catalogue, "data/catalogue/skills-13579.json");
 
 const path = "apps/web/src/data/skill-catalogue.json";
 writeFileSync(path, `${JSON.stringify(out)}\n`);
-const untagged = data.skills.filter((row) => row.domain === null).length;
-console.log(`${data.skills.length} skills, ${untagged} with no domain tag`);
+const untagged = catalogue.skills.filter((row) => row.domain === null).length;
+console.log(`${catalogue.skills.length} skills, ${untagged} with no domain tag`);
 console.log(`written to ${path}`);
-
-// A module, not a global script — see the note in scripts/measure/predicate-objects.ts.
-export {};

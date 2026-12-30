@@ -10,26 +10,8 @@
 import {writeFileSync} from "node:fs";
 
 import measured from "../../data/measurements/skill-served-2026-11-03T2110.json";
+import {skillGoneFile} from "../../packages/protocol/src/skill-catalogue-files.ts";
 
-type Row = {repo: string; skill: string; status: number; reason?: string};
-
-const gone: Record<string, {status: number; reason: string}> = {};
-for (const row of (measured as {rows: Row[]}).rows) {
-    // A server that did not answer says nothing about the skill: kept, not hidden.
-    if (row.status === 200 || row.status === 0) continue;
-    gone[`github.com/${row.repo}?skill=${encodeURIComponent(row.skill)}`] = {
-        status: row.status,
-        reason: row.reason ?? "",
-    };
-}
-
-const out = {
-    _note:
-        "Catalogued skills ARP's content server refused: 404 gone at HEAD, 409 found at several paths with " +
-        "different content. Built by scripts/build/build-skill-gone.ts from a committed measurement; do " +
-        "not edit by hand. Keyed by the atom's label. arp_find_tools does not offer these.",
-    _measuredOn: (measured as {measuredAt: string}).measuredAt.slice(0, 10),
-    gone,
-};
+const out = skillGoneFile(measured);
 writeFileSync("data/catalogue/skill-gone.json", JSON.stringify(out) + "\n");
-process.stdout.write(`${Object.keys(gone).length} skills written to data/catalogue/skill-gone.json\n`);
+process.stdout.write(`${Object.keys(out.gone).length} skills written to data/catalogue/skill-gone.json\n`);
