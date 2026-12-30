@@ -322,6 +322,17 @@ function attestorsOf(attestor: string | readonly string[] | undefined): string[]
     return typeof attestor === "string" ? [attestor] : [...attestor];
 }
 
+/** The domains near `domain`, as `arp_pulse` weighs them: every node below it and every node above it but the
+ *  root, which says only that something is a tool, and never `domain` itself. A domain the tree cannot place
+ *  gets only what lies below it. */
+export function nearDomains(tree: Pick<DomainTree, "subtree" | "pathToRoot">, domain: string, root: string): Set<string> {
+    const near = new Set(tree.subtree(domain));
+    const above = tree.pathToRoot(domain);
+    if (above.found) for (const label of above.path) if (label !== root) near.add(label);
+    near.delete(domain);
+    return near;
+}
+
 export async function readHierarchy(
     config: DomainsConfig,
     options: {

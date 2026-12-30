@@ -16,7 +16,7 @@
 import deployment from "../../data/deployments/13579.json";
 import {ARP_DOMAIN_ATTESTORS} from "../../packages/protocol/src/arp/attestors.ts";
 import {USAGE_OUTCOMES, USAGE_REASONS, type UsageOutcome, type UsageReason} from "../../packages/protocol/src/declare/usage-words.ts";
-import {type DomainTree, readDomainTree} from "../../packages/protocol/src/domains.ts";
+import {nearDomains, readDomainTree} from "../../packages/protocol/src/domains.ts";
 import {SCORE_VERSION, scoreFrom, signalOf, WALLETS_TO_MOVE, type Capability, type SignalContext} from "../../packages/protocol/src/pulse-score.ts";
 import type {PulseDeclaration, PulseUsage} from "../../packages/protocol/src/pulse-usage.ts";
 import type {SkillLineRecord, SkillLinesFeed} from "../../packages/protocol/src/skill-lines-feed.ts";
@@ -89,15 +89,6 @@ export function referenceScore(lines: readonly SkillLineRecord[], options: Refer
     };
 }
 
-/** The domains near `domain`: every node below it, and every node above it but the root, as `apps/mcp/src/handlers/pulse.ts` builds them. */
-export function nearDomains(tree: DomainTree, domain: string): Set<string> {
-    const near = new Set(tree.subtree(domain));
-    const above = tree.pathToRoot(domain);
-    if (above.found) for (const label of above.path) if (label !== ROOT) near.add(label);
-    near.delete(domain);
-    return near;
-}
-
 async function readFeed(source: string): Promise<SkillLinesFeed> {
     const text = /^https?:\/\//.test(source) ? await (await fetch(source)).text() : await Bun.file(source).text();
     return JSON.parse(text) as SkillLinesFeed; // the feed's own schema, checked on the next line
@@ -127,7 +118,7 @@ async function main(): Promise<void> {
             reference: referenceScore(skill.lines, {domain: null, near: new Set(), canProvide: none, includeArpTest: false}),
             by_domain: Object.fromEntries(
                 domains.map((domain) => {
-                    const near = nearDomains(tree, domain);
+                    const near = nearDomains(tree, domain, ROOT);
                     return [domain, {near: [...near].sort(), reference: referenceScore(skill.lines, {domain, near, canProvide: none, includeArpTest: false})}];
                 }),
             ),

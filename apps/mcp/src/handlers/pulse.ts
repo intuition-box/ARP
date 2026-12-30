@@ -20,6 +20,7 @@ import {
   unconfirmedNote,
   type Capability,
   type LocalFailure,
+  nearDomains,
   parseLocalFailures,
   parseSkillsFind,
   readThingUrl,
@@ -719,11 +720,7 @@ async function answer(id: JsonRpcId, args: Record<string, unknown>, budget: Puls
       draft.domain = domain;
       if (domain !== null) {
         scope = new Set(tree.subtree(domain).concat(domain));
-        for (const label of tree.subtree(domain)) near.add(label);
-        const above = tree.pathToRoot(domain);
-        // The root says only that it is a tool, so a line there is about nothing nearer than any other.
-        if (above.found) for (const label of above.path) if (label !== DOMAIN_ROOT) near.add(label);
-        near.delete(domain);
+        for (const label of nearDomains(tree, domain, DOMAIN_ROOT)) near.add(label);
       }
       const declared =
         scope === null

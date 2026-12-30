@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
 
-import {DomainTree, readHierarchy, toolsInDomain, type HierarchyTriple} from "../src/domains.js";
+import {DomainTree, nearDomains, readHierarchy, toolsInDomain, type HierarchyTriple} from "../src/domains.js";
 
 const CONFIG = {
     graphqlUrl: "https://testnet.intuition.sh/v1/graphql",
@@ -486,5 +486,30 @@ describe("toolsInDomain, paging", () => {
             expect(tools).toHaveLength(3);
             expect(paging.requests).toBeLessThan(10);
         }
+    });
+});
+
+describe("nearDomains", () => {
+    const tree = DomainTree.from("tool", [
+        {tripleId: "0x0", child: "computer vision", parent: "tool", positions: 1, shares: 1n},
+        {tripleId: "0x1", child: "video", parent: "computer vision", positions: 1, shares: 1n},
+        {tripleId: "0x2", child: "video editing", parent: "video", positions: 1, shares: 1n},
+    ]);
+
+    it("takes the nodes below and above, never the root or the domain itself", () => {
+        expect([...nearDomains(tree, "video", "tool")].sort()).toEqual(["computer vision", "video editing"]);
+    });
+
+    it("takes only what lies below a domain the tree cannot place", () => {
+        const tied = DomainTree.from("tool", [
+            {tripleId: "0x0", child: "video", parent: "tool", positions: 1, shares: 1n},
+            {tripleId: "0x1", child: "video", parent: "media", positions: 1, shares: 1n},
+            {tripleId: "0x2", child: "video editing", parent: "video", positions: 1, shares: 1n},
+        ]);
+        expect([...nearDomains(tied, "video", "tool")]).toEqual(["video editing"]);
+    });
+
+    it("at the root, is every node below it", () => {
+        expect(nearDomains(tree, "tool", "tool").size).toBe(3);
     });
 });

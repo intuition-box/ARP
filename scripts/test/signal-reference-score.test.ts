@@ -1,8 +1,7 @@
 import {describe, expect, it} from "bun:test";
 
-import {DomainTree} from "../../packages/protocol/src/domains.ts";
 import type {SkillLineRecord} from "../../packages/protocol/src/skill-lines-feed.ts";
-import {nearDomains, referenceScore, type ReferenceOptions} from "../measure/signal-reference-score.ts";
+import {referenceScore, type ReferenceOptions} from "../measure/signal-reference-score.ts";
 
 const line = (writer: string, outcome: "worked" | "failed" | null, extra: Partial<SkillLineRecord> = {}): SkillLineRecord => ({
     writer,
@@ -68,16 +67,5 @@ describe("the reference normalisation", () => {
 
     it("ignores a line with no outcome", () => {
         expect(referenceScore(["0xa", "0xb", "0xc"].map((w) => line(w, null)), NONE).score).toBe(50);
-    });
-});
-
-describe("nearDomains", () => {
-    it("takes the nodes below and above, never the root or the domain itself", () => {
-        const tree = DomainTree.from("tool", [
-            {tripleId: "0x0", child: "computer vision", parent: "tool", positions: 1, shares: 1n},
-            {tripleId: "0x1", child: "video", parent: "computer vision", positions: 1, shares: 1n},
-            {tripleId: "0x2", child: "video editing", parent: "video", positions: 1, shares: 1n},
-        ]);
-        expect([...nearDomains(tree, "video")].sort()).toEqual(["computer vision", "video editing"]);
     });
 });

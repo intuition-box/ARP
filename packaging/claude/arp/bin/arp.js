@@ -29317,6 +29317,17 @@ function attestorsOf(attestor) {
     return;
   return typeof attestor === "string" ? [attestor] : [...attestor];
 }
+function nearDomains(tree, domain, root2) {
+  const near2 = new Set(tree.subtree(domain));
+  const above = tree.pathToRoot(domain);
+  if (above.found) {
+    for (const label of above.path)
+      if (label !== root2)
+        near2.add(label);
+  }
+  near2.delete(domain);
+  return near2;
+}
 async function readHierarchy(config, options = {}) {
   const transport = transportFor(config);
   const attestor = attestorsOf(config.attestor);
@@ -35343,6 +35354,7 @@ __export(exports_dist, {
   needShapeProblem: () => needShapeProblem,
   needKindOfReason: () => needKindOfReason,
   needKindOf: () => needKindOf,
+  nearDomains: () => nearDomains,
   narrowAssessmentDocument: () => narrowAssessmentDocument,
   namedInSkill: () => namedInSkill,
   multiVaultReads: () => multiVaultReads,
@@ -51594,15 +51606,8 @@ async function answer(id, args, budget2, cancelled) {
       draft.domain = domain2;
       if (domain2 !== null) {
         scope = new Set(tree.subtree(domain2).concat(domain2));
-        for (const label of tree.subtree(domain2))
+        for (const label of nearDomains(tree, domain2, DOMAIN_ROOT))
           near3.add(label);
-        const above = tree.pathToRoot(domain2);
-        if (above.found) {
-          for (const label of above.path)
-            if (label !== DOMAIN_ROOT)
-              near3.add(label);
-        }
-        near3.delete(domain2);
       }
       const declared = scope === null ? [] : await findDeclaredTools([...scope], { graphqlUrl: GRAPHQL, inContextOf: IN_CONTEXT_OF, readThing: readThingUrl });
       const seen = new Set(searched.map((row) => `${row.source}?skill=${row.skill}`.toLowerCase()));

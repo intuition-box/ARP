@@ -704,6 +704,7 @@ export {
 
 export {
     DomainTree,
+    nearDomains,
     readDomainTree,
     readHierarchy,
     toolsInDomain,
