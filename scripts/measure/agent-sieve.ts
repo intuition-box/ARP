@@ -37,6 +37,7 @@ import deployment from '../../data/deployments/13579.json';
 import { highestTokenId } from '../helpers/erc8004-population.js';
 import { OURS, USES } from '../helpers/line-writers.js';
 import { fetchDocument, ownerOf, tokenUri, type Fetch } from '../helpers/registration-document.js';
+import { latestSieveRows, type SieveRow } from '../../packages/protocol/src/agent-sieve-reading.ts';
 import { resolveAgentAtom } from '../../packages/protocol/src/agent-pulse.ts';
 import { createErc8004Client } from '../../packages/protocol/src/client.ts';
 import { listAgents } from '../../packages/protocol/src/listing.ts';
@@ -80,37 +81,11 @@ function arg(name: string): string | null {
 
 type Agent = { chainId: number; registry: string; tokenId: string; atom: string | null; name: string | null };
 
-export type SieveRow = {
-  chainId: number;
-  registry: string;
-  tokenId: string;
-  name: string | null;
-  at: string;
-  rung: Rung;
-  rungName: string;
-  couldNotSay: boolean;
-  anyLive: boolean;
-  owner: string | null;
-  document: DocumentOutcome;
-  /** The request that proves the rung, as a curl a reader can paste. */
-  proof: { url: string; code: string; curl: string } | null;
-  endpoints: { name: string | null; protocol: string | null; url: string; status: string; code: string }[];
-  emails: string[];
-  feedback: { reviewers: number; sampled: number; fresh: number; other: number } | null;
-  used: { lines: number; fromArp: number; fromOthers: number } | null;
-};
-
 // ------------------------------------------------------------------ summary --
 
 /** The file's rows, the last one per agent: a `--retry` appends rather than rewrites. */
 function rowsOf(path: string): SieveRow[] {
-  const latest = new Map<string, SieveRow>();
-  for (const line of readFileSync(path, 'utf8').split('\n')) {
-    if (line.trim() === '') continue;
-    const row = JSON.parse(line) as SieveRow; // a row this script wrote
-    latest.set(`${row.chainId}/${row.tokenId}`, row);
-  }
-  return [...latest.values()];
+  return latestSieveRows(readFileSync(path, 'utf8'));
 }
 
 function summarise(path: string): void {

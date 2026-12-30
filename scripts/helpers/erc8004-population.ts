@@ -13,52 +13,17 @@
  *
  *  Read-only. ~40 `eth_call`s, which is nothing beside the hundreds any caller already makes.
  */
-import { createPublicClient, http, toFunctionSelector, type Address, type Hex } from 'viem';
+import type { Address } from 'viem';
+
+import { highestTokenId as highest, ownerOfExists } from '../../packages/protocol/src/erc8004-population.ts';
 
 export const CANONICAL_REGISTRY: Address = '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432';
 
-const OWNER_OF = toFunctionSelector('function ownerOf(uint256) view returns (address)');
-
 /**
- * The highest minted token id.
- *
- * Ids are assumed **contiguous from 1**, which is how ADR `0027` read this registry. A burn or a gap
- * makes this an upper bound rather than a count — so it is named for what it measures, and a caller
- * quoting a population figure should say "highest minted id" and give the date.
+ * The highest minted token id of the canonical registry on Base, or of `registry` on `rpcUrl`
+ * (`packages/protocol/src/erc8004-population.ts`, task 224, ADR `0249`).
  */
-export async function highestTokenId(options?: {
-  rpcUrl?: string;
-  registry?: Address;
-}): Promise<number> {
-  const registry = options?.registry ?? CANONICAL_REGISTRY;
-  const client = createPublicClient({
-    transport: http(
-      options?.rpcUrl ?? process.env.BASE_RPC_URL ?? 'https://base-rpc.publicnode.com',
-    ),
-  });
-
-  const exists = async (tokenId: number): Promise<boolean> => {
-    const data = (OWNER_OF + tokenId.toString(16).padStart(64, '0')) as Hex;
-    try {
-      const res = await client.call({ to: registry, data });
-      return res.data !== undefined && res.data !== '0x';
-    } catch {
-      return false;
-    }
-  };
-
-  if (!(await exists(1))) return 0;
-  let low = 1;
-  let high = 2;
-  while (await exists(high)) {
-    low = high;
-    high *= 2;
-    if (high > 1 << 26) break;
-  }
-  while (high - low > 1) {
-    const mid = Math.floor((low + high) / 2);
-    if (await exists(mid)) low = mid;
-    else high = mid;
-  }
-  return low;
+export async function highestTokenId(options?: { rpcUrl?: string; registry?: Address }): Promise<number> {
+  const rpcUrl = options?.rpcUrl ?? process.env.BASE_RPC_URL ?? 'https://base-rpc.publicnode.com';
+  return highest(ownerOfExists(rpcUrl, options?.registry ?? CANONICAL_REGISTRY));
 }
