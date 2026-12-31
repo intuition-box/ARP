@@ -312,8 +312,11 @@ export function skillRequiresFile(input: {
     };
 }
 
-/** The commit a skill repository is served at. */
-export type SkillPin = {commit: string; committedAt: string};
+/**
+ * The commit a skill repository is served at. `listedAt` is there when the repository was listed after the file's own
+ * `listedAt`, and is the time it was pinned at (task 232, ADR `0253`).
+ */
+export type SkillPin = {commit: string; committedAt: string; listedAt?: string};
 
 /** `data/catalogue/skill-pins-<chainId>.json`: the commit each catalogued repository was listed at. */
 export function skillPinsFile(pins: Readonly<Record<string, SkillPin>>, catalogue: {chainId: number; recordedAt: string}) {
@@ -321,7 +324,8 @@ export function skillPinsFile(pins: Readonly<Record<string, SkillPin>>, catalogu
         _note:
             "The commit each catalogued skill repository is served at (task 61, deliverable A). Built by " +
             "scripts/build/build-skill-pins.ts; do not edit by hand. A newer upstream commit is a new version " +
-            "and needs a new listing, never an edit here.",
+            "and needs a new listing, never an edit here. A rebuild keeps every pin held and adds the repositories " +
+            "missing, each at its own listing time, which a pin then carries as its listedAt (ADR 0253).",
         _query: "GET /repos/{repo}/commits?until=<listedAt>&per_page=1 — the newest commit on the default branch at the listing time",
         _limits:
             "GitHub filters `until` on the committer date, which whoever commits sets, not on when the commit " +

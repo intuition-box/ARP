@@ -116,9 +116,22 @@ describe("a SKILL.md refused, each with its own status", () => {
     it.each([
         ["0x12", 400, "bad-atom-id"],
         [`0x${"99".repeat(32)}`, 404, "unknown-atom"],
-        [UNPINNED, 404, "unpinned"],
     ])("%s answers %i %s", async (atom, code, error) => {
         expect(await refused(atom)).toMatchObject({status: code, body: {error}});
+    });
+
+    // Every catalogued repository carries a pin since task 232, so the case is made by removing one.
+    it("a catalogued skill whose repository has no pin answers 404 unpinned", async () => {
+        vi.doMock("../src/data.js", async (original) => {
+            const data = await original<typeof import("../src/data.js")>();
+            const {"easyzoom/aix-skills": _gone, ...repos} = data.SKILL_PINS[CHAIN]?.repos ?? {};
+            return {...data, SKILL_PINS: {...data.SKILL_PINS, [CHAIN]: {repos}}};
+        });
+        try {
+            expect(await refused(UNPINNED)).toMatchObject({status: 404, body: {error: "unpinned"}});
+        } finally {
+            vi.doUnmock("../src/data.js");
+        }
     });
 
     it("says the file is absent at the pinned commit, and an empty tree is no tree", async () => {

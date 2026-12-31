@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-31 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-224 entries, one per completed task. Written by `task-verifier` on a pass.
+225 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -230,3 +230,4 @@
 | [218](218-x402-observed-30-days.md) | `docs/tasks/229-x402-observed-30-days.md` | PASS (second run; the first failed on four wordings, none in the code) | The observed chain read covers 30 days |
 | [219](219-x402-list.md) | `docs/tasks/230-x402-list.md` | PASS (second run; the first failed on the ADR chain and three wordings, none in the code) | `/x402` shows something: a field for any endpoint, and the x402 list's most called |
 | [220](220-x402-feed-observed.md) | `docs/tasks/231-x402-feed-observed.md` | PASS (second pass; the first failed on three claims) | The x402 feed carries what ARP read on chain about payees |
+| [221](221-unpinned-skills.md) | `docs/tasks/232-unpinned-skills.md` | PASS (second pass; the first failed on an unrecorded decision that contradicted task 225) | The ten catalogued repositories with no pin get one |

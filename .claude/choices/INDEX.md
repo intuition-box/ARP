@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-31 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-242 decisions. Newest last. `choices/README.md` says when to write one.
+243 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -62,6 +62,7 @@ Read these before relying on them.
 - **0250** (Accepted. Amends ADR `0223` on the window and the call cap only.) — The observed chain read covers 30 days, the list's own window
 - **0251** (Accepted. Amends ADR `0223` on where the observed record is served and when the chain is read, and ADR `0222` on its drift check that a third party's list "moves no order": here the list chooses and orders the 25 endpoints `/x402` shows.) — `/x402` shows the x402 list's most called endpoints, their payees read in advance
 - **0252** (Accepted. Amends ADR `0223`, which left the feed file unchanged.) — The x402 feed carries the chain reads of payees, as an added field, schema 7
+- **0253** (Accepted. Settles the question task 225 left open (`docs/tasks/225-skill-catalogue-modules.md` lines) — A skill repository is pinned at its own listing time, and a held pin never moves
 
 ## All
 
@@ -309,3 +310,4 @@ Read these before relying on them.
 | [0250](0250-the-observed-chain-read-covers-30-days.md) | 2026-12-31 | Accepted. Amends ADR `0223` on the window and the call cap only. | The observed chain read covers 30 days, the list's own window |
 | [0251](0251-the-x402-list-shows-the-lists-most-called-endpoints.md) | 2026-12-31 | Accepted. Amends ADR `0223` on where the observed record is served and when the chain is read, and ADR `0222` on its drift check that a third party's list "moves no order": here the list chooses and orders the 25 endpoints `/x402` shows. | `/x402` shows the x402 list's most called endpoints, their payees read in advance |
 | [0252](0252-the-x402-feed-carries-the-chain-reads-of-payees.md) | 2026-12-31 | Accepted. Amends ADR `0223`, which left the feed file unchanged. | The x402 feed carries the chain reads of payees, as an added field, schema 7 |
+| [0253](0253-a-pin-at-its-repository-listing-time.md) | 2026-12-31 | Accepted. Settles the question task 225 left open (`docs/tasks/225-skill-catalogue-modules.md` lines | A skill repository is pinned at its own listing time, and a held pin never moves |
