@@ -1,6 +1,6 @@
 # 0223 — The observed record is read off the request, on demand for the chain, and served on the endpoint read only
 
-**Status:** Accepted
+**Status:** Accepted. **Amended by ADR `0250`, task 229:** the chain read covers 30 days, at most 60 log calls a read.
 **Date:** 2026-12-22
 **Triggered by:** `docs/tasks/176-observed-on-the-endpoint-read.md`, the follow-up ADR `0222` named. Maxime's go, 2026-12-22.
 

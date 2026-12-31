@@ -207,7 +207,8 @@ const x402Funding =
         process.stderr.write(`${redactUrls(line)}\n`),
       );
 // Task 176, ADR `0222`: what the public record says about an endpoint, for GET /x402/endpoint only, off the request path.
-// The list once a day; a payee's transfers on Base over 7 days, read when first asked about and kept 6 h.
+// The list once a day; a payee's transfers on Base over 30 days, the list's own window, read when first asked about and
+// kept 6 h (task 229). 30 days at 50,000 blocks a call is 26 calls; the most a read took on 2026-12-31 was 32 to 34 calls, in 30 s.
 const OBSERVED_ASSET = X402_DEFAULT_NETWORKS.get(X402_PAYEE_NETWORK)?.assets?.[0];
 const OBSERVED_RPC = process.env[`ARP_X402_LOGS_RPC_${X402_PAYEE_NETWORK.split(':')[1]}`]?.trim() || FUNDING_LOGS_RPC[X402_PAYEE_NETWORK];
 const x402Observed =
@@ -226,10 +227,10 @@ const x402Observed =
             network: payee.network,
             asset: payee.asset,
             payTo: payee.pay_to,
-            days: 7,
+            days: 30,
             blockSeconds: FUNDING_BLOCK_SECONDS[X402_PAYEE_NETWORK] ?? 2,
             span: FUNDING_LOGS_SPAN,
-            maxCalls: 40,
+            maxCalls: 60,
             now: Date.now,
           }),
         network: X402_PAYEE_NETWORK,

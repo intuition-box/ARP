@@ -323,7 +323,7 @@ Since task 176 (ADR `0222`) the same answer carries `observed`: what is on the r
     "resource": {"calls_30d": 900, "payers_30d": 9, "updated_at": "…", "payees": [{"network": "eip155:8453", "asset": "0x8335…2913", "pay_to": "0x…"}]}
   },
   "chain": {
-    "network": "eip155:8453", "asset": "0x8335…2913", "pay_to": "0x…", "window_days": 7,
+    "network": "eip155:8453", "asset": "0x8335…2913", "pay_to": "0x…", "window_days": 30,
     "from_block": "…", "to_block": "…", "transfers": 3, "distinct_payers": 2, "payers_more_than_once": 1,
     "largest_payer_share": 0.667, "volume": "60000", "read_at": "…"
   }
@@ -331,7 +331,7 @@ Since task 176 (ADR `0222`) the same answer carries `observed`: what is on the r
 ```
 
 - `listed` is Coinbase's x402 discovery list, read once a day, quoted as it states it. Those are Coinbase's figures, not ARP's, and the list does not say how it counts them. On 2026-12-22 at 15:47 UTC they were 3.8 to 35 times the USDC transfers seen on Base for the ten most called payees (`scripts/measure/x402-observed.ts`); at 18:57 UTC, 5.7 to 35.2. That later run found every resource of those ten payees accepts only the `exact` scheme, which the x402 specification settles by a transfer of the stated amount to the stated payee, nine of them on Base only, and two payees asking 0.001 USDC whose mean transfer is exactly 0.001 USDC. For those ten payees, the list's calls are not payments settled on Base and its payers are not wallets seen paying there; what it counts instead is not stated (ADR `0222`, amendment). `null` with `listed_unread` when the list is not read yet, could not be read, or does not hold the endpoint.
-- `chain` is the USDC transfers on Base to the endpoint's payee over 7 days: the payee the list names, or else the one the endpoint's own `402` names in `summary.offers`. A transfer to a payee is not proof of a call to this endpoint: a payee can serve several endpoints, or take other USDC. It is read the first time the endpoint is asked about, off the request, and kept 6 hours, so the first answer says `chain_unread` `being read`. `null` with `chain_unread` when there is no payee on Base, when a payee takes more transfers than one read covers, or when the chain did not answer.
+- `chain` is the USDC transfers on Base to the endpoint's payee over 30 days, the list's own window (7 until task 229): the payee the list names, or else the one the endpoint's own `402` names in `summary.offers`. A transfer to a payee is not proof of a call to this endpoint: a payee can serve several endpoints, or take other USDC. It is read the first time the endpoint is asked about, off the request, and kept 6 hours, so the first answer says `chain_unread` `being read`. `null` with `chain_unread` when there is no payee on Base, when a payee takes more transfers than one read covers, or when the chain did not answer.
 
 Neither is a verdict, and no order reads either.
 
