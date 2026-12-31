@@ -297,7 +297,8 @@ export type SponsorOptions = {
       offers?: X402OffersCache | null;
       /**
        * What the public record already says about an endpoint (task 176, ADR `0222`), read off the request path and
-       * served on `GET /x402/endpoint` only. Absent, that answer has no `observed`.
+       * served on `GET /x402/endpoint`, `/x402/payee` and `/x402/listed`; its chain reads alone are the feed's
+       * `observed` (task 231, ADR `0252`). Absent, none of them has an `observed`.
        */
       observed?: X402ObservedCache | null;
       /** Sellers' own wallet lists (task 171), read once at start from ARP's catalogue. Absent, `declared` is `null`. */

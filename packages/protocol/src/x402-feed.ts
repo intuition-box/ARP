@@ -38,6 +38,7 @@ import {
     type X402Transfer,
     type X402TransferReads,
 } from "./x402-payment.js";
+import type {X402FeedObserved} from "./x402-observed.js";
 import type {PayeeSource, X402Terms} from "./x402-terms.js";
 
 /**
@@ -361,6 +362,12 @@ export type X402Feed = {
      * after it verified the payment (ADR `0206`). `null` when the feed was built with no such filter.
      */
     verified_by: string[] | null;
+    /**
+     * What ARP's sponsoring service read on the chain about payees before any line (task 231, ADR `0252`), apart from
+     * every record and count. Present in the feed the service serves; absent in a rebuild from the chain alone, which
+     * holds no such read. An added field: the schema stays 7.
+     */
+    observed?: X402FeedObserved;
 };
 
 /** The holder and `agentWallet` of the agent an identity atom names, or `null` when it names none this reader can read. */
@@ -1282,6 +1289,8 @@ export function assembleX402Feed(params: {
     offers?: X402OffersRead;
     /** Sellers' own wallet lists (task 171). Absent, every endpoint's `declared` is `null`. */
     declared?: readonly DeclaredWalletList[];
+    /** The service's chain reads of payees (task 231). Absent, the feed has no `observed`. */
+    observed?: X402FeedObserved;
 }): X402Feed {
     const byWritten = (a: {written_at: string; line_id: string}, b: {written_at: string; line_id: string}) =>
         a.written_at.localeCompare(b.written_at) || a.line_id.localeCompare(b.line_id);
@@ -1320,6 +1329,7 @@ export function assembleX402Feed(params: {
         truncated: params.truncated ?? false,
         signed_requests_from: params.signedRequestsFrom,
         verified_by: params.verifiedBy === null ? null : params.verifiedBy.map((address) => getAddress(address)),
+        ...(params.observed === undefined ? {} : {observed: params.observed}),
     };
 }
 

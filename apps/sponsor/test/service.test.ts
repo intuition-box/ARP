@@ -3366,8 +3366,13 @@ describe('POST /line', () => {
         expect(fromOffers).toMatchObject({ listed: null, listed_unread: 'not on the list', chain: { pay_to: CALLEE.address } });
         expect(chainAsked).toEqual([CALLEE.address]);
 
-        // The feed itself carries none of it.
-        expect(JSON.stringify((await getFeed(service)).body)).not.toContain('observed');
+        // The feed carries the chain reads alone, keyed by payee, with the list's URLs and none of its figures (task 231).
+        const fed = (await getFeed(service)).body;
+        const block = fed['observed'] as { network: string; payees: Record<string, Record<string, unknown>> };
+        expect(block.network).toBe('eip155:8453');
+        expect(Object.keys(block.payees).sort()).toEqual(chainAsked.map((one) => getAddress(one)).sort());
+        expect(JSON.stringify(block)).not.toContain('calls_30d');
+        expect(JSON.stringify(block)).not.toContain('payers_30d');
       });
 
       test('serves what the public record says about one payee, and reads the chain only for a named one (task 178)', async () => {

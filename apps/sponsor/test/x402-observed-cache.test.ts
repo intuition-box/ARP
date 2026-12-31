@@ -229,4 +229,34 @@ describe('X402ObservedCache.observedForPayee (task 178)', () => {
       expect(read).toEqual([at(2), at(1), at(2), at(1)]);
     });
   });
+
+  test('gives the feed the chain reads it holds, with the list\'s URLs, and reads nothing for it (task 231)', async () => {
+    let reads = 0;
+    const { observed } = cache({
+      readList: async () => listing({ 'https://a.example/x': at(1), 'https://b.example/y': at(2) }),
+      readChain: async (payee) => (reads++, payee.pay_to === at(2) ? { unread: 'busy' } : figures(payee, 4)),
+    });
+    expect(observed.feedObserved()).toMatchObject({ network: 'eip155:8453', asset: USDC, payees: {} });
+    await observed.refreshList();
+    expect(reads).toBe(0);
+    observed.observedFor('https://a.example/x', null);
+    observed.observedFor('https://b.example/y', null);
+    await observed.settled();
+    const block = observed.feedObserved();
+    expect(Object.keys(block.payees)).toEqual([at(1)]);
+    expect(block.payees[at(1)]).toMatchObject({ transfers: 4, endpoints: ['https://a.example/x'], endpoints_named: 1 });
+    expect(reads).toBe(2);
+  });
+
+  test('leaves out of the feed a read older than twice the TTL (task 231)', async () => {
+    const { observed, tick } = cache({ readList: async () => listing({ 'https://a.example/x': at(1) }) });
+    await observed.refreshList();
+    observed.observedFor('https://a.example/x', null);
+    await observed.settled();
+    tick(200);
+    expect(Object.keys(observed.feedObserved().payees)).toEqual([at(1)]);
+    tick(1);
+    expect(observed.feedObserved().payees).toEqual({});
+  });
 });
+

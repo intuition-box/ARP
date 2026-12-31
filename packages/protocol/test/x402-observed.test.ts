@@ -1,13 +1,22 @@
 import {getAddress, type Address} from "viem";
 import {describe, expect, it} from "vitest";
 
+import {assembleX402Feed} from "../src/x402-feed.js";
+import {X402_DEFAULT_NETWORKS} from "../src/arp/x402-networks.js";
+import {x402Policy} from "../src/x402-payment.js";
+
 import {
     CHAIN_TOO_BUSY,
     readX402ChainObserved,
     readX402Listed,
     summariseTransfers,
+    X402_FEED_OBSERVED_ENDPOINTS,
+    X402_FEED_OBSERVED_NOTE,
+    x402FeedObserved,
     x402ListedByPayee,
     x402ListedIndex,
+    x402ListedUrlsByPayee,
+    type X402ChainObserved,
 } from "../src/x402-observed.js";
 
 const USDC = getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913");
@@ -211,5 +220,84 @@ describe("x402ListedByPayee (task 178)", () => {
             "https://a.example.com/y": {calls_30d: 4, payers_30d: 1, updated_at: null, payees: [{network: "eip155:8453", asset: USDC, pay_to: at(1)}]},
         };
         expect(x402ListedByPayee(index, "eip155:8453", USDC).get(at(1))).toEqual({resources: 2, calls_30d: 7, updated_at: "2026-12-22T00:00:00.000Z"});
+    });
+});
+
+describe("x402FeedObserved (task 231)", () => {
+    const BASE_USDC = getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913");
+    const A = getAddress("0x00000000000000000000000000000000000000a1");
+    const B = getAddress("0x00000000000000000000000000000000000000b2");
+    const read = (pay_to: Address, over: Partial<X402ChainObserved> = {}): X402ChainObserved => ({
+        network: "eip155:8453",
+        asset: BASE_USDC,
+        pay_to,
+        window_days: 30,
+        from_block: "1",
+        to_block: "2",
+        transfers: 3,
+        distinct_payers: 2,
+        payers_more_than_once: 1,
+        largest_payer_share: 0.5,
+        volume: "60000",
+        read_at: "2026-12-31T09:00:00.000Z",
+        ...over,
+    });
+
+    it("keys the reads on its network and asset by payee, in address order, with the list's URLs and no figure of the list's", () => {
+        const urls = x402ListedUrlsByPayee(
+            {
+                "https://b.example/x": {calls_30d: 9, payers_30d: 9, updated_at: null, payees: [{network: "eip155:8453", asset: BASE_USDC, pay_to: A}]},
+                "https://a.example/x": {calls_30d: 5, payers_30d: 5, updated_at: null, payees: [{network: "eip155:8453", asset: BASE_USDC, pay_to: A}, {network: "eip155:8453", asset: BASE_USDC, pay_to: A}]},
+                "https://c.example/x": {calls_30d: 1, payers_30d: 1, updated_at: null, payees: [{network: "solana", asset: BASE_USDC, pay_to: B}]},
+            },
+            "eip155:8453",
+            BASE_USDC,
+        );
+        expect(urls.get(A)).toEqual(["https://b.example/x", "https://a.example/x"]);
+        expect(urls.has(B)).toBe(false);
+        const block = x402FeedObserved("eip155:8453", BASE_USDC, [read(B), read(A), read(A, {network: "eip155:137", pay_to: B})], urls);
+        expect(block.note).toBe(X402_FEED_OBSERVED_NOTE);
+        expect(Object.keys(block.payees)).toEqual([A, B]);
+        expect(block.payees[A]).toEqual({
+            window_days: 30,
+            from_block: "1",
+            to_block: "2",
+            transfers: 3,
+            distinct_payers: 2,
+            payers_more_than_once: 1,
+            largest_payer_share: 0.5,
+            volume: "60000",
+            read_at: "2026-12-31T09:00:00.000Z",
+            endpoints: ["https://a.example/x", "https://b.example/x"],
+            endpoints_named: 2,
+        });
+        expect(block.payees[B]).toMatchObject({endpoints: [], endpoints_named: 0});
+        expect(JSON.stringify(block)).not.toContain("calls_30d");
+    });
+
+    it("names at most 20 endpoints, and counts them all", () => {
+        const many = Array.from({length: 25}, (_, n) => `https://e${String(n).padStart(2, "0")}.example/x`);
+        const block = x402FeedObserved("eip155:8453", BASE_USDC, [read(A)], new Map([[A, many]]));
+        expect(block.payees[A]?.endpoints).toHaveLength(X402_FEED_OBSERVED_ENDPOINTS);
+        expect(block.payees[A]?.endpoints_named).toBe(25);
+    });
+});
+
+describe("the feed's observed block (task 231)", () => {
+    const base = {
+        records: [],
+        generatedAt: "2026-12-31T00:00:00.000Z",
+        trace: {chain: "eip155:1155", graphql: "https://mainnet.intuition.sh/v1/graphql"},
+        policy: x402Policy(X402_DEFAULT_NETWORKS),
+        signedRequestsFrom: null,
+        verifiedBy: null,
+    };
+
+    it("is carried as given, the schema unchanged, and absent when none is given", () => {
+        const observed = x402FeedObserved("eip155:8453", getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"), [], new Map());
+        const feed = assembleX402Feed({...base, observed});
+        expect(feed.schema).toBe("arp.x402-outcomes/7");
+        expect(feed.observed).toEqual(observed);
+        expect("observed" in assembleX402Feed(base)).toBe(false);
     });
 });

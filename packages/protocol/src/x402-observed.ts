@@ -244,3 +244,61 @@ export type X402PayeeObserved = {
     chain: X402ChainObserved | null;
     chain_unread?: string;
 };
+
+export const X402_FEED_OBSERVED_NOTE =
+    "What ARP read on the chain about payees before any line, apart from the records (task 231, ADR 0252): for each payee, the transfers of the asset to it over the window, whoever they paid for, read by ARP's sponsoring service from the chain's logs. A transfer is not proof of a call to any one endpoint. endpoints are the URLs the x402 list names this payee for, at most 20, its own figures left out. Display only: no record, count or order in this feed reads it (ADR 0222).";
+
+/** The endpoints a payee is named for, at most this many in the feed. */
+export const X402_FEED_OBSERVED_ENDPOINTS = 20;
+
+/** One payee's chain read in the feed: {@link X402ChainObserved} without what the block names once. */
+export type X402FeedObservedPayee = Omit<X402ChainObserved, "network" | "asset" | "pay_to"> & {
+    /** The list's URLs naming this payee, canonical, sorted, at most {@link X402_FEED_OBSERVED_ENDPOINTS}. */
+    endpoints: string[];
+    /** How many of the list's URLs name it, all of them. */
+    endpoints_named: number;
+};
+
+/** The feed's `observed` block (task 231): the payees ARP read on one network and asset, by checksummed address. */
+export type X402FeedObserved = {
+    note: string;
+    network: string;
+    asset: Address;
+    payees: Record<string, X402FeedObservedPayee>;
+};
+
+/**
+ * The feed's `observed` block from the chain reads held and the list's URLs by payee. A read on another network or
+ * asset is left out; payees are sorted by lowercased address, so two builds from one state are one file.
+ */
+export function x402FeedObserved(
+    network: string,
+    asset: Address,
+    reads: Iterable<X402ChainObserved>,
+    urlsByPayee: ReadonlyMap<string, readonly string[]>,
+): X402FeedObserved {
+    const payees: Record<string, X402FeedObservedPayee> = {};
+    const kept = [...reads].filter((read) => read.network === network && read.asset.toLowerCase() === asset.toLowerCase());
+    const key = (read: X402ChainObserved) => read.pay_to.toLowerCase();
+    kept.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+    for (const {network: _network, asset: _asset, pay_to, ...figures} of kept) {
+        const urls = [...(urlsByPayee.get(pay_to) ?? [])].sort();
+        payees[pay_to] = {...figures, endpoints: urls.slice(0, X402_FEED_OBSERVED_ENDPOINTS), endpoints_named: urls.length};
+    }
+    return {note: X402_FEED_OBSERVED_NOTE, network, asset, payees};
+}
+
+/** The list's canonical URLs by the checksummed payee they name on one network and asset. */
+export function x402ListedUrlsByPayee(index: X402ListedIndex, network: string, asset: Address): Map<string, string[]> {
+    const byPayee = new Map<string, string[]>();
+    for (const [url, resource] of Object.entries(index)) {
+        const named = new Set(resource.payees.filter((one) => one.network === network && one.asset === asset).map((one) => one.pay_to));
+        for (const payTo of named) {
+            const urls = byPayee.get(payTo) ?? [];
+            urls.push(url);
+            byPayee.set(payTo, urls);
+        }
+    }
+    return byPayee;
+}
+

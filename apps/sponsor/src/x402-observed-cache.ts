@@ -15,9 +15,12 @@ import {
   X402_LISTED_SOURCE,
   X402_OBSERVED_NOTE,
   X402_PAYEE_OBSERVED_NOTE,
+  x402FeedObserved,
   x402ListedByPayee,
+  x402ListedUrlsByPayee,
   type X402ChainObserved,
   type X402EndpointOffer,
+  type X402FeedObserved,
   type X402Listed,
   type X402ListedForPayee,
   type X402ListedIndex,
@@ -70,7 +73,13 @@ export type X402ObservedDeps = {
 };
 
 export class X402ObservedCache {
-  private listed: { read_at: string; index: X402ListedIndex; byPayee: Map<string, X402ListedForPayee>; top: TopEntry[] } | null = null;
+  private listed: {
+    read_at: string;
+    index: X402ListedIndex;
+    byPayee: Map<string, X402ListedForPayee>;
+    urlsByPayee: Map<string, string[]>;
+    top: TopEntry[];
+  } | null = null;
   private listedUnread = OBSERVED_BEING_READ;
   private listing: Promise<void> | null = null;
   private readonly chain = new Map<string, { read: ChainRead; at: number }>();
@@ -91,7 +100,8 @@ export class X402ObservedCache {
       try {
         const index = await this.deps.readList();
         const byPayee = x402ListedByPayee(index, this.deps.network, this.deps.asset);
-        this.listed = { read_at: new Date(this.deps.now()).toISOString(), index, byPayee, top: this.topOf(index) };
+        const urlsByPayee = x402ListedUrlsByPayee(index, this.deps.network, this.deps.asset);
+        this.listed = { read_at: new Date(this.deps.now()).toISOString(), index, byPayee, urlsByPayee, top: this.topOf(index) };
       } catch (error) {
         this.deps.log?.(`x402 list: ${error instanceof Error ? error.message : String(error)}`);
         if (this.listed === null) this.listedUnread = 'the list could not be read';
@@ -157,6 +167,19 @@ export class X402ObservedCache {
         ...this.chainPart(payee),
       })),
     };
+  }
+
+  /**
+   * The feed's `observed` block (task 231): every payee read on the chain this service holds from the last two TTLs,
+   * with the list's URLs naming it. Reads nothing and queues nothing: a feed request never makes the service read the
+   * chain. An older read, of a payee nobody asked about again or that left the top, is left out rather than served stale.
+   */
+  feedObserved(): X402FeedObserved {
+    const now = this.deps.now();
+    const reads = [...this.chain.values()].flatMap(({ read, at }) =>
+      'unread' in read || now - at > 2 * this.deps.chainTtlMs ? [] : [read],
+    );
+    return x402FeedObserved(this.deps.network, this.deps.asset, reads, this.listed?.urlsByPayee ?? new Map());
   }
 
   /** The advance read: queue each of the top's payees that has no fresh read. Called after the list is read and every hour; a payee is queued only once its read is older than `chainTtlMs`. */

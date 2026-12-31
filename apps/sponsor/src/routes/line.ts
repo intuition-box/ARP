@@ -731,6 +731,7 @@ function currentX402Feed(ctx: SponsorContext): X402Feed | null {
     ...(feed.funding === undefined || feed.funding === null ? {} : { funding: feed.funding.get() }),
     ...(feed.offers === undefined || feed.offers === null ? {} : { offers: feed.offers.get() }),
     ...(feed.declared === undefined ? {} : { declared: feed.declared }),
+    ...(feed.observed === undefined || feed.observed === null ? {} : { observed: feed.observed.feedObserved() }),
   });
 }
 

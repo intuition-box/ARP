@@ -27797,7 +27797,8 @@ function assembleX402Feed(params) {
     },
     truncated: params.truncated ?? false,
     signed_requests_from: params.signedRequestsFrom,
-    verified_by: params.verifiedBy === null ? null : params.verifiedBy.map((address) => getAddress(address))
+    verified_by: params.verifiedBy === null ? null : params.verifiedBy.map((address) => getAddress(address)),
+    ...params.observed === undefined ? {} : { observed: params.observed }
   };
 }
 async function x402RecordOfSponsoredLine(params) {
@@ -28012,7 +28013,30 @@ function x402ListedByPayee(index2, network, asset) {
   }
   return byPayee;
 }
-var X402_LISTED_SOURCE = "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources", count = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0, TOO_MANY_RESULTS, CHAIN_TOO_BUSY = "more transfers than one read covers: the payee was not counted", X402_OBSERVED_NOTE = "What the public record says about this endpoint before anyone writes a line, from two sources kept apart: listed is a third party's list, quoted as it states it, and chain is the transfers to the endpoint's payee on the chain it settles on. A transfer to a payee is not proof of a call to this endpoint. Neither is a verdict, and no order reads either (ADR 0222).", X402_PAYEE_OBSERVED_NOTE = "What the public record says about this payee before anyone writes a line, from two sources kept apart: listed is a third party's list, the resources that name this address and their calls summed, quoted as it states them, and chain is the transfers to this address on the chain it settles on, whatever they paid for. Neither is a verdict, and no order reads either (ADR 0222).";
+function x402FeedObserved(network, asset, reads, urlsByPayee) {
+  const payees = {};
+  const kept = [...reads].filter((read) => read.network === network && read.asset.toLowerCase() === asset.toLowerCase());
+  const key2 = (read) => read.pay_to.toLowerCase();
+  kept.sort((a, b) => key2(a) < key2(b) ? -1 : key2(a) > key2(b) ? 1 : 0);
+  for (const { network: _network, asset: _asset, pay_to, ...figures } of kept) {
+    const urls = [...urlsByPayee.get(pay_to) ?? []].sort();
+    payees[pay_to] = { ...figures, endpoints: urls.slice(0, X402_FEED_OBSERVED_ENDPOINTS), endpoints_named: urls.length };
+  }
+  return { note: X402_FEED_OBSERVED_NOTE, network, asset, payees };
+}
+function x402ListedUrlsByPayee(index2, network, asset) {
+  const byPayee = new Map;
+  for (const [url, resource] of Object.entries(index2)) {
+    const named = new Set(resource.payees.filter((one) => one.network === network && one.asset === asset).map((one) => one.pay_to));
+    for (const payTo of named) {
+      const urls = byPayee.get(payTo) ?? [];
+      urls.push(url);
+      byPayee.set(payTo, urls);
+    }
+  }
+  return byPayee;
+}
+var X402_LISTED_SOURCE = "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources", count = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0, TOO_MANY_RESULTS, CHAIN_TOO_BUSY = "more transfers than one read covers: the payee was not counted", X402_OBSERVED_NOTE = "What the public record says about this endpoint before anyone writes a line, from two sources kept apart: listed is a third party's list, quoted as it states it, and chain is the transfers to the endpoint's payee on the chain it settles on. A transfer to a payee is not proof of a call to this endpoint. Neither is a verdict, and no order reads either (ADR 0222).", X402_PAYEE_OBSERVED_NOTE = "What the public record says about this payee before anyone writes a line, from two sources kept apart: listed is a third party's list, the resources that name this address and their calls summed, quoted as it states them, and chain is the transfers to this address on the chain it settles on, whatever they paid for. Neither is a verdict, and no order reads either (ADR 0222).", X402_FEED_OBSERVED_NOTE = "What ARP read on the chain about payees before any line, apart from the records (task 231, ADR 0252): for each payee, the transfers of the asset to it over the window, whoever they paid for, read by ARP's sponsoring service from the chain's logs. A transfer is not proof of a call to any one endpoint. endpoints are the URLs the x402 list names this payee for, at most 20, its own figures left out. Display only: no record, count or order in this feed reads it (ADR 0222).", X402_FEED_OBSERVED_ENDPOINTS = 20;
 var init_x402_observed = __esm(() => {
   init__esm();
   init_x402_endpoint_read();
@@ -35151,6 +35175,7 @@ __export(exports_dist, {
   x402OffersOf: () => x402OffersOf,
   x402NetworksFrom: () => x402NetworksFrom,
   x402NetworkOf: () => x402NetworkOf,
+  x402ListedUrlsByPayee: () => x402ListedUrlsByPayee,
   x402ListedIndex: () => x402ListedIndex,
   x402ListedByPayee: () => x402ListedByPayee,
   x402GrantKey: () => x402GrantKey,
@@ -35158,6 +35183,7 @@ __export(exports_dist, {
   x402FundingFrom: () => x402FundingFrom,
   x402FeedRecordOf: () => x402FeedRecordOf,
   x402FeedPath: () => x402FeedPath,
+  x402FeedObserved: () => x402FeedObserved,
   x402FeedNetworks: () => x402FeedNetworks,
   x402FeedDeployment: () => x402FeedDeployment,
   x402EndpointSummaries: () => x402EndpointSummaries,
@@ -35556,6 +35582,8 @@ __export(exports_dist, {
   X402_OBSERVED_NOTE: () => X402_OBSERVED_NOTE,
   X402_LISTED_SOURCE: () => X402_LISTED_SOURCE,
   X402_FEED_SCHEMA: () => X402_FEED_SCHEMA,
+  X402_FEED_OBSERVED_NOTE: () => X402_FEED_OBSERVED_NOTE,
+  X402_FEED_OBSERVED_ENDPOINTS: () => X402_FEED_OBSERVED_ENDPOINTS,
   X402_FEED_NOTE: () => X402_FEED_NOTE,
   X402_FAILURE_REASONS: () => X402_FAILURE_REASONS,
   X402_ENDPOINT_READ_SCHEMA: () => X402_ENDPOINT_READ_SCHEMA,

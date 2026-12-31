@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-31 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-241 decisions. Newest last. `choices/README.md` says when to write one.
+242 decisions. Newest last. `choices/README.md` says when to write one.
 
 ## Not accepted
 
@@ -51,7 +51,7 @@ Read these before relying on them.
 - **0214** (Accepted. Superseded in part by ADR `0215`, 2026-12-06: points 2 to 4 (the agent minted for a buyer) and point 7 (the call outside the MultiVault) are withdrawn, and point 5's subject condition is replaced: the line is about the buyer's own `caip10:` account, and nothing is minted.) — An x402 buyer writes its line with one signature, and ARP gives it an agent
 - **0217** (Accepted. Amended by ADR `0225`, 2026-12-23: with no `node` on `PATH` either, the server makes the request `skills find` makes itself.) — The bundled search starts with a `node` on `PATH` where the host refuses its own runtime
 - **0222** (Accepted. **Amended by ADR `0251`, task 230:** the list chooses and orders one table, `/x402`'s most called endpoints, stated as the list's; it still moves no ARP order.) — Observed first: ARP shows what is already on the record before any line exists, and lines are added on top
-- **0223** (Accepted. **Amended by ADR `0250`, task 229:** the chain read covers 30 days, at most 60 log calls a read. **Amended by ADR `0251`, task 230:** the record is also served on `GET /x402/payee` and `GET /x402/listed`, and the list's 25 most called payees are read in advance.) — The observed record is read off the request, on demand for the chain, and served on the endpoint read only
+- **0223** (Accepted. **Amended by ADR `0250`, task 229:** the chain read covers 30 days, at most 60 log calls a read. **Amended by ADR `0251`, task 230:** the record is also served on `GET /x402/payee` and `GET /x402/listed`, and the list's 25 most called payees are read in advance. **Amended by ADR `0252`, task 231:** the feed carries the chain reads, keyed by payee.) — The observed record is read off the request, on demand for the chain, and served on the endpoint read only
 - **0228** (Accepted; item 1 amended 2026-12-23 (below)) — On mainnet, ARP's sponsoring wallet pays for its users, within 5 TRUST a day
 - **0230** (Accepted; item 2 amended 2026-12-23 by ADR `0232` (below)) — The sponsoring service runs on mainnet, skill listings first, sends off until confirmed
 - **0232** (Accepted; Consequences amended 2026-12-23 by ADR `0239` (the pre-created edge); item 6 lifted 2026-12-23 by ADR `0240`; item 4 amended by ADR `0242`) — On mainnet a line is about the signer's account, its positions are the service's, and its signature backs it
@@ -61,6 +61,7 @@ Read these before relying on them.
 - **0239** (Accepted; a gap in its premise closed by ADR `0242` (an agent's identity atom labelled `caip10:` is refused)) — An account line stands on its subject, not on who created its edge
 - **0250** (Accepted. Amends ADR `0223` on the window and the call cap only.) — The observed chain read covers 30 days, the list's own window
 - **0251** (Accepted. Amends ADR `0223` on where the observed record is served and when the chain is read, and ADR `0222` on its drift check that a third party's list "moves no order": here the list chooses and orders the 25 endpoints `/x402` shows.) — `/x402` shows the x402 list's most called endpoints, their payees read in advance
+- **0252** (Accepted. Amends ADR `0223`, which left the feed file unchanged.) — The x402 feed carries the chain reads of payees, as an added field, schema 7
 
 ## All
 
@@ -278,7 +279,7 @@ Read these before relying on them.
 | [0220](0220-a-sellers-own-wallets-are-read-from-a-dated-copy.md) | 2026-12-18 | Accepted | A seller's own wallets are read from ARP's dated copy of its list |
 | [0221](0221-one-endpoint-read-on-the-sponsor.md) | 2026-12-22 | Accepted | One endpoint's part of the x402 feed is served by the sponsor, and the URL asked about reaches it |
 | [0222](0222-observed-first.md) | 2026-12-22 | Accepted. **Amended by ADR `0251`, task 230:** the list chooses and orders one table, `/x402`'s most called endpoints, stated as the list's; it still moves no ARP order. | Observed first: ARP shows what is already on the record before any line exists, and lines are added on top |
-| [0223](0223-the-observed-record-on-the-endpoint-read.md) | 2026-12-22 | Accepted. **Amended by ADR `0250`, task 229:** the chain read covers 30 days, at most 60 log calls a read. **Amended by ADR `0251`, task 230:** the record is also served on `GET /x402/payee` and `GET /x402/listed`, and the list's 25 most called payees are read in advance. | The observed record is read off the request, on demand for the chain, and served on the endpoint read only |
+| [0223](0223-the-observed-record-on-the-endpoint-read.md) | 2026-12-22 | Accepted. **Amended by ADR `0250`, task 229:** the chain read covers 30 days, at most 60 log calls a read. **Amended by ADR `0251`, task 230:** the record is also served on `GET /x402/payee` and `GET /x402/listed`, and the list's 25 most called payees are read in advance. **Amended by ADR `0252`, task 231:** the feed carries the chain reads, keyed by payee. | The observed record is read off the request, on demand for the chain, and served on the endpoint read only |
 | [0224](0224-installed-skills-read-locally-against-a-published-list.md) | 2026-12-23 | Accepted | Installed skills are read on the machine, against a published list, and a skill is never called safe |
 | [0225](0225-the-search-asks-skills-sh-itself-where-no-node-runs.md) | 2026-12-23 | Accepted | The search asks skills.sh itself where no Node runs |
 | [0226](0226-withdrawn-sources-leave-the-results.md) | 2026-12-23 | Accepted | Withdrawn sources leave the results; an unreachable repository is set apart |
@@ -307,3 +308,4 @@ Read these before relying on them.
 | [0249](0249-a-script-measures-a-module-serves.md) | 2026-12-30 | Accepted | A script measures; what the product reads or reuses is a module |
 | [0250](0250-the-observed-chain-read-covers-30-days.md) | 2026-12-31 | Accepted. Amends ADR `0223` on the window and the call cap only. | The observed chain read covers 30 days, the list's own window |
 | [0251](0251-the-x402-list-shows-the-lists-most-called-endpoints.md) | 2026-12-31 | Accepted. Amends ADR `0223` on where the observed record is served and when the chain is read, and ADR `0222` on its drift check that a third party's list "moves no order": here the list chooses and orders the 25 endpoints `/x402` shows. | `/x402` shows the x402 list's most called endpoints, their payees read in advance |
+| [0252](0252-the-x402-feed-carries-the-chain-reads-of-payees.md) | 2026-12-31 | Accepted. Amends ADR `0223`, which left the feed file unchanged. | The x402 feed carries the chain reads of payees, as an added field, schema 7 |

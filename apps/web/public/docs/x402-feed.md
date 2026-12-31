@@ -255,6 +255,34 @@ Some sellers publish the wallets they pay their own endpoints from: monitoring, 
 
 Display only: no score reads it. `by_payee` carries no `declared`.
 
+## Payments seen on chain, before any line
+
+A payee nobody has written a line about can still be paid every day. The feed the sponsoring service serves carries `observed` (task 231): the transfers ARP read on Base to each payee it has read, apart from every record and count.
+
+```json
+"observed": {
+  "note": "…",
+  "network": "eip155:8453", "asset": "0x8335…2913",
+  "payees": {
+    "0x589a…d3d8": {
+      "window_days": 30, "from_block": "…", "to_block": "…",
+      "transfers": 109776, "distinct_payers": 37, "payers_more_than_once": 24,
+      "largest_payer_share": 0.261, "volume": "…", "read_at": "2026-12-31T09:16:24.172Z",
+      "endpoints": ["https://api-xpay.com/x402/ping", "…"], "endpoints_named": 18
+    }
+  }
+}
+```
+
+(The figures are the sponsoring service's read of that payee at 09:16 UTC on 2026-12-31, from `GET /x402/payee`; `endpoints_named` is the 18 resources the list named it for then.)
+
+1. **Which payees.** Those the service has read in the last 12 hours: the 25 most called on Coinbase's x402 list, read in advance and re-read within about 7 hours, and any other payee someone asked about at `/x402/endpoint` or `/x402/payee`, among those the list or the feed names. A payee leaves when its read turns 12 hours old, when a re-read fails, or when the service restarts.
+2. **What a figure is.** The figures are `chain` above, per payee: the transfers of the asset to the address over `window_days`, whoever they paid for. A transfer is not a call to any one endpoint, and nothing says the call worked. `read_at` is when that payee was read, which dates its figures.
+3. **`endpoints`** are the canonical URLs Coinbase's list names this payee for, sorted, at most 20, and `endpoints_named` counts them all. The list's own calls and payers are left out here: they are its figures, served at `/x402/listed` and on each endpoint's read.
+4. **Absent** in a feed rebuilt from the chain alone (`build-x402-feed.ts`), which holds no such read, and in the committed snapshots.
+
+Display only: no record, count, coverage or order in the feed reads it. The schema stays `arp.x402-outcomes/7`, because it is an added field.
+
 ## One payee, one endpoint, with curl and jq
 
 What the feed holds about one payee: its counts, then each record paid to it on `by_payee_network`, then each [refused attempt](#refused-attempts) that signed it as `payTo` there.
