@@ -2,7 +2,7 @@
 
 **Generated** 2026-12-31 by `scripts/build/build-claude-index.ts`. Do not edit by hand — rerun the script.
 
-222 entries, one per completed task. Written by `task-verifier` on a pass.
+223 entries, one per completed task. Written by `task-verifier` on a pass.
 
 | # | task | verdict | entry |
 | --- | --- | --- | --- |
@@ -228,3 +228,4 @@
 | [216](216-site-assets.md) | `docs/tasks/227-site-assets.md` | PASS (second run; the first failed on one dated claim) | The site's assets: why their two builders stay scripts |
 | [217](217-test-only-scripts.md) | `docs/tasks/228-test-only-scripts.md` | PASS (second run; the first failed on the evidence-ladder tier) | The two scripts only tests import: one function moves, the rest stays |
 | [218](218-x402-observed-30-days.md) | `docs/tasks/229-x402-observed-30-days.md` | PASS (second run; the first failed on four wordings, none in the code) | The observed chain read covers 30 days |
+| [219](219-x402-list.md) | `docs/tasks/230-x402-list.md` | PASS (second run; the first failed on the ADR chain and three wordings, none in the code) | `/x402` shows something: a field for any endpoint, and the x402 list's most called |

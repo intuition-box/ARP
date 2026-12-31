@@ -1,6 +1,6 @@
 # 0222 — Observed first: ARP shows what is already on the record before any line exists, and lines are added on top
 
-**Status:** Accepted
+**Status:** Accepted. **Amended by ADR `0251`, task 230:** the list chooses and orders one table, `/x402`'s most called endpoints, stated as the list's; it still moves no ARP order.
 **Date:** 2026-12-22
 **Triggered by:** `docs/tasks/175-observed-first.md`. Maxime's decision, 2026-12-22, on a review of the founding premise
 (decisions D1 and D2).

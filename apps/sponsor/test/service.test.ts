@@ -3327,6 +3327,7 @@ describe('POST /line', () => {
           now: () => WRITTEN_AT * 1000,
           chainTtlMs: 1_000,
           maxQueue: 5,
+          topSize: 2,
         });
         const w = seeded();
         const wallet = chainLike(w);
@@ -3386,6 +3387,7 @@ describe('POST /line', () => {
           now: () => WRITTEN_AT * 1000,
           chainTtlMs: 1_000,
           maxQueue: 5,
+          topSize: 2,
         });
         const make = (withObserved: boolean) =>
           paid(seeded(), base(AGENT.address), {
@@ -3414,6 +3416,55 @@ describe('POST /line', () => {
         await observed.settled();
         expect((await read(service, LISTED.toUpperCase().replace('0X', '0x'))).body).toMatchObject({ observed: { chain: { transfers: 3 } } });
         expect((await read(service, AGENT.address)).body).toMatchObject({ observed: { listed_unread: 'not on the list', chain: null, chain_unread: NOT_A_PAYEE } });
+      });
+
+      test('serves the list\'s most called endpoints with their payees read in advance (task 230)', async () => {
+        const store = new X402FeedStore(null);
+        const offers = new X402OffersCache(async () => ({ at: WRITTEN_AT, offers: [] }), () => []);
+        const TOP = getAddress('0x00000000000000000000000000000000000000b1');
+        const observed = new X402ObservedCache({
+          readList: async () => ({
+            'https://top.example/x402': { calls_30d: 900, payers_30d: 9, updated_at: null, payees: [{ network: 'eip155:8453', asset: USDC, pay_to: TOP }] },
+          }),
+          readChain: async (payee) => ({
+            network: payee.network, asset: payee.asset, pay_to: payee.pay_to, window_days: 30, from_block: '1', to_block: '2',
+            transfers: 3, distinct_payers: 2, payers_more_than_once: 1, largest_payer_share: 0.667, volume: '60000', read_at: '2026-12-31T08:00:00.000Z',
+          }),
+          network: 'eip155:8453',
+          asset: USDC,
+          now: () => WRITTEN_AT * 1000,
+          chainTtlMs: 1_000,
+          maxQueue: 5,
+          topSize: 10,
+        });
+        const make = (withObserved: boolean) =>
+          paid(seeded(), base(AGENT.address), {
+            lines: {
+              inContextOf: IN_CONTEXT,
+              subject: async () => 'other',
+              toolUrl: async () => TOOL_URL,
+              payments: { policy: x402Policy(X402_DEFAULT_NETWORKS), readsFor: () => base(AGENT.address) },
+              requests: new LineRequestStore(null),
+              feed: { ...feedOf(store), offers, observed: withObserved ? observed : null },
+            },
+          });
+        const read = async (service: ReturnType<typeof make>) => {
+          const response = await service.fetch(new Request('http://sponsor/x402/listed', { headers: { host: 'sponsor', origin: 'https://anywhere.example' } }));
+          return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+        };
+        expect((await read(make(false))).status).toBe(503);
+        const service = make(true);
+        expect((await read(service)).body).toMatchObject({ listed: null, listed_unread: OBSERVED_BEING_READ });
+        await observed.refreshList();
+        observed.prefetchTop();
+        await observed.settled();
+        const answer = await read(service);
+        expect(answer.status).toBe(200);
+        expect(answer.body).toMatchObject({
+          network: 'eip155:8453',
+          listed: { read_at: expect.any(String) },
+          endpoints: [{ url: 'https://top.example/x402', calls_30d: 900, payers_30d: 9, pay_to: TOP, chain: { transfers: 3, window_days: 30 } }],
+        });
       });
 
       test('serves each endpoint against its seller\'s own wallet list, and null where none is known (task 171)', async () => {

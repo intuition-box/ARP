@@ -206,9 +206,11 @@ const x402Funding =
     : new X402FundingCache(FUNDING_READ, () => x402Feed.records().filter((record) => record.network === X402_PAYEE_NETWORK), (line) =>
         process.stderr.write(`${redactUrls(line)}\n`),
       );
-// Task 176, ADR `0222`: what the public record says about an endpoint, for GET /x402/endpoint only, off the request path.
+// Task 176, ADR `0222`: what the public record says about an endpoint, for GET /x402/endpoint, /x402/payee and /x402/listed, off the request path.
 // The list once a day; a payee's transfers on Base over 30 days, the list's own window, read when first asked about and
 // kept 6 h (task 229). 30 days at 50,000 blocks a call is 26 calls; the most a read took on 2026-12-31 was 32 to 34 calls, in 30 s.
+const OBSERVED_CHAIN_TTL_MS = 6 * 60 * 60 * 1000;
+const OBSERVED_TOP_CHECK_MS = 60 * 60 * 1000;
 const OBSERVED_ASSET = X402_DEFAULT_NETWORKS.get(X402_PAYEE_NETWORK)?.assets?.[0];
 const OBSERVED_RPC = process.env[`ARP_X402_LOGS_RPC_${X402_PAYEE_NETWORK.split(':')[1]}`]?.trim() || FUNDING_LOGS_RPC[X402_PAYEE_NETWORK];
 const x402Observed =
@@ -236,8 +238,10 @@ const x402Observed =
         network: X402_PAYEE_NETWORK,
         asset: OBSERVED_ASSET,
         now: Date.now,
-        chainTtlMs: 6 * 60 * 60 * 1000,
+        chainTtlMs: OBSERVED_CHAIN_TTL_MS,
         maxQueue: 50,
+        // Task 230: the 25 most called resources on the list, their payees read in advance for GET /x402/listed.
+        topSize: 25,
         log: (line) => process.stderr.write(`${redactUrls(line)}\n`),
       });
 const OBSERVED_LIST_REFRESH_MS = 24 * 60 * 60 * 1000;
@@ -633,10 +637,12 @@ export async function main(): Promise<void> {
     void x402Offers.refresh();
     setInterval(() => void x402Offers.refresh(), FUNDING_REFRESH_MS).unref();
   }
-  process.stderr.write(`  observed   ${x402Observed === null ? 'off (ARP_X402_OBSERVED=off)' : 'the x402 list daily, a payee on Base when first asked, kept 6 h (ADR 0222)'}\n`);
+  process.stderr.write(`  observed   ${x402Observed === null ? 'off (ARP_X402_OBSERVED=off)' : 'the x402 list daily, its 25 most called payees read in advance, any other payee on Base when first asked, kept 6 h (ADR 0222)'}\n`);
   if (x402Observed !== null) {
-    void x402Observed.refreshList();
-    setInterval(() => void x402Observed.refreshList(), OBSERVED_LIST_REFRESH_MS).unref();
+    void x402Observed.refreshList().then(() => x402Observed.prefetchTop());
+    setInterval(() => void x402Observed.refreshList().then(() => x402Observed.prefetchTop()), OBSERVED_LIST_REFRESH_MS).unref();
+    // Checked hourly, so a row is re-read within an hour of its read passing the 6 h TTL, not at twice the TTL.
+    setInterval(() => x402Observed.prefetchTop(), OBSERVED_TOP_CHECK_MS).unref();
   }
   process.stderr.write(`  stats      ${STATS} (GET /stats, ADR 0204)\n`);
   process.stderr.write(`  x402 terms ${PROBE_URL === '' ? 'live read only (no ARP_PROBE_URL)' : `probe ${PROBE_URL}, then a live read`}\n`);

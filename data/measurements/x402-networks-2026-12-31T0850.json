@@ -1,0 +1,963 @@
+{
+ "script": "scripts/measure/x402-networks.ts",
+ "measured_at": "2026-12-31T08:50:10.035Z",
+ "source": "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources",
+ "figures_are": "Coinbase's l30DaysTotalCalls as the list serves them; a resource accepting several networks counts under each",
+ "items": 58282,
+ "total_stated": 58248,
+ "calls_30d": 6109071,
+ "networks": [
+  {
+   "network": "eip155:8453",
+   "resources": 57840,
+   "calls_30d": 6070648,
+   "payees": 2270,
+   "assets": [
+    [
+     "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     62589
+    ],
+    [
+     "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     482
+    ],
+    [
+     "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42",
+     477
+    ]
+   ]
+  },
+  {
+   "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+   "resources": 20324,
+   "calls_30d": 4088192,
+   "payees": 445,
+   "assets": [
+    [
+     "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     20400
+    ],
+    [
+     "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+     24
+    ],
+    [
+     "8Qj1i5Q8DJ1HJW2rEpdzED47jNi2f5XvaqwykqQQpump",
+     7
+    ]
+   ]
+  },
+  {
+   "network": "eip155:137",
+   "resources": 12602,
+   "calls_30d": 84457,
+   "payees": 224,
+   "assets": [
+    [
+     "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+     12938
+    ],
+    [
+     "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     392
+    ],
+    [
+     "0x431D5dfF03120AFA4bDf332c61A6e1766eF37BDB",
+     17
+    ]
+   ]
+  },
+  {
+   "network": "eip155:5042",
+   "resources": 5491,
+   "calls_30d": 81970,
+   "payees": 58,
+   "assets": [
+    [
+     "0x3600000000000000000000000000000000000000",
+     6341
+    ],
+    [
+     "0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1",
+     1036
+    ]
+   ]
+  },
+  {
+   "network": "eip155:42161",
+   "resources": 11573,
+   "calls_30d": 73942,
+   "payees": 184,
+   "assets": [
+    [
+     "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+     11742
+    ],
+    [
+     "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+     345
+    ],
+    [
+     "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",
+     181
+    ]
+   ]
+  },
+  {
+   "network": "eip155:480",
+   "resources": 2806,
+   "calls_30d": 46010,
+   "payees": 25,
+   "assets": [
+    [
+     "0x79A02482A880bCE3F13e09Da970dC34db4CD24d1",
+     3148
+    ],
+    [
+     "0x79A02482A880bCe3F13E09da970dC34dB4cD24D1",
+     44
+    ],
+    [
+     "0x79a02482a880bce3f13e09da970dc34db4cd24d1",
+     23
+    ]
+   ]
+  },
+  {
+   "network": "eip155:4663",
+   "resources": 3667,
+   "calls_30d": 33408,
+   "payees": 34,
+   "assets": [
+    [
+     "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+     3667
+    ],
+    [
+     "0x020bfC650A365f8BB26819deAAbF3E21291018b4",
+     83
+    ],
+    [
+     "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+     6
+    ]
+   ]
+  },
+  {
+   "network": "eip155:143",
+   "resources": 2091,
+   "calls_30d": 32669,
+   "payees": 56,
+   "assets": [
+    [
+     "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
+     2499
+    ]
+   ]
+  },
+  {
+   "network": "algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k",
+   "resources": 858,
+   "calls_30d": 26405,
+   "payees": 13,
+   "assets": [
+    [
+     "31566704",
+     858
+    ]
+   ]
+  },
+  {
+   "network": "eip155:42220",
+   "resources": 2134,
+   "calls_30d": 25479,
+   "payees": 10,
+   "assets": [
+    [
+     "0xcebA9300f2b948710d2653dD7B07f33A8B32118C",
+     2134
+    ],
+    [
+     "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+     22
+    ],
+    [
+     "0xD2ab3C9A02DBBAB236BfEC45D1d755DF4267F771",
+     6
+    ]
+   ]
+  },
+  {
+   "network": "stellar:pubnet",
+   "resources": 2271,
+   "calls_30d": 24655,
+   "payees": 11,
+   "assets": [
+    [
+     "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+     2222
+    ],
+    [
+     "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+     45
+    ],
+    [
+     "USDC",
+     4
+    ]
+   ]
+  },
+  {
+   "network": "eip155:56",
+   "resources": 1346,
+   "calls_30d": 20489,
+   "payees": 22,
+   "assets": [
+    [
+     "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+     779
+    ],
+    [
+     "0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d",
+     556
+    ],
+    [
+     "0xcE24439F2D9C6a2289F741120FE202248B666666",
+     144
+    ]
+   ]
+  },
+  {
+   "network": "eip155:57073",
+   "resources": 677,
+   "calls_30d": 19206,
+   "payees": 2,
+   "assets": [
+    [
+     "0x2D270e6886d130D724215A266106e6832161EAEd",
+     677
+    ]
+   ]
+  },
+  {
+   "network": "base",
+   "resources": 248,
+   "calls_30d": 11638,
+   "payees": 44,
+   "assets": [
+    [
+     "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     248
+    ],
+    [
+     "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     2
+    ]
+   ]
+  },
+  {
+   "network": "xrpl:0",
+   "resources": 2496,
+   "calls_30d": 9128,
+   "payees": 28,
+   "assets": [
+    [
+     "524C555344000000000000000000000000000000",
+     2413
+    ],
+    [
+     "XRP",
+     1894
+    ],
+    [
+     "5553444300000000000000000000000000000000",
+     98
+    ]
+   ]
+  },
+  {
+   "network": "eip155:10",
+   "resources": 1868,
+   "calls_30d": 8236,
+   "payees": 18,
+   "assets": [
+    [
+     "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
+     1852
+    ],
+    [
+     "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
+     16
+    ]
+   ]
+  },
+  {
+   "network": "eip155:43114",
+   "resources": 1366,
+   "calls_30d": 6672,
+   "payees": 41,
+   "assets": [
+    [
+     "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
+     1091
+    ],
+    [
+     "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e",
+     224
+    ],
+    [
+     "0xB97EF9Ef8734C71904D8002F8b6bc66Dd9c48a6E",
+     51
+    ]
+   ]
+  },
+  {
+   "network": "eip155:196",
+   "resources": 147,
+   "calls_30d": 4965,
+   "payees": 16,
+   "assets": [
+    [
+     "0x779ded0c9e1022225f8e0630b35a9b54be713736",
+     72
+    ],
+    [
+     "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+     68
+    ],
+    [
+     "0xB6CEceAB302E2E4948951eE7843FC24E92933061",
+     10
+    ]
+   ]
+  },
+  {
+   "network": "eip155:1",
+   "resources": 1268,
+   "calls_30d": 3298,
+   "payees": 12,
+   "assets": [
+    [
+     "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+     1254
+    ],
+    [
+     "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     14
+    ]
+   ]
+  },
+  {
+   "network": "eip155:24101",
+   "resources": 659,
+   "calls_30d": 2865,
+   "payees": 12,
+   "assets": [
+    [
+     "0x16e43840d8D79896A389a3De85aB0B0210C05685",
+     1313
+    ]
+   ]
+  },
+  {
+   "network": "eip155:1329",
+   "resources": 84,
+   "calls_30d": 1900,
+   "payees": 14,
+   "assets": [
+    [
+     "0xe15fC38F6D8c56aF07bbCBe3BAf5708A2Bf42392",
+     70
+    ],
+    [
+     "0xe15fc38f6d8c56af07bbcbe3baf5708a2bf42392",
+     14
+    ]
+   ]
+  },
+  {
+   "network": "eip155:999",
+   "resources": 88,
+   "calls_30d": 1756,
+   "payees": 7,
+   "assets": [
+    [
+     "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
+     74
+    ],
+    [
+     "0xb88339cb7199b77e23db6e890353e22632ba630f",
+     14
+    ]
+   ]
+  },
+  {
+   "network": "eip155:130",
+   "resources": 58,
+   "calls_30d": 1358,
+   "payees": 6,
+   "assets": [
+    [
+     "0x078D782b760474a361dDA0AF3839290b0EF57AD6",
+     44
+    ],
+    [
+     "0x078d782b760474a361dda0af3839290b0ef57ad6",
+     14
+    ]
+   ]
+  },
+  {
+   "network": "eip155:4326",
+   "resources": 17,
+   "calls_30d": 1072,
+   "payees": 1,
+   "assets": [
+    [
+     "0xFAfDdbb3FC7688494971a79cc65DCa3EF82079E7",
+     17
+    ]
+   ]
+  },
+  {
+   "network": "eip155:50",
+   "resources": 8,
+   "calls_30d": 1057,
+   "payees": 2,
+   "assets": [
+    [
+     "0xfA2958CB79b0491CC627c1557F441eF849Ca8eb1",
+     8
+    ]
+   ]
+  },
+  {
+   "network": "eip155:84532",
+   "resources": 207,
+   "calls_30d": 834,
+   "payees": 57,
+   "assets": [
+    [
+     "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+     213
+    ]
+   ]
+  },
+  {
+   "network": "eip155:146",
+   "resources": 49,
+   "calls_30d": 707,
+   "payees": 5,
+   "assets": [
+    [
+     "0x29219dd400f2Bf60E5a23d13Be72B486D4038894",
+     35
+    ],
+    [
+     "0x29219dd400f2bf60e5a23d13be72b486d4038894",
+     14
+    ]
+   ]
+  },
+  {
+   "network": "lnbtc:000000000019d6689c085ae165831e93",
+   "resources": 8,
+   "calls_30d": 666,
+   "payees": 1,
+   "assets": [
+    [
+     "BTC",
+     8
+    ]
+   ]
+  },
+  {
+   "network": "aws:base",
+   "resources": 357,
+   "calls_30d": 650,
+   "payees": 1,
+   "assets": [
+    [
+     "iso4217:USD",
+     357
+    ]
+   ]
+  },
+  {
+   "network": "eip155:1776",
+   "resources": 121,
+   "calls_30d": 607,
+   "payees": 1,
+   "assets": [
+    [
+     "0xa00C59fF5a080D2b954d0c75e46E22a0c371235a",
+     121
+    ]
+   ]
+  },
+  {
+   "network": "starknet:SN_MAIN",
+   "resources": 227,
+   "calls_30d": 576,
+   "payees": 1,
+   "assets": [
+    [
+     "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+     227
+    ],
+    [
+     "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+     56
+    ]
+   ]
+  },
+  {
+   "network": "algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8=",
+   "resources": 79,
+   "calls_30d": 450,
+   "payees": 7,
+   "assets": [
+    [
+     "31566704",
+     79
+    ]
+   ]
+  },
+  {
+   "network": "hedera:mainnet",
+   "resources": 9,
+   "calls_30d": 414,
+   "payees": 2,
+   "assets": [
+    [
+     "0.0.456858",
+     9
+    ],
+    [
+     "0.0.0",
+     5
+    ]
+   ]
+  },
+  {
+   "network": "cardano:mainnet",
+   "resources": 85,
+   "calls_30d": 274,
+   "payees": 2,
+   "assets": [
+    [
+     "lovelace",
+     85
+    ],
+    [
+     "USDM",
+     19
+    ]
+   ]
+  },
+  {
+   "network": "icp:1",
+   "resources": 66,
+   "calls_30d": 262,
+   "payees": 1,
+   "assets": [
+    [
+     "xevnm-gaaaa-aaaar-qafnq-cai",
+     66
+    ],
+    [
+     "ryjl3-tyaaa-aaaaa-aaaba-cai",
+     65
+    ]
+   ]
+  },
+  {
+   "network": "eip155:1187947933",
+   "resources": 34,
+   "calls_30d": 225,
+   "payees": 1,
+   "assets": [
+    [
+     "0x85889c8c714505E0c94b30fcfcF64fE3Ac8FCb20",
+     34
+    ]
+   ]
+  },
+  {
+   "network": "solana",
+   "resources": 109,
+   "calls_30d": 212,
+   "payees": 4,
+   "assets": [
+    [
+     "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     109
+    ]
+   ]
+  },
+  {
+   "network": "stacks:1",
+   "resources": 53,
+   "calls_30d": 181,
+   "payees": 2,
+   "assets": [
+    [
+     "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token",
+     53
+    ],
+    [
+     "STX",
+     4
+    ]
+   ]
+  },
+  {
+   "network": "eip155:42793",
+   "resources": 1,
+   "calls_30d": 156,
+   "payees": 1,
+   "assets": [
+    [
+     "0x796Ea11Fa2dD751eD01b53C372fFDB4AAa8f00F9",
+     1
+    ]
+   ]
+  },
+  {
+   "network": "ton:mainnet",
+   "resources": 71,
+   "calls_30d": 116,
+   "payees": 1,
+   "assets": [
+    [
+     "USDT",
+     71
+    ]
+   ]
+  },
+  {
+   "network": "xrpl:1",
+   "resources": 8,
+   "calls_30d": 103,
+   "payees": 1,
+   "assets": [
+    [
+     "XRP",
+     8
+    ]
+   ]
+  },
+  {
+   "network": "near:mainnet",
+   "resources": 18,
+   "calls_30d": 88,
+   "payees": 2,
+   "assets": [
+    [
+     "17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1",
+     18
+    ]
+   ]
+  },
+  {
+   "network": "cosmos:noble-1",
+   "resources": 8,
+   "calls_30d": 85,
+   "payees": 1,
+   "assets": [
+    [
+     "uusdc",
+     8
+    ]
+   ]
+  },
+  {
+   "network": "hyperliquid:mainnet",
+   "resources": 7,
+   "calls_30d": 75,
+   "payees": 1,
+   "assets": [
+    [
+     "USDC:0x6d1e7cde53ba9467b783cb7c530ce054",
+     7
+    ]
+   ]
+  },
+  {
+   "network": "xrpl:21337",
+   "resources": 22,
+   "calls_30d": 69,
+   "payees": 1,
+   "assets": [
+    [
+     "XAH",
+     22
+    ]
+   ]
+  },
+  {
+   "network": "mvx:1",
+   "resources": 21,
+   "calls_30d": 68,
+   "payees": 1,
+   "assets": [
+    [
+     "MEX-455c57",
+     21
+    ]
+   ]
+  },
+  {
+   "network": "bsv:mainnet",
+   "resources": 4,
+   "calls_30d": 51,
+   "payees": 4,
+   "assets": [
+    [
+     "BSV",
+     4
+    ]
+   ]
+  },
+  {
+   "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+   "resources": 7,
+   "calls_30d": 44,
+   "payees": 4,
+   "assets": [
+    [
+     "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+     7
+    ]
+   ]
+  },
+  {
+   "network": "eip155:4801",
+   "resources": 1,
+   "calls_30d": 31,
+   "payees": 1,
+   "assets": [
+    [
+     "0x66145f38cBAC35Ca6F1Dfb4914dF98F1614aeA88",
+     1
+    ]
+   ]
+  },
+  {
+   "network": "eip155:14",
+   "resources": 21,
+   "calls_30d": 27,
+   "payees": 1,
+   "assets": [
+    [
+     "0xe7cd86e13AC4309349F30B3435a9d337750fC82D",
+     21
+    ]
+   ]
+  },
+  {
+   "network": "cosmos:aether-1",
+   "resources": 7,
+   "calls_30d": 26,
+   "payees": 1,
+   "assets": [
+    [
+     "uaeth",
+     7
+    ]
+   ]
+  },
+  {
+   "network": "bip122:298e5cc3d985bfe7f81dc135f360abe0",
+   "resources": 10,
+   "calls_30d": 26,
+   "payees": 1,
+   "assets": [
+    [
+     "DCR",
+     10
+    ]
+   ]
+  },
+  {
+   "network": "base-sepolia",
+   "resources": 3,
+   "calls_30d": 26,
+   "payees": 3,
+   "assets": [
+    [
+     "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+     3
+    ]
+   ]
+  },
+  {
+   "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqWZvdp",
+   "resources": 16,
+   "calls_30d": 25,
+   "payees": 1,
+   "assets": [
+    [
+     "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     16
+    ]
+   ]
+  },
+  {
+   "network": "eip155:8217",
+   "resources": 4,
+   "calls_30d": 18,
+   "payees": 1,
+   "assets": [
+    [
+     "0xe7c3d8c9a439fede00d2600032d5db0be71c3c29",
+     4
+    ],
+    [
+     "0xd077a400968890eacc75cdc901f0356c943e4fdb",
+     4
+    ]
+   ]
+  },
+  {
+   "network": "eip155:1868",
+   "resources": 4,
+   "calls_30d": 15,
+   "payees": 1,
+   "assets": [
+    [
+     "0xbA9986D2381edf1DA03B0B9c1f8b00dc4AacC369",
+     4
+    ]
+   ]
+  },
+  {
+   "network": "kadena:mainnet01",
+   "resources": 9,
+   "calls_30d": 11,
+   "payees": 2,
+   "assets": [
+    [
+     "coin",
+     9
+    ]
+   ]
+  },
+  {
+   "network": "kaspa:mainnet",
+   "resources": 1,
+   "calls_30d": 11,
+   "payees": 1,
+   "assets": [
+    [
+     "KAS",
+     1
+    ]
+   ]
+  },
+  {
+   "network": "eip155:5042002",
+   "resources": 3,
+   "calls_30d": 10,
+   "payees": 2,
+   "assets": [
+    [
+     "0x3600000000000000000000000000000000000000",
+     3
+    ]
+   ]
+  },
+  {
+   "network": "ccd:9dd9ca4d19e9393877d2c44b70f89acb",
+   "resources": 5,
+   "calls_30d": 7,
+   "payees": 2,
+   "assets": [
+    [
+     "CCD",
+     5
+    ]
+   ]
+  },
+  {
+   "network": "solana:mainnet",
+   "resources": 1,
+   "calls_30d": 1,
+   "payees": 1,
+   "assets": [
+    [
+     "USDC",
+     1
+    ]
+   ]
+  },
+  {
+   "network": "bip122:000000000019d6689c085ae165831e93",
+   "resources": 1,
+   "calls_30d": 1,
+   "payees": 1,
+   "assets": [
+    [
+     "SAT",
+     1
+    ]
+   ]
+  }
+ ],
+ "without_base": {
+  "resources": 194,
+  "calls_30d": 26785,
+  "by_network": [
+   {
+    "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+    "resources": 92,
+    "calls": 26413
+   },
+   {
+    "network": "eip155:84532",
+    "resources": 91,
+    "calls": 303
+   },
+   {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "resources": 6,
+    "calls": 43
+   },
+   {
+    "network": "eip155:4801",
+    "resources": 1,
+    "calls": 31
+   },
+   {
+    "network": "eip155:143",
+    "resources": 1,
+    "calls": 30
+   },
+   {
+    "network": "base-sepolia",
+    "resources": 3,
+    "calls": 26
+   },
+   {
+    "network": "eip155:137",
+    "resources": 10,
+    "calls": 15
+   },
+   {
+    "network": "algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k",
+    "resources": 3,
+    "calls": 7
+   },
+   {
+    "network": "eip155:5042002",
+    "resources": 1,
+    "calls": 3
+   },
+   {
+    "network": "xrpl:0",
+    "resources": 1,
+    "calls": 2
+   }
+  ]
+ }
+}

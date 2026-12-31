@@ -50,6 +50,7 @@ export const X402_FEED_PATH = '/feeds/x402-outcomes.json';
 /** Where one endpoint's part of it is served (task 173). */
 export const X402_ENDPOINT_PATH = '/x402/endpoint';
 export const X402_PAYEE_PATH = '/x402/payee';
+export const X402_LISTED_PATH = '/x402/listed';
 
 /**
  * One line, form B, paid by the service (ADR `0144`): the `uses` edge if missing, the domain, the
@@ -701,6 +702,16 @@ export function x402Payee(ctx: SponsorContext, url: URL): Response {
   const feed = currentX402Feed(ctx);
   const feedPayees = new Set(feed !== null && feed.by_payee_network === observed.network ? Object.keys(feed.by_payee) : []);
   return publicRead(json({ payee, network: observed.network, observed: observed.observedForPayee(payee, feedPayees) }));
+}
+
+/**
+ * `GET /x402/listed`: the x402 list's most called resources with a payee on Base in USDC, each with its payee's
+ * transfers on the chain (task 230). Read-only, any origin. The payees are read in advance, so most rows carry a figure.
+ */
+export function x402Listed(ctx: SponsorContext): Response {
+  const observed = ctx.options.lines?.feed?.observed ?? null;
+  if (observed === null) return publicRead(json({ error: 'the public record is not read on this service', rule: 'config' }, 503));
+  return publicRead(json(observed.listedTop()));
 }
 
 /** The feed as this service holds it now, or `null` when it keeps none. */

@@ -98,7 +98,7 @@ import { gas } from './routes/gas.ts';
 import { identity } from './routes/identity.ts';
 import { info } from './routes/info.ts';
 import { mintGas } from './routes/mint-gas.ts';
-import { line, lineReceipt, lineRequest, X402_ENDPOINT_PATH, x402Endpoint, x402Feed, X402_FEED_PATH, x402Payee, X402_PAYEE_PATH } from './routes/line.ts';
+import { line, lineReceipt, lineRequest, X402_ENDPOINT_PATH, x402Endpoint, x402Feed, X402_FEED_PATH, x402Listed, X402_LISTED_PATH, x402Payee, X402_PAYEE_PATH } from './routes/line.ts';
 import { listTool } from './routes/list-tool.ts';
 import { pinTool } from './routes/pin-tool.ts';
 import { proposeCategory, type CategoryLogEntry } from './routes/propose-category.ts';
@@ -315,7 +315,7 @@ export type SponsorOptions = {
   log?: (line: string) => void;
 };
 
-export { X402_ENDPOINT_PATH, X402_FEED_PATH, X402_PAYEE_PATH } from './routes/line.ts';
+export { X402_ENDPOINT_PATH, X402_FEED_PATH, X402_LISTED_PATH, X402_PAYEE_PATH } from './routes/line.ts';
 
 export function createSponsor(options: SponsorOptions): {
   fetch(request: Request): Promise<Response>;
@@ -334,7 +334,7 @@ export function createSponsor(options: SponsorOptions): {
       // The feed is for readers anywhere (ADR `0206`): a GET that reads a public file, so any origin. Still this host only.
       const feed =
         request.method === 'GET' &&
-        (url.pathname === X402_FEED_PATH || url.pathname === X402_ENDPOINT_PATH || url.pathname === X402_PAYEE_PATH);
+        (url.pathname === X402_FEED_PATH || url.pathname === X402_ENDPOINT_PATH || url.pathname === X402_PAYEE_PATH || url.pathname === X402_LISTED_PATH);
       const foreign = refuseForeignRequest(request, {
         hosts: options.hosts,
         origins: [...(options.origins ?? []), ...corsOrigins, ...(feed ? [request.headers.get('origin') ?? ''] : [])],
@@ -342,6 +342,7 @@ export function createSponsor(options: SponsorOptions): {
       if (foreign !== null) return foreign;
       if (feed) {
         if (url.pathname === X402_FEED_PATH) return x402Feed(ctx);
+        if (url.pathname === X402_LISTED_PATH) return x402Listed(ctx);
         return url.pathname === X402_PAYEE_PATH ? x402Payee(ctx, url) : x402Endpoint(ctx, url);
       }
       const origin = request.headers.get('origin');
@@ -376,7 +377,7 @@ export function createSponsor(options: SponsorOptions): {
       return json(
         {
           error:
-            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, GET /x402/endpoint, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /pin-tool, /propose-category, /line',
+            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, GET /x402/endpoint, GET /x402/payee, GET /x402/listed, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /pin-tool, /propose-category, /line',
         },
         404,
       );
@@ -394,7 +395,7 @@ export function createSponsor(options: SponsorOptions): {
       return json(
         {
           error:
-            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, GET /x402/endpoint, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /pin-tool, /propose-category, /line',
+            'GET /, GET /line-request, GET /receipt, GET /stats, GET /feeds/x402-outcomes.json, GET /x402/endpoint, GET /x402/payee, GET /x402/listed, or POST /gas, /mint-gas, /identity, /deposit, /list-tool, /pin-tool, /propose-category, /line',
         },
         404,
       );

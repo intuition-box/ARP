@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { X402ChainObserved, X402ListedIndex, X402ListedPayee } from '@arp-protocol/core';
 import { getAddress, type Address } from 'viem';
 
-import { NO_PAYEE, NOT_A_PAYEE, OBSERVED_BEING_READ, QUEUE_FULL, X402ObservedCache, type X402ObservedDeps } from '../src/x402-observed-cache.ts';
+import { NO_PAYEE, NOT_A_PAYEE, OBSERVED_BEING_READ, QUEUE_FULL, X402_LISTED_TOP_NOTE, X402ObservedCache, type X402ObservedDeps } from '../src/x402-observed-cache.ts';
 
 const USDC = getAddress('0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
 const at = (n: number) => getAddress(`0x${n.toString(16).padStart(40, '0')}`);
@@ -37,6 +37,7 @@ function cache(over: Partial<X402ObservedDeps> = {}) {
     now: () => clock,
     chainTtlMs: 100,
     maxQueue: 2,
+    topSize: 2,
     log: (line) => logged.push(line),
     ...over,
   };
@@ -175,5 +176,57 @@ describe('X402ObservedCache.observedForPayee (task 178)', () => {
     const { observed } = cache({ readList: async () => Promise.reject(new Error('down')) });
     await observed.refreshList();
     expect(observed.observedForPayee(at(1), new Set())).toMatchObject({ listed_unread: 'the list could not be read', chain_unread: NOT_A_PAYEE });
+  });
+
+  describe('listedTop', () => {
+    const OTHER = getAddress('0x0000000000000000000000000000000000000abc');
+    const index: X402ListedIndex = {
+      'https://a.example/few': { calls_30d: 5, payers_30d: 1, updated_at: null, payees: [{ network: 'eip155:8453', asset: USDC, pay_to: at(1) }] },
+      'https://b.example/most': { calls_30d: 90, payers_30d: 9, updated_at: '2026-12-30T00:00:00.000Z', payees: [{ network: 'eip155:8453', asset: USDC, pay_to: at(2) }] },
+      'https://c.example/tie': { calls_30d: 5, payers_30d: 2, updated_at: null, payees: [{ network: 'eip155:8453', asset: USDC, pay_to: at(3) }] },
+      'https://d.example/elsewhere': { calls_30d: 500, payers_30d: 5, updated_at: null, payees: [{ network: 'solana', asset: OTHER, pay_to: OTHER }] },
+      'https://e.example/uncalled': { calls_30d: 0, payers_30d: 0, updated_at: null, payees: [{ network: 'eip155:8453', asset: USDC, pay_to: at(4) }] },
+    };
+
+    test('says why while the list is unread', () => {
+      const { observed } = cache();
+      expect(observed.listedTop()).toEqual({ note: X402_LISTED_TOP_NOTE, network: 'eip155:8453', asset: USDC, listed: null, listed_unread: OBSERVED_BEING_READ });
+    });
+
+    test('takes the most called with a payee on its network and asset, ties by URL, and none uncalled', async () => {
+      const { observed } = cache({ readList: async () => index });
+      await observed.refreshList();
+      const top = observed.listedTop();
+      if (top.listed === null) throw new Error('the list was read');
+      expect(top.endpoints.map((one) => one.url)).toEqual(['https://b.example/most', 'https://a.example/few']);
+      expect(top.endpoints[0]).toMatchObject({ calls_30d: 90, payers_30d: 9, updated_at: '2026-12-30T00:00:00.000Z', pay_to: at(2), chain: null, chain_unread: OBSERVED_BEING_READ });
+    });
+
+    test('reads the top payees in advance, so the first ask already has figures', async () => {
+      const read: string[] = [];
+      const { observed } = cache({ readList: async () => index, readChain: async (payee) => (read.push(payee.pay_to), figures(payee, 7)) });
+      await observed.refreshList();
+      observed.prefetchTop();
+      await observed.settled();
+      expect(read).toEqual([at(2), at(1)]);
+      const top = observed.listedTop();
+      if (top.listed === null) throw new Error('the list was read');
+      expect(top.endpoints.map((one) => one.chain?.transfers)).toEqual([7, 7]);
+      observed.prefetchTop();
+      await observed.settled();
+      expect(read).toHaveLength(2);
+    });
+
+    test('reads again once a read is older than the TTL', async () => {
+      const read: string[] = [];
+      const { observed, tick } = cache({ readList: async () => index, readChain: async (payee) => (read.push(payee.pay_to), figures(payee, 1)) });
+      await observed.refreshList();
+      observed.prefetchTop();
+      await observed.settled();
+      tick(101);
+      observed.prefetchTop();
+      await observed.settled();
+      expect(read).toEqual([at(2), at(1), at(2), at(1)]);
+    });
   });
 });

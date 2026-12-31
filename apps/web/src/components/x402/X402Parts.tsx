@@ -24,7 +24,7 @@ import {
     X402_NETWORK_NAMES,
 } from "../../services/x402-endpoint";
 import {useX402Observed} from "../../hooks/use-x402-observed";
-import type {X402ObservedSubject, X402ObservedView} from "../../services/x402-observed";
+import {x402ListName, type X402ObservedSubject, type X402ObservedView} from "../../services/x402-observed";
 
 /**
  * The pieces the two x402 views share (task 154, task 156): one endpoint's records (`/x402?u=`) and one payee's
@@ -545,21 +545,10 @@ export function ObservedCard({state, about = "endpoint"}: {state: X402ObservedSt
     );
 }
 
-/** The list's name, from the address ARP read it at: Coinbase's for the one list read today, else its host. */
-function listName(source: string): string {
-    let host: string;
-    try {
-        host = new URL(source).host;
-    } catch {
-        return "The x402 list";
-    }
-    return host === "api.cdp.coinbase.com" ? "Coinbase’s x402 list" : host;
-}
-
 function ListedPart({listed}: {listed: X402ObservedView["listed"]}) {
     return (
         <>
-            <h3 className={observedHead}>{"unread" in listed ? "The x402 list" : listName(listed.source)} · 30 days</h3>
+            <h3 className={observedHead}>{"unread" in listed ? "The x402 list" : x402ListName(listed.source)} · 30 days</h3>
             {"unread" in listed ? (
                 <p className={`mt-2 font-mono text-[length:var(--text-body-sm)] break-words ${steel}`}>not read · {listed.unread}</p>
             ) : (

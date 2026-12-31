@@ -18,6 +18,7 @@ import {
   x402ListedByPayee,
   type X402ChainObserved,
   type X402EndpointOffer,
+  type X402Listed,
   type X402ListedForPayee,
   type X402ListedIndex,
   type X402ListedPayee,
@@ -33,6 +34,27 @@ export const NOT_A_PAYEE = 'not read: neither the list nor the feed names this a
 
 type ChainRead = X402ChainObserved | { unread: string };
 
+export const X402_LISTED_TOP_NOTE =
+  "The x402 list's most called resources that name a payee on this network and asset, most calls first, by the list's own 30-day figure. Each chain read is the payee's transfers over the window, whoever they paid for.";
+
+/** One of the list's most called resources, with its payee's chain read. */
+export type X402ListedTopEntry = {
+  url: string;
+  calls_30d: number;
+  payers_30d: number;
+  updated_at: string | null;
+  pay_to: Address;
+} & Pick<X402Observed, 'chain' | 'chain_unread'>;
+
+/** What `GET /x402/listed` serves (task 230). */
+export type X402ListedTop = {
+  note: string;
+  network: string;
+  asset: Address;
+} & ({ listed: { source: string; read_at: string }; endpoints: X402ListedTopEntry[] } | { listed: null; listed_unread: string });
+
+type TopEntry = { canonical: string; resource: X402Listed; payee: X402ListedPayee };
+
 export type X402ObservedDeps = {
   readList: () => Promise<X402ListedIndex>;
   readChain: (payee: X402ListedPayee) => Promise<ChainRead>;
@@ -42,11 +64,13 @@ export type X402ObservedDeps = {
   now: () => number;
   chainTtlMs: number;
   maxQueue: number;
+  /** How many of the list's most called resources `GET /x402/listed` serves, their payees read in advance. */
+  topSize: number;
   log?: (line: string) => void;
 };
 
 export class X402ObservedCache {
-  private listed: { read_at: string; index: X402ListedIndex; byPayee: Map<string, X402ListedForPayee> } | null = null;
+  private listed: { read_at: string; index: X402ListedIndex; byPayee: Map<string, X402ListedForPayee>; top: TopEntry[] } | null = null;
   private listedUnread = OBSERVED_BEING_READ;
   private listing: Promise<void> | null = null;
   private readonly chain = new Map<string, { read: ChainRead; at: number }>();
@@ -67,7 +91,7 @@ export class X402ObservedCache {
       try {
         const index = await this.deps.readList();
         const byPayee = x402ListedByPayee(index, this.deps.network, this.deps.asset);
-        this.listed = { read_at: new Date(this.deps.now()).toISOString(), index, byPayee };
+        this.listed = { read_at: new Date(this.deps.now()).toISOString(), index, byPayee, top: this.topOf(index) };
       } catch (error) {
         this.deps.log?.(`x402 list: ${error instanceof Error ? error.message : String(error)}`);
         if (this.listed === null) this.listedUnread = 'the list could not be read';
@@ -113,9 +137,48 @@ export class X402ObservedCache {
     return { note: X402_PAYEE_OBSERVED_NOTE, ...listedPart, ...chainPart };
   }
 
+  /**
+   * The list's {@link X402ObservedDeps} `topSize` most called resources with a payee on the cache's network and asset
+   * (task 230), each with its payee's chain read. Asking queues a read for a payee with none fresh, as
+   * {@link observedFor} does; {@link prefetchTop} queues them before anyone asks.
+   */
+  listedTop(): X402ListedTop {
+    const head = { note: X402_LISTED_TOP_NOTE, network: this.deps.network, asset: this.deps.asset };
+    if (this.listed === null) return { ...head, listed: null, listed_unread: this.listedUnread };
+    return {
+      ...head,
+      listed: { source: X402_LISTED_SOURCE, read_at: this.listed.read_at },
+      endpoints: this.listed.top.map(({ canonical, resource, payee }) => ({
+        url: canonical,
+        calls_30d: resource.calls_30d,
+        payers_30d: resource.payers_30d,
+        updated_at: resource.updated_at,
+        pay_to: payee.pay_to,
+        ...this.chainPart(payee),
+      })),
+    };
+  }
+
+  /** The advance read: queue each of the top's payees that has no fresh read. Called after the list is read and every hour; a payee is queued only once its read is older than `chainTtlMs`. */
+  prefetchTop(): void {
+    for (const { payee } of this.listed?.top ?? []) this.chainPart(payee);
+  }
+
   /** Resolves when every queued read is done. For tests. */
   settled(): Promise<void> {
     return this.reading ?? Promise.resolve();
+  }
+
+  /** Computed once a list read, not per request: the list held 58,282 resources on 2026-12-31 (`data/measurements/x402-networks-2026-12-31T0850.json`). */
+  private topOf(index: X402ListedIndex): TopEntry[] {
+    const all: TopEntry[] = [];
+    for (const [canonical, resource] of Object.entries(index)) {
+      if (resource.calls_30d === 0) continue;
+      const payee = this.payeeOf(resource.payees, []);
+      if (payee !== null) all.push({ canonical, resource, payee });
+    }
+    all.sort((a, b) => b.resource.calls_30d - a.resource.calls_30d || (a.canonical < b.canonical ? -1 : a.canonical > b.canonical ? 1 : 0));
+    return all.slice(0, this.deps.topSize);
   }
 
   private payeeOf(listed: readonly X402ListedPayee[], offers: readonly X402EndpointOffer[]): X402ListedPayee | null {

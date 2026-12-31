@@ -56,7 +56,8 @@ function listedOf(observed: Record<string, unknown>): X402ListedView | {unread: 
     return {source, readAt, calls30d: calls, payers30d: payers, resources, updatedAt: text(of?.["updated_at"])};
 }
 
-function chainOf(observed: Record<string, unknown>): X402ChainView | {unread: string} {
+/** A `chain` part and its `chain_unread`, as the endpoint, payee and listed reads carry them. */
+export function x402ChainOf(observed: Record<string, unknown>): X402ChainView | {unread: string} {
     const chain = record(observed["chain"]);
     const network = text(chain?.["network"]);
     const asset = text(chain?.["asset"]);
@@ -92,7 +93,7 @@ function chainOf(observed: Record<string, unknown>): X402ChainView | {unread: st
 export function x402ObservedView(body: unknown): X402ObservedView | null {
     const observed = record(record(body)?.["observed"]);
     if (observed === null) return null;
-    return {listed: listedOf(observed), chain: chainOf(observed)};
+    return {listed: listedOf(observed), chain: x402ChainOf(observed)};
 }
 
 /** Whether a part is still being read for the first time, so that asking again will bring it. */
@@ -114,4 +115,15 @@ export async function fetchX402Observed(subject: X402ObservedSubject, fetcher: t
     if (!response.ok) throw new Error(`the endpoint read answered ${response.status}`);
     // Widening only: the body is narrowed field by field by x402ObservedView.
     return x402ObservedView((await response.json()) as unknown);
+}
+
+/** The list's name, from the address ARP read it at: Coinbase's for the one list read today, else its host. */
+export function x402ListName(source: string): string {
+    let host: string;
+    try {
+        host = new URL(source).host;
+    } catch {
+        return "The x402 list";
+    }
+    return host === "api.cdp.coinbase.com" ? "Coinbase’s x402 list" : host;
 }
